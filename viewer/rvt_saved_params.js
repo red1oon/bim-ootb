@@ -242,9 +242,38 @@
   // is read again by the new reader. Tab route: the SHA-256 of the wasm its worker loads (opts.base = the viewer folder's URL, '' in the Viewer);
   // instrument route: what GET /v1/hello says of itself. No identity read = no cache read and no cache write (never the bare key).
   var WASM = 'lib/rvt-0.29.0/rvt_bg.wasm', RID = {};
+  // §RVT-OLD-INSTRUMENT (prompts/RVT_LANE_LOG.md, Witness: W-RVT-OLD-INSTRUMENT): an instrument released before this page's reader draws the old shapes; say so once,
+  // with the link. The hash tells "other", the version tells "older"; reader_build.json (written by build_wasm.sh) holds this page's hash and the first release with it.
+  var HERE = typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : '', TOLD = {};
+  var RELEASES = 'https://github.com/red1oon/bim-ootb/releases?q=rvt-vault&expanded=true';
+  function olderThan(a, b) {   // x.y.z by number; anything else is not judged
+    var p = /^(\d+)\.(\d+)\.(\d+)/.exec(a || ''), q = /^(\d+)\.(\d+)\.(\d+)/.exec(b || '');
+    if (!p || !q) return null;
+    for (var i = 1; i < 4; i++) if (+p[i] !== +q[i]) return +p[i] < +q[i];
+    return false;
+  }
+  async function oldInstrument(hello) {
+    var mine = null, state = 'unknown';
+    try { var r = await fetch(HERE + 'lib/rvt-0.29.0/reader_build.json', { cache: 'no-store' }); if (r.ok) mine = await r.json(); } catch (e) { mine = null; }
+    if (mine && mine.patches && hello) {
+      var older = olderThan(hello.version, mine.instrument);
+      state = hello.patches === mine.patches ? 'same' : older === null ? 'unknown' : older ? 'older' : 'not_older';
+    }
+    console.log('§RVT_INSTRUMENT_AGE state=' + state + ' running=' + (hello && hello.version) + ' patches=' + (hello && hello.patches || 'none') + ' page_patches=' + (mine && mine.patches || 'none') + ' first_release_with_them=' + (mine && mine.instrument || 'none'));
+    if (state !== 'older' || TOLD[hello.version] || typeof document === 'undefined') return state;
+    TOLD[hello.version] = 1;
+    var box = document.createElement('div'); box.id = 'rvt-old-instrument'; box.setAttribute('role', 'status');
+    box.style.cssText = 'position:fixed;left:50%;top:64px;transform:translateX(-50%);z-index:9450;max-width:min(620px,92vw);background:#1d2228;color:#e8e8e8;border:1px solid #ffd75e;' +
+      'border-radius:8px;padding:10px 14px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);display:flex;gap:12px;align-items:center';
+    var tx = document.createElement('span'); tx.textContent = 'Your local instrument (' + hello.version + ') is older than this page\'s Revit reader. The file opens, but some shapes may be missing or plain boxes.';
+    var a = document.createElement('a'); a.href = RELEASES; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Get ' + mine.instrument; a.style.cssText = 'color:#9fd3ff;white-space:nowrap;font-weight:600';
+    var x = document.createElement('button'); x.textContent = '×'; x.setAttribute('aria-label', 'Close'); x.style.cssText = 'background:none;border:0;color:#aaa;font-size:18px;cursor:pointer'; x.onclick = function () { box.remove(); };
+    box.appendChild(tx); box.appendChild(a); box.appendChild(x); document.body.appendChild(box);
+    return state;
+  }
   async function readerOf(opts) {
     try {
-      if (opts.url) { var r = await fetch(opts.url + '/v1/hello', { cache: 'no-store' }); if (!r.ok) return null; var j = await r.json(); return 'vault ' + j.version + ' ' + j.reader + (j.patches ? ' +' + j.patches : ''); }
+      if (opts.url) { var r = await fetch(opts.url + '/v1/hello', { cache: 'no-store' }); if (!r.ok) return null; var j = await r.json(); oldInstrument(j); return 'vault ' + j.version + ' ' + j.reader + (j.patches ? ' +' + j.patches : ''); }
       var u = (opts.base || '') + WASM; if (RID[u]) return RID[u];
       var w = await fetch(u); if (!w.ok) return null;
       return (RID[u] = 'wasm ' + hexOf(await crypto.subtle.digest('SHA-256', await w.arrayBuffer())).slice(0, 16));
@@ -278,5 +307,5 @@
     }
     r.hit = false; return r;
   }
-  return { cached: cached, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
+  return { cached: cached, oldInstrument: oldInstrument, bar: bar, PSET: PSET, PARAMS: PARAMS, tagsOf: tagsOf, pick: pick, inject: inject, marked: marked, gid: gid, stepStr: stepStr, withParams: withParams, convertInTab: convertInTab, viaHelper: viaHelper, watch: watch };
 });

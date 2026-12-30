@@ -2001,3 +2001,26 @@ the swipe comparison parity between them."* So: gaps first, then the instrument'
 its own. The film says so in one line, as the last one did.
 **Limits of the swipe:** Revit's frames in hand are of the ARCHITECTURE model only (360, parallel projection, one degree a frame, camera fitted: `runs/picture/cam.json`); the other six models have Revit's export, no picture. No Revit visit is proposed.
 **Before it is shown outside:** the building is a private project's. Outside views only and the reference caption, as in the last film; the owner sees it first and decides. Last card thanks the two BIM engineers.
+
+## §RVT-ONE-KNOT — SPEC 2026-12-30, written after the measure and before the board (patch 0027: the upper floor's enclosure, the roof's edge piece)
+**Measured (study probe, each element alone; private `runs/roofrun/trim.py`, `use_encl_*`, `use_edge_*`):** the refusals "trim segments cross inside a strip", "a trim loop is open or crosses itself" and "noncollapsed degenerate
+parametric triangle" of these two are ONE fault. A face's cut lines are made one only where they are under 1e-12 apart, while a point counts as ON a line within 1e-9. The files hold corners 4e-12 to 1.2e-9 apart (under a
+millionth of a millimetre). Between two such lines is a strip narrower than the tolerance: a segment that only touches it counts as crossing it (3 where 2 are due), and at 1.2e-9 the strip's MIDDLE is still "at" one side, so two
+segments sort the wrong way. Across, a cut a hair off a corner leaves a triangle with no area.
+- **0027:** two cut lines within twice the tolerance (2e-9) are one, along both axes, and what lies that near a line lies on it. Twice, so that the middle of every strip is clear of both sides. No other limit moves; the area check after it stays.
+- **With it, §RVT-BOX-SAMPLE's one-vertex rule** (a left-out outline point within Revit's own vertex tolerance of a kept one is there already): it won nothing alone on 2026-12-29 and the enclosure needs it before it gets as far as this.
+- **OK1** both elements within Revit's body, volume AND surface. **OK2** the 27 models, lost 0, colour lost 0. **OK3** the unit tests: a strip of 1.17e-9, a corner 1.7e-10 off a cut; RED: a loop that truly crosses itself stays refused.
+
+## §RVT-OLD-INSTRUMENT — SPEC 2026-12-30, before the code (the page says when the local instrument is older than its own reader)
+**Issue:** above 100 MB a file is read by the local instrument. One released before a reader change goes on drawing the old shapes, and nothing tells its user: the page asks `/v1/hello` for the version and only logs it.
+**Order needs a version:** the patch hash says "different", never "older". So the page carries one small record beside its reader, `viewer/lib/rvt-0.29.0/reader_build.json`: `patches` (the hash `build_wasm.sh` already computes) and
+`instrument` (the first release that holds this reader, from `tools/rvt-vault/Cargo.toml` when the wasm is built).
+**Rule**, one place for both apps (`rvt_saved_params.js`, where the shared open asks the instrument who it is):
+| hello | the page |
+|---|---|
+| same `patches` | says nothing |
+| other or no `patches`, version lower than `instrument` | one line: this instrument (version) is older than this page's reader, some shapes may be missing; a link to the releases; a close button. The file still opens |
+| other `patches`, version equal or higher | says nothing, logs `state=not_older` |
+| no answer, or no record | says nothing, logs `state=unknown` |
+**Witness W-RVT-OLD-INSTRUMENT** (Node, the shipped file against a real local HTTP server): OI1 to OI4 = the four rows, the text and link read from the element made; OI5 the record equals the patches folder and is not ahead of `Cargo.toml`;
+OI6 shown once a page for one version. RED: the code before it shows nothing on row 2.
