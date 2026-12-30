@@ -65,6 +65,24 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 - **The count** at the right of the tabs: "Architecture: H done, P partly, of N".
 - **What stands at the top of the screen today** (Outliner, tool rail, side panels) starts below the ribbon while the lens is on, and returns when it is off.
 
+## §4b Revit's 12 parts of the screen, and what the Modeller shows in each role today (read in the code 2026-12-30; a map, not yet rows of the table)
+| part (Autodesk's order) | in the Modeller | where | state |
+|---|---|---|---|
+| Revit Home | the start page with the buildings, the Home button | `#b-home` in `modeller.html` | partly: another page |
+| File tab | Open, Save, Export, each a round button | `#b-open`, `#b-save`, `#b-export` | partly: three buttons, no menu |
+| Quick Access toolbar | the tool rail at the right edge; not the user's to change | `#bar`, `#m-dots` | partly |
+| InfoCenter | the Help panel with its search | `common/help/help_panel.js` | partly |
+| Options Bar | the typed fields of the running tool (thickness, height, level, top), at the bottom left | `#dim-row`, `designer_wall.js` `_mkUi` | have: another place on the screen |
+| Type Selector | the type list among those fields, and "change type" on a selected element | `#dim-wall-type`, `#dim-retype` | partly |
+| Properties palette | the Properties panel of a selected element; read only, dimensions are typed in the fields | `modeller/props_panel.js` | partly |
+| Project Browser | the Outliner: elements by level and room. No views, sheets or families in it | `modeller/bonsai_outliner.js` | partly |
+| Status bar | the status line | `#stat` | have |
+| View Control Bar | Section, X-ray and Iso / Top, as round buttons; no scale, detail level or display style | `#b-section`, `#b-xray`, `#b-view` | partly |
+| Drawing area | the canvas | `#c` | have |
+| Ribbon | this lens | `modeller/revit_lens.js` | partly: one tab of 14 |
+
+Next slice of the screen: move the first two that only need another place (Options Bar under the ribbon, Properties at the left), then make these 12 rows of the table.
+
 ## §5 Witness (written before the code)
 **W-REVIT-LENS**, ISSUE: "a Revit user cannot find our tools, and nobody can say how far the Modeller is from Revit". Judged on the page, over the whole table, never one happy tab:
 - L1 the screen equals the table: every row is on the screen under its tab and panel, in order; nothing on the screen has no row (counts both ways).
@@ -75,13 +93,14 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 - L6 the lens on: no control of the Modeller lies under the ribbon (the point at the middle of each visible one belongs to it).
 - VACUOUS, not PASS, when the table is empty or N is 0.
 
-## §6 Order of work
-1. **Read the two default-shortcut files (§2)** and report: how many commands, which columns, whether tab and panel are given. That decides the table's `id` and whether a user's export is needed. No code before this.
-2. **The table builder** (`modeller/tools/build_revit_lens.js`): source files in, `revit_lens.json` out, the hand-kept column kept across rebuilds; `§REVIT_LENS_TABLE commands=N tabs=… have=… partly=… none=…`.
-3. **Map the 12 parts** to what the Modeller shows today (a table in this file, each row with the file and line that shows it).
-4. **First slice of the screen:** the ribbon, ONE tab (Architecture: the tab the authoring order of MODELLER_MASTER §STRATEGY-AUTHOR already works through: walls, doors, windows, roofs, floors, stairs, columns, curtain walls), with W-REVIT-LENS red first. Fill `state` only for that tab's rows.
-5. The other tabs' rows as `none` until judged; then tab by tab, in the order the owner gives.
-6. Each new Modeller tool, in any lane, sets its row in the same pull request (the rule that keeps the count true).
+## §6 Order of work, and its state (2026-12-30)
+1. ✅ **The list of commands** (§2a): 415 on the 14 main tabs, 50 of them on Architecture.
+2. ✅ **The table builder** `modeller/tools/build_revit_lens.js` (`--fetch`, `--extract`, build, `--check`).
+3. ✅ **The 12 parts mapped** (§4b).
+4. ✅ **First slice: the ribbon with the Architecture tab.** 50 commands: 3 done, 15 partly, 32 not there. W-REVIT-LENS 12 / 0 (`LENS_BREAK=1`: 3 fail).
+   How strict: `have` only where our tool does the command's main act with no named lack (Wall: Architectural, Structural Column, Floor: Architectural). Everything with a lack is `partly` and names it.
+5. ▶ **Next:** the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
+6. Each new Modeller tool, in any lane, sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
 
 ## §7 Not in this lane
 - Reading or writing `.rvt` (the rvt lane; `prompts/RVT_LANE.md`). The lens does not wait for it and is not judged by it.
@@ -89,6 +108,6 @@ One row a command: `{ id (Autodesk's command id if the source gives one, else a 
 - Revit's dialogs, family editor and add-in API as such: rows, grey, until a lane takes one.
 
 ## §8 Open, to ask the owner ONE at a time (not asked yet)
-1. The label of the switch, and whether the lens may be named after Revit on the public site before the legal check of §0.
-2. After Architecture, which tab next.
+1. The name shown: built as "Ribbon layout", no product name anywhere on the page. Whether it may be named after Revit on the public site waits for the legal check of §0.
+2. After Architecture, which tab next (the session's advice: Modify, where Move, Copy, Rotate, Align, Trim and Split are).
 3. Whether a grey command may link to the guide of our nearest tool.

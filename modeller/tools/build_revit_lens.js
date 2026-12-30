@@ -9,6 +9,7 @@
  *   node modeller/tools/build_revit_lens.js --fetch [CACHE]    fill the cache (about 4,000 small pages, a few at a time; a page already there is not asked for again)
  */
 'use strict';
+/* global Buffer */
 const fs = require('fs'), path = require('path'), os = require('os');
 const DIR = path.join(__dirname, 'revit_lens'), OUT = path.join(__dirname, '..', 'revit_lens.json'), arg = process.argv.slice(2);
 const CACHE = arg[1] || path.join(os.homedir(), '.cache/revit_help_2024'), HOST = 'https://help.autodesk.com';

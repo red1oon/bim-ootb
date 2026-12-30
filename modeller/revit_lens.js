@@ -22,7 +22,8 @@
     '#rl-menu{position:fixed;z-index:41;background:#1b1d23;border:1px solid #39404f;border-radius:6px;padding:4px;display:flex;flex-direction:column;color:#c7cdd8;font:11px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45)}' +
     '#rl-menu .rl-cmd{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;background:none;border:1px solid transparent;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer}#rl-menu svg{width:14px;height:14px}' +
     'body.ribbon-on #bonsai-outliner{top:var(--rl-h)!important;height:calc(100vh - var(--rl-h))!important}body.ribbon-on #title{display:none}body.ribbon-on #ol-show{top:calc(var(--rl-h) + 10px)}' +
-    'body.ribbon-on :is(#ins-panel,#pp-panel,#edit-report,#palette-panel,#sched-panel,#rules-ed,#dxf-panel,#dm-panel,#team-people,#ids-check-panel){top:calc(var(--rl-h) + 58px)!important}';
+    'body.ribbon-on :is(#ins-panel,#pp-panel,#edit-report,#palette-panel,#rules-ed,#dxf-panel,#dm-panel,#team-people,#ids-check-panel){top:calc(var(--rl-h) + 58px)!important}' +
+    'body.ribbon-on #cmd-palette{top:var(--rl-h)!important;height:calc(100vh - var(--rl-h) - 2px)!important}';   // the Help panel stands where the Outliner does
 
   function icon(name) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (table.icons[name] || '') + '</svg>'; }
   function hover(r) { return r.name + (r.state === 'partly' ? ' (partly)' : '') + ': ' + r.does + (blocked(r) && r.ours.needs ? ' ' + r.ours.needs : ''); }

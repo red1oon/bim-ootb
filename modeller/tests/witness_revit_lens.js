@@ -8,7 +8,7 @@
  *   L1 the screen is the table: every row under its tab and panel in the table's order, nothing on the screen without a row (both ways)
  *   L2 every lit command, clicked, starts the tool and kind its row names (a panel it opens stands below the ribbon); its witness file exists and is about that tool
  *   L3 every grey command says why, and a click on it changes nothing (rows of the model, running tool) · L3b a command whose button is off says what it needs
- *   L4 the count on the screen is the table's own · L6 no visible control of the page lies under the ribbon · L5b off again: every control stands where it stood
+ *   L4 the count on the screen is the table's own · L6 no visible control of the page lies under the ribbon · L6b Help and Schedule, opened, cover neither the ribbon nor our buttons · L5b off again: every control stands where it stood
  * VACUOUS (INCONCLUSIVE), not PASS, when the table is empty or no lit row was run. LENS_BREAK=1 (red control): one lit row is dropped from the screen and one grey row is made to look lit.
  */
 'use strict';
@@ -41,6 +41,11 @@ runE2E('W-REVIT-LENS', async (t) => {
   // L6 every visible control answers at its own middle
   const under = await pg.evaluate(() => { const bad = []; let n = 0; document.querySelectorAll('#bar button,#m-dots,#ol-collapse,#bonsai-outliner input,#hist input').forEach(e => { const r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).display === 'none') return; n++; const q = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (q && q.closest('#rl')) bad.push(e.id || e.tagName); }); return { n, bad, h: document.getElementById('rl').offsetHeight, w: document.querySelector('#rl .rl-panels').scrollWidth }; });
   t.assert('L6 no control lies under the ribbon', under.n > 20 && !under.bad.length, 'controls=' + under.n + ' under=' + JSON.stringify(under.bad) + ' ribbon=' + under.w + 'x' + under.h);
+
+  // L6b the panels a person opens from our own buttons: each stands clear of the ribbon, and the schedule of our own rail too
+  for (const [b, id] of [['#m-help', 'cmd-palette'], ['#b-schedule', 'sched-panel']]) { await t.clickSel(b); await until(() => pg.evaluate(k => { const e = document.getElementById(k); return !!e && e.getBoundingClientRect().height > 0; }, id), 20000); await sleep(400);
+    const q = await pg.evaluate(k => { const p = document.getElementById(k), r = p && p.getBoundingClientRect(), H = document.getElementById('rl').offsetHeight, over = [...document.querySelectorAll('#rl button,#bar button')].filter(e => { const s = e.getBoundingClientRect(); if (!s.width || getComputedStyle(e).display === 'none' || s.left + s.width / 2 > innerWidth) return false; const x = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2); return x && p.contains(x); }).map(e => e.id || e.textContent); return r && { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), H, W: innerWidth, vh: innerHeight, over }; }, id);
+    t.assert('L6b ' + id + ' opens clear of the ribbon and of our buttons, on the screen', q && q.top >= q.H && q.left >= 0 && q.right <= q.W && q.bottom <= q.vh + 1 && !q.over.length, JSON.stringify(q)); await t.clickSel(b); await sleep(300); }
 
   // L2 L3 every row, by a real click from a page with no tool running
   const state = () => pg.evaluate(() => { const D = window.DesignerWall, s = window.Bonsai.sketch, P = document.getElementById('palette-panel'), L = document.getElementById('dim-level'); return { tool: D && D.active ? D.tool : null, kind: D ? D.kind : null, level: L && L.value, n: window.Bonsai.oplog.length, sketch: document.getElementById('b-extrude').style.display !== 'none', grid: !!window.Bonsai.grid.active, pal: !!(P && P.style.display !== 'none'), clear: !P || P.style.display === 'none' || P.getBoundingClientRect().top >= document.getElementById('rl').offsetHeight, stat: document.getElementById('stat').textContent }; });

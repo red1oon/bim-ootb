@@ -1251,7 +1251,7 @@ const bSchedule = document.getElementById('b-schedule');
 let _schP = null;
 window.Bonsai.scheduleLib = function () {
   if (window.SchedulePanel && window.SchedulePanel.ctx) return Promise.resolve(window.SchedulePanel);
-  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=df644dfa'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
+  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=179d772c'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
   return _schP;
 };
 if (bSchedule) bSchedule.onclick = () => window.Bonsai.scheduleLib().then(S => S.toggle()).catch(e => setStat('Schedule did not load: ' + e.message));
@@ -1269,7 +1269,7 @@ const bRibbon = document.getElementById('b-ribbon');
 let _ribP = null;
 const _ribbonLib = () => {
   if (window.RevitLens) return Promise.resolve(window.RevitLens);
-  if (!_ribP) _ribP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'revit_lens.js?v=ad0379d3'; s.onload = () => res(window.RevitLens); s.onerror = () => { _ribP = null; rej(new Error('revit_lens.js did not load')); }; document.head.appendChild(s); });
+  if (!_ribP) _ribP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'revit_lens.js?v=b0f46423'; s.onload = () => res(window.RevitLens); s.onerror = () => { _ribP = null; rej(new Error('revit_lens.js did not load')); }; document.head.appendChild(s); });
   return _ribP;
 };
 bRibbon.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bRibbon, src: 'revit_lens.json?v=50f7c48e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
@@ -7442,9 +7442,10 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
       const S = 36, G = 4, M = 16, startBottom = 112, top = M + (+document.body.dataset.top || 0);   // above the ⋯ trigger; under the ribbon when it is on (§REVIT_LENS)
       const upRoom = window.innerHeight - top - 40 - startBottom;
       const colN = Math.max(1, Math.floor(upRoom / (S + G)) + 1);     // how many fit up the right edge
+      const perRow = Math.max(4, Math.floor((window.innerWidth - M - (S + G) - 252) / (S + G)));   // the top row wraps before it runs under the Outliner
       btns.forEach((b, i) => {
         if (i < colN) { b.style.right = M + 'px'; b.style.bottom = (startBottom + i * (S + G)) + 'px'; b.style.top = 'auto'; b.style.left = 'auto'; }
-        else { const k = i - colN; b.style.top = top + 'px'; b.style.right = (M + (k + 1) * (S + G)) + 'px'; b.style.bottom = 'auto'; b.style.left = 'auto'; }
+        else { const n = i - colN, k = n % perRow; b.style.top = (top + Math.floor(n / perRow) * (S + G)) + 'px'; b.style.right = (M + (k + 1) * (S + G)) + 'px'; b.style.bottom = 'auto'; b.style.left = 'auto'; }
         b.style.transitionDelay = (pOpen ? i * 26 : (btns.length - i) * 14) + 'ms';   // roll OUT forward, roll IN reverse
       });
     };
