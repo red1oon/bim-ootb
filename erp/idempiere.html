@@ -6130,7 +6130,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         inp.value = defaults[pp.columnName];
       }
       inp.setAttribute('data-proc-param', pp.columnName); var inpTo = pp.isRange ? inp.cloneNode(true) : null, dTo = inpTo && _resolveDefault(pp.defaultValueTo);   // ProcessParameterPanel :471-520 a range parameter has a second editor, DefaultValue2 its value
-      if (window.FieldHelp) { FieldHelp.attach(plb, pp); FieldHelp.attach(inp, pp); }   // §7 F5: a parameter is a WEditor too (ProcessParameterPanel.java:443) -> tooltip = AD_Process_Para.Description
+      if (window.FieldHelp) { FieldHelp.attach(plb, pp); FieldHelp.attach(inp, pp); if (inpTo) FieldHelp.attach(inpTo, pp); }   // §7 F5: a parameter is a WEditor too (ProcessParameterPanel.java:443) -> tooltip = AD_Process_Para.Description
       if (inpTo) { inpTo.removeAttribute('data-proc-param'); inpTo.setAttribute('data-proc-param-to', pp.columnName); inpTo.value = dTo == null ? '' : dTo; var two = el('span', 'procrange'); two.appendChild(inp); two.appendChild(el('i', null, '-')); two.appendChild(inpTo); fld.appendChild(two); }
       else fld.appendChild(inp);
       flds[pp.columnName] = fld;
