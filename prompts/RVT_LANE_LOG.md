@@ -2138,25 +2138,26 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 
 ## §RVT-FILM-HARD-SHAPES — PLAN 2026-12-30, for the owner to read before anything is built (his four messages: §RVT-FILM-INSIDE-OUT)
 **Owner, 2026-12-30, after the first form of this plan, verbatim:** *"can we do those left out before the film to get a clean slate?"* and *"Your film is to boast more of the Ribbon and Revit parity, where all the Jebel difficult shapes are solved."*
-**One idea:** it works like Revit and it shows what Revit shows. The ribbon and the parity LEAD; the Jebel model's hard shapes are the proof. This replaces "the ribbon seen and not taught". Form: "The Gap Map" (bim-compiler `scripts/film_revit_gap_map`), about two and a half minutes.
+**Then, the same evening, verbatim:** *"u need not go thru the Ribbon features .. just in the course of showing off the parts"*. So no tour of the ribbon: it stands on top from the first frame and is USED where a part is shown.
+**One idea:** the Jebel model's hard shapes, solved, standing under the ribbon as they stand in Revit. The parts lead; the ribbon is how the hand gets to them. Form: "The Gap Map" (bim-compiler `scripts/film_revit_gap_map`), about two and a half minutes.
 | beat | on screen | the figure, read from the take or the gate |
 |---|---|---|
-| 1 the switch | the Modeller as it is; one press on the ribbon pill: our tools step aside, the ribbon stands on top | the count the page itself shows |
-| 2 the ribbon | the tabs in Revit's order, the Architecture tab, a tool pressed from it and working on the model; a grey command says why | 14 tabs; Architecture compared: the page's own done / partly / of 50 |
-| 3 the whole building | Jebel opened under the ribbon: architecture, structure, and its pipes, ducts and electrical | parts drawn, of parts in the file |
-| 4 the great roof | before: a grey box; now; close along its edge | 74 m, 989,967 triangles, 51 mm off Revit's body at most |
-| 5 its edge, the tower, the enclosure | each: before, now, close | 5.7 mm · 6.9 mm · 5.8 mm |
-| 6 the solar cables | close, on the roof | 43 m, 14.9 mm |
-| 7 the site | empty ground, then kerbs, bays and planting | 13,439 lines, 611 hatched patches |
-| 8 a change from the ribbon | one part changed, the difference in material and labour | read from the take |
-| 9 Revit beside ours | the swipe on Revit's own frames, captioned as Revit's | the outline agrees on 100 % of the building's pixels; the black lines, the site's ink |
-| 10 the parity board | elements right against Revit's own export, 19 models | the gate's own total, on the day |
-| 11 HAVE / PART / NOT YET | the ribbon's other tabs, the drawing set, whatever the gate still holds back | counts, not words |
-| 12 thanks | the two BIM engineers, and rvt-rs by name | |
-- **A boast is a measured line:** every figure from the take or the gate, and beat 11 stays. The ribbon has ONE tab compared so far: said on screen as the page says it, never "the whole ribbon".
+| 1 open | the ribbon already on; Jebel opened from it | the file's size and time |
+| 2 the whole building | architecture, structure, and its pipes, ducts and electrical | parts drawn, of parts in the file |
+| 3 the great roof | before: a grey box; now; close along its edge | 74 m, 989,967 triangles, 51 mm off Revit's body at most |
+| 4 its edge, the tower, the enclosure | each: before, now, close | 5.7 mm · 6.9 mm · 5.8 mm |
+| 5 the solar cables | close, on the roof | 43 m, 14.9 mm |
+| 6 the site | empty ground, then kerbs, bays and planting | 13,439 lines, 611 hatched patches |
+| 7 a small change | one part changed with a tool on the ribbon, the difference in material and labour | read from the take |
+| 8 Revit beside ours | the swipe on Revit's own frames, captioned as Revit's | the outline agrees on 100 % of the building's pixels; the black lines, the site's ink |
+| 9 the parity board | elements right against Revit's own export, 19 models | the gate's own total, on the day |
+| 10 HAVE / PART / NOT YET | the drawing set, whatever the gate still holds back | counts, not words |
+| 11 thanks | the two BIM engineers, and rvt-rs by name | |
+- **A boast is a measured line:** every figure from the take or the gate, and beat 10 stays. The ribbon is seen in use and nothing is claimed for it: one tab is compared so far, so no line says "the whole ribbon".
 - **Limits of the ribbon's own spec** (`prompts/SPEC_REVIT_LENS.md` §0, §8.1): no Autodesk artwork, logo or product name in the page; naming the layout after Revit in public waits for the legal check. In the film the word Revit is on our captions, as in the earlier films.
 - **The Modeller course** stays a plain how-to (the owner, through that session): the parity is argued here, not there.
-- **Measure before building:** beat 8 on this building (`edit_delta_ui.js`, never run on it); the black-line pass is the Viewer's (`common/model_edges.js`), so beat 9 is the Viewer's canvas unless the Modeller gets it.
+- **Which tool from the ribbon opens each part** (find, section, hide, measure) is chosen from the commands that work today; a grey one is never pressed.
+- **Measure before building:** beat 7 on this building (`edit_delta_ui.js`, never run on it); the black-line pass is the Viewer's (`common/model_edges.js`), so beat 8 is the Viewer's canvas unless the Modeller gets it.
 - **Before it leaves this machine:** outside views only, the reference caption, no file names; he sees it first and decides.
 
 ### ▶ CLOSE 2026-12-30 (fifth session of the day): read this, then `RVT_LANE.md` §5 and §6
