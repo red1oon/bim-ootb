@@ -15,7 +15,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 - Everything before this rewrite is kept word for word: `prompts/archive/RVT_LANE_full_2026-12-16_to_27.md`
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
-## 1. On "resume rvt", in this order (on the Windows partition: §9 first)
+## 1. On "resume rvt", in this order
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).
@@ -41,6 +41,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 15 | Learn from other projects with credit; adapt code only where ours stays MIT (no GPL / AGPL code) | 2026-12-27 |
 | 16 | Our work and its exchanges stay open; credits name every project and person whose work was used | 2026-12-26 |
 | 17 | The Viewer's Find panel has rooms and other derived layers: measure them after any reader change | 2026-12-24 |
+| 18 | *"parity is with Revit itself"*: where Revit's IFC export leaves out or cuts coarser, we go past it; its facts judge | 2026-12-30 |
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
@@ -58,7 +59,7 @@ SQLite DB, but outside the IFC schema"* (2026-12-18).
 | 4 OVERLAY | what IFC has no place for: rows of `element_psets` with their source (`RvtSavedParameters` today; `BimOotb_Rvt*` not built) | `viewer/rvt_saved_params.js` | writes an IFC-derived table |
 | 5 CONSUMERS | Find, 2D, walk, 4D, ERP, export: read the DB | Viewer / Modeller | reads a `.rvt`, or asks where a row came from |
 | 6 WRITE-BACK | a change file applied to a COPY of the `.rvt` | `modeller/rvt_delta.js` + `rvt_write_capability.json` + `tools/rvt-vault` | writes what the table has not proven |
-| 7 JUDGE | Revit's own export and Revit's own stated figures | `RVT_PARITY_BOARD.md`, `tools/rvt-readers/after_patch.py` | is a product path |
+| 7 JUDGE | Revit itself: its facts tables and stated figures; its IFC export is one view of it | `RVT_PARITY_BOARD.md`, `tools/rvt-readers/after_patch.py` | is a product path |
 
 **Rules that keep the layers apart:**
 - A fix belongs to the layer that owns the fault. A shape fault is a reader patch, never a Viewer special case.
@@ -165,20 +166,11 @@ superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the l
 - The referee: Revit 2026.1's own exports of 19 models (7 Jebel, 12 public Autodesk samples), Reference View
   and Design Transfer View, `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; scripts `runs/board_twin/`.
 
-## 9. On the Windows partition (owner 2026-12-28; detail: `RVT_LANE_LOG.md` §RVT-WINDOWS-MOVE)
-Owner: *"move to Windows partition so you can work directly with Revit ... it need not return back to this side
-until Revit parity is achieved."* The private half is the USB.
-- **Every session there starts by pulling the latest from GitHub** (fast-forward only), then the readiness check
-  `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh`: `verdict=NOT READY` = fix its failed lines before any run or commit.
-- **Set up 2026-12-29** (log §RVT-WINDOWS-ARRIVAL). The readiness check fails on 3 school files not brought; worktrees live in `~/wt/` (`/tmp` is emptied at each WSL start).
-- **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks): in WSL they hold
-  as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
-- **Re-baselined 2026-12-29:** 19 outputs equal the carried ones but for two time lines each (check: `runs/boxes3/notime.sh check`).
-- **Revit there is the JUDGE (layer 7), at hand:** a fresh export after a patch, a written copy opened for its
-  verdict (`revit=opened`), a question asked of the model. §2 stands: clean-room reader, no Autodesk code or SDK
-  in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
-- **State goes to git only** (this file, the log); the memory there is a copy. **Parity = rule 10:** no stand-in
-  box, and every element not right has a named cause that is not the reader's.
+## 9. The Windows stay (2026-12-28 to 30) is over; the lane is on Ubuntu
+- What only Revit could give is at `/data/rvt_windows_side_2026-12-29/` (README first; private): referee IFCs from Revit 2026
+  and 2025, facts tables (44 models), sample originals, the reader diffs. Unpacked parts: `/data/rvt_windows_unpacked/`.
+- Revit there was the JUDGE (layer 7) only; §2 stood. How that side was driven: log §RVT-WINDOWS-MOVE, §RVT-WINDOWS-ARRIVAL.
+- **Parity = rules 10 and 18:** no stand-in box, and every element not right has a named cause that is not the reader's.
 
 ## 8. Where each thing lives
 **One owner a topic (do not copy between them):**

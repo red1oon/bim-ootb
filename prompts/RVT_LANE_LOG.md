@@ -1266,3 +1266,49 @@ Script and logs: private `runs/back_on_ubuntu/detail_count.py`, `detail_A.log`, 
 - The rest of "not in ours" are parts written as their whole by both (stair and railing sub-parts: 270) and rooms
   not in either file (51 of 113): not a loss of drawing. 8,598 mullions with geometry are in neither file and are
   not in the primary design option.
+
+### §RVT-UBUNTU-REBASE RESULT: PASS, this machine is a twin of the Windows side
+19 of 19 read (exit 0) with the carried `rvt-ifc-h6`, 19 of 19 `§BOARD_HARD verdict=PASS`, and each model's right count
+equals the Windows tally: right `y0` 50,099 -> `u7` 50,130 of 56,088, lost 38 (beams: S05 25, S12 13), won 69, real boxes 252.
+Log: private `runs/back_on_ubuntu/rebase.log`, `rebase_board.log`, `rebase_tally.log`. The signage model had no `y0`
+rows on this machine: its kept `y0` output was boarded (109, as on Windows) before the tally.
+
+### §RVT-FINER-THAN-REVIT step 1 RESULT (measure), and why rule FR as written is withdrawn
+Measure, 19 models, 2,768 `real_hidden` rows: FR passes 1,002 (pipe fittings, 1,001 on S04); "both sides past the bar"
+1,318; the mirror (ours coarse) 445; ours has no more triangles 199; bar edge 54; not closed 26; class differs 24.
+**Withdrawn before any count changed:** read after the spec, the board's own-bar verdict also holds OUR corners to
+Revit's body (`B`). On a curve where ours is much finer, `B`, `Cr` and `Co` are all about Revit's own chord height, so
+"Co within, Cr past" passes only where the bar falls between them: a bar-edge accident (S04 passes, S10 does not, the
+same kind of fitting). The measure cannot name the coarse side by those two numbers. What can: Revit's own solid.
+
+### §RVT-JUDGE-REVIT-ITSELF (owner 2026-12-30; first measure, no count changed)
+Owner: "Since we can bypass IFC limit of Revit export, we should also do that because parity is with Revit itself."
+Now rule 18 of `RVT_LANE.md`; layer 7 reads "Revit itself; its IFC export is one view of it".
+Measure: every board row with a body on both sides (spaces left out), joined by ElementId to Revit's facts table: the
+element's own solid volume at fine detail. Three volumes: ours, Revit's IFC body, Revit's own solid.
+Script and logs: private `runs/back_on_ubuntu/itself.py`, `itself_u7.log`, `itself_y0.log` (the live reader: same picture).
+| board cell (rows `u7`) | ours within 0.1 % of Revit's solid | 0.1 to 1 % | 1 to 2.5 % | over 2.5 % | ours open, no volume | no solid in the facts |
+|---|---|---|---|---|---|---|
+| right | 17,149 | 19,371 | 3,900 | 2,348 | 6,253 | 389 |
+| real_hidden | 360 | 136 | 1,767 | 150 | 649 | 5 |
+| real_off | 114 | 89 | 36 | 183 | 7 | 3 |
+| boxes (all three cells) | 0 | 0 | 0 | 247 | 0 | 4 |
+- **`real_hidden`, bodies with all three volumes (2,410): ours is nearer Revit's own solid than Revit's IFC body is on
+  2,016; Revit's IFC is nearer on 223; the same on 171.** The largest group, 1,703: ours 1 to 2.5 % off the solid, Revit's
+  IFC body over 2.5 % off, ours with more triangles. So on the curved fittings the export is the coarse side, by Revit's
+  own solid: the owner's reading holds, and it is about 2,000 elements, not the 1,002 of the withdrawn rule.
+- NOT yet a rule, and two things unread: (1) 2,348 rows the board calls right are over 2.5 % off Revit's solid volume
+  (what the facts volume counts for them is not read: hidden sub-solids, layers, nested parts are candidates only);
+  (2) volume alone is not shape. Next: spec rule RI ("right by Revit itself") = corners within the bar both ways AND
+  our volume within a stated band of Revit's own solid AND nearer than the export; controls: a body moved, a body
+  scaled, roles swapped; and read the 2,348 first, by class.
+- Every box is over 2.5 % off: the measure can fail.
+
+### §RVT-IMPORT-SYMBOL (measure): the site drawing's shape IS in the `.rvt`
+The copy-free record index of the architecture model (`runs/index2/light_A`), asked for the import instance and its type:
+the type is one `MasterImportSymbol` record (241,902 bytes) with one saved-graphics record `GElement` (500,322 bytes);
+the instance is one `ImportInstance` record (308 bytes) with its own `GElement` (300 bytes). The same pairing as a
+family symbol and its instance, which the reader already draws from saved graphics. The live reader's log and
+diagnostics do not mention the element at all; upstream names the class only in a skip list (older checkout, to be
+re-read at the pin). Next: spec "an import instance is drawn from its symbol's saved graphics, as its own class and
+Find layer", measured first on the 500 KB record with the study probe (what face kinds it holds).
