@@ -7,6 +7,7 @@
 //             becomes a paragraph (first cell, then each further cell after its column's own heading: the panel is 238 px wide), links become absolute.
 // Usage: node modeller/tools/build_guide.js [--guide <file.md>] [--check]     --check writes nothing and exits 1 when the shipped file differs
 'use strict';
+/* global Buffer */
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), crypto = require('crypto');
 const OUT = path.join(__dirname, '..', 'help', 'guide.json');
 const FILE = 'docs/ModellerGuide.md', GUIDE = 'https://red1oon.github.io/BIMCompiler/ModellerGuide/';
