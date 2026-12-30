@@ -351,7 +351,7 @@
   .idmp-procform .procmsg { margin-bottom:12px; } .idmp-procform .procmsg p { margin:0 0 8px; }
   .idmp-procpane .sub { color:#777; font-size:11.5px; margin-bottom:12px; }
   .idmp-procform .fld { display:grid; grid-template-columns:180px 1fr; gap:8px; align-items:center; margin:5px 0; }
-  .idmp-procform .fld label { font-size:12px; color:#444; text-align:right; } .idmp-procform .fld label.procchk { text-align:left; }
+  .idmp-procform .fld label { font-size:12px; color:#444; text-align:right; } .idmp-procform label.procchk { text-align:left; } .idmp-procform .procrange { display:flex; gap:6px; align-items:center; } .idmp-procform .procrange > :not(i) { flex:1; min-width:0; } .idmp-procform .procrep { display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:12px; margin:10px 0; }
   .idmp-procform .fld.mand label::after { content:' *'; color:#c0392b; }
   .idmp-procform input, .idmp-procform select { font-size:12.5px; padding:4px 7px;
     border:1px solid var(--idmp-border); border-radius:5px; background:#fff; color:var(--idmp-text); }
@@ -686,7 +686,7 @@
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
-<script src="ad_process.js?v=ac9b6f76"></script><script src="ad_process_options.js?v=3108f75c"></script>
+<script src="ad_process.js?v=8536efe9"></script><script src="ad_process_options.js?v=7236cd7d"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=594e4134"></script><script src="desktop_user.js?v=8774437d"></script>
 <script src="ad_toolbar.js?v=1b8b95a4"></script>
@@ -752,7 +752,7 @@
 <script src="ninja_create.js?v=18f8159d"></script>
 <script src="ninja_starter.js?v=4edaa207"></script>
 <script src="ninja_export.js?v=424a3260"></script>
-<script src="pg_view_sql.js?v=11ee8ab5"></script>  <!-- ONE Postgres->SQLite view translator (core views + plugin packs), ERP_FRIENDLY_OPS_LENS.md §24 -->
+<script src="pg_view_sql.js?v=77d48af1"></script>  <!-- ONE Postgres->SQLite view translator (core views + plugin packs), ERP_FRIENDLY_OPS_LENS.md §24 -->
 <script src="pipo_packin.js?v=1c155a53"></script>
 <script src="pipo_packout.js?v=1c6b7b7b"></script>  <!-- Pack Out to a real 2Pack (ERP_FRIENDLY_OPS_LENS.md §25) -->  <!-- Pack In of a bundle's 2Packs (bim-compiler ERP_FRIENDLY_OPS_LENS.md §20.A/§22) -->
 <script src="plugin_overlay.js?v=f254c5f6"></script>
@@ -787,7 +787,7 @@
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="bim_orders_overlay.js?v=320422ef"></script>
 <!-- report folds for the AD_Process registered handlers (foldReceipt) — needs BigDecimal above. -->
-<script src="report_overlay.js?v=c158d6a6"></script>
+<script src="report_overlay.js?v=6eb7157b"></script>
 <script src="rule_fold.js?v=6e33022d"></script>
 <!-- POS_ADDON_SPEC §P-1..§P-4 — the POS addon: engine verbs (UMD of bim-compiler scripts/erp_engine.js),
      the fold glue (pos_core.js, == bim-compiler build/erp source of truth), the dumb-terminal lens.
@@ -846,7 +846,7 @@
 <script src="callouts/uom.js?v=e0a221fe"></script>
 <script src="callouts/pricing.js?v=733047df"></script>
 <script src="callouts/tax.js?v=b0d0de46"></script>
-<script src="callouts/sqlfn.js?v=bcba3268"></script>
+<script src="callouts/sqlfn.js?v=517872bc"></script>
 <script src="callouts/CalloutAssignment.js?v=7969e06b"></script>
 <script src="callouts/CalloutBankStatement.js?v=5ccd2c49"></script>
 <script src="callouts/CalloutBankTransfer.js?v=4a3ea0f1"></script>
@@ -2313,7 +2313,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     console.log('§ATT tabs window=' + _activeWin + ' eligible=' + n + ' of ' + ts.length);
   }
   // §LF-TOOLBARFEAT the modules behind Report and Label / Tag, each loaded on first use (the toolbar is drawn again when one has come); their host seams. No table is named here.
-  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=ff1e0122' }, _tbWait = {};
+  var _tbMods = { AdLabels: 'ad_labels.js?v=f9c3899e', AdPrintFormat: 'ad_printformat.js?v=f3221057', AdReport: 'ad_report.js?v=b017df90', AdReportViews: 'ad_report_views.js?v=94d32f37', XLSX: 'xlsx.mini.min.js?v=3120abba' }, _tbWait = {};
   function _tbLoad(name) { if (window[name]) return Promise.resolve(window[name]); return _tbWait[name] || (_tbWait[name] = new Promise(function (res) { var s = document.createElement('script'); s.src = _tbMods[name]; s.onload = function () { res(window[name]); }; s.onerror = function () { delete _tbWait[name]; res(null); }; document.head.appendChild(s); })); }
   function _tbMod(name) { if (!window[name] && !_tbWait[name]) _tbLoad(name).then(function (m) { if (m) renderToolbar(); }); return window[name] || null; }
   function _labelHost() { var h = _attHost(), c = Number((window.APP || {}).clientId) || 0, v = _sysConfig('LABEL_AUTOMATIC_COLOR', c); h.msg = _msgL; h.clientId = c; h.autoColor = !v || v.v !== 'N'; return h; }
@@ -2331,8 +2331,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       PF.open(h, { tableId: _requestsCtx(tab, null).tableId, windowId: Number(_activeWin), fields: tab.fields || [], custom: cu && cu.custom }, function () { return _tbButton('report'); });
     }); }, 'report');
   }
+  function _reportQ(sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); }   // the viewer's reader over the tip
   function _reportRun(PF, tab, o) {   // ReportAction.validate :302-456: the tab's query or the current row, through the chosen format, into the one viewer (report_overlay.js printTab) or a file
-    var q = function (sql, p) { var k = 0; return _sqlRows(String(sql).replace(/\?/g, function () { var v = (p || [])[k++]; return typeof v === 'number' ? String(v) : "'" + String(v == null ? '' : v).replace(/'/g, "''") + "'"; })); };
+    var q = _reportQ;
     if (!o.currentRow && _curQ && _curQ.tabIdx === _activeTabIdx && _curQ.noQuery) {   // legacy answers a database error here (measured: PSQLException at WHERE ()): same outcome, plain words
       console.log('§REPORT_REFUSED table=' + tab.tableName + ' reason=no-query');
       _askDelete(null, _msgL('Error', 'Error') + ': this tab runs no query, so there is no report. Use ' + _msgL('Find', 'Lookup Record').replace('&', '') + ' first, or tick ' + _msgL('CurrentRowOnly', 'Current Row Only') + '.', _winTitle()); return;
@@ -5004,6 +5005,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var s = String(dv);
     if (s === '@#AD_Client_ID@') return _session ? String(_session.client.id) : '';
     if (s === '@#AD_Org_ID@') return (_session && _session.org) ? String(_session.org.id) : '';
+    if (s === '@#Date@') return CrudCore.localDay(Date.now());   // §LOCAL-TIME #Date = the local day
     var m = /^@([A-Za-z0-9_]+)(?::[^@]*)?@$/.exec(s);   // §FRIENDLY-ROWS (ERP_FRIENDLY_OPS_LENS.md §42): @Column@ = the launching record's value (ProcessParameterPanel -> Env.parseContext(windowNo))
     if (m && _procRecord && _procRecord.row && window.__frBreak !== 'noctx') { var v = recVal(_procRecord.row, m[1]); return (v == null) ? '' : String(v); }
     if (/^@SQL=/i.test(s) && _procRecord && _procRecord.row) {   // GridField.getDefault: "@SQL=..." - @Col@ = the launching record's value, the first column of the first row
@@ -5963,9 +5965,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     function readForm() {   // the editors' values + display text (ProcessParameterPanel.saveParameters: Info = editor.getDisplay())
       var params = {}, info = {};
       proc.paras.forEach(function (pp) {
-        var inp = pane.querySelector('[data-proc-param="' + pp.columnName + '"]'); if (!inp || inp.value === '') return;
-        params[pp.columnName] = inp.value;
-        info[pp.columnName] = inp.tagName === 'SELECT' && inp.selectedIndex >= 0 ? inp.options[inp.selectedIndex].text : inp.value;
+        var inp = pane.querySelector('[data-proc-param="' + pp.columnName + '"]'), to = pp.isRange && pane.querySelector('[data-proc-param-to="' + pp.columnName + '"]'), said = function (i) { return i.tagName === 'SELECT' && i.selectedIndex >= 0 ? i.options[i.selectedIndex].text : i.value; };
+        if (!inp || (inp.value === '' && !(to && to.value !== ''))) return;
+        params[pp.columnName] = to ? { v: inp.value || null, vTo: to.value || null } : inp.value;
+        info[pp.columnName] = to ? { v: said(inp) || null, vTo: said(to) || null } : said(inp);
       });
       return { params: params, info: info };
     }
@@ -5989,7 +5992,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }
     return { readForm: readForm, paraOps: paraOps, newInstanceOps: newInstanceOps, commit: commit, record: function (more, cb) { commit(newInstanceOps(null, more), 'run (Last Run entry)', function (ids) { cb(ids ? -Number(ids[0]) : null); }); } };
   }
-  function _procSavedRow(proc, pane) {
+  function _procSavedRow(proc, pane, rep) {
     var A = window.AdProcess, App = window.APP || {}, user = App.actor, client = App.clientId;
     var msgOf = function (v, en) { var r = _sqlRows("SELECT msgtext FROM ad_message WHERE value='" + v + "'")[0]; return (r && r.msgtext) || en; };
     var lrRow = _sysConfig('LASTRUN_RECORD_COUNT', client);
@@ -6020,9 +6023,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var v = A.parasToParams(proc, paras.filter(function (p) { return String(p.ad_pinstance_id) === String(e.id); }));   // loadParameters :741-832
       proc.paras.forEach(function (pp) {
         var inp = pane.querySelector('[data-proc-param="' + pp.columnName + '"]'); if (!inp) return;
-        var x = v[pp.columnName]; x = x && typeof x === 'object' ? x.v : x;
+        var x = v[pp.columnName], to = pp.isRange && pane.querySelector('[data-proc-param-to="' + pp.columnName + '"]'); if (to) to.value = x && x.vTo != null ? String(x.vTo) : ''; x = x && typeof x === 'object' ? x.v : x;
         inp.value = x == null ? '' : String(x);
-      });
+      }); if (rep) rep.set(e.row);
       console.log('§UDP2-SAVED load proc=' + proc.AD_Process_ID + ' entry="' + e.name + '" id=' + e.id + ' values=' + JSON.stringify(v));
     });
     bSave.addEventListener('click', function () {
@@ -6030,9 +6033,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (e) {   // update existing: delete its paras, save the form's, keep the instance (now carrying the name) :855-870
         var ops = paras.filter(function (p) { return String(p.ad_pinstance_id) === String(e.id); }).map(function (p) { return _procCrud('delete', 'ad_pinstance_para', { id: p.ad_pinstance_para_uu }); });
         ops = ops.concat(paraOps(Number(e.id), readForm()));
-        ops.push(_procCrud('update', 'ad_pinstance', { id: Number(e.id), changes: { name: { old: e.row.name == null ? null : e.row.name, new: nm }, updated: { old: e.row.updated, new: _procNowTs() } } }));
+        var ch = { name: { old: e.row.name == null ? null : e.row.name, new: nm }, updated: { old: e.row.updated, new: _procNowTs() } }, o = rep ? rep.values() : {}; Object.keys(o).forEach(function (k) { ch[k] = { old: e.row[k] == null ? null : e.row[k], new: o[k] }; });   // saveReportOptionToInstance
+        ops.push(_procCrud('update', 'ad_pinstance', { id: Number(e.id), changes: ch }));
         commit(ops, 'save-existing name="' + nm + '"', function () { querySaved(function () { name.value = nm; enable(); }); });
-      } else commit(newInstanceOps(nm), 'save-new name="' + nm + '"', function () { querySaved(function () { name.value = nm; enable(); }); });
+      } else commit(newInstanceOps(nm, rep && rep.values()), 'save-new name="' + nm + '"', function () { querySaved(function () { name.value = nm; enable(); }); });
     });
     bDel.addEventListener('click', function () {   // deleteEx(true) :954-966 - the instance and its parameters
       var e = entry(); if (!e) return;
@@ -6060,7 +6064,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   function _procOptHost(proc) {   // what ad_process_options.js needs of this page
     var App = window.APP || {};
-    return { userId: App.actor, clientId: App.clientId, rows: _sqlRows, msg: _msgL, op: _procCrud, save: _saveModel, config: function (n) { return (_sysConfig(n, App.clientId) || {}).v; },
+    return { userId: App.actor, clientId: App.clientId, roleId: App.roleId, collate: window.AdFind && AdFind.collate, rows: _sqlRows, msg: _msgL, op: _procCrud, save: _saveModel, config: function (n) { return (_sysConfig(n, App.clientId) || {}).v; },
       element: function (c, en) { return (_sqlRows("SELECT name AS n FROM ad_element WHERE columnname='" + c + "'")[0] || {}).n || en; },
       attach: function (t, id, files) { return _attLoad().then(function (AT) { return AT ? AT.save(_attHost(), { tableId: t, recordId: id }, null, files.map(function (f) { return { name: f.name, data: f.data, size: f.data.length }; }), '') : null; }); },
       commit: function (ops, cb) { if (!window.__crud || !window.__crud.applyOpGroup) { cb(false); return; } window.__crud.applyOpGroup(ops, function (cr) { cb(!!(cr && cr.committed)); }); },
@@ -6114,9 +6118,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         inp.type = pp.type === 'date' ? 'date' : (pp.type === 'integer' || pp.type === 'number') ? 'number' : 'text';
         inp.value = defaults[pp.columnName];
       }
-      inp.setAttribute('data-proc-param', pp.columnName);
+      inp.setAttribute('data-proc-param', pp.columnName); var inpTo = pp.isRange ? inp.cloneNode(true) : null, dTo = inpTo && _resolveDefault(pp.defaultValueTo);   // ProcessParameterPanel :471-520 a range parameter has a second editor, DefaultValue2 its value
       if (window.FieldHelp) { FieldHelp.attach(plb, pp); FieldHelp.attach(inp, pp); }   // §7 F5: a parameter is a WEditor too (ProcessParameterPanel.java:443) -> tooltip = AD_Process_Para.Description
-      fld.appendChild(inp);
+      if (inpTo) { inpTo.removeAttribute('data-proc-param'); inpTo.setAttribute('data-proc-param-to', pp.columnName); inpTo.value = dTo == null ? '' : dTo; var two = el('span', 'procrange'); two.appendChild(inp); two.appendChild(el('i', null, '-')); two.appendChild(inpTo); fld.appendChild(two); }
+      else fld.appendChild(inp);
       flds[pp.columnName] = fld;
       pane.appendChild(fld);
     });
@@ -6137,8 +6142,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       dynamicDisplay(false);
     });
     dynamicDisplay(true);
-    var H = _procOptHost(proc), job = AdProcessOptions.jobRow(H, proc, pane), instance = _procInstanceWriter(proc, pane);
-    if (proc.paras.length) _procSavedRow(proc, pane);   // bottomLayout :473 the row only with parameters
+    var H = _procOptHost(proc), job = AdProcessOptions.jobRow(H, proc, pane), rep = AdProcessOptions.reportRow(H, proc, pane), instance = _procInstanceWriter(proc, pane);
+    if (proc.paras.length) _procSavedRow(proc, pane, rep);   // bottomLayout :473 the row only with parameters
     var err = el('div', 'err');
     var actions = el('div', 'actions');
     var run = el('button', 'run', _findMsg('OK', 'OK')); run.setAttribute('data-proc-run', '1');
@@ -6147,7 +6152,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var params = {};
       proc.paras.forEach(function (pp) {
         var inp = pane.querySelector('[data-proc-param="' + pp.columnName + '"]');
-        if (inp && inp.value !== '' && !(flds[pp.columnName] && flds[pp.columnName].getAttribute('data-hidden') === '1')) params[pp.columnName] = inp.value;
+        var to = pp.isRange && pane.querySelector('[data-proc-param-to="' + pp.columnName + '"]'), off = flds[pp.columnName] && flds[pp.columnName].getAttribute('data-hidden') === '1'; if (off || !inp) return;
+        if (to ? inp.value !== '' || to.value !== '' : inp.value !== '') params[pp.columnName] = to ? { v: inp.value || null, vTo: to.value || null } : inp.value;
       });
       // §PROC_PARAM_VALIDATE — the spine's prepare() gate: missing mandatory / bad type → REJECT, no dispatch.
       var v = window.AdProcess.validateParams(proc, params);
@@ -6159,9 +6165,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         return;
       }
       console.log('§PROC_PARAM_VALIDATE proc=' + proc.AD_Process_ID + ' ok required=[' + v.required.join(',') + '] supplied=[' + v.supplied.join(',') + ']');
-      var recId = _procRecord ? _procRecord.recordId : undefined, extra = _procExtra, noType = job.missing(); if (noType) { err.textContent = noType; console.log('§PROC_JOB no notification type → REJECTED (no dispatch)'); return; }
-      if (job.isJob()) { _procExtra = null; AdProcessOptions.runJob(H, proc, job.type(), instance.record, function (done) { runProcess(proc, params, recId, { extra: extra, done: done }); }); return; }
-      instance.record(null, function () { runProcess(proc, params, recId); });   // the run's AD_PInstance (unnamed) is written first, as legacy does
+      var recId = _procRecord ? _procRecord.recordId : undefined, extra = _procExtra, opt = rep ? rep.values() : null, noType = job.missing(); if (noType) { err.textContent = noType; console.log('§PROC_JOB no notification type → REJECTED (no dispatch)'); return; }
+      if (job.isJob()) { _procExtra = null; AdProcessOptions.runJob(H, proc, job.type(), instance.record, function (done) { runProcess(proc, params, recId, { extra: extra, done: done }, opt); }, opt); return; }
+      instance.record(opt, function () { runProcess(proc, params, recId, null, opt); });   // the run's AD_PInstance (unnamed) is written first, as legacy does
     });
     cancel.addEventListener('click', function () {
       if (_procRecord) { _closeProcDialog(false); return; }   // dialog Cancel: back to the window, nothing else touched
@@ -6172,18 +6178,46 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     pane.appendChild(actions); pane.appendChild(err);
     _showProcPane(pane);
   }
-  function runProcess(proc, params, recordId, job) {   // job = { extra, done(res) }: a background job, whose result goes to done and not on the screen
-    _needBundles(_processTriggers(proc.AD_Process_ID), function () { _runProcessGuarded(proc, params, recordId, job); });
+  // _reportProcess — ServerReportCtl.startStandardReport: the rows through the print format into the viewer, or into a file by the View Report choice; a background job shows nothing and hands its file over
+  function _reportProcess(proc, params, given, opt, quiet) {
+    opt = opt || {}; var App = window.APP || {}, H = _attHost(), P = _procOptHost(proc), fail = function (e) { console.log('§REPORT_RUN proc=' + proc.AD_Process_ID + ' failed ' + ((e && e.stack) || e)); return { dispatched: true, ok: false, message: String((e && e.message) || e), ad_process_id: proc.AD_Process_ID, name: proc.name }; };
+    return Promise.all([_tbLoad('AdPrintFormat'), _tbLoad('AdReportViews'), _tbLoad('AdReport')]).then(function (M) {
+      var role = window.IdmpSession && App.roleId != null ? IdmpSession.roleContextFor(window.__idmpDb, App.roleId) : null, yes = _msgL('Yes', 'Yes'), no = _msgL('No', 'No');
+      Object.assign(H, { msg: _msgL, clientId: Number(App.clientId) || 0, collate: P.collate, config: P.config, access: function (t) { return role ? role.accessWhere(t, false) : '1=3'; },
+        stamp: function () { return _procNowTs().replace(/\D/g, '').slice(0, 14); }, ensureView: function (n) { return _tableExists(n) || M[1].ensure(window.__idmpDb, n); },
+        strict: function (sql) { var err = null, r = window.__crud.withModelTrx(function (q) { try { return q(sql); } catch (e) { err = e; return []; } }, { sql: sql }); if (err || !r) throw err || new Error('no reader'); return r; },   // a report that cannot be read says so, never "no rows"
+        show: function (f, v) { return Number(f.referenceId) === 20 ? (v === 'Y' || v === true ? yes : no) : Number(f.referenceId) === 13 ? String(v) : fmt(f, v); },
+        commitIds: function (ops) { return new Promise(function (res) { window.__crud.applyOpGroup(ops, function (cr) { res(cr && cr.committed && cr.ids && cr.ids.length ? cr.ids : null); }); }); } });
+      return M[2].run(H, proc, window.AdProcess.paramsToParas(proc, params, opt.info), { formatId: opt.ad_printformat_id, given: given }).then(function (r) {
+        if (!r.ok) return fail(r.message);
+        var type = opt.reporttype || P.config('ZK_REPORT_TABLE_OUTPUT_TYPE') || 'HTML', q = _reportQ, o = { formatId: r.formatId, sorted: true, summary: opt.issummary === 'Y', said: r.said, show: H.show }, done = function (files) { return { dispatched: true, ok: true, rows: r.rows.length, message: String(_msgL('Report', 'Report')).replace(/&/g, ''), files: files || [], ad_process_id: proc.AD_Process_ID, name: proc.name, classname: proc.classname }; };
+        if (type === 'HTML' && !quiet) { var shown = window.__report.printTab(r.table, r.rows, q, o); return shown ? done() : fail('No print format'); }
+        var f = window.__report.foldTab(r.table, r.rows, q, o), name = f.format.name;
+        return _reportFile(M[0], f, type, name).then(function (file) { if (!quiet) _download(new Blob([file.data], { type: 'application/octet-stream' }), file.name); console.log('§REPORT_FILE type=' + type + ' name=' + JSON.stringify(file.name) + ' bytes=' + file.data.length); return done([file]); });
+      });
+    }).catch(fail);
   }
-  function _runProcessGuarded(proc, params, recordId, job) {
+  // _reportFile -> Promise<{ name, data }>: the folded report as HTML, CSV or XLSX (every printed field, the function rows too); a type without a writer is refused by name
+  function _reportFile(PF, f, type, name) {
+    var t = String(type).toLowerCase(), bytes = function (x) { return { name: name + '.' + t, data: new TextEncoder().encode(x) }; };
+    if (t === 'csv') return Promise.resolve(bytes(PF.delimited(f.manifest.heads, f.manifest.texts(), ',')));
+    if (t === 'html') return Promise.resolve(bytes('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + String(name).replace(/[&<]/g, '') + '</title></head><body>' + f.html + '</body></html>'));
+    if (t !== 'xlsx') return Promise.reject(new Error(_msgL('FileInvalidExtension', 'Invalid file extension') + ' ' + type));
+    return _tbLoad('XLSX').then(function (X) { if (!X) throw new Error('xlsx.mini.min.js did not load'); var wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet([f.manifest.heads].concat(f.manifest.texts(true))), 'Report'); return { name: name + '.xlsx', data: new Uint8Array(X.write(wb, { type: 'array', bookType: 'xlsx' })) }; });
+  }
+  function runProcess(proc, params, recordId, job, opt) {   // opt = the report's options (AD_PInstance columns); job = { extra, done(res) }: a background job, whose result goes to done and not on the screen
+    _needBundles(_processTriggers(proc.AD_Process_ID), function () { _runProcessGuarded(proc, params, recordId, job, opt); });
+  }
+  function _runProcessGuarded(proc, params, recordId, job, opt) {
     // FS-16 (§FS2n): hydrate the signed sidecar FIRST — a handler that reads the tip (ImportBPartner over the rows the File
     //   Loader committed) must not run against a not-yet-hydrated sidecar (kernelDb() is null before hydration → base only).
     var C = window.__crud;
-    if (C && typeof C.withSidecar === 'function' && typeof C.kernelDb === 'function' && !C.kernelDb()) { C.withSidecar(function () { _runProcessNow(proc, params, recordId, job); }); return; }
-    _runProcessNow(proc, params, recordId, job);
+    if (C && typeof C.withSidecar === 'function' && typeof C.kernelDb === 'function' && !C.kernelDb()) { C.withSidecar(function () { _runProcessNow(proc, params, recordId, job, opt); }); return; }
+    _runProcessNow(proc, params, recordId, job, opt);
   }
-  function _runProcessNow(proc, params, recordId, job) {
+  function _runProcessNow(proc, params, recordId, job, opt) {
     var b = _b3(window.__idmpDb), extra = job ? job.extra : _procExtra, show = job ? job.done : function (res) { renderProcResult(proc, res); };
+    if (proc.isReport && Number(proc.ad_reportview_id) && !proc.classname) { _reportProcess(proc, params, null, opt, !!job).then(show); return; }   // ServerProcessCtl.run :290: no class, the report itself
     var info = { AD_Process_ID: proc.AD_Process_ID, params: params };
     if (recordId != null) info.Record_ID = recordId;          // §GENPO-LIVE — record-scoped processes (getRecord_ID)
     if (extra) { info.AD_InfoWindow_ID = extra.AD_InfoWindow_ID; info.AD_PInstance_ID = extra.AD_PInstance_ID; } if (!job) _procExtra = null;   // launched from an Info Window (_runButtonInfoWindow)
@@ -6202,6 +6236,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // §PROC-ASYNC (bim-ootb prompts/CAPEX_DASHBOARD.md §5.70): a process that handed the host its asynchronous rest (pi.then) is shown only when that rest is done, with ITS message - as legacy's
     //   dialog shows doIt's return; its ops are committed as one group, the same way as the process's own. A witness can switch the wait off (window.__procNoThen) to prove the card depends on it.
     var then = res && res.ok && res.result && typeof res.result.then === 'function' && !window.__procNoThen ? res.result.then : null;
+    var given = res && res.ok && res.result && res.result.view && Number(proc.ad_reportview_id) ? res.result.view.rows : null;   // the class has filled its T_ table: the report prints it
+    if (given) { _reportProcess(proc, params, given, opt, !!job).then(function (r) { if (!r.ok) console.log('§REPORT_RUN not drawn: ' + r.message); show(r.ok ? Object.assign({}, res, { message: r.message, files: r.files, result: Object.assign({}, res.result, { view: null }) }) : res); }); return; }
     if (!then) { show(res); return; }
     if (!job) status('Running ' + proc.name + '...');
     Promise.resolve().then(then).then(function (r) { return r || { ok: false, summary: 'no result' }; }, function (e) { return { ok: false, summary: (e && e.message) || String(e) }; }).then(function (r) {

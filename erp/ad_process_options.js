@@ -31,6 +31,23 @@
     return { isJob: function () { return box.checked; }, type: function () { return list.value || null; }, missing: function () { return box.checked && !list.value ? H.msg('FillMandatory', 'Fill mandatory fields:') + ' ' + label : null; } };
   }
 
+  // reportRow(H, proc, pane) — reportOptionLayout :485-560 for a report on a report view: View Report, Print Format, Summary; the user's last run fills them (listPrintFormat -> setReportTypeAndPrintFormat(getLastRun())).
+  //   Only what comes out is offered: PDF, XLS and the document language are not in the list until each works (spec, part C). -> { values() } | null when the process is no such report
+  var TYPES = [['', ''], ['HTML', 'HTML'], ['CSV', 'CSV'], ['XLSX', 'XLSX']];
+  function reportRow(H, proc, pane) {
+    if (!proc.isReport || !Number(proc.ad_reportview_id)) return null;
+    var row = el('div'), type = el('select'), fmt = el('select'), sum = el('input'), cap = el('label'), exp = (H.rows('SELECT iscanexport AS e FROM ad_role WHERE ad_role_id=' + Number(H.roleId))[0] || {}).e !== 'N'; row.className = 'procrep';
+    var put = function (label, e) { var l = el('label', label); l.appendChild(e); row.appendChild(l); };
+    TYPES.forEach(function (t) { if (exp || t[0] === '' || t[0] === 'HTML') type.appendChild(el('option', t[1])).value = t[0]; }); type.setAttribute('data-proc-reptype', '1'); put(H.msg('view.report', 'View Report'), type);
+    fmt.appendChild(el('option', '')).value = ''; H.rows('SELECT f.ad_printformat_id AS id, f.name AS n FROM ad_printformat f JOIN ad_reportview v ON v.ad_table_id=f.ad_table_id WHERE v.ad_reportview_id=' + Number(proc.ad_reportview_id) + " AND f.isactive='Y' AND f.ad_client_id IN (0," + Number(H.clientId) + ')')
+      .sort(function (a, b) { return H.collate ? H.collate(String(a.n), String(b.n)) : String(a.n) < String(b.n) ? -1 : 1; }).forEach(function (f) { fmt.appendChild(el('option', f.n)).value = String(f.id); });
+    fmt.setAttribute('data-proc-format', '1'); put(H.element('AD_PrintFormat_ID', 'Print Format'), fmt);
+    sum.type = 'checkbox'; sum.setAttribute('data-proc-summary', '1'); cap.className = 'procchk'; cap.appendChild(sum); cap.appendChild(document.createTextNode(' ' + H.msg('Summary', 'Summary'))); row.appendChild(cap); pane.appendChild(row);
+    var set = function (i) { if (!i) return; if (i.ad_printformat_id != null) fmt.value = String(i.ad_printformat_id); type.value = i.reporttype || ''; sum.checked = i.issummary === 'Y'; };
+    set(H.rows('SELECT ad_printformat_id, reporttype, issummary FROM ad_pinstance WHERE ad_process_id=' + Number(proc.AD_Process_ID) + ' AND ad_user_id=' + Number(H.userId) + ' AND ad_client_id=' + Number(H.clientId) + " AND name IS NULL AND isactive='Y' ORDER BY created DESC LIMIT 1")[0]);
+    return { set: set, values: function () { return { reporttype: type.value || null, ad_printformat_id: fmt.value ? Number(fmt.value) : null, issummary: sum.checked ? 'Y' : 'N' }; } };
+  }
+
   // jobRefusal — BackgroundJob.run :121-142: the running jobs of the user, of the tenant, of the system against their limits -> legacy's message | null
   function jobRefusal(H) {
     var n = function (w) { return Number(H.rows("SELECT COUNT(*) AS n FROM ad_pinstance WHERE isprocessing='Y' AND isrunasjob='Y' AND isactive='Y'" + w)[0].n); }, max = function (name, d) { var v = parseInt(H.config(name), 10); return isNaN(v) ? d : v; }, client = ' AND ad_client_id=' + Number(H.clientId);
@@ -47,10 +64,10 @@
   }
 
   // runJob(H, proc, type, writeInstance, start): writes the instance (IsRunAsJob, IsProcessing), tells "scheduled", starts the process a second later and reports its end.
-  //   writeInstance(fields, cb(id | null)) stores the AD_PInstance with its parameters; start(done(res)) runs the process and hands its result over; files = what it leaves to download
-  function runJob(H, proc, type, writeInstance, start) {
+  //   writeInstance(fields, cb(id | null)) stores the AD_PInstance with its parameters; start(done(res)) runs the process and hands its result over; options = the report's; files = what it leaves to download
+  function runJob(H, proc, type, writeInstance, start, options) {
     var no = jobRefusal(H); if (no) { console.log('§PROC_JOB refused proc=' + proc.AD_Process_ID + ' ' + JSON.stringify(no)); H.show({ ok: false, message: no }); return; }
-    writeInstance({ isrunasjob: 'Y', isprocessing: 'Y', notificationtype: type }, function (id) {
+    writeInstance(Object.assign({ isrunasjob: 'Y', isprocessing: 'Y', notificationtype: type }, options || {}), function (id) {
       if (id == null) { H.show({ ok: false, message: H.msg('ProcessNoInstance', 'No Process Instance') }); return; }
       console.log('§PROC_JOB scheduled proc=' + proc.AD_Process_ID + ' instance=' + id + ' type=' + type);
       H.show({ ok: true, message: H.msg('BackgroundJobScheduled', 'The process has been scheduled as job.') });
@@ -83,6 +100,6 @@
     });
   }
 
-  var api = { jobPlan: jobPlan, jobRow: jobRow, jobRefusal: jobRefusal, logHtml: logHtml, runJob: runJob };
+  var api = { jobPlan: jobPlan, jobRow: jobRow, reportRow: reportRow, jobRefusal: jobRefusal, logHtml: logHtml, runJob: runJob };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else g.AdProcessOptions = api;
 })(typeof window !== 'undefined' ? window : globalThis);

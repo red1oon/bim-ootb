@@ -125,7 +125,9 @@ const PRECACHE_ASSETS = [
   '../common/door/assist_core.js', // the ONE suggester AssistCore.nearest, loaded by the page for §19.5
   'ad_form_generic.js', // generic AD_Form engine (window.AdFormGeneric): a bundle describes a form, ONE renderer draws it
   'ad_lens.js',         // opt-in operations lens registry (window.AdLens): a bundle contributes record actions, ONE lens bar (bim-compiler ERP_FRIENDLY_OPS_LENS.md §15)
-  'ad_printformat.js', 'ad_labels.js', // §LF-TOOLBARFEAT the toolbar's Report formats (window.AdPrintFormat) and Label / Tag (window.AdLabels), loaded on first use, W-LF-TOOLBARFEAT
+  'ad_printformat.js',
+  'ad_report.js', 'ad_report_views.js',   // a report run from its report view (window.AdReport) and the views the reports read, loaded on the first report, W-LF-REPORT
+  'ad_labels.js', // §LF-TOOLBARFEAT the toolbar's Report formats (window.AdPrintFormat) and Label / Tag (window.AdLabels), loaded on first use, W-LF-TOOLBARFEAT
   'ad_attachment.js', // §ATT window Attachment (window.AdAttachment), loaded on first use, W-ATTACH
   '../common/file_store.js', // §ATT phase 2: the shared browser file store (window.FileStore), loaded on first use by ad_attachment.js
   'ad_toolbar.js',    // §TB-ICONS window toolbar layout (window.AdToolbar)

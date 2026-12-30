@@ -398,7 +398,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
         return {
           name: r.name, columnName: r.columnname, mandatory: r.ismandatory === 'Y',
           ad_reference_id: r.ad_reference_id, type: refType(r.ad_reference_id),
-          isRange: r.isrange === 'Y', defaultValue: r.defaultvalue, seqno: r.seqno,
+          isRange: r.isrange === 'Y', defaultValue: r.defaultvalue, defaultValueTo: r.defaultvalue2, seqno: r.seqno,
           ad_reference_value_id: r.ad_reference_value_id,   // List (17) parameter -> its AD_Ref_List set
           ad_val_rule_id: r.ad_val_rule_id,   // FS-9: a TableDir param with a val rule keeps its text box (named)
           description: r.description, help: r.help, entityType: r.entitytype   // VOCAB_MESSAGE_CATALOG §7 F5: the parameter's own text, for its tooltip + the Tool Tip panel (W-FIELD-HELP)
@@ -416,10 +416,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // folds can run. The report key derives from the proc's value/name (e.g. "Rpt C_Order" -> report:c_order).
   function resolveClassname(proc) {
     if (proc.classname) return proc.classname;
+    if (Number(proc.ad_reportview_id)) return '';   // a report on a report view: ad_report.js runs it from the dictionary, no name is guessed
     if (proc.isReport) {
       var hay = ((proc.value || '') + ' ' + (proc.name || '')).toLowerCase();
-      // A report-VIEW process (blank classname, AD_ReportView -> view table): AD_Process 145 'RV_Open Items' (AD_ReportView 117 = RV_OpenItem) -> reportview:rv_openitem (§OPENITEMS-SPEC).
-      if (String(proc.value || '').toLowerCase() === 'rv_open items') return 'reportview:rv_openitem';
       // map known report procs to the report_overlay header tables (extracted, not invented)
       if (/c_order\b|order print|rpt c_order/.test(hay) && !/invoice/.test(hay)) return 'report:c_order';
       if (/c_invoice|invoice print|rpt c_invoice/.test(hay)) return 'report:c_invoice';
@@ -463,14 +462,15 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     params = params || {};
     var required = [], supplied = [], missing = [], badType = [];
     proc.paras.forEach(function (pp) {
-      var has = Object.prototype.hasOwnProperty.call(params, pp.columnName) && params[pp.columnName] != null && params[pp.columnName] !== '';
+      var given = Object.prototype.hasOwnProperty.call(params, pp.columnName) ? params[pp.columnName] : null, ends = given && typeof given === 'object' && !Array.isArray(given) && 'vTo' in given ? [given.v, given.vTo] : [given];   // a range from the dialog: both editors are judged (ProcessParameterPanel.validateParameters :623-638)
+      var set = ends.filter(function (x) { return x != null && x !== ''; }), has = pp.mandatory ? set.length === ends.length : set.length > 0;
       if (pp.mandatory) {
         required.push(pp.columnName);
         if (!has) missing.push(pp.columnName);
       }
       if (has) {
         supplied.push(pp.columnName);
-        if (!typeOk(pp.type, params[pp.columnName])) badType.push(pp.columnName + ':' + pp.type);
+        if (!set.every(function (x) { return typeOk(pp.type, x); })) badType.push(pp.columnName + ':' + pp.type);
       }
     });
     return { ok: missing.length === 0 && badType.length === 0, required: required, supplied: supplied, missing: missing, badType: badType };

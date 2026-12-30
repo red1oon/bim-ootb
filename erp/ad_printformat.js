@@ -58,13 +58,14 @@
   var COL = 'c.ad_column_id AS id, c.columnname AS cn, c.ad_reference_id AS ref, c.iskey AS iskey, c.seqno AS seqno, c.columnsql AS sql, c.isidentifier AS ident, c.name AS cname, e.name AS name, e.printname AS printname';
   var FROM = ' FROM ad_column c JOIN ad_element e ON e.ad_element_id=c.ad_element_id ';
   function number(host, cols, fromGrid) { var seq = 1, out = []; cols.forEach(function (c) { if (/^@SQL/.test(String(c.sql || ''))) return; out.push(item(host, c, seq++, fromGrid)); }); return out; }   // isVirtualUIColumn: skipped, no number used
-  function tableItems(host, tableId) {   // createItems
-    var T = Number(tableId), txt = textOrder(host);
+  function tableItems(host, tableId, reportViewId) {   // createItems; a report view that lists its columns (AD_ReportView_Column) keeps to them
+    var T = Number(tableId), txt = textOrder(host), V = Number(reportViewId) || 0;
+    var only = V && host.rows("SELECT ad_column_id AS id FROM ad_reportview_column WHERE isactive='Y' AND ad_reportview_id=" + V).length ? " AND c.ad_column_id IN (SELECT ad_column_id FROM ad_reportview_column WHERE isactive='Y' AND ad_reportview_id=" + V + ')' : '';
     var rows = host.rows("SELECT f.ad_field_id AS fid, f.isdisplayed AS disp, f.sortno AS sortno, f.seqno AS fseq, f.name AS fname, " + COL + ' FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id JOIN ad_element e ON e.ad_element_id=c.ad_element_id ' +
-      "WHERE f.isactive='Y' AND f.ad_tab_id=(SELECT MIN(ad_tab_id) FROM ad_tab WHERE ad_table_id=" + T + " AND isactive='Y') AND COALESCE(f.isencrypted,'N')='N' AND COALESCE(f.obscuretype,'')=''");
+      "WHERE f.isactive='Y' AND f.ad_tab_id=(SELECT MIN(ad_tab_id) FROM ad_tab WHERE ad_table_id=" + T + " AND isactive='Y') AND COALESCE(f.isencrypted,'N')='N' AND COALESCE(f.obscuretype,'')=''" + only);
     rows.sort(function (a, b) { var x = a.disp === 'Y', y = b.disp === 'Y'; return x !== y ? (x ? -1 : 1) : nullsLast(a.sortno, b.sortno) || nullsLast(a.fseq, b.fseq) || txt(a.fname, b.fname) || Number(a.fid) - Number(b.fid); });
     var out = number(host, rows, false); if (out.length) return out;
-    rows = host.rows('SELECT ' + COL + FROM + "WHERE c.isactive='Y' AND c.ad_table_id=" + T);
+    rows = host.rows('SELECT ' + COL + FROM + "WHERE c.isactive='Y' AND c.ad_table_id=" + T + only);
     rows.sort(function (a, b) { return a.ident !== b.ident ? (a.ident === 'Y' ? -1 : 1) : nullsLast(a.seqno, b.seqno) || txt(a.cname, b.cname); });
     return number(host, rows, false);
   }
@@ -84,6 +85,8 @@
     var f = strip(src, 'ad_printformat_id'); f.name = uniqueName(host, String(f.name).replace(/TEMPLATE/g, String(f.ad_client_id)) + ' - ' + String(host.msg('Copy', 'Copy')).replace(/&/g, ''));
     return { format: f, items: host.rows('SELECT * FROM ad_printformatitem WHERE ad_printformat_id=' + Number(fromId) + ' ORDER BY seqno').map(function (r) { var o = strip(r, 'ad_printformatitem_id'); delete o.ad_printformat_id; return o; }) };
   }
+  // fromReportView — createFromReportView :806-872: the report's own name, the report view on the format, no window tab's place in the name
+  function fromReportView(host, tableId, reportViewId, title) { var f = header(host, tableId); if (!f) return null; f.name = uniqueName(host, title || f.name); f.ad_reportview_id = Number(reportViewId); return { format: f, items: tableItems(host, tableId, reportViewId) }; }
   function fromTable(host, tableId) { var f = header(host, tableId); return f && { format: f, items: tableItems(host, tableId) }; }
   function fromGrid(host, tableId, fields, custom, allColumns) { var f = header(host, tableId); return f && { format: f, items: gridItems(host, fields, custom, allColumns) }; }
   // ops: the one signed group that writes a made format; the items point at the format's row by {__opRef:0}
@@ -136,6 +139,6 @@
       console.log('§REPORT_POPUP table=' + ctx.tableId + ' made=' + r.made + ' formats=' + JSON.stringify(Array.prototype.map.call(sel.options, function (x) { return x.textContent; }))); return pop;
     });
   }
-  var api = { NEW: NEW, open: open, ready: ready, accessible: accessible, fromTable: fromTable, fromGrid: fromGrid, copied: copied, tableItems: tableItems, gridItems: gridItems, ops: ops, delimited: delimited };
+  var api = { NEW: NEW, open: open, ready: ready, accessible: accessible, fromTable: fromTable, fromReportView: fromReportView, fromGrid: fromGrid, copied: copied, tableItems: tableItems, gridItems: gridItems, ops: ops, delimited: delimited };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.AdPrintFormat = api;
 })(typeof window !== 'undefined' ? window : globalThis);
