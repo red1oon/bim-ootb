@@ -64,15 +64,28 @@ function query(db, sql, params) {
   return r[0].values.map(function (v) { var o = {}; r[0].columns.forEach(function (c, i) { o[c] = v[i]; }); return o; });
 }
 
+// djb2 of `s`, continued from `acc`; and the one read of the projection both hashes below are made from (per table, sorted).
+function djb2(s, acc) { for (var i = 0; i < s.length; i++) { acc = ((acc << 5) + acc + s.charCodeAt(i)) | 0; } return acc; }
+function eachProjectionTable(db, fn) {
+  PROJECTION_TABLES.forEach(function (t) {
+    var rows = query(db, 'SELECT * FROM ' + t + ' ORDER BY id');
+    fn(t, t + '=' + JSON.stringify(rows), rows.length);
+  });
+}
+
 // deterministic djb2 over the whole projection (sorted) — the replay equality witness.
 function projectionHash(db) {
   var acc = 5381;
-  PROJECTION_TABLES.forEach(function (t) {
-    var rows = query(db, 'SELECT * FROM ' + t + ' ORDER BY id');
-    var s = t + '=' + JSON.stringify(rows);
-    for (var i = 0; i < s.length; i++) { acc = ((acc << 5) + acc + s.charCodeAt(i)) | 0; }
-  });
+  eachProjectionTable(db, function (t, s) { acc = djb2(s, acc); });
   return (acc >>> 0).toString(16);
+}
+
+// per-table companion of projectionHash (same recipe, one hash per table) — verify() uses it to say WHERE a
+// live projection and a log-fold disagree (§VERIFY_IMAGE, prompts/KERNEL_TIMEBOMB_AUDIT §T0-FIX SPEC).
+function projectionTableHashes(db) {
+  var out = {};
+  eachProjectionTable(db, function (t, s, n) { out[t] = { hash: (djb2(s, 5381) >>> 0).toString(16), rows: n }; });
+  return out;
 }
 
 // ── edge-mint: identity is SUPPLIED to the kernel as an INPUT (§0.21 / DistributedERP §7) ────
@@ -317,7 +330,7 @@ function dispatch(db, cellCtx, doc) {
 }
 
 var _api = {
-  initProjection: initProjection, query: query, projectionHash: projectionHash,
+  initProjection: initProjection, query: query, projectionHash: projectionHash, projectionTableHashes: projectionTableHashes,
   apply: apply, replay: replay, legalTransition: legalTransition,
   register: register, getHandler: getHandler, handlers: handlers, dispatch: dispatch,
   PROJECTION_TABLES: PROJECTION_TABLES, _stats: _stats

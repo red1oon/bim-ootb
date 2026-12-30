@@ -11,7 +11,7 @@
  *   dispatch → role-gate + owner-gate → erp_kernel.dispatch/apply  ({ok,op_uuid,before,after}|{rejected,why})
  *   manifest → the D2 build/erp/shards/manifest.json (build_shard_manifest.js)
  *   verbs    → erp_kernel.handlers registry reflection, capability-filtered
- *   verify   → erp_kernel.replay ×2 (§1 "check the chain / replay hash") → {chainOk,len,tip}
+ *   verify   → erp_kernel.replay ×1 vs the LIVE projection (§T0-FIX) → {imageOk,chainOk,len,tip,liveHash,replayHash,firstDiff}; verifyAsync adds the kernel_ops chain walk
  *
  * makeSeam(cfg) where cfg = {
  *   projDb,         // the erp_kernel projection (sql.js db) — kernel_ops + journal (dispatch/verify)
@@ -19,7 +19,8 @@
  *   factQ,          // optional fn(sql,params)->rows[] over the Fact_Acct bundle
  *   manifestPath,   // path to the D2 shard manifest.json
  *   wfmc,           // the state machine (for dispatch legality) — supplied, not owned
- *   newDb           // () -> fresh empty sql.js db (verify replays into it)
+ *   newDb,          // () -> fresh empty sql.js db (verify replays into it)
+ *   chainVerify     // optional async (db)->{ok} — the kernel_ops chain walk, used by verifyAsync
  * }
  */
 // node: require fs + the kernel. browser: fs is absent (manifest() then needs cfg.manifestObj) and the
@@ -172,12 +173,37 @@ function makeSeam(cfg) {
     return hs.map(function (h) { return { action: h.action, label: h.action, docType: h.docType }; });
   }
 
-  // ── verify(ctx) — replay the op-log twice; trust == identical rebuild (§1 replay hash) ───────────
+  // ── verify(ctx) — fold the op-log ONCE into a fresh DB and compare it with the LIVE projection ─────
+  // prompts/KERNEL_TIMEBOMB_AUDIT_2026-07-03.md §T0-FIX SPEC. The old body replayed the log twice and compared the
+  // two rebuilds with each other (always equal: same input, deterministic fold) — it could never fail. Now the
+  // second operand is projDb itself, so a row changed outside the log, or a log the image never folded, is caught.
+  // Sync on purpose (callers read .chainOk inline): the SHA/ECDSA chain walk is async, so it lives in verifyAsync.
   function verify(ctx) {
-    var fa = newDb(); var ra = K.replay(projDb, fa);
-    var fb = newDb(); var rb = K.replay(projDb, fb);
-    if (fa.close) fa.close(); if (fb.close) fb.close();
-    return { chainOk: ra.hash === rb.hash, len: ra.ops, tip: ra.hash };
+    var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    var fresh = newDb(), r = K.replay(projDb, fresh);
+    var live = K.projectionHash(projDb), imageOk = (live === r.hash), where = null, tables = 0, liveRows = 0;
+    var tf = K.projectionTableHashes(fresh), tl = K.projectionTableHashes(projDb);
+    Object.keys(tl).forEach(function (t) {
+      tables++; liveRows += tl[t].rows;
+      if (!where && tl[t].hash !== tf[t].hash) where = { table: t, liveRows: tl[t].rows, replayRows: tf[t].rows };
+    });
+    if (fresh.close) fresh.close();
+    var ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0;
+    // vacuous: an empty log over an empty projection judged nothing - imageOk=true there means "nothing to disagree", not "trusted".
+    var vacuous = (r.ops === 0 && liveRows === 0);
+    console.log('§VERIFY_IMAGE ms=' + ms.toFixed(1) + ' ops=' + r.ops + ' tables=' + tables + ' imageOk=' + (imageOk ? 'Y' : 'N') + ' vacuous=' + (vacuous ? 'Y' : 'N') +
+      ' live=' + live + ' replay=' + r.hash + (where ? ' firstDiff=' + where.table + ' liveRows=' + where.liveRows + ' replayRows=' + where.replayRows : ''));
+    return { imageOk: imageOk, chainOk: imageOk, vacuous: vacuous, len: r.ops, tip: r.hash, liveHash: live, replayHash: r.hash, firstDiff: where };
+  }
+
+  // verifyAsync(ctx) — verify() AND the existing chain check (cfg.chainVerify = kernel_ops verifyChain[Incremental], wired by the host).
+  // chainOk = imageOk AND chain.ok. No chainVerify wired -> chain=null, chainOk stays imageOk (stated, never silently "ok").
+  async function verifyAsync(ctx) {
+    var r = verify(ctx), chain = null;
+    if (typeof cfg.chainVerify === 'function') { chain = await cfg.chainVerify(projDb); r.chainOk = r.imageOk && !!(chain && chain.ok); }
+    r.chain = chain;
+    console.log('§VERIFY_CHAIN imageOk=' + (r.imageOk ? 'Y' : 'N') + ' chain=' + (chain ? (chain.ok ? 'ok' : 'FAIL') : 'unwired') + ' chainOk=' + (r.chainOk ? 'Y' : 'N'));
+    return r;
   }
 
   function surface() {
@@ -186,11 +212,11 @@ function makeSeam(cfg) {
       { call: 'dispatch', maps: 'role-gate + owner-gate -> erp_kernel.dispatch/apply' },
       { call: 'manifest', maps: 'D2 build_shard_manifest.js (shards/manifest.json)' },
       { call: 'verbs',    maps: 'erp_kernel.handlers registry reflection' },
-      { call: 'verify',   maps: 'erp_kernel.replay x2 (replay-hash equality)' }
+      { call: 'verify',   maps: 'erp_kernel.replay x1 vs the live projection (log-vs-image) + verifyAsync chain walk' }
     ];
   }
 
-  return { read: read, dispatch: dispatch, manifest: manifest, verbs: verbs, verify: verify, surface: surface };
+  return { read: read, dispatch: dispatch, manifest: manifest, verbs: verbs, verify: verify, verifyAsync: verifyAsync, surface: surface };
 }
 
 // UMD tail — node tests + browser live host (window.ERPSeam).
