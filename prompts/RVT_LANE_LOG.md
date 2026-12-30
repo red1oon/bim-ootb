@@ -1968,3 +1968,12 @@ alone (private 2; public S08 12, S12 7, R23_05 4, S10 2), and 4 more on its seco
 **Why it is sound:** the face is every point of the curve joined to one point by a straight line. Nothing in that asks for an arc; the reader's own evaluation and normal are written for any curve.
 - **0026:** the other side may be any curve that is no point; the range is 0 to 1 within 1e-9; the category gate falls. All later stops stay (the trim must be the face's rectangle, no triangle without area, the area).
 - **PF1** the tower within Revit's body. **PF2** the 31: each named by what it becomes; a body drawn and NOT right is counted, and if the four outside ducts are wrong the gate stays for their class. **PF3** the 27 models, lost 0.
+
+### §RVT-POINTED-FACE — RESULT 2026-12-30 (patch 0026)
+- **PF1:** the tower, in both private models that hold it: volume 132.148 of 132.277 and 132.916 of 133.046, surface 839.43 of 839.32, no sampled point past 8 mm. It met the same rounding once more one step later (its side at the point lies at
+  1.00000000005 where the trim check wanted exactly 1), so the same 1e-9 is there too.
+- **PF2, public:** S12 seven of seven (bicycles), S10 two of two (bathtubs), and the four the category gate held (urinals): **all right, none drawn wrong**, so the gate is gone. A road of S08 and a turf roof of S11 besides, off or hidden before. S08's 12 and R23_05's 4
+  stay refused, as before: their range is another one than 0 to 1. Not looked at.
+- **The picture:** 92.8 % of the building's pixels (40.2 at the start of the day, 86.9 with the roof). Left: the upper floor's enclosure (118,044 px) and the roof's edge piece (45,264).
+**Next, the two that are left, measured so far:** the enclosure's outline does not cross itself; 10 of its 3,296 points have a twin 0.00006 mm away and `close()` stops at 0.00003 mm, so "boundary sample was discarded". With the twin forgiven to
+0.0003 mm it goes on to "trim segments cross inside a strip", which the edge piece names too. 41 elements on the 27 models stand on the discarded sample alone (LC 19 and S08 3 have real crossings, §RVT-DISCARDED-SAMPLE).
