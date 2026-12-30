@@ -163,7 +163,21 @@
     return out;
   }
 
+  // indexOf(db, geoDb, guids) — buildGeometryIndex's result for a FEW elements: their own rows of element_instances and those meshes only
+  // (§RVT-SERVICE-HELD: a click that takes hold of one part of an opened file must not decode the building). Same decode, same skip rules.
+  function indexOf(db, geoDb, guids) {
+    geoDb = geoDb || db;
+    var out = { table: geometryTable(geoDb), byGuid: {}, resolved: {} };
+    if (!out.table || !guids || !guids.length || !_hasTable(db, 'element_instances')) return out;
+    var list = guids.map(function (g) { return "'" + String(g).replace(/'/g, "''") + "'"; }).join(','), r, need = {};
+    try { r = db.exec("SELECT guid, geometry_hash FROM element_instances WHERE guid IN (" + list + ")"); }
+    catch (e) { _log(TAG + ' indexOf query failed ' + (e && e.message)); return out; }
+    if (r.length) r[0].values.forEach(function (v) { out.byGuid[v[0]] = v[1]; if (v[1] != null) need[v[1]] = 1; });
+    out.resolved = resolveHashes(geoDb, Object.keys(need));
+    return out;
+  }
+
   function _log(m) { if (typeof console !== 'undefined') console.log(m); }
 
-  return { geometryTable: geometryTable, buildGeometryIndex: buildGeometryIndex, resolveHashes: resolveHashes, recenter: recenter, bboxOf: bboxOf, TAG: TAG };
+  return { geometryTable: geometryTable, buildGeometryIndex: buildGeometryIndex, indexOf: indexOf, resolveHashes: resolveHashes, recenter: recenter, bboxOf: bboxOf, TAG: TAG };
 });

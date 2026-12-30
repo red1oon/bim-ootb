@@ -687,6 +687,7 @@
     // redoes as one unit — one user gesture, one Ctrl+Z. Every other gid keeps the one-row behaviour: the
     // 'arcseed-*' whole-building group must NEVER mass-undo, 'geom-grp-*' singles are one row anyway.
     _isGestureGid(gid) { return typeof gid === 'string' && gid.indexOf('gesture-grp-') === 0; },
+    _isSeedGid(gid) { return /^(arcseed|strseed|strwalk|heldseed)-/.test(String(gid || '')); },   // rows that ARE the opened building
     // §OUTLINER-STALL: the other real mutation primitive (delete/undo/redo all funnel through this) — invalidate
     // here too, same reason as commit()/commitSeedGroup(): this.db is mutated in place, cache must clear at the
     // write, not deferred to _emit() (which runs after the callers' own _foldUpto()).
@@ -769,10 +770,10 @@
       // §MEP-REROUTE-SIGN: rows a re-route added or superseded are owned by the history node they ride (id-targeted
       // setUndone) — the boundary walk must never pop or resurrect them. Empty set (no re-route yet) = unchanged pick.
       const own = this._treeOwned;
-      const active = this._allGeom().filter(o => !o.undone && !(own && own.has(o.id)));
-      if (!active.length) return { undone: null };
+      // the opened building itself is not an edit, wherever its rows stand: a part of the file taken hold of AFTER an edit (§RVT-SERVICE-HELD, `heldseed-`) must not shut that edit off
+      const active = this._allGeom().filter(o => !o.undone && !(own && own.has(o.id)) && !this._isSeedGid(o.gid));
+      if (!active.length) return { undone: null };   // nothing left to take back
       const topRow = active[active.length - 1], top = topRow.id;
-      if (/^(arcseed|strseed|strwalk)-/.test(String(topRow.gid || ''))) return { undone: null };   // the opened building itself is not an edit: nothing left to take back
       const ids = this._isGestureGid(topRow.gid) ? active.filter(o => o.gid === topRow.gid).map(o => o.id) : [top];
       this._setUndone(ids, 1);
       await this._foldUpto(); this._emit();
