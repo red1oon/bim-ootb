@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // # ⚠ DO NOT REMOVE — SPEC: bim-compiler prompts/RVT_AFFIRMATION_BOX.md (owner 2026-12-18: wording B; Witness: W-RVT-AFFIRM). Read the § log after every run.
+//        2026-12-30, owner: the same content as a statement and four short lines (the RVT lane's log, section RVT-AFFIRM-COMPACT).
 // ISSUE: a Revit (.rvt) file may be opened or written here only by a licensed Revit user, for interoperability. The user must affirm that ONCE per browser storage
 //        (clearing site data brings the box back) before any .rvt byte is read or written, in the Viewer's Open door and in the Modeller's open and Save back.
 // WHAT:  RvtAffirm.ensure(ctx) -> Promise<{ok, shown}>. Stored record in localStorage 'bimootb_rvt_affirm_v1' = {v, textHash, at}. A changed text re-asks.
@@ -11,13 +12,17 @@
   var KEY = 'bimootb_rvt_affirm_v1', V = 1;
   var TEXT = {
     title: 'Revit file support: please confirm',
-    q: 'Do you affirm that you are a licensed Revit user, and that opening or saving a Revit file here is consistent with your Autodesk license agreement?',
-    p1: 'Revit files are supported for interoperability by licensed Revit users only. BIM-OOTB is not affiliated with, endorsed by or sponsored by Autodesk, and contains no Autodesk code or SDK. No Autodesk program was disassembled: Revit file support is built from third-party clean-room readers and from observing files saved by licensed Revit users.',
-    p2: 'We do not wish to be complicit in any contravention of US law governing commercial software.',
+    q: 'I am a licensed Revit user, and opening or saving a Revit file here is consistent with my Autodesk license agreement.',
+    points: [
+      'Revit files are supported for interoperability, for licensed Revit users only.',
+      'BIM-OOTB is independent of Autodesk: not affiliated, endorsed or sponsored, with no Autodesk code or SDK.',
+      'No Autodesk program was disassembled. Support is built from third-party clean-room readers and from files saved by licensed Revit users.',
+      'We do not wish to be complicit in any contravention of US law governing commercial software.'
+    ],
     yes: 'I affirm', no: 'Cancel'
   };
   function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); }
-  var TEXT_HASH = hash([TEXT.title, TEXT.q, TEXT.p1, TEXT.p2, TEXT.yes, TEXT.no].join('|'));
+  var TEXT_HASH = hash([TEXT.title, TEXT.q].concat(TEXT.points, [TEXT.yes, TEXT.no]).join('|'));
   function read() { try { var r = JSON.parse(localStorage.getItem(KEY) || 'null'); return r && r.v === V && r.textHash === TEXT_HASH ? r : null; } catch (e) { return null; } }
   function log(state, ctx, shown) { console.log('§RVT_AFFIRM state=' + state + ' ctx=' + (ctx || '?') + ' shown=' + !!shown + ' text=' + TEXT_HASH); }
   var pending = null;
@@ -34,7 +39,10 @@
       var no = el('button', TEXT.no, 'padding:8px 16px;border:1px solid #888;background:#fff;border-radius:6px;cursor:pointer'), yes = el('button', TEXT.yes, 'padding:8px 16px;border:0;background:#0b6;color:#fff;border-radius:6px;cursor:pointer;font-weight:600');
       no.id = 'rvt-affirm-no'; yes.id = 'rvt-affirm-yes'; no.type = yes.type = 'button';
       bar.appendChild(no); bar.appendChild(yes);
-      box.appendChild(t); box.appendChild(el('p', TEXT.q, 'margin:0 0 10px;font-weight:600')); box.appendChild(el('p', TEXT.p1, 'margin:0 0 10px')); box.appendChild(el('p', TEXT.p2, 'margin:0')); box.appendChild(bar);
+      var ul = document.createElement('ul'); ul.id = 'rvt-affirm-points'; ul.style.cssText = 'margin:0;padding-left:20px';
+      TEXT.points.forEach(function (x) { ul.appendChild(el('li', x, 'margin:0 0 6px')); });
+      var q = el('p', TEXT.q, 'margin:0 0 10px;font-weight:600'); q.id = 'rvt-affirm-q';
+      box.appendChild(t); box.appendChild(q); box.appendChild(ul); box.appendChild(bar);
       ov.appendChild(box); document.body.appendChild(ov);
       function done(ok) { document.removeEventListener('keydown', key, true); if (ov.parentNode) ov.parentNode.removeChild(ov); try { if (prev && prev.focus) prev.focus(); } catch (e) { } resolve(ok); }
       function key(e) {

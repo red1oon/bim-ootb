@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 // # ⚠ DO NOT REMOVE — W-RVT-AFFIRM (spec bim-compiler prompts/RVT_AFFIRMATION_BOX.md §4). Read the § log after EVERY run; the exit code alone is not evidence. Data level only: DOM state, storage, call counts. Software GL.
 // ISSUE IT EXPOSES: does the licensed-Revit-user affirmation really GATE every .rvt route (Viewer open; Modeller open and Save back), exactly once per browser storage, and FAIL CLOSED?
+//   V1d the text is readable: a statement and four short points (bim-ootb prompts/RVT_LANE_LOG.md §RVT-AFFIRM-COMPACT)
 //   V1 fresh storage: the box shows (role=dialog, aria-modal, focus inside) and NO .rvt byte is read and no open starts   V2 Cancel: nothing stored, open refused, still no byte read
 //   V3 Affirm: stored with the current text hash, the open starts; a second call shows NO box (§RVT_AFFIRM state=already)   V4 a changed text hash re-asks; Esc declines   V5 clearing storage (the cache) brings the box back
 //   M1 Modeller open: one affirmation (same origin) covers it   M2 Modeller Save back on fresh storage: box, Cancel -> reason affirm_declined   S1 static: no IFC / other route calls the gate
@@ -34,6 +35,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(2500);
     const b1 = await box(v);
     chk('V1a', 'fresh storage: the box shows, role=dialog aria-modal, focus inside', !!(b1 && b1.dlg && b1.modal && b1.inside), b1);
+    const tx = await v.evaluate(() => { const q = document.getElementById('rvt-affirm-q'), li = [...document.querySelectorAll('#rvt-affirm-points > li')].map(e => e.textContent), T = window.RvtAffirm.TEXT; return { q: q && q.textContent === T.q, li: li.length, same: JSON.stringify(li) === JSON.stringify(T.points), longest: Math.max(0, ...li.map(x => x.length)), qmark: /\?/.test(q ? q.textContent : '?') }; });
+    chk('V1d', 'readable (§RVT-AFFIRM-COMPACT): a statement to affirm, not a question; four points as four list items equal to the module text; none over 140 characters (the old box had one paragraph of 329)', tx.q && !tx.qmark && tx.li === 4 && tx.same && tx.longest <= 140, tx);
     chk('V1b', 'before the answer: NO .rvt byte read, NO open started, nothing stored', (await v.evaluate(() => window.__reads)) === 0 && n(/§RVT_OPEN_START/) === 0 && (await key(v)) === null, { reads: await v.evaluate(() => window.__reads), starts: n(/§RVT_OPEN_START/) });
     await v.keyboard.press('Tab'); await v.keyboard.press('Tab'); await v.keyboard.press('Tab');
     chk('V1c', 'Tab stays inside the box (focus trap)', !!((await box(v)) && (await box(v)).inside));

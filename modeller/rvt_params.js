@@ -90,7 +90,7 @@
     return new Promise(function (res) {
       var go = function () { window.RvtAffirm.ensure(ctx).then(function (r) { res(!!(r && r.ok)); }); };
       if (window.RvtAffirm) return go();
-      var sc = document.createElement('script'); sc.src = '../common/rvt_affirm.js?v=d699f1a4'; sc.onload = go;
+      var sc = document.createElement('script'); sc.src = '../common/rvt_affirm.js?v=736aed07'; sc.onload = go;
       sc.onerror = function () { console.warn('§RVT_AFFIRM state=load_fail ctx=' + ctx); res(false); };
       document.head.appendChild(sc);
     });
