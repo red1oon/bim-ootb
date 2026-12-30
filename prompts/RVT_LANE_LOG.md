@@ -692,3 +692,499 @@ The two re-cut patches are private until then (`runs/boxes3/pin1778/`, and on th
 **Kept off this machine too (2026-12-29, owner: *"move to USB all valuables and findings with summarised prompts only to
 GitHub"*):** the USB's `rvt_luggage/windows_side_2026-12-29/` holds this side's kit, logs, the re-cut patches, both
 readers and the `u1` / `u2` outputs, with a hash list and a README. Git holds this log and the lane index, counts only.
+
+**STEP 2A SPEC 2026-12-29, written before the build (the four patches that apply as cut; no product change yet).**
+Upstream first (rule 14): head is still `1778255e`. In #2547 the maintainer accepted two of ours, to land changed and
+co-authored: the Level (0009) and the beams (0006, with two more checks: the mesh closes, a sloping beam is cut square).
+Neither is on `main` yet. So: **0009 is carried as cut until it lands; 0006 is NOT re-cut by us**, the 38 beams wait for
+upstream's own version (dropped from this move, counted each run as "beams refused").
+**Run:** reader `rvt-ifc-h2` = `1778255e` + re-cut 0005, 0014 + 0009, 0012, 0016, 0019 as cut; the 19 models, rows `u3`,
+against `u2` (step 1) and `y0` (live). Private `runs/boxes3/`: `buildh2.log`, `allh2.log`, `tris_h2.log`.
+**Rules (each can fail):**
+- R1 (0009) public S08 storeys: 0 on `u2` -> 14 on `u3`, as on `y0`. Element count of S08 printed beside it.
+- R2 (0012) refusals naming "malformed ruled-surface edge": 26 on `u2`; counted on `u3`. Same count = NO-OP.
+- R3 (0016) refusals naming "surface coordinates outside envelope": counted on `u2` and `u3`; 0 on both = NO-OP here
+  (upstream's own change may already cover it: then 0016 is a candidate to drop, decided on the board, not here).
+- R4 (0019) triangles of all 19: 17.88 million on `u2`; lower on `u3`, with no refusal changed by it. Same = NO-OP.
+- R5 no model refused, every exit 0.
+- Boxes of all 19 printed for `y0` / `u2` / `u3`: not a pass rule. Whether a body is RIGHT is the board's, step 3.
+
+**STEP 2A RESULT 2026-12-29 (read from `tris_h2.log`; reader `rvt-ifc-h2`, six of our patches on `1778255e`).**
+| all 19 | `y0` live | `u2` step 1 | `u3` six patches |
+|---|---|---|---|
+| refusals | 331 | 354 | 352 |
+| stand-in boxes | 401 | 372 | 379 |
+| elements / with geometry | 55,713 / 55,260 | 55,541 / 55,016 | 55,713 / 55,261 |
+| triangles | 15.97 M | 17.88 M | 15.85 M |
+| size | 1,046 MB | 756 MB | 696 MB |
+- R1 (0009) **PASS**: S08 storeys 0 -> 14, as live; its elements 5,910 -> 6,082, as live. No other model's storeys move.
+  Boxes rise 372 -> 379 for it: S08 33 -> 41, the elements that came back bring their boxes (live has 50 there).
+- R2 (0012) **MOVED** 26 -> 0. The 19 keep their other reason ("missing rectangular trim side; too many trim loops").
+- R3 (0016) **NO-OP on the refusal count** (0 -> 0): the head never states "outside envelope" for these (live: 25).
+  Whether 0016 still changes a body is the board's to say; until then it stays in the stack.
+- R4 (0019) **LOWER**: 17.88 -> 15.85 million, under live's 15.97. One model rises (S07: one body newly drawn).
+- R5 **PASS**: 19 of 19 read, every exit 0. 14 models have the same refusals and boxes as step 1.
+- Elements now equal live on all 19. Still open against live: beams refused 38 (waits for upstream's 0006),
+  "samples disagree" 31 alone (0015, 0017), "shared curved edge leaves adjacent plane" 12 (0013), AG boxes 18 of 3.
+- verdict=MEASURED. No board yet: a count of boxes is not a judgement of bodies.
+
+**STEP 2B 2026-12-29: the board of all 19 on the six-patch output (`u3`) against live (`y0`).**
+Spec, written before the run: the hardened board (`boardx.sh`, Revit 2026.1's own export as referee) on each `u3` output;
+an element is LOST where live has it right on its own bar and `u3` does not, WON the other way. Rule: lost 0 = PASS;
+any lost = FAIL, each named by model, class and what it is now, so the patch still owed is read from the losses,
+not guessed. A model with no rows on either side = INCONCLUSIVE. Private: `boardh2.log`, `boardh2_lost.log`.
+**Result (19 of 19 judged, every board verdict PASS, 56,088 elements):** right 50,099 live -> 50,074; **lost 72, won 47.
+verdict=FAIL lost 72**, and the 72 are three known things:
+| lost | where | now | owed |
+|---|---|---|---|
+| 38 | beams, S05 25 + S12 13 | a body off its bar | 0006: accepted upstream, lands there changed; not re-cut by us |
+| 32 | AG, proxies | a box | 0017 (with 0015's mark): "samples disagree", 0.17 to 0.22 mm, over upstream's vertex tolerance |
+| 2 | S06, proxies | a box | to be read: 0015 or 0017 |
+Won 47: S12 11, S09 10, S08 9, S06 6, LC 6, S 2, S10 1, A 1, AG 1. 13 models: lost 0, won 0 or more.
+- **0013 and 0018 show no loss without them** (upstream #2622 takes a sample within one vertex tolerance, #2609 cuts a
+  straight generator once): candidates to DROP, not re-cut. 0016 stays until a board without it says the same.
+- Next (step 2c, spec first): re-cut 0017 with 0015's mark for AG's 32 and S06's 2; board again; then the pin, the
+  wasm and the witnesses with the beams' 38 either waited for or stated as the one known loss.
+
+**STEP 2C SPEC 2026-12-29, written before the build (0017 re-cut, alone: without 0015).**
+Read in the head's code first: upstream #2622 takes a shared-edge sample where the two faces hold it less than one
+vertex tolerance apart (0.16 mm), and only past that says "samples disagree". Ours is placed there, past upstream's
+step: a sample ON the plane (upstream's 1e-7 test, kept) whose point and the plane's own lie within 1e-3 ft (0.3 mm)
+is taken, the mesh is marked, and a marked mesh is kept only where it CLOSES (else its box, with the reason "a mesh
+whose shared edge agrees only at the wide limit doesn't close"); a wall keeps its own solid. As cut before, but the
+limit is its own constant: 0015's `RING_WIDE` is not brought over, since the board lost nothing for want of 0015.
+**Run:** reader `rvt-ifc-h3` = the six-patch tree + this; 19 models, rows `u4`, against `u3`; then the board of all 19
+against live (`y0`). Private: `buildh3.log`, `allh3.log`, `tris_h3.log`, `boardh3.log`, `boardh3_lost.log`.
+**Rules (each can fail):**
+- R1 AG: the board's lost 32 -> 0. Any left is counted by what it is now.
+- R2 S06's lost 2: counted; if still lost, the cause is read from their refusal, not guessed.
+- R3 no element right on `u3` is lost on `u4` (the patch must not cost a body): lost `u3` -> `u4` = 0.
+- R4 all 19 read, every exit 0, every board verdict PASS; a model with the same refusals and boxes = NO-OP for it.
+- R5 the whole: lost against live = the 38 beams and no other -> "PASS but for the beams"; else FAIL with the list.
+
+**STEP 2C RESULT 2026-12-29 (read from `boardh3_lost.log`; reader `rvt-ifc-h3`, seven of ours on `1778255e`).**
+19 of 19 read, every exit 0, every board verdict PASS. Against live (`y0`), 56,088 elements:
+| | `y0` live | `u3` six | `u4` seven |
+|---|---|---|---|
+| right on its own bar | 50,099 | 50,074 | 50,098 |
+| lost / won against live | | 72 / 47 | 48 / 47 |
+| refusals · boxes | 331 · 401 | 352 · 379 | 328 · 363 |
+| "samples disagree" | 6 | 34 | 6 |
+- R1 AG **FAIL, 8 left of 32**: 24 come back right (AG boxes 18 -> 2, live 3). The 8 are drawn but held as a box by
+  upstream's closed-mesh rule: what 0018's own note says it closes on this model. So **0018 is NOT droppable**
+  (step 2b's reading of it is withdrawn); it is the next re-cut.
+- R2 S06's 2: still lost, a box, same on `u3` and `u4`: not 0017's. To be read from their refusal.
+- R3 **PASS**: against `u3`, lost 0, won 24. 16 models NO-OP.
+- R4 **PASS**. R5 **FAIL lost 48**: 38 beams (upstream's 0006 to come) + 10 other (AG 8, S06 2).
+- One mesh passes at the wide limit and does not close: it keeps its box with that reason (live: 9).
+- Next (step 2d, spec first): re-cut 0018; read S06's 2; then 0013, 0015, 0016 each judged by a board WITHOUT it.
+
+## §RVT-GRID-2025 (2026-12-29): the three grid lines, exported by Revit 2025 itself
+**Spec, before the run.** Upstream #2547 (maintainer, 2026-12-28): a grid line alone in its direction is left out of a
+grid, and Revit 2025 and 2026 take the directions in a different order, so each leaves out other lines; "if you ever
+export that model with Revit 2025 itself, `B1`, `B4` and `BA` would settle it." The model is a Revit 2025 save; our
+referee export is Revit 2026.1's. Run: Revit 2025.4 (25.4.10.45, on this machine) opens the same file detached,
+exports IFC4 Reference View, closes without saving, by a 2025 build of the trip's add-in (Revit 2025 has no
+`IFCParameterTemplate`: the switches go as named options, by the exporter's source, tag IFC_v25.4.0, `UpdateOptions`).
+Rule: the claim holds if 2025 writes `BA` and not `B1`, `B4`, and 2026 the other way; any other outcome = it does not.
+**Result (the add-in's log: open 13 s, export ok=True 25 s, no dialog line, nothing saved):**
+| export | grids | axes | `B1` | `B4` | `BA` |
+|---|---|---|---|---|---|
+| Revit 2025.4 | 18 | 120 | 0 | 0 | 6 |
+| Revit 2026.1 | 18 | 126 | 6 | 6 | 0 |
+**verdict=PASS: the maintainer's account holds.** The two releases leave out different lines of the same file.
+Our output for this model is in the private tally (`§GRID25` lines); to be posted upstream on the owner's word.
+
+**STEP 2D SPEC 2026-12-29, written before the build (the 10 left: read from their refusal first).**
+Read first, from the board rows and the head's code:
+- **The 10 lost and not beams (8 AG, 2 S06) all carry one refusal: "stored normals do not follow the winding".** They
+  are the 10 meshes of step 1's R2 finding, not 0018's. Step 2c's line "the 8 AG are what 0018 closes" is withdrawn.
+- **0018 is upstream's now:** #2609 cuts the rows across a ruled component by its own walk (`ruled_rows`, up to
+  `ROW_STEPS`), in the branch 0018 changed. Triangles on the head with seven patches are under live's (15.85 against
+  15.97 million). 0018 is dropped, not re-cut.
+- Upstream's check (#2611): EVERY facet has a corner whose normal is on its winding side. Ours on live let one facet
+  in a hundred be against. Re-cut: upstream's facet test stays; a later class (not `FacetedTopology0`) may have at
+  most one facet in a hundred turned over. `FacetedTopology0`, upstream's own ground, keeps the whole rule.
+**Run:** reader `rvt-ifc-h4` = the seven-patch tree + this; 19 models, rows `u5`, against `u4`; then the board of all 19
+against live (`y0`). Private: `buildh4.log`, `allh4.log`, `boardh4.log`, `boardh4_lost.log`.
+**Rules (each can fail):**
+- R1 the 10 come back right: lost against live = the 38 beams and no other ("PASS but for the beams"); else FAIL, listed.
+- R2 no element right on `u4` is lost on `u5`: lost `u4` -> `u5` = 0.
+- R3 "stored normals do not follow the winding" 11 -> 1 over the 19 (live has 1). Any other count is stated.
+- R4 all 19 read, every exit 0, every board verdict PASS; a model with the same refusals and boxes = NO-OP for it.
+**STEP 2D RESULT 2026-12-29 (reader `rvt-ifc-h4`; rows `u5`; private `allh4.log`, `boardh4.log`, `boardh4_lost.log`):
+R1 PASS, R2 PASS, R3 PASS, R4 PASS. No product change yet: the pin and the eleven patches on `main` stand.**
+| all 19 models, 56,088 elements | live `y0` | seven patches `u4` | + this `u5` |
+|---|---|---|---|
+| right against Revit (the board) | 50,099 | 50,098 | **50,108** |
+| refusals | 331 | 328 | 318 |
+| stand-in boxes | 401 | 363 | 361 |
+| "stored normals do not follow the winding" | 1 | 11 | 1 |
+- **Against live: lost 38, all beams (S05 25, S12 13), won 47. verdict=PASS but for the beams.** Against `u4`: lost 0,
+  won 10 (8 AG, 2 S06). 17 models are NO-OP between `u4` and `u5`; 19 of 19 read, every exit 0, 19 boards PASS.
+- The stack on the head is seven: 0005, 0009, 0012, 0014 (with its tolerance), 0016, 0017, 0019. Not carried, and the
+  board lost nothing for want of them: 0013, 0015, 0018 (upstream's #2622, #2609 cover them). 0006 waits for upstream's.
+- **Next (step 2e, spec first):** 0016 judged by a board WITHOUT it (it moved no refusal count); then the pin, the wasm,
+  the witnesses, with the 38 beams stated as the one known loss or waited for.
+
+**STEP 2E SPEC 2026-12-29, written before the build (0016 judged by a board WITHOUT it).**
+0016 (envelope slack) applies on the head as cut, and in step 2a moved no refusal count (0 -> 0). A refusal count is
+not a body: the board judges. **Run:** reader `rvt-ifc-h5` = the step 2d tree with 0016 taken out (`git apply -R` of
+the patch as cut); 19 models, rows `u6`, against `u5`; the board of all 19. Private: `buildh5.log`, `allh5.log`,
+`boardh5.log`, `boardh5_lost.log`.
+**Rules (each can fail):**
+- R1 lost `u5` -> `u6` = 0 and lost against live = the 38 beams only: 0016 is dropped. Any element lost: 0016 stays.
+- R2 won `u5` -> `u6`: counted; an element right only WITHOUT the patch is a finding against it.
+- R3 all 19 read, every exit 0, every board verdict PASS. All 19 the same refusals and boxes and no row moved = NO-OP.
+**STEP 2E RESULT 2026-12-29 (reader `rvt-ifc-h5`; rows `u6`; private `allh5.log`, `boardh5.log`, `boardh5_lost.log`):
+R1 PASS, R2 none won, R3 PASS. 0016 is dropped. No product change yet.**
+- Without 0016: lost `u5` -> `u6` = 0, won 0; against live lost 38 (all beams), won 47, right 50,108, as with it.
+- All 19 models have the same refusals and boxes. 17 outputs are the same file but for the header; on the other two
+  (S10, S12) one body's volume moves in the 7th digit, same triangles, same verdict. So not a strict NO-OP: 2 rows of
+  56,088 move, none changes its verdict.
+- **The stack on the head is six: 0005, 0009, 0012, 0014 (with its tolerance), 0017, 0019.** Of the live eleven, five are
+  not carried: 0013, 0015, 0016, 0018 (the board lost nothing for want of them) and 0006 (upstream's is awaited).
+- **Next (step 3, spec first):** the six cut as patch files against `1778255e`; the pin; the wasm; the witnesses re-run;
+  the 38 beams stated as the one known loss, or 0006 re-cut if upstream's has not landed.
+
+## §RVT-GAP-2026-12-29: what is not right on the six-patch head, by cause (rows `u6`, the board's own `groups.py`)
+All 19 models, 56,088 elements, 5,980 not right, every one in exactly one group (`§BOARD_GROUPS_ADD_UP` PASS on 19 of 19):
+| n | share | group | mostly on |
+|---|---|---|---|
+| 2,694 | 45.1 % | drawn from the saved shape, another size than Revit's | S04 1,007, S10 914 |
+| 904 | 15.1 % | ours draws it, Revit's IFC has no such element | S08 873 |
+| 660 | 11.0 % | walls | S08 254, S11 253 |
+| 624 | 10.4 % | in Revit's IFC, not in ours (placed family, or lines only) | HV 176, S12 104 |
+| 374 | 6.3 % | right shape, another class | S09 196, S08 104 |
+| 301 | 5.0 % | saved shape refused (spline edge, open trim, helix, ruled) | spread |
+| 276 | 4.6 % | spaces | S08 193 |
+| 147 | 2.5 % | from the record (stairs 38, beams 21), slabs 49, the rest | spread |
+- **Pipe fittings are 1,919 of the first group** (S04 1,007 of 2,651; S10 912 of 1,965), all `hidden`: every corner within the bar
+  both ways (median 0.7 to 1.0 mm), a facet's middle past it (median 2.3 to 3.4 mm against a bar of 2.0 to 2.3 mm); Revit's
+  body has about a third of ours' triangles (154 against 428; 518 against 1,332). Reads as Revit cutting a curved fitting
+  coarsely. NOT yet a rule of the board: a rule needs its own spec and a control that can fail.
+**SPEC, before the run: S08's 873 that only ours draws (asked of Revit itself).** They are mullions 425, panels 215, walls 108,
+curtain walls 85, air terminals 36, others 4. The board rows do not say why Revit's export leaves them out. Run: Revit
+2026.1 opens the public sample detached, and a query add-in (new, `TwinQuery`, local) writes for each id its design option,
+created and demolished phase, group and category; nothing saved. Asked: the 873, and as control the 2,643 elements of the
+same four classes that BOTH files hold. **Rule:** a cause is named only if one property holds for at least 95 % of the 873
+and at most 5 % of the control. Otherwise: "not found by these properties", and nothing is concluded.
+**QUERY NOT RUN 2026-12-29 (no answer yet, nothing concluded).** Revit 2026 stopped at its own prompt "Security - Unsigned
+Add-In" for the new add-in (Revit's journal: `TaskDialog_Security_Unsigned_File_Loading`). That answer is the owner's: the
+Revit started for it was stopped, the add-in unregistered and staged with its job. Read meanwhile in the reader's code:
+design options and the export phase are applied for 2016 to 2023 saves (`ifc/mod.rs`, RE-315, RE-372); the sample is a
+2026 save, and its diagnostics name no element left out for either. So "a design option or a phase" stays a guess.
+**Other files on the machine (reader of step 2d, read-only, counts only):** 42 Autodesk samples (saves of 2021, 2023, 2025,
+2026) all read, exit 0: 142,872 elements, 141,906 with a body, 581 stand-in boxes. Not judged: no Revit export of them.
+147 project files were not read: cloud-only, and the cloud provider did not serve them.
+**QUERY RESULT 2026-12-29 (run after the owner allowed the add-in; Revit 2026.1, 3,584 ids asked, 3,584 found, nothing saved):
+verdict=PASS, the cause is named.**
+| asked of Revit | n | in a design option that is not the primary | in the primary, or in none |
+|---|---|---|---|
+| the 873 only ours draws | 873 | **872** | 1 |
+| control: same classes, in both files | 2,643 | **0** | 2,643 (996 in the primary, 1,647 in none) |
+- 99.9 % against 0 %: Revit's export leaves out a non-primary design option, and the reader does not on this 2026 save
+  (its filter is applied for 2016 to 2023 saves). Phases and groups do not separate the two (all one phase, none in a group).
+- Worth 872 of 56,088 on the board. The code is upstream's: a finding for them, on the owner's word.
+- The 68 only Revit holds: 51 model lines, 13 text notes, 2 other, 1 property line, 1 family instance: no solid to draw.
+- The add-in now also writes a facts table for EVERY element of a model (`facts|<rvt>|<out>`: class, category, design
+  option, phases, group, level, host, family, type, box, its solids with volume and area at fine detail), so the next
+  such question is read from disk. First run: the same sample, 23,765 rows, 0 failed, 8 s. Tables are private (USB).
+
+### §RVT-FACTS-2026-12-29: what Revit itself says about every element (Windows only; counts only here)
+DONE. Add-in TwinQuery (ours, Revit 2026.1, opens detached, never saves) wrote one row per element for 44 models:
+the 19 referee models and 25 older saves of Autodesk's samples (13 saved in 2023, 12 in 2025).
+`§FACTS_ROWS` 44 of 44, `failed=0` on every one, `isModified=False`, `saved=false`; 1,563,437 rows in all.
+Columns: class, category, design option and whether primary, phases, group, level, host, family, type, box,
+solids, volume, area, faces. The tables stay on the private disk and the luggage stick.
+Use: the Revit-only and class-differs gaps can now be asked of these tables on any machine; no return to Windows.
+
+Older saves against the 2026 saves (same ElementIds?): all 12 of the 2025 set and 5 of the 13 of the 2023 set
+are the same models as a referee model (95.1% to 100% of ids shared), so the referee exports we hold judge them.
+8 of the 2023 set are other models and have no referee.
+
+### §RVT-REF-2023 SPEC: Revit's own IFC for those 8 (written before the run)
+Question: can the board judge our read of the 8 Revit-2023 sample models that have no referee?
+Run: the trip's TwinExport add-in, unchanged, in Revit 2026.1, same `ifc_options.txt` as the 19; 8 job lines.
+PASS = `§TWIN_EXPORT ok=True` for both views of all 8 and `saved=false` on every close.
+FAIL = any `ok=False`, `FAILED`, or a missing file; that model is then stated as not judged, not retried blind.
+Limit stated up front: Revit 2026 upgrades a 2023 file in memory before it exports, so this referee is
+"2026's view of a 2023 save", the same as for the 5 that match.
+
+### §RVT-FACTS-JOIN: Revit's facts against the board (u6, 19 models; counts only)
+Join by ElementId, every board row found in the facts (`not_in_facts` 0). Log: private `runs/boxes3/facts_join_u6.log`.
+| board says | count | what Revit says they are |
+|---|---|---|
+| only in Revit's IFC | 642 | 594 have no solid: 349 text notes, 166 lines, 27 fabric sheets (curves), 22 rebar, 18 foundations, 7 property lines, 5 other. 48 have a solid: 18 mass floors, 8 sub-divisions, 6 ceilings, 5 masses, 4 mullions, 3 soffits, 2 fascias, 1 panel, 1 flex pipe |
+| only in ours | 910 | 872 in a non-primary design option (one model); 33 with no geometry in Revit (23 curtain panels, 5 walls, 3 areas, 1 room, 1 support); 5 with a solid (4 site, 1 room) |
+| right shape, another class | 374 | 138 curtain panels (Revit IfcPlate, ours IfcCurtainWall); 188 equipment ours calls proxy (88 unitary, 40 heat recovery, 34 fans, 17 dampers, 9 boards); 37 framing (IfcMember vs IfcBeam); 11 other |
+Reading: of 642 "missing" elements only 48 are things with a body. The 594 are notes and lines Revit writes as
+annotation; a board rule can set them aside (spec it with a control first). The class group needs Revit's
+"Export to IFC As" settings, asked in the second facts pass below.
+(The 642 / 910 here are by board shape; the cause table's 624 / 904 puts refused and roof rows in other groups.)
+
+### §RVT-REF-2023 RUN 1: stalled
+`§TWIN_SETUP` for the first model, then nothing for 2 minutes: Revit idle, main window disabled, no dialog listed.
+Stopped that Revit (ours). Run 2: same 8, that model last, and a guard: no log line and no CPU for 6 minutes =
+stop, name the model as not judged, go on with the rest.
+
+### §RVT-REF-2023 RUN 2 and 3: stalled the same way; cause read; SPEC for run 4
+Run 2 (another model first) and run 3 (query add-in moved aside): `§TWIN_SETUP`, then Revit idle, 0 files. So not
+the model and not our second add-in. The code logs SETUP immediately before Revit's export call: the stall is
+inside the export. Same picture as 2026-12-22, when one workshared model hung until it was re-saved in 2026.
+Common factor in 3 of 3: the file was saved in an older release and upgraded only in memory.
+Owner 2026-12-29, asked whether the add-in may save Revit-2026 copies of the 8 public samples: "Whatever it takes."
+SPEC run 4: job `resave|<rvt>|<copy under the kit folder>` (TwinQuery v5): open detached, SaveAs a copy, close.
+Refuses a target outside the kit folder, an existing target, a workshared model. Then TwinExport, unchanged, on the copies.
+PASS = `§RESAVE_SAVED` 8 of 8, the 8 source files' SHA-256 the same before and after, `§TWIN_EXPORT ok=True` 16 of 16.
+The control that can fail: if a copy stalls too, the "upgraded in memory" cause is wrong and is withdrawn here.
+
+**Withdrawn (same day): "common factor in 3 of 3: upgraded only in memory" is not a cause.** The 2026-12-22 log
+shows 2 models that opened in 292 s and 1,003 s (an upgrade in memory) and then exported `ok=True`. So an upgrade
+in memory does not by itself hang the export. What stands: a re-saved copy exported once where the original
+hung twice. Run 4 is therefore a workaround under test, cause unknown; its control (a copy that hangs) is unchanged.
+
+### §RVT-FACTS pass 2: RESULT
+27 of 27 models (the 19 referee models and the 8 Revit-2023 samples), `failed=0`, nothing saved; 1,226,567 rows.
+49 parameter columns, looked up on the element, then on its type. Filled values, a few of the 49:
+`Export Type to IFC As` 1,472, `Type IFC Predefined Type` 750, `Export to IFC` 336,954, wall `Base Constraint` 4,677,
+`Structural Usage` 11,636, room `Upper Limit` 1,354, `System Classification` 54,276. `Export to IFC As` and
+`IFC Predefined Type` on the instance: 0 (not set on any instance in these models).
+
+### §RVT-REF-2023 RUN 4: RESULT, PASS
+`§RESAVE_SAVED` 8 of 8 (copies in the kit folder). Source files: SHA-256 the same before and after, 13 of 13 in the
+folder, file dates unchanged. (The run's own line printed `same=False`: the "before" list had been written in a
+code page that turned three Japanese file names into question marks. Re-compared by hash: 13 of 13 equal.)
+`§TWIN_EXPORT ok=True` 16 of 16 (two views each), `§TWIN_DONE`, no dialog, no failure line. Copies open in 0 to 2 s.
+So the workaround holds 9 times of 9 (these 8 and the one on 2026-12-22); the cause of the stall is still not known.
+For the board: our reader reads the ORIGINAL Revit-2023 file; the referee is Revit 2026's export of its own
+re-saved copy. Not yet boarded; no Revit needed for that.
+
+### Windows side: what is in hand, so the fixing needs no return
+| thing only Revit could give | models | where |
+|---|---|---|
+| Revit's IFC, two views | 19 referee + 8 Revit-2023 samples | luggage stick |
+| facts table, one row per element | 44 (pass 1), 27 with 49 parameters (pass 2) | luggage stick |
+| design-option answer for one model | 1 | luggage stick |
+| grid-line answer, Revit 2025 against 2026 | 1 | posted upstream |
+Not obtained: 147 project files that live only in a former colleague's cloud folder (not signed in; left alone).
+
+### §RVT-BOX-LEFT: the elements still drawn as a box (u6, 19 models; counts only)
+Owner 2026-12-29: "Can we continue resolving still blocky here?" Logs: private `runs/boxes3/box_causes_u6.log`, `box_types_u6.log`.
+431 rows carry the box flag. 157 are roof and stair wholes drawn by their parts (Revit gives them no body either: right).
+**274 are real boxes**, every one found in Revit's facts, from **62 distinct Revit types**. By the reader's first reason:
+| reason | elements | types | largest type | mostly |
+|---|---|---|---|---|
+| face regions need subdivision | 45 | 4 | 21 | specialty equipment, one model has 42 |
+| boundary sample was discarded by triangulation | 37 | 7 | 18 | communication devices, plumbing fixtures |
+| disconnected UV boundary | 29 | 5 | 15 | pipe insulation (20 of them already within the bar as a box) |
+| missing rectangular trim side | 26 | 6 | 14 | fire alarm devices, light fixtures |
+| disconnected parametric trim in model coordinates | 24 | 1 | 24 | one generic family |
+| unqualified collapsed ruled profiles | 23 | 5 | 12 | plumbing fixtures |
+| 15 other reasons | 90 | 38 | 8 | mixed (a type can fall under two reasons: 66 by row, 62 distinct) |
+
+### §RVT-BOX-REGIONS SPEC (measure only, written before the run)
+Question: the same words are raised at about 20 checks (a plane face whose regions do not tile, a cylinder face
+with regions, a parametric face with regions). Which check stops the 45?
+Run: a diagnostic build whose only change is the source line added to that message; the tree is restored after
+(hash of the diff before and after printed); 3 models read. No board, no output kept.
+Result wanted: elements per check. INCONCLUSIVE if the tagged message appears on none of them.
+
+### §RVT-OPT-2023: the design-option gap is NOT a 2026 gap (check + withdrawal; counts only)
+Withdrawn: "rvt-rs applies that filter for 2016 to 2023 saves, not this 2026 save" (§RVT-GAP QUERY RESULT). I had not run it.
+Check: the same public model exists as a Revit-2023 save (ids 99.8 % shared). Read with the six-patch reader, then
+counted products whose Tag is an ElementId that Revit puts in a non-primary design option. Log: private `opt2023_strict.log`.
+Control that can fail: the 2026 output must find the known 872. It finds 869 (3 carry no id in the name): the count works.
+| save | products with an id | in a non-primary option | in the primary option |
+|---|---|---|---|
+| Revit 2026 | 5,050 | 869 | 995 |
+| Revit 2023 | 5,094 | 869 | 995 |
+Same 869 on both: 425 mullions, 299 curtain panels, 109 walls, 36 air terminals. The reader's own note on the 2023
+save says "design options are applied for 2023" and names `in_non_primary_design_option` 8 times; on the 2026 save
+the note and the reason are absent. Same count on plain upstream head (`u1`), on the live pin (`y0`), on `u2` to `u6`.
+Reading: the rule exists and misses these on any release; on the 2026 save it is not applied at all. Not our patches.
+Not yet known: why these kinds pass (not looked for in the code). Upstream: #319 (closed) is the rule's issue; nothing posted.
+
+### §RVT-BOX-REGIONS RESULT (measure) and §RVT-BOX-REGIONS-HOLES SPEC (written before the code)
+Measure: on the 3 models, 48 of 48 "face regions need subdivision" come from ONE check: a plane face with regions
+whose parent or region has a second loop (an opening). (The first try printed `####`: the diagnostics mask digits;
+the tag was re-cut in letters. Tree hash the same before and after both builds.)
+Upstream already draws a plane face whole when its regions tile its single outline (RE-329); a face with a hole is
+refused before the tiling test is tried.
+Change (one file, the reader's `native_saved_mesh.rs`): read every loop of the parent and of each region; the tiling
+test runs on outline-less-holes areas (earcut with holes); the four tests of RE-329 are kept as they are.
+Fail closed as before: regions that do not tile keep the face refused.
+Unit test, with the controls that can fail: a region laid over the opening must NOT tile; half the face missing must
+NOT tile; a band with its hole filled in must NOT tile; two C shapes, the face itself, band plus inner must tile.
+PASS on the models = fewer elements refused for this reason on the 3 models, 0 elements newly refused, 0 new boxes;
+then the 19-model board with nothing lost. NO-OP = the 48 stay (the regions do not tile even with holes): then stated so.
+
+### §RVT-UPSTREAM-AUDIT: what we posted upstream, re-checked (owner 2026-12-29: "Better withhold upstream until triple sure")
+Owner's rule from now: nothing goes upstream until triple sure. Posted in all: 2 issues (#2373 closed, #2547 open),
+10 posts of ours, 0 pull requests. Private `runs/upstream_audit/` holds both threads and the logs.
+**One error found, in this morning's grid-line post on #2547:** it says "the same ELV model"; the file exported was
+the ELECTRICAL model (two short file names mixed up). Its numbers are the electrical model's and are true.
+No reply and no commit upstream names the post yet. Correction not posted: owner's word first.
+Both models now exported by Revit 2025.4 itself (`§TWIN_EXPORT ok=True`, `saved=false`); model named by file size
+and storey count at run time, not from memory. Log `grid_el_lc.log`:
+| model | source | storeys | grids | axes | B1 | B4 | BA |
+|---|---|---|---|---|---|---|---|
+| electrical (167 MB) | Revit 2025.4 | 7 | 18 | 120 | 0 | 0 | 6 |
+| | Revit 2026.1 | 7 | 18 | 126 | 6 | 6 | 0 |
+| | rvt-rs main `1778255e` | 7 | 18 | 120 | 0 | 0 | 6 |
+| ELV (173 MB) | Revit 2025.4 | 6 | 15 | 100 | 0 | 0 | 5 |
+| | Revit 2026.1 | 6 | 15 | 105 | 5 | 5 | 0 |
+| | rvt-rs main `1778255e` | 6 | 15 | 100 | 0 | 0 | 5 |
+On both: the only tags the two Revit exports do not share are B1, B4, BA; no shared tag has another count; rvt-rs
+(plain head, the live pin and the six-patch stack alike) has Revit 2025's count for every tag. The post's conclusion holds on both.
+**Posted numbers that Revit's own facts (pass 2, made after the posts) now confirm:** plumbing 1,511 pipes, 61 with
+13 mm insulation and 1,450 with none; electrical fixtures 293; security devices 78 on ELV; mechanical control
+devices 37; storeys 8, 11, 8, 8, 7, 6, 6; the seven file sizes; the 38 beams (25 + 13) of patch 0006 on today's board.
+**Not re-checked:** the matched / box tables measured on older upstream commits; thread #2373; the saved release of the
+seven (the reader's note that names it was not found in the 2025 diagnostics).
+Rule kept from here: three legs for a claim (our output, Revit's export, Revit's facts), the model named by a check
+run when the post is written, and the text shown to the owner first.
+
+### §RVT-BOX-REGIONS-HOLES RESULT on the 3 models (the 19-model board is running; not closed yet)
+Reader `rvt-ifc-h6` = the six-patch tree + this change (one file, `native_saved_mesh.rs`). The reader's own tests of that
+module: 65 of 65 pass, the new one with its three must-not-tile controls among them. (`rustfmt` is not installed here: not formatted.)
+| model | refused for face regions | right on the board | lost | won | boxes |
+|---|---|---|---|---|---|
+| S11 | 42 -> 21 | 5,622 -> 5,643 | 0 | 21 | 59 -> 38 |
+| S12 | 2 -> 0 (both stop next at `surface normal is singular`) | 2,334 -> 2,334 | 0 | 0 | 17 -> 17 |
+| S06 | 1 -> 0 | 317 -> 318 | 0 | 1 | 25 -> 24 |
+All 22 that moved went `box_off` -> `real_within`: within the bar of Revit's own body.
+**The 21 left (measured twice more, diagnostic builds, tree hash the same before and after):** all stop at the same
+step, a region's point outside the parent's outline. My guess was a curved edge sampled at other points, a hair off.
+Wrong: on all 22 faces the parent is one ring of 4 points, 819 x 610 mm, the region has 2 rings and 28 points, and
+2 of them lie 31.75 mm outside the parent. One family type. That is not a tolerance: as stored, the regions do not
+tile the face, and the fail-closed rule is right to refuse. Left refused; no allowance added.
+
+### §RVT-BOX-REGIONS-HOLES RESULT on 19 models: PASS (rows `u7`, reader `rvt-ifc-h6`, sha 3a4b057e…)
+19 of 19 read, 19 of 19 boards `§BOARD_HARD verdict=PASS`. Logs: private `allh6.log`, `boardh6.log`, `boardh6_lost.log`.
+| against | right | lost | won | verdict |
+|---|---|---|---|---|
+| `u6` (six patches) | 50,108 -> 50,130 | 0 | 22 | PASS lost 0 |
+| `y0` (the live pin) | 50,099 -> 50,130 | 38 (all beams, as before) | 69 | PASS but for the beams |
+Refused 318 -> 296, boxes 361 -> 339. NO-OP on 16 models: same refusals, same boxes, same output size to the byte.
+The change is the seventh in the stack. Whole diff on the head: private `runs/boxes3/h6_whole.diff`.
+Not done: cut as a patch file with its number; `rustfmt`; offered upstream (held: owner's triple-sure rule).
+
+### §RVT-BOX-SAMPLE: measure, then SPEC (written before the code)
+Group 2 of the boxes: "boundary sample was discarded by triangulation" (37 elements, 7 types). After earcut, an
+outline point that no triangle keeps must lie on a triangle's edge, or be the twin (within 1e-7 ft) of a kept point.
+Measure (diagnostic build, tree hash the same before and after; 2 models, 46 faces):
+| faces | the left-out point is | from the nearest kept point |
+|---|---|---|
+| 24 | a second copy of a corner | 0.056 micrometres (1.8e-7 ft: just past the 1e-7 twin rule) |
+| 18 | a point beside a 1.2 mm edge, on a face of 172 points with 17 left out | 0.052 mm |
+| 4 | a stray point | 3.6 to 20 mm |
+Upstream already names the distance under which two points are one vertex to Revit: `SAME_VERTEX_FEET`, 0.16 mm,
+`Application.VertexTolerance` (#2622). 42 of 46 are within it; the 4 are far outside.
+Change (one line of logic): a left-out sample within `SAME_VERTEX_FEET` of a kept point is there already.
+Nothing else: the area check after it still refuses a face its triangles do not cover.
+Unit test, controls that can fail: a sample 0.43 mm off stays refused; a sample beside a point no triangle keeps stays refused.
+PASS = fewer refused for this reason, 0 newly refused, and the 19-model board against `u7` with 0 lost.
+Watch: a point dropped on one face but kept on the face beside it can leave the body open; the board's lost column shows it.
+
+### §RVT-BOX-SAMPLE RESULT: NO-OP on the board; NOT carried (rows `u8`, reader `rvt-ifc-h7`)
+Module tests 66 of 66. 19 of 19 read, 19 of 19 boards PASS. Against `u7`: right 50,130 -> 50,130, lost 0, won 0; boxes 339 -> 338.
+The faces pass the relaxed check and stop at the next one:
+| model | before | after |
+|---|---|---|
+| S08 | 12 x discarded sample; shared curved edge leaves adjacent plane | 12 x shared curved edge leaves adjacent plane |
+| LC | 19 x discarded sample | 18 x triangulated area mismatch, 1 x discarded sample |
+| A | 2 x discarded sample | 1 drawn (`box_off` -> `real_hidden`), 1 x trim segments cross inside a strip |
+The 18 measured (diagnostic build, tree hash kept): triangles 28,199 mm2 against the outline's 11,801 mm2, 139 % over,
+172 points. That is an outline that folds over itself, not a tolerance. One family type; left refused.
+Decision: the one-vertex rule is right by Revit's own tolerance and loses nothing, but it wins nothing. Not carried:
+the tree is back at the seven-change state (`h6_whole.diff`, hash checked). Kept privately as `h7_whole.diff`.
+Lesson for the rows below: a "partial:" reason names only the FIRST check a face fails. Before a fix, find what the
+face fails next (the diagnostic that prints past the first refusal), or the fix moves a count and no element.
+
+### §RVT-BOX-UVRING: group 3 measured (29 pipe-insulation boxes, one model); left refused
+All 29 "disconnected UV boundary" come from one check (the ring's edges do not join; 28 lines printed).
+Every ring has 2 edges that meet at one end. At the other end the two ends have the same `u` and differ in `v` only.
+On the surface that gap is 33.0 to 102.2 mm (8 distinct values): a straight piece along the axis that the loop
+does not store. Not a seam (0 turns in `u`), not a tolerance (upstream joins up to 0.16 mm and chose no wider).
+Two guesses of mine were wrong on the way (a one-turn seam; a point that is one place in space) and two diagnostic
+builds printed nothing through slips in my own script; the tree hash was the same before and after every build.
+Left refused. 20 of the 29 are already within the bar as a box.
+
+### §RVT-BOX-LEFT, state at the end of 2026-12-29 (274 real boxes at the start, u6)
+| group | elements | outcome |
+|---|---|---|
+| face regions need subdivision | 45 | **22 drawn and right** (seventh change, board lost 0); 2 stop at a later check; 21 refused for cause (one type, region 31.75 mm outside its face) |
+| boundary sample discarded | 37 | one-vertex rule tried: lost 0, won 0, NOT carried; 18 fold over themselves (area 139 % over), 12 stop at a curved edge, 4 stray points |
+| disconnected UV boundary | 29 | refused for cause: a 33 to 102 mm piece of the loop is not stored |
+| the other 18 reasons | 163 | not looked at |
+Method that held: tag the message (letters, the diagnostics mask digits), read ONE model, measure the distance
+in millimetres BEFORE writing a fix, and find the next check a face fails before counting on the first.
+
+### §RVT-BOX-TRIMSIDE: group 4 measured (26 boxes: fire alarm devices, light fixtures), then a TRIAL spec
+"missing rectangular trim side": a face whose edges all lie on the sides of its parameter rectangle, with one side
+that has no edge. Upstream lets that pass only for a horizontal side of a surface of revolution, or of a ruled
+surface with a point profile, and then checks the side is one point in space.
+Measure (diagnostic build, tree hash kept; 2 models, 56 faces), the side with no edge sampled at 9 places:
+| faces | surface | side | length of that side in space | to the side across |
+|---|---|---|---|---|
+| 19 | ruled | u = max | 0.0000 mm | 9.0 mm |
+| 6 | ruled | u = min | 0.0000 mm | 42.4 mm |
+| 19 | Hermite | u = min | 0.0000 mm | 13.6 mm |
+| 12 | cone | v = min (its apex) | 0.0000 mm | 2.9 mm |
+56 of 56: the side is ONE POINT in space. So no edge is missing; the kind of surface and the side are simply not on
+upstream's list. Not a seam: the side across is millimetres away.
+TRIAL change (one check, `native_parametric_mesh.rs`): a side with no edge passes where it is one point in space
+(the same 1e-9 ft test upstream uses), on any surface and either axis; anything else is refused as before.
+Lesson applied: this is the "what does it fail next" step. Result wanted from the trial: on the 2 models, how many
+leave the refusal, and what stops them next. Only a gain there earns the unit test and the 19-model board.
+
+### §RVT-BOX-TRIMSIDE TRIAL RESULT: the check passes for all 26, and all 26 stop at the next one. Not carried; next step named
+Trial reader `rvt-ifc-t8` (tree restored after, hash kept). Against `u7`:
+| model | before | after |
+|---|---|---|
+| EL | 22 x missing rectangular trim side (19 of them also: too many trim loops) | 22 x surface normal is singular (19 also: too many trim loops) |
+| S12 | 4 x missing rectangular trim side | 4 x surface normal is singular |
+0 drawn. As the lesson said: where a side is one point, the surface's normal at that point has no direction, and
+the mesher refuses it. Upstream draws a revolution's pole, so a rule for a normal at a collapsed point exists
+for that kind; the pair to bring together is (a) this trial's check and (b) that pole rule for a cone's apex, a ruled
+patch whose profiles start at one point, and a Hermite patch pinched at one end. Then the 19 with "too many trim
+loops" need that looked at as well. Whole trial diff: private `runs/boxes3/t8_whole.diff`. Needs no Revit.
+
+### §RVT-REF-2025: Revit 2025's own IFC of all seven private models (the release that saved them)
+Why: the referee so far was Revit 2026's export of files saved in 2025, and the grid lines showed the two releases
+do not write the same thing. Run: the 2025 copy of TwinExport, unchanged, same options. `§TWIN_EXPORT ok=True` for
+both views of 6 models and the Reference View of the 7th (exported earlier), `saved=false` on every close, no dialog.
+Opens 8 to 41 s (no upgrade). The structural model, which hung twice in Revit 2026 until re-saved, exported at once.
+Not yet boarded against these: no Revit needed. Also copied: Revit's category-to-IFC-class tables, 2023 to 2026.
+
+### §RVT-FILM-REVIT: a turn round the architecture model, drawn by Revit itself (private frames)
+Owner 2026-12-29: "If you can record that, go ahead of the Jebel", then "you have to frame it maximum".
+Add-in TwinFilm (ours, Revit 2025, source on the stick): opens detached, makes its own 3D view with annotation,
+import and analytical categories hidden (no names, tags or sheets), frames the building by its own elements through
+the whole turn, exports each step with Revit's image export. Never saves.
+`§FILM_TAKE_DONE written=360 of=360`, 1920 x 1080, shaded with edges, site shown, 3.5 s a frame.
+Three tries before the framing held; the faults were mine: (1) framed on every element, so the site shrank the
+building; (2) a window fitted to one box, so a 45 m tower left the top third empty; (3) the view's template let go
+too early, so 26 worksets and the site were not shown. A second take meant as "building only" came out the same
+(the site is not in the six site categories I hid): deleted, not kept as if it were another shot.
+The add-in answers ONE dialog, "Unresolved References", as the owner answered it by hand on the first run.
+Owner, on seeing it: Revit shows more detail than our Modeller or Viewer. Not measured. Measurable without Revit:
+per category, elements with a solid in the facts tables against elements we draw. A second session (owner's, same
+machine) is testing the Modeller on these files; its result belongs beside that count.
+
+### ▶ RESUME ON UBUNTU (written 2026-12-30, at the end of the Windows stay)
+Everything only Revit could give is on the luggage stick, `windows_side_2026-12-29/` (README, SHA256SUMS):
+referee IFCs (19 scored models from Revit 2026; all 7 private ones also from Revit 2025; 8 Revit-2023 samples),
+facts tables (44 models; 27 with 49 parameters), the Revit-2023 and Revit-2025 sample originals, the seven-change
+reader diff on upstream `1778255e` (`h6_whole.diff`), all commits of this branch as patches, the film frames.
+State: stack = seven changes; board right 50,130 of 56,088, lost 38 (beams) against the live pin.
+Next, none needs Revit, in this order:
+1. Board the 8 Revit-2023 samples and re-board the 7 private models against their Revit-2025 referee.
+2. The cheap gap rules, each with a control that can fail: notes and lines set aside; the design-option hole (same
+   on the 2023 and 2026 save); pipe-fitting faceting; labels from `Export Type to IFC As` and the class tables.
+3. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not yet looked at (137).
+4. Step 3 of the pin move (cut the seven as patch files, wasm, witnesses).
+5. The count behind "Revit shows more detail", and the film.
+Held for the owner's word (rule 2026-12-29, "triple sure"): anything to upstream. Ready when he says: the label
+correction on #2547 with both models' rows; the design-option finding (new issue, refer #319); the 22-box change.
