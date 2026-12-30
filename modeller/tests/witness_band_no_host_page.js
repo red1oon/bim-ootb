@@ -6,6 +6,7 @@
 // the rows it committed, and the status text a user reads. Nothing walked with band devices = INCONCLUSIVE, never PASS.
 // Usage: [WALK_DB=<db>] node witness_band_no_host_page.js   (software GL only: no GPU, no bake).
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), SHARED = path.join(process.env.HOME, 'bim-ootb');

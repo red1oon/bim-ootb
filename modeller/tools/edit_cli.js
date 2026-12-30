@@ -17,6 +17,7 @@
 //   --own-grid  accepted and no longer needed: a wall-bearing building opens on the lines derived from its walls (SPEC_MOVE_GRID.md §14.1). Refused if the building has no lines of its own.
 // stdout: JSON only, {ok, building, edits:[report | {refused,grid,move,reason}], ms}. Logs: stderr. Exit: 0 every edit reported · 3 an edit refused · 2 usage · 1 failed.
 'use strict';
+require('./tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const path = require('path');
 const args = process.argv.slice(2), edits = []; let building = null, localFile = null, bad = null, wantLines = false, wantOpen = false, ownGrid = false, latticeBoxes = false, url = null, reportOnly = false, wantWings = false;
 for (let i = 0; i < args.length; i++) {

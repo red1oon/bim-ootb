@@ -16,6 +16,7 @@
  * Run: NODE_PATH=~/bim-ootb/tests/node_modules:~/bim-compiler/node_modules node modeller/tests/witness_e2e_roof_pattern.js
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));

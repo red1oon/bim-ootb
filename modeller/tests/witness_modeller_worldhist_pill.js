@@ -19,6 +19,7 @@
  *   W7 no script LOAD_FAIL / pageerror
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 var http = require('http'), fs = require('fs'), path = require('path');
 var { chromium } = require('playwright');
 

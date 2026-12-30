@@ -19,6 +19,7 @@
  * Usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_ifc_open_one.js   (PX_FULL=1 adds the Hospital, 77 MB)
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), os = require('os'), path = require('path'), vm = require('vm'), https = require('https');
 const ROOT = path.join(__dirname, '..', '..'), M = path.join(ROOT, 'modeller'), NM = path.join(os.homedir(), 'bim-compiler', 'node_modules');
 const initSqlJs = require(path.join(NM, 'sql.js')), WebIFC = require(path.join(NM, 'web-ifc'));

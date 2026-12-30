@@ -19,6 +19,7 @@
  * Usage: NODE_PATH=<dir with web-ifc, sql.js> node modeller/tests/witness_reg_report_ui.js
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm');
 const ROOT = path.join(__dirname, '..', '..'), M = path.join(ROOT, 'modeller'), V = path.join(ROOT, 'viewer');
 const C = require(path.join(M, 'dxf2bim_cli.js')), RG = require(path.join(M, 'reg_report.js')), UI = require(path.join(M, 'reg_report_ui.js'));

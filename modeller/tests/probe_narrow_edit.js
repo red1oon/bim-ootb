@@ -10,6 +10,7 @@
 //   node modeller/tests/probe_narrow_edit.js [--building HospitalGarage] [--edit shift:gy11:-1.49 ...] [--max-pairs 100000]
 // Needs puppeteer (NODE_PATH ok). Public buildings only: the residents the repo already ships.
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const path = require('path'), http = require('http'), fs = require('fs');
 const args = process.argv.slice(2); let building = 'HospitalGarage', maxPairs = 100000; const edits = [];
 for (let i = 0; i < args.length; i++) {

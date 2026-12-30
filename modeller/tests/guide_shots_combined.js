@@ -10,6 +10,7 @@
  * Candidates only — does NOT touch docs/ or ModellerGuide.md. Read the log after every run.
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(path.join(process.env.HOME, 'bim-ootb', 'tests', 'node_modules', 'playwright'));
 

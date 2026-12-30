@@ -19,6 +19,7 @@
 // Inputs: the 9 raw shed sheets (SHED_RAW_DIR, default ~/Videos/dxf2bim_film_work/why/raw) + their CLI-marked copies (SHED_MARKED_DIR, default .../why/cli/marked); missing -> INCONCLUSIVE.
 // usage: node modeller/tests/witness_dxf_datum_pick.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..');

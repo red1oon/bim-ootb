@@ -9,6 +9,7 @@
 // PRIVATE RESULTS NEVER GO IN THIS REPO: RT_DB=<db> / RT_IFC=<ifc>[,<ifc>] run it on another file; keep that log outside the repo, and do not quote names from it here.
 // Usage: node modeller/tests/witness_export_roundtrip.js > log 2>&1   (software GL only: no GPU, no bake; RT_NOWALK=1 skips Walk ALL)
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const ROOT = path.join(__dirname, '..', '..'), SHARED = path.join(os.homedir(), 'bim-ootb'), NM = path.join(os.homedir(), 'bim-compiler', 'node_modules');
 const puppeteer = require(path.join(NM, 'puppeteer')), WebIFC = require(path.join(NM, 'web-ifc')), initSqlJs = require(path.join(NM, 'sql.js'));

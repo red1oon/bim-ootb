@@ -80,7 +80,7 @@ function table() {
   L.forEach(r => { if (!icons[r.icon]) err.push(r.id + ': no icon ' + r.icon); });
   // the page gets the judged tabs' rows without their source pages, and only the number of the others (help_2024.json holds every row and its pages)
   const lean = L.map(r => { const q = Object.assign({}, r); delete q.pages; delete q.stated; for (const k of ['drop', 'big']) if (!q[k]) delete q[k]; return q; });
-  return { err, rows, out: { release: help.release, source: help.source, tabs: face.tabs.map(t => ({ name: t, judged: !!face.faces[t], n: rows.filter(r => r.tab === t).length })), panels: Object.fromEntries(Object.entries(face.faces).map(([t, F]) => [t, F.map(P => P.panel)])), icons: Object.fromEntries([...new Set(L.map(r => r.icon))].sort().map(k => [k, icons[k]])), rows: lean },
+  return { err, rows, out: { release: help.release, source: help.source, tabs: face.tabs.map(t => ({ name: t, judged: !!face.faces[t], n: rows.filter(r => r.tab === t).length })), panels: Object.fromEntries(Object.entries(face.faces).map(([t, F]) => [t, F.map(P => P.panel)])), icons: Object.fromEntries([...new Set(L.map(r => r.icon).concat('undo-2', 'redo-2'))].sort().map(k => [k, icons[k]])), rows: lean },
     line: 'commands=' + rows.length + ' tabs=' + face.tabs.length + ' judged=' + (rows.length - n('unjudged')) + ' have=' + n('have') + ' partly=' + n('partly') + ' none=' + n('none') + ' not_planned=' + n('not-planned') + ' unjudged=' + n('unjudged') };
 }
 const text = o => JSON.stringify(o).replace(/\{"tab"/g, '\n{"tab"') + '\n';

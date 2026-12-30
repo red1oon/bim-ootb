@@ -11,6 +11,7 @@
 //   §TI-NOERR    0 page errors
 // Run: node modeller/tests/witness_team_icon_modeller.js 2>&1 | tee /tmp/witness_team_icon_modeller.log
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 var path = require('path'), http = require('http'), fs = require('fs'), os = require('os'), crypto = require('crypto');
 var ROOT = path.join(__dirname, '..', '..');
 var MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.css': 'text/css' };
@@ -116,7 +117,9 @@ function kidOfName(n) { var p = n.split('/'); return (p.length >= 4 && p[0] === 
     await pg.B.click('#tp-close'); await sleep(300);
     await pg.A.click('#b-teams'); await pg.A.waitForSelector('#team-people', { state: 'attached' }); await sleep(400);
     var popA0 = await pg.A.evaluate(function () { var b = document.getElementById('team-people'); return { shown: getComputedStyle(b).display !== 'none', panel: !!document.getElementById('team-panel') }; });
-    verdict(popA0.shown && !popA0.panel, '§TI-POPOVER enrolled A clicks the icon: the People popover opens under it, the panel does NOT', JSON.stringify(popA0));
+    verdict(popA0.shown && !popA0.panel, '§TI-POPOVER enrolled A clicks the icon: the People popover opens at it, the panel does NOT', JSON.stringify(popA0));
+    await sleep(600); var inA = await pg.A.evaluate(function () { var r = document.getElementById('team-people').getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right), bottom: Math.round(r.bottom), W: innerWidth, H: innerHeight }; });
+    verdict(inA.top >= 0 && inA.left >= 0 && inA.right <= inA.W && inA.bottom <= inA.H, '§TI-POPOVER-IN the popover is whole on the screen, wherever the icon stands (it hung below the edge once the icon stood low in its group)', JSON.stringify(inA));
     await pg.A.waitForSelector('#tp-settings', { timeout: 15000 }); await pg.A.click('#tp-settings'); await panelOpen('A');
     await pg.A.click('#tp-req'); await pg.A.waitForSelector('#tp-reqs .tp-request', { timeout: 30000 });
     var reqs = await pg.A.$$eval('#tp-reqs .tp-rcode', function (els) { return els.map(function (e) { return e.textContent.trim(); }); }), roles = await pg.A.$$eval('#tp-reqs .tp-role option', function (os) { return os.map(function (o) { return o.value + ':' + o.textContent; }); });

@@ -12,6 +12,7 @@
  * fix attempt didn't re-apply after that path and silently regressed).
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { chromium } = require(path.join(process.env.HOME, 'bim-ootb', 'tests', 'node_modules', 'playwright'));
 const ROOT = path.join(__dirname, '..', '..');

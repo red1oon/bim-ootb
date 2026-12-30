@@ -12,6 +12,7 @@
 // Red control (must FAIL G3, or INCONCLUSIVE with the reason when the building has no case-only pair): HQ_BREAK=caseless (the prefix test lower-cases both sides).
 // Run: NODE_PATH=~/bim-ootb/node_modules:~/bim-compiler/node_modules node common/help/tests/witness_hq_guid.js [--only viewer|modeller]
 'use strict';
+require('../../../modeller/tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os'), cp = require('child_process');
 const H = require('./_hq'), k = H.kit('W-HQ-GUID'), BR = process.env.HQ_BREAK || '', ONLY = process.argv.indexOf('--only') > 0 ? process.argv[process.argv.indexOf('--only') + 1] : '';
 const VDB = fs.realpathSync(path.join(os.homedir(), 'bim-ootb', 'viewer', 'buildings', 'Duplex_extracted.db')), MDB = path.join(H.ROOT, 'modeller', 'Duplex_ARC.db');

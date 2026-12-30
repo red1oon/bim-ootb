@@ -5,6 +5,7 @@
 // V1a the exported DB's classes = a fresh CLI run's ops.json classes on the same set (the Node host of the same converter); V1b every table = the Node extractor on the page's own IFC;
 // V1F falsifier (one IfcMember relabelled IfcBeam -> V1a fails); V2 its elements = the Convert's inserts + one IfcOpeningElement per GEOM_CUT (= rel_fills_host rows); V3 the VIEWER opens it
 // ("DONE ... N elements"); V4 falsifier: the Modeller's native op-log DB of the same model does NOT (so V3 is not vacuous). Local material: the CLI-marked shed set (SHED_MARKED_DIR); absent -> SKIP / INCONCLUSIVE.
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), BC = path.join(process.env.HOME, 'bim-compiler'), NM = path.join(BC, 'node_modules');

@@ -9,6 +9,7 @@
 // Set: the marked Duplex written from the Duplex model db (prompts/film_dxf2bim_yellow_sets.js; db = argv[2] or ~/.cache/dxf2bim/db/DXARC.db, §D79).
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_lib_opts.js [DXARC.db]
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), DB = process.argv[2] || path.join(os.homedir(), '.cache', 'dxf2bim', 'db', 'DXARC.db');
