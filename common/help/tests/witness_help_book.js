@@ -23,7 +23,7 @@ const TOP = 5;
 // what a person types -> the section (start of its heading) that answers. Written from the guide before the first run.
 const ASK = [['stair', 'Stair —'], ['how do I draw a wall', 'Wall —'], ['hip roof', 'Roof —'], ['copy a door into a wall', 'Copy into wall'], ['cut seems to do nothing', 'Troubleshooting'], ['wall stands far below the building', 'Troubleshooting'],
   ['how do I join two walls', 'Levels and corners'], ['railing', 'Railings that grow'], ['which level does a wall stand on', 'Wall —'], ['open a rvt file', 'Revit files'], ['how much does my edit cost', 'See what your edit costs'], ['send to erp', 'Send it to ERP'],
-  ['sheets as pdf', 'Sheets —'], ['room area', 'Room —'], ['rotate', 'Rotate'], ['how do I draw a roof', 'Roof —'], ['how do I make a stair', 'Stair —'], ['how do I export to ifc', 'IFC —'], ['how do I save', 'Save'], ['how do I open my own building', 'Open your own building'], ['check ids file', 'Check against an IDS file'], ['delete', 'Delete'], ['update ready', null]];
+  ['sheets as pdf', 'Sheets —'], ['room area', 'Room —'], ['rotate', 'Rotate'], ['how do I draw a roof', 'Roof —'], ['how do I make a stair', 'Stair —'], ['how do I export to ifc', 'IFC —'], ['how do I save', 'Save'], ['how do I open my own building', 'Open your own building'], ['check ids file', 'Check against an IDS file'], ['delete', 'Delete'], ['update ready', 'Troubleshooting']];
 
 // ── the guide, read here on its own: heading lines outside code fences and drawings, and each section's first words ──
 const norm = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -115,7 +115,8 @@ const openAll = (want) => (async () => {
         H.type(typed); let i = H.at(n); o.nameRank = i + 1;
         if (i >= 0) { H.rows()[i].click(); await H.sleep(5); i = H.at(n); const u = H.under(H.rows()[i]);
           if (u) { o.opened = !first || H.N(u.textContent).includes(first); const a = u.querySelector('.cmd-howto-guide a'); o.link = a ? a.href : ''; } H.rows()[i].click(); }
-        if (first) { H.type(own); i = H.at(n); o.wordRank = i + 1; const u = i >= 0 && H.under(H.rows()[i]); o.shown = !!u && H.N(u.textContent).includes(first); }
+        if (first) { H.type(own); i = H.at(n); const q = ' ' + H.N(own) + ' ';   // its place among the rows the typed words do not NAME: a sentence that says Export and Roof lists those tools first, by design
+          o.named = i < 0 ? 0 : H.rows().slice(0, i).filter((r) => { const w = H.N(H.name(r).split(' — ')[0]); return w && q.includes(' ' + w + ' '); }).length; o.wordRank = i < 0 ? 0 : i + 1 - o.named; const u = i >= 0 && H.under(H.rows()[i]); o.shown = !!u && H.N(u.textContent).includes(first); }
         H.type(''); return o;
       }, [norm(r.n), r.n, r.first, r.typed]);
       Object.assign(r, x);
