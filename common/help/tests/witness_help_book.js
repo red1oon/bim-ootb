@@ -45,7 +45,7 @@ function readSections(md) {
       if (row) { if (!/^\|[-| :]+\|$/.test(t) && !/^\|[-| :]+\|$/.test((s.body[i + 1] || '').trim())) paras.push(unmark(t).split('|').map((x) => x.trim()).filter(Boolean).sort((x, y) => y.length - x.length)[0] || ''); return; }
       if (t && !/^(---|!\[)/.test(t)) cur += (cur ? ' ' : '') + unmark(t.replace(/^(>|[-*] |\d+\. )\s*/, '')); });
     const w = paras.map((p) => norm(p).split(' ')).find((x) => x.length >= 4); s.first = w ? w.slice(0, 10).join(' ') : '';
-    const p = paras.find((x) => norm(x).split(' ').length >= 4) || '', raw = p.split(/\s+/); let k = 0; while (k < raw.length && norm(raw.slice(0, k + 1).join(' ')).split(' ').length <= 10) k++; s.typed = raw.slice(0, k).join(' '); s.first = norm(s.typed);   // typed as the guide writes it
+    const nw = (x) => x.trim().split(/\s+/).length, p = paras.find((x) => nw(x) >= 6 && norm(x)) || paras.slice().sort((q, r) => nw(r) - nw(q)).find((x) => norm(x).split(' ').length >= 4) || '', raw = p.split(/\s+/); let k = 0; while (k < raw.length && norm(raw.slice(0, k + 1).join(' ')).split(' ').length <= 10) k++; s.typed = raw.slice(0, k).join(' '); s.first = norm(s.typed);   // typed as the guide writes it: its first paragraph of six words or more, counted as a person types them (GEOM_GRID_MOVE is one)
   });
   return out;
 }
