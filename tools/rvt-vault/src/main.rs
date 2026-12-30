@@ -190,6 +190,7 @@ fn main() {
     let mut rvtmove: Option<String> = None;
     let mut rvtclone: Option<String> = None;   // §RVT-CREATE-INSERT: the element-adding writer (tools/rvt-vault/rvtclone)
     let mut apply_file: Option<Vec<String>> = None;
+    let mut prove = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         if a == "--allow-origin" { if let Some(o) = args.next() { extra.push(o); } }
@@ -198,6 +199,7 @@ fn main() {
         else if a == "--port" { if let Some(p) = args.next().and_then(|p| p.parse().ok()) { port = p; } }   // witnesses only: the page always calls 47800
         else if a == "--rvtmove" { rvtmove = args.next(); }
         else if a == "--rvtclone" { rvtclone = args.next(); }
+        else if a == "--prove-release" { prove = true; }   // with --apply-file only: a witness proving a kind on a Revit release that has no proof yet
         else if a == "--apply-file" { apply_file = Some((0..4).filter_map(|_| args.next()).collect()); }
         else if a == "--version" { println!("rvt-vault {} ({READER})", env!("CARGO_PKG_VERSION")); return; }
     }
@@ -213,6 +215,7 @@ fn main() {
         let (d, r) = (std::fs::read(&f[0]), std::fs::read(&f[1]));
         let (Ok(d), Ok(r)) = (d, r) else { println!("§VAULT_APPLY_FILE error=unreadable_input"); std::process::exit(2) };
         let mut body = (d.len() as u32).to_be_bytes().to_vec(); body.extend_from_slice(&d); body.extend_from_slice(&r);
+        apply::PROVE_RELEASE.store(prove, std::sync::atomic::Ordering::Relaxed);   // set here alone: the page's door never reaches it
         let (code, result, bytes) = apply::apply(&body, nonet.as_deref(), rvtmove.as_deref(), rvtclone.as_deref());
         if !bytes.is_empty() { if std::fs::write(&f[2], &bytes).is_err() { println!("§VAULT_APPLY_FILE error=output_write"); std::process::exit(2); } }
         let _ = std::fs::write(&f[3], serde_json::to_string_pretty(&result).unwrap_or_default());

@@ -43,6 +43,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 17 | The Viewer's Find panel has rooms and other derived layers: measure them after any reader change | 2026-12-24 |
 | 18 | *"parity is with Revit itself"*: where Revit's IFC export leaves out or cuts coarser, we go past it; its facts judge | 2026-12-30 |
 | 19 | A fault seen on a file we do not hold: never ask for the file. Find the branch in our code, force it, make it log | 2026-12-30 |
+| 20 | *"Always release early, update often. The rest admin work u can handle"*: no question before a release or its upkeep | 2026-12-30 |
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
@@ -104,7 +105,7 @@ as shown in early rvt film"*.
   copy and found on reopen. Every result line says `revit=not_opened` unless a visit's verdict is cited.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
-- **The instrument release** is behind the reader (patches 0012 to 0019 not in it): the owner's call.
+- **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.0 released 2026-12-30 with the live reader (§RVT-VAULT-0.5). A reader change that is live gets a release the same day.
 - **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). Held for the owner's word
   ("triple sure"): the label correction, the design-option finding, the 22-box change; three older drafts.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
@@ -142,8 +143,8 @@ the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; RESOLVE 
 **F. Write-back: what only Revit can judge** (owner 2026-12-30: the Revit trial is *"limited (18 days)"*, then a free online reader).
 The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
 files of ours it opens. Prepared here to the last step; he says when. W6 is READY (a wall moves with its openings). Next here: W11's pin, W7.
-**Waiting on the owner (none blocks A):** releasing the instrument; the held upstream texts; whether the reader may
-drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
+**Waiting on the owner (none blocks A):** the held upstream texts, one at a time (first: design options, after 0006 and 0009 are in). Closed 2026-12-30: the reader keeps
+the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post for a small slip that leaves numbers and conclusion true.
 **Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
 `rvt/extruded-parity`, `feat/rvt-import-weld`, `fix/modeller-viewerdb-export-keeps-model`; the `pin-caf` ones are superseded.
 
@@ -211,6 +212,7 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | write tasks kept for the next Revit days · a wall moves with its openings, PASS |
 | §RVT-GAPLIST · §RVT-DECISION-LOG · §RVT-PICTURE | walls are the gap · decisions logged by class, tab = native · Revit's pictures measured: SPEC |
 | §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT (built: 0022) | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
+| §RVT-VAULT-0.5 | the instrument released; why 0.4.0 never was; it refuses a write on a Revit release not proven |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
@@ -220,8 +222,7 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-PARITY | write-back as X of N cells; the control table; proof ladder L1 to L6; the 2026-12-17 results |
 | §RVT-FORMAT-GATE · §RVTIO-NONET | one command judges a written `.rvt` · RvtIO with no network |
 | §MIGRATION TO THE WINDOWS PARTITION | a plan of 2026-12-16; the lane stayed on Linux |
-| §RVT-AFFIRM | the licensed-user box, wording B, built (#4067) |
-| §RVT-EXPORT-STUDY | IFC / DB to `.rvt`: a concept study only, not production |
+| §RVT-AFFIRM · §RVT-EXPORT-STUDY | the licensed-user box, wording B, built (#4067) · IFC / DB to `.rvt`: a concept study only, not production |
 | ▶ REDEMPTION GATE (G1 to G10) | the gaps before the film; G8g rooms for "walk there" fixed (#4056) |
 | §RVT-RICH-DATA | the overlay's inventory and design; decided 2026-12-24; not built |
 | §RVT-TIMELINER · §RVT-READER-GAPS | W-RVT-TIMELINER PASS 5 / 0 · the reader gaps of 2026-12-18 |
@@ -229,9 +230,9 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-CREATE-COPY, -REFS, -INSERT · §RVT-WALK-UNFINISHED | a walk written into a copy; school copy PASS |
 | §RVT-EXTEND-AREA · §RVT-HANDBACK-ANY · §RVT-MOVE-ORIGIN | save back on any standalone file; placement moves, 14 of 14 |
 | §RVT-FILM-V2, -V3 · §RVT-BLOCKS-AND-LOADTIME · §RVT-STANDIN-CAUSE | the films' faults; boxes' anatomy; the 227 s open |
-| §NWD-R3 | the owner's coordination `.nwd`, counts only |
+| §NWD-R3 · §RVT-CONCEPT-MAP | the owner's coordination `.nwd`, counts only · room, storey, grid mapped end to end; W-CONCEPT-MAP PASS |
 | §RVT-READERS-SOURCE · §RVT-REVIEW | readers' source in our stack · the outside read, R15 to R21 |
-| §RVT-TRIP-1221 | the Revit 2026 trip judged: no repair prompt on any file |
+| §RVT-TRIP-1221 · §RVT-STEEL-CONNECTION | the Revit 2026 trip judged: no repair prompt on any file · S12's columns 14 mm tall: Revit cuts them for an end plate; a cause, no code |
 | §RVT-PIN-AC16C88, -C696CD4, -10A3C6AE, -CAF4E529, -CAEB7008E, -BA1790F | each pin move; the last is the live one |
 | §RVT-BEAM-SHAPE (0006) · §RVT-HERMITE-ON-PIN, §RVT-HERMITE-SHAPES (0005) | 3,461 beams right · 96 bodies leave a block |
 | §RVT-SPLINE-PROFILE (0007, 0008) · §RVT-DEVICES-DRAWN (0011) | both dropped: upstream merged the same |
@@ -243,8 +244,6 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-RULED-OPEN-EDGE (0012) · §RVT-PLANE-EDGE-LIMIT (0013) | the roof drawn · 15 bodies, a rounding limit |
 | §RVT-AFTER-PATCH · §RVT-FACTS-DB | one command after a patch; one results table an output, PASS 9 of 9 |
 | §RVT-RECORD-INDEX · §RVT-INDEX-LIGHT | the record index: 0.6 s a shape; the copy-free form 142 MB, 22 s |
-| §RVT-STEEL-CONNECTION | S12's columns 14 mm tall: Revit cuts them for an end plate; a cause, no code |
 | §RVT-POINT-NORMALS (0014) · §RVT-DOWNSTREAM | 26 of 26 right · Rodeo (AGPL) patches the same fault: ideas only |
 | §RVT-RING-JOIN · §RVT-RING-WIDE (0015) | the trial; then 88 newly right, lost 0, Jebel's boxes 219 → 163 |
-| §RVT-CONCEPT-MAP | room, storey, grid mapped end to end; W-CONCEPT-MAP PASS |
 | §RVT-ROOM-FIGURE (+ step 2) | rule RF; the "lost" room was made right; Jebel's 16 rooms are not a reader gap |

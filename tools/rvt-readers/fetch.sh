@@ -6,21 +6,23 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); SRC=$HERE/src; mkdir -p "$SRC"
 MIRROR=${RVT_READERS_MIRROR:-$HOME/.cache/rvt_bridge/src}
-declare -A URL=( [rvt-rs]=https://github.com/DrunkOnJava/rvt-rs.git [RvtIO]=https://github.com/mahach666/RvtIO.git [NwcIO]=https://github.com/IOExtend/NwcIO.git )
-declare -A PIN=( [rvt-rs]=1778255ea91bceffb3405e862195b1f26b11435e [RvtIO]=14db78c024f45a62e5e6e41e7cf9b592e586948d [NwcIO]=421d248c1b3a3079d2a93604f07df0b0c8ee5155 )
-declare -A LIC=( [rvt-rs]=Apache-2.0 [RvtIO]=MIT [NwcIO]=MIT )
+# plain functions, no associative arrays: macOS ships bash 3.2, which has none (the v0.4.0 release build stopped there)
+url_of() { case "$1" in rvt-rs) echo https://github.com/DrunkOnJava/rvt-rs.git;; RvtIO) echo https://github.com/mahach666/RvtIO.git;; NwcIO) echo https://github.com/IOExtend/NwcIO.git;; esac; }
+pin_of() { case "$1" in rvt-rs) echo 1778255ea91bceffb3405e862195b1f26b11435e;; RvtIO) echo 14db78c024f45a62e5e6e41e7cf9b592e586948d;; NwcIO) echo 421d248c1b3a3079d2a93604f07df0b0c8ee5155;; esac; }
+lic_of() { case "$1" in rvt-rs) echo Apache-2.0;; RvtIO|NwcIO) echo MIT;; esac; }
 ok=0; bad=0
 for n in ${@:-rvt-rs RvtIO NwcIO}; do
-  [ -n "${URL[$n]:-}" ] || { echo "§RVT_READERS_FETCH name=$n FAIL unknown (known: rvt-rs RvtIO NwcIO)"; bad=$((bad+1)); continue; }
-  d=$SRC/$n; from=${URL[$n]}
+  URL=$(url_of "$n"); PIN=$(pin_of "$n"); LIC=$(lic_of "$n")
+  [ -n "$URL" ] || { echo "§RVT_READERS_FETCH name=$n FAIL unknown (known: rvt-rs RvtIO NwcIO)"; bad=$((bad+1)); continue; }
+  d=$SRC/$n; from=$URL
   if [ ! -d "$d/.git" ]; then
-    if [ -d "$MIRROR/$n/.git" ]; then from="mirror"; git clone -q --no-checkout "$MIRROR/$n" "$d" && git -C "$d" remote set-url origin "${URL[$n]}"
-    else git clone -q --no-checkout "${URL[$n]}" "$d"; fi
+    if [ -d "$MIRROR/$n/.git" ]; then from="mirror"; git clone -q --no-checkout "$MIRROR/$n" "$d" && git -C "$d" remote set-url origin "$URL"
+    else git clone -q --no-checkout "$URL" "$d"; fi
   fi
-  git -C "$d" cat-file -e "${PIN[$n]}^{commit}" 2>/dev/null || git -C "$d" fetch -q origin "${PIN[$n]}" 2>/dev/null
-  git -C "$d" -c advice.detachedHead=false checkout -q "${PIN[$n]}" 2>/dev/null
+  git -C "$d" cat-file -e "$PIN^{commit}" 2>/dev/null || git -C "$d" fetch -q origin "$PIN" 2>/dev/null
+  git -C "$d" -c advice.detachedHead=false checkout -q "$PIN" 2>/dev/null
   head=$(git -C "$d" rev-parse HEAD 2>/dev/null); lic=$(head -c 400 "$d/LICENSE" 2>/dev/null | tr -s ' \n' ' ' | cut -c1-40)
-  if [ "$head" = "${PIN[$n]}" ] && [ -f "$d/LICENSE" ]; then ok=$((ok+1)); v=PASS; else bad=$((bad+1)); v=FAIL; fi
-  echo "§RVT_READERS_FETCH name=$n from=$from pin=${PIN[$n]:0:12} head=${head:0:12} licence=${LIC[$n]} license_file=\"$lic\" size=$(du -sh "$d" 2>/dev/null | cut -f1) verdict=$v"
+  if [ "$head" = "$PIN" ] && [ -f "$d/LICENSE" ]; then ok=$((ok+1)); v=PASS; else bad=$((bad+1)); v=FAIL; fi
+  echo "§RVT_READERS_FETCH name=$n from=$from pin=${PIN:0:12} head=${head:0:12} licence=$LIC license_file=\"$lic\" size=$(du -sh "$d" 2>/dev/null | cut -f1) verdict=$v"
 done
 echo "§RVT_READERS_FETCH_VERDICT $([ $bad = 0 ] && [ $ok -gt 0 ] && echo PASS || echo FAIL) ok=$ok bad=$bad dir=tools/rvt-readers/src"
