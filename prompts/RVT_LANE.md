@@ -15,7 +15,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 - Everything before this rewrite is kept word for word: `prompts/archive/RVT_LANE_full_2026-12-16_to_27.md`
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
-## 1. On "resume rvt", in this order (on the Windows partition: §9 first)
+## 1. On "resume rvt", in this order
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).
@@ -41,6 +41,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 15 | Learn from other projects with credit; adapt code only where ours stays MIT (no GPL / AGPL code) | 2026-12-27 |
 | 16 | Our work and its exchanges stay open; credits name every project and person whose work was used | 2026-12-26 |
 | 17 | The Viewer's Find panel has rooms and other derived layers: measure them after any reader change | 2026-12-24 |
+| 18 | *"parity is with Revit itself"*: where Revit's IFC export leaves out or cuts coarser, we go past it; its facts judge | 2026-12-30 |
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
@@ -58,7 +59,7 @@ SQLite DB, but outside the IFC schema"* (2026-12-18).
 | 4 OVERLAY | what IFC has no place for: rows of `element_psets` with their source (`RvtSavedParameters` today; `BimOotb_Rvt*` not built) | `viewer/rvt_saved_params.js` | writes an IFC-derived table |
 | 5 CONSUMERS | Find, 2D, walk, 4D, ERP, export: read the DB | Viewer / Modeller | reads a `.rvt`, or asks where a row came from |
 | 6 WRITE-BACK | a change file applied to a COPY of the `.rvt` | `modeller/rvt_delta.js` + `rvt_write_capability.json` + `tools/rvt-vault` | writes what the table has not proven |
-| 7 JUDGE | Revit's own export and Revit's own stated figures | `RVT_PARITY_BOARD.md`, `tools/rvt-readers/after_patch.py` | is a product path |
+| 7 JUDGE | Revit itself: its facts tables and stated figures; its IFC export is one view of it | `RVT_PARITY_BOARD.md`, `tools/rvt-readers/after_patch.py` | is a product path |
 
 **Rules that keep the layers apart:**
 - A fix belongs to the layer that owns the fault. A shape fault is a reader patch, never a Viewer special case.
@@ -70,8 +71,8 @@ SQLite DB, but outside the IFC schema"* (2026-12-18).
 - Every field has ONE owner (R = the `.rvt`, O = our overlay, E = the ERP, M = a regenerated mirror):
   bim-compiler `prompts/RVT_FIELDSET.md` Part B. Our IFC and DB are a TWIN of the `.rvt`, judged against it.
 - A lesson from `.rvt` reaches IFC-only buildings only as a rule that passes a held-out building, with its source.
-- One concept, end to end: `python3 tools/rvt-readers/concept_map.py --show room` (room, storey, grid so far).
-  **Before a reader change is judged, run `--touched <the patch's files>`** and read each named concept's witnesses.
+- One concept, end to end: `python3 tools/rvt-readers/concept_map.py --show room` (room, storey, grid so far), or
+  `code-facts q @concept room` once bim-ootb #4445 is in. **Before a reader change is judged, run `--touched <its files>`.**
 
 ## 4. Rooms (the lane's clearest gain over IFC; keep it in sight)
 Owner, 2026-12-27: *"room info from rvt was great in School rvt and came out more accurate than IFC room data
@@ -85,65 +86,66 @@ as shown in early rvt film"*.
   one; the mesh distance only where it states none; no figure and no body = INCONCLUSIVE.
 - The school: 67 rooms read from the `.rvt`; the walk fills only the rooms that hold none of a kind (decision 15).
   It has no Revit export, so its rooms are not judged by a second source: say so, do not claim a figure.
-- Open: 16 of Jebel Architecture's 62 rooms differ from Revit's figure. Mesh and record agree with each other;
-  Revit 2026 recomputed the rooms when it opened the 2025 file. Counted apart as "stored room differs", candidate.
+- Open: 16 of Jebel Architecture's 62 rooms differ from Revit's figure. Mesh and record agree with each other.
+  "Revit 2026 recomputed them on opening the 2025 file" is WITHDRAWN: Revit 2025's own export gives the same cell for
+  all 97 spaces (§RVT-REF-BOARD (a)). Counted apart as "stored room differs"; cause open.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
-## 5. State (2026-12-28)
-- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eleven patches: 0005 saved-mesh recovery,
-  0006 beams, 0009 level slot, 0012 ruled open edge, 0013 plane-edge limit, 0014 point normals, 0015 wide ring
-  join, 0016 envelope slack, 0017 wide shared edge, 0018 ruled v grid, 0019 cylinder rows. Wasm `bf4ddd80eaced4f2`.
-- **Score, hardened board, 19 models against Revit 2026.1's own export:** Jebel's seven 13,628 of 14,265 right
-  on the part's own bar; stand-in boxes 115 (243 on 2026-12-26). All 19: 49,924 of 56,088 at the pin move;
-  the patches since add to it; the public twelve are not re-summed. 0019 changes no body's surface; public S11
-  counts one less (5,622): a railing 0.2 mm over its bar all along, missed by the board's 400 points.
-- **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC. The five service models had no
-  storey or grid on our route: causes addressed by patch 0009 and upstream #2561; the measure is not re-taken since.
-- **Write-back:** set_param, move, retype, delete go through ONE apply path (instrument 0.4.0); a walk is
-  written into a copy and found on reopen (school copy). Every result line says `revit=not_opened` unless a
-  visit's verdict is cited. Not written: rooms, doors' extras (they ride the overlay).
+## 5. State (2026-12-30)
+- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eleven patches (0005, 0006, 0009, 0012 to 0019; list and
+  build: `tools/rvt-readers/README-RVT.md`). Wasm `bf4ddd80eaced4f2`.
+- **On the bench, not live:** seven changes on upstream `1778255e` (reader `rvt-ifc-h6`, private `h6_whole.diff`).
+- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** live 50,099 right; bench 50,130 (lost 38
+  beams, won 69); real stand-in boxes 252. Re-made on Ubuntu, equal to the Windows tally (§RVT-UBUNTU-REBASE).
+- **Held out:** 8 Revit-2023 samples: live 31,337, bench 31,341 of 32,899 right (95.3 %); 300 beams off on one, on both.
+- **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
+  export 53,765; on 2,016 of 2,411 curved parts ours is nearer Revit's own solid than its export is.
+- **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC; the five service models not re-measured.
+- **Write-back:** set_param, move, retype, delete through ONE apply path (instrument 0.4.0); a walk written into a
+  copy and found on reopen. Every result line says `revit=not_opened` unless a visit's verdict is cited.
+- **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
+  Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
 - **The instrument release** is behind the reader (patches 0012 to 0019 not in it): the owner's call.
-- **Upstream:** rvt-rs #2547 open. 2026-12-28 he takes 0009 and 0006 in (0006 with two more checks: mesh closed,
-  sloping beam cut square); the owner's yes to Apache-2.0 is posted. His next; when they land: move the pin, measure,
-  drop ours. Also his: insulated pipes (61 on Plumbing), point normals (`feat/terrain`, our 0014). He asks a Revit 2025
-  export for grids B1, B4, BA. `main` is 22 past the pin (§6 item 0). Three drafts held (`~/rvt_luggage/UPSTREAM_*_DRAFT.md`).
+- **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). Held for the owner's word
+  ("triple sure"): the label correction, the design-option finding, the 22-box change; three older drafts.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
-## 6. Next, in this order (each: spec in the log → run → log read → the board → one row in §8)
-0. **Move the pin to upstream `1778255e`** (§RVT-PIN-1778255E; steps 0 to 2e done: six patches, board lost 38 (all beams) won 47). Step 3: the pin itself.
-1. **The face grid, what is left** (WAITS on item 0: upstream #2609 rewrote this code) (0018 and 0019 shipped: 42.8 -> 38.4 million triangles, 1.38 times Revit's).
-   The steps ROUND a cylinder were tried (§RVT-CYL-STEPS, patch 0020): 3.5 % fewer, and it FAILS: 1,882 closed
-   bodies open, because the revolved or cone face beside keeps the old steps. Not shipped. The revolved faces
-   were then read (§RVT-REV-GRID): round the tube an elbow makes 40 steps where its bar asks 16, the cylinder's
-   steps plus its own. ONE fault: no one owns the points of a shared round edge. Next: spec that rule (the edge's
-   points set once from the file's, every face on it takes them); estimate a quarter of a pipe fitting's triangles.
-   Light fixtures (22 % of the excess) are the file's own edge points: see "Waiting on the owner".
-1b. **Jebel's 115 boxes** (§RVT-BOXES-LEFT, less the 24 of 0017 and 0018): 22 three-sided patches
-   (§RVT-TRIM-SIDE); 20 flat faces whose outline crosses itself (§RVT-DISCARDED-SAMPLE: start on public S08's
-   4-corner face against Revit's exact face); 12 open trim loops. Each its own spec, none a limit.
-2. **Re-take the Find layers measure** on the five service models with today's reader (`runs/find_layers/`).
-3. **Real bodies not right** (§RVT-LOST-28): a member Revit cuts by its neighbour while the saved shape is uncut
-   (S12's 24 columns at a steel connection, §RVT-STEEL-CONNECTION; S06's pilaster at a wall, §RVT-ENVELOPE-SLACK), S09's 53 air terminals, the layered walls of S08 and S11, the floor notch.
-4. **The Modeller's Viewer-database export** loses the grid table, the length unit and 169 names
-   (W-RVT-SAVEDB-REOPEN fails on it). Branch `fix/modeller-viewerdb-export-keeps-model`, no pull request yet.
-5. **The overlay's first slice** (`BimOotb_RvtFamilyParams` + `BimOotb_RvtFlip`, witness W-RVT-OVERLAY-TRAVEL),
-   after 4: an overlay written through a save that loses tables proves nothing. Design: §RVT-RICH-DATA.
-6. **The board's rules** (spec with its RED before any count changes): a seam; a body that equals Revit's stated
-   volume; and its 400 sample points a body, which missed a railing 0.2 mm over its bar (§RVT-CYL-V-ROWS).
-7. **The record index, next form:** read one member's bytes without loading the file (§RVT-INDEX-LIGHT).
-8. Carried, not started or paused (status as archived: test before quoting): hosting wall moved with its doors
-   (H-X2), wall stretch (H-X1), RESOLVE LIST R1 to R21, glazed roofs (97), walls / openings
-   (`rvt/extruded-parity`), the import weld, the scrubber, large files (`LargeRVT.md` R1 to R6), Navisworks.
+## 6. Roadmap: take over a Revit file and continue working (owner 2026-12-30; the judge is Revit itself)
+Each item: spec in the log → run → log read → the board or its own witness → one row in §8. Map: §RVT-TAKEOVER-MAP.
+**A. The model, shape for shape**
+1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
+   volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
+2. Move the pin, step 3 (§RVT-PIN-1778255E): cut the seven changes as patch files, wasm, witnesses. Makes the bench live.
+3. Beams: the 38 lost by the pin move (upstream's 0006); a column-trimmed box never replaced, 376 held-out beams, SPEC (§RVT-BEAM-COLUMN-CUT).
+4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
+5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
+6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
+**B. What Revit shows and its export leaves out**
+7. The imported CAD drawing (a site's roads): measured, it decodes; SPEC written, three stops named (§RVT-IMPORT-SYMBOL).
+8. Design options and phases on saves of 2024 and later (872 extra elements on one sample; upstream's code).
+9. Toposolid (2 of 10), mass floors, a linked model's own placement. Board rules: notes and lines set aside, labels.
+**C. The drawing set** (owner: "the 2D is done on IFC. If cross learn and use that be good")
+The 2D engine has ONE owner, the Modeller 2D lane (bim-compiler `prompts/MODELLER_2D.md`): a view is a row (`model_views`),
+sheets and PDF (`modeller/dxf2bim/std2d*.js`, `sheet_compose.js`), plans from the model with grid, dimensions and marks,
+judged against the author's own sheet (W-2D-ROSETTA). This lane READS and hands over rows; it builds no drawing engine.
+10. Views, sheets, placements, templates as rows (its N1, N2): `rvt-views` lists them; the tab has no view call yet.
+11. Annotation as rows (§RVT-ANNOT-DECODE: all 65,757 records of two models decode whole; anchors proven by value).
+    Next: the field map a class and the rows; a tag's text is computed, YELLOW when its target or value is missing.
+12. Free 2D (detail lines, arcs, filled regions) draws straight from saved graphics; second source: the issued DXF set,
+    read by the drawings-in lane. Schedules are table views: to the ERP side.
+13. When A is in, tell that lane: it judges the `.rvt` route again (it failed 6 of 13 on 2026-12-24).
+**D. Data and structure the model carries** (each a measure first; Revit-only data rides the overlay, §RVT-RICH-DATA)
+14. The Modeller's Viewer-database export loses the grid table, the unit and 169 names (branch
+    `fix/modeller-viewerdb-export-keeps-model`); then the overlay's first slice (W-RVT-OVERLAY-TRAVEL).
+15. MEP systems and circuits; groups, assemblies, parts; areas; reinforcement; the analytical and energy models.
+**E. Carried** (status as archived: test before quoting): re-take the Find layers measure on the five service models;
+the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; hosting wall moved with its doors (H-X2), wall
+stretch (H-X1); RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
 
-**Waiting on the owner (none blocks item 1):** releasing the instrument; the three held drafts; whether the
-reader may drop the file's own points on a tiny arc where its 0.3 mm chord bar asks fewer (§RVT-CYL-ROUND rule B);
-the concept map as a table of the Code Dictionary is a request left with the JASAD lane.
-
-**Lane branches with no pull request (uploaded 2026-12-28 for the move, so both sides can fetch them):**
-`fix/import-free-meshes` (the IFC import's leak fix, owner said proceed), `fix/import-skip-geom-by-body`,
-`feat/rvt-hermite-shapes`, `rvt/extruded-parity`, `feat/rvt-import-weld`,
-`fix/modeller-viewerdb-export-keeps-model` (item 4); and `feat/rvt-pin-caf4e529` + `rvt/pin-caf-w1..w4`,
-superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the luggage, `windows_move/uncommitted/`).
+**Waiting on the owner (none blocks A):** releasing the instrument; the held upstream texts; whether the reader may
+drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
+**Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
+`rvt/extruded-parity`, `feat/rvt-import-weld`, `fix/modeller-viewerdb-export-keeps-model`; the `pin-caf` ones are superseded.
 
 ## 7. This machine: rules that each cost a session
 - A reader run on a file over 500 MB: `flock ~/.cache/rvt_bridge/bigfile.lock systemd-run --user --scope -q
@@ -160,23 +162,15 @@ superseded by the pin `ba1790f9f` (uncommitted witness edits of w1 and w3: the l
 - `systemd-run -E` of an UNSET variable sets it empty: test a switch by its value, not by its presence.
 - Agents: Sonnet by default, two builders at most, only on the owner's word. One push at the close, after
   `node devtools/code-facts/code-facts.js check --ci` passes locally. RvtIO only through `rvtio_nonet.sh`.
+- Disk (2026-12-30): once a run's result is written in this file or the log, its bulky outputs go (dumps, output IFCs,
+  build targets); scores, logs, scripts, notes, patches, reader binaries, referee files and inputs stay. List before deleting.
 - The referee: Revit 2026.1's own exports of 19 models (7 Jebel, 12 public Autodesk samples), Reference View
   and Design Transfer View, `~/rvt_luggage/trip_twins_2026-12-22/RESULTS/`; scripts `runs/board_twin/`.
 
-## 9. On the Windows partition (owner 2026-12-28; detail: `RVT_LANE_LOG.md` §RVT-WINDOWS-MOVE)
-Owner: *"move to Windows partition so you can work directly with Revit ... it need not return back to this side
-until Revit parity is achieved."* The private half is the USB.
-- **Every session there starts by pulling the latest from GitHub** (fast-forward only), then the readiness check
-  `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh`: `verdict=NOT READY` = fix its failed lines before any run or commit.
-- **Set up 2026-12-29** (log §RVT-WINDOWS-ARRIVAL). The readiness check fails on 3 school files not brought; worktrees live in `~/wt/` (`/tmp` is emptied at each WSL start).
-- **Work inside WSL2 (Ubuntu).** Every rule of §7 is a Linux rule (capped scopes, the big-file lock, the hooks): in WSL they hold
-  as written. Revit runs on Windows; files cross under `/mnt/c/`. Native Windows = rewrite the kit.
-- **Re-baselined 2026-12-29:** 19 outputs equal the carried ones but for two time lines each (check: `runs/boxes3/notime.sh check`).
-- **Revit there is the JUDGE (layer 7), at hand:** a fresh export after a patch, a written copy opened for its
-  verdict (`revit=opened`), a question asked of the model. §2 stands: clean-room reader, no Autodesk code or SDK
-  in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
-- **State goes to git only** (this file, the log); the memory there is a copy. **Parity = rule 10:** no stand-in
-  box, and every element not right has a named cause that is not the reader's.
+## 9. The Windows stay (2026-12-28 to 30) is over; the lane is on Ubuntu
+- What only Revit could give is at `/data/rvt_windows_side_2026-12-29/` (README first; private): referee IFCs from Revit 2026
+  and 2025, facts tables (44 models), sample originals, the reader diffs. Unpacked parts: `/data/rvt_windows_unpacked/`.
+- **Parity = rules 10 and 18:** no stand-in box, and every element not right has a named cause that is not the reader's.
 
 ## 8. Where each thing lives
 **One owner a topic (do not copy between them):**
@@ -191,6 +185,7 @@ until Revit parity is achieved."* The private half is the USB.
 | the patches, how to build the reader and the wasm | `tools/rvt-readers/README-RVT.md` |
 | films | bim-compiler `prompts/FILM_REVIT_*.md`, `FILM_JEBEL_RVT_TOUR.md`, `FILM_DATA_FIRST_BIM.md` |
 | user guides | bim-compiler `docs/BIMUserGuide.md` (Open a Revit .rvt file), `docs/RvtWriteBack.md` |
+| the 2D engine, views as rows, a `.rvt`'s views and detail parts (N1 to N3) | bim-compiler `prompts/MODELLER_2D.md` |
 | scripts of the first weeks (page seals, A0, census) | bim-compiler `scripts/rvt_bridge/` |
 | new specs and results from 2026-12-28 | `prompts/RVT_LANE_LOG.md` |
 
@@ -211,6 +206,11 @@ until Revit parity is achieved."* The private half is the USB.
 | §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
 | §RVT-PIN-1778255E (0 to 2e) · §RVT-GAP · §RVT-FACTS · §RVT-BOX-REGIONS-HOLES | six patches 50,099 -> 50,108 · gap by cause · Revit's facts · 7th change 50,130. Log: ▶ RESUME ON UBUNTU |
 | §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
+| §RVT-UBUNTU-REBASE · §RVT-REF-BOARD (b) | back on Ubuntu: 19 of 19 equal Windows (50,130) · 8 held-out samples 95.3 % right |
+| §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
+| §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
+| §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
+| §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
