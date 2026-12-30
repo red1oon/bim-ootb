@@ -2192,7 +2192,7 @@ the other parameter, under every check that judged the first. It runs only where
 ## §RVT-PLAIN-WALL — MEASURE and SPEC 2026-12-30 (patch 0033: a plain wall from the shape Revit saved)
 **Trial, every wall from its saved shape, four public samples:** 54 newly right, 468 lost. Nearly all the loss is walls drawn by their layers: the saved shape has no inner faces. Walls drawn from a centreline, an arc or a trimmed box: 23 newly right, 3 lost.
 Against Revit's OWN figures on those: 31 become equal to Revit and 1 stops being. The 3 "lost" are walls of several layers.
-- **0033:** a wall of ONE layer whose body was made from its centreline, its arc or its trimmed box is drawn from its saved shape, where that decoded whole. **PW1** the 27 models, lost 0; **PW2** the private building's plain walls (17 of its 26 off) named by what they become.
+- **0033:** a wall of ONE layer whose body was made from its centreline, its arc or its trimmed box is drawn from its saved shape, where that decoded whole. **PW1** the 27 models, lost 0; **PW2** the private building's plain walls (19 of its 26 off) named by what they become.
 
 ## §RVT-FILE-SERVICES — SPEC 2026-12-30, before the code (the file's own pipes, ducts and electrical, seen in the Modeller)
 **Owner, verbatim, on the film plan's left-outs:** *"can we do those left out before the film to get a clean slate?"* So the plan's line "pipes, ducts and electrical are left out" falls. His rule of 2026-12-26 for EDITING stands ("MEP unchanged"): they are seen, not edited.
