@@ -25,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults: { run: { shell: bash } }
     steps:
+      - name: Line endings as committed (Windows rewrote them, and the reader patches then did not apply - v0.4.0)
+        run: git config --global core.autocrlf false && git config --global core.eol lf
       - uses: actions/checkout@v4
         with: { lfs: false }
       - uses: actions/checkout@v4
