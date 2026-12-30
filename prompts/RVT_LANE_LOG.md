@@ -1936,3 +1936,13 @@ colours AND the first is Revit's: all on the private architecture model (57 roof
 - **MT1 / MT2, 27 models, 49,360 elements judged on colour:** 98 won, 0 lost: the 92 predicted, and 6 of plumbing (another material of theirs had the wrong twin's colour).
 - **MT3:** 0 of 88,987 shape cells of the board change. In the files only the export's time stamp differs, and on four models a body's triangles are grouped by the right colour where they were by the wrong one.
 - RED: the reader before it (rows `v1`), 92 wrong. The patch's own unit test names one name twice.
+
+### §RVT-ROOF-RUNAWAY — RESULT of step 2, 2026-12-30 (patch 0025): the great roof is drawn; the other 26 models are running
+- **The cut:** whole cells of the surface's own knots, and a band to the outline triangulated from the outline's own points. At the old bar 6.49 million triangles for 63.7; at 1.5 mm **989,967**. Only a face whose old grid passes
+  100,000 cells takes it.
+- **Against Revit's body:** volume 4,663.3 of 4,666.6, surface 2,756.1 m2 of 2,754.0; every one of Revit's corner points within 1.1 mm of ours. Ours holds 519,787 points, 505 of them more than 30 mm off Revit's flat triangles and 2 more than
+  50 (51.3 at most), mid-curve near one eave. So: **right by the 50 mm rule; by its own bar "hidden", over by 1.3 mm at two points.** Not claimed: that Revit's export is the coarser one there (it would explain it).
+- **One body changes on this model** (2,292 judged): box off -> within.
+- **Two faults of my own cut, found by its unit test and by the surface figure, not by the volume** (which agreed to 0.03 % while the surface was 17 % and 47 % too large): points almost on a line gave hair-thin triangles of either sign;
+  and a work limit that ended the flips quietly left long fans across the curve. Now such points go in one at a time, the flips finish or the face is refused. Lesson: judge a mesh by its surface too, never by volume alone.
+- **The picture (§RVT-PICTURE) again:** the same element at the same depth on **86.9 %** of the building's pixels (40.2 before). Left: the tower 127,527 px, the upper floor's enclosure 118,044, the roof's edge piece 45,264.
