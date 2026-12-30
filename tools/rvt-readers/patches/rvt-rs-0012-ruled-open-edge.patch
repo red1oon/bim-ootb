@@ -1,17 +1,18 @@
-# ⚠ DO NOT REMOVE — patch 0012 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# ⚠ DO NOT REMOVE — patch 0012 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
 # OURS, NOT UPSTREAM'S. It carries the maintainer's own step for flat faces (#1683: four roofs of Snowdon Towers Architectural) on to ruled ones.
 # WHAT:  research/native_parametric_mesh.rs `ruled_surface_component`: an edge that names fewer than two faces no longer refuses the body when it
 #        borders a ruled face. The component is `narrowed`, as it already is for a plane: each ruled face takes the grid its own surface needs.
 # WHY:   such an edge has no second face to leave a gap to. The whole body was dropped for it ("malformed ruled-surface edge is connected to face").
-# MEASURED against Revit's own export, 19 models: six elements change, all six were wrong before, no other body of any export moves (nine walls of one sample gain a centre line).
-#        Private roof (2,876 m3 as a box): area 1,700.13 of Revit's 1,700.12 m2, volume 191.336 of 191.340 m3, farthest point 1.2 mm.
-#        Snowdon Towers Architectural, five walls, volume m3, Revit's stated NetVolume / before / now: 1054763 22.8309 / 91.1732 / 22.8309 ;
+# MEASURED (at ba1790f9f) against Revit's own export: a private roof (2,876 m3 as a box) reads 191.336 of Revit's 191.340 m3.
+#        Snowdon Towers Architectural, five walls, volume m3, Revit's stated NetVolume / before / with it: 1054763 22.8309 / 91.1732 / 22.8309 ;
 #        1054757 4.8147 / 5.3730 / 4.8147 ; 1054768 2.5194 / 2.7010 / 2.5194 ; 1055888 0.6708 / 0.7210 / 0.6708 ; 1055451 2.4793 / 2.8731 / 2.3112.
-# SCOPE: a body refused for more than this keeps its other reasons and stays refused (23 of the 26 elements that named this one).
+# SCOPE: a body refused for more than this keeps its other reasons and stays refused.
 # TEST:  viewer/tests/witness_rvt_ruled_open_edge.py (W-RVT-RULED-OPEN-EDGE), on the public sample; upstream bans new unit tests (CONTRIBUTING.md).
+diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
+index b113590..14a1a19 100644
 --- a/src/research/native_parametric_mesh.rs
 +++ b/src/research/native_parametric_mesh.rs
-@@ -152,30 +152,11 @@
+@@ -152,30 +152,11 @@ fn ruled_surface_component(
              }
          }
      }

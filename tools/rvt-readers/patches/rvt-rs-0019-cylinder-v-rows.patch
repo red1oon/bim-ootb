@@ -1,24 +1,19 @@
-# ⚠ DO NOT REMOVE — patch 0019 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
-# OURS, NOT UPSTREAM'S. Applies after 0005 to 0018 (same file as 0005, 0013, 0015, other lines).
+# ⚠ DO NOT REMOVE — patch 0019 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. Applies after 0005, 0014 and 0017 (same file, other lines).
 # WHAT:  research/native_saved_mesh.rs, two places that must stay equal: `cylinder_face_with_shared_edges` (the grid of a cylinder face whose
 #        outline runs round its UV box) and `refined_plane_edge` (the flat face beside it, which takes the cylinder's rows for their shared
 #        edge). The rows ALONG the axis were one a foot (`CylinderTessellationProfile::max_v_edge`) plus the outline's own points; they are
 #        now the outline's own points only. The steps ROUND the axis, the strip path and the band path are not touched.
 # WHY:   a cylinder is straight along its axis: a row there adds triangles and no shape. A round cable tray run of 31.8 m held 13,532
-#        triangles where Revit's own body has 108. The reader's strip path already says it ("V, along which the cylinder is straight, needs
-#        no division").
-# MEASURED against Revit's own export of each model (hardened board; all 19 models read):
-#        7,392 bodies on 18 models take fewer triangles: 41.6 -> 37.2 million on those models (Revit's 27.1); one model does not change.
-#        Every one of the 7,392 is the SAME SURFACE as before: each corner of the old mesh lies on the new and each of the new on the old
-#        within 0.0014 mm, which is the rounding of the IFC's coordinates (0.001 mm). No element appears, goes, or is newly refused.
-#        The board's count of "right" is the same on 17 models and one lower on one public sample: a railing whose surface did not change.
-#        400,000 points of its mesh BEFORE the patch lie up to 4.63 mm from Revit's body against a bar of 4.41 mm; the board's 400 points
-#        had missed that. It was not right before either: the earlier count was one too high.
-#        12 flow terminals of one public sample, boxes before and after, name a second reason beside the first; their drawing is unchanged.
+#        triangles where Revit's own body has 108.
+# MEASURED (at ba1790f9f, 19 models): 7,392 bodies take 4.45 million fewer triangles, each the same surface within the rounding of the file's
+#        coordinates (0.0014 mm).
 # TEST:  viewer/tests/witness_rvt_cyl_v_rows.py (W-RVT-CYL-V-ROWS), on a public sample; upstream bans new unit tests (CONTRIBUTING.md).
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index fbacf4f..1829499 100644
 --- a/src/research/native_saved_mesh.rs
 +++ b/src/research/native_saved_mesh.rs
-@@ -1093,10 +1093,12 @@
+@@ -1125,10 +1125,12 @@ fn refined_plane_edge(
                  .asin())
          .min(std::f64::consts::FRAC_PI_2);
          let us = tessellation_axis(min[0], max[0], step, mesh.trim_uv.iter().map(|p| p[0]))?;
@@ -32,7 +27,7 @@
              mesh.trim_uv.iter().map(|p| p[1]),
          )?;
          let eval = Box::new(move |uv: [f64; 2]| {
-@@ -3840,10 +3842,12 @@
+@@ -3966,10 +3968,12 @@ fn cylinder_face_with_shared_edges(
          trim_uv.iter().map(|p| p[0]),
      )
      .context("cylinder tessellation grid too large")?;

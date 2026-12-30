@@ -120,7 +120,7 @@ fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str,
                 let off = (0..3).map(|a| (got[a] - want.get(a).and_then(|x| x.as_f64()).unwrap_or(f64::NAN)).abs()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
                 if !(off <= tol) { return Err(format!("expect_mismatch:location (the file has the element {off:.3} m from where the change file expects it; tolerance {tol} m)")); }
             }
-            crate::geom::plan_move(&doc, eid, d)?
+            crate::geom::plan_move_group(&doc, eid, d)?   // §RVT-W6-WALL-WITH-OPENINGS: a wall takes its doors / windows with it
         }
         "retype" => {
             let newt = o["value"]["type_id"].as_i64().ok_or("value.type_id missing")?;
@@ -130,21 +130,23 @@ fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str,
         _ => return Err("unknown_kind".into()),
     };
     drop(doc);
-    // channels: RvtIO's own trace names the 102 records of the owner (by size, and by partition + size for a retype, as the Python writers did)
-    let mut by_size: HashMap<usize, u32> = HashMap::new();
+    // channels: RvtIO's own trace names the 102 records of each owner (by size, and by partition + size for a retype, as the Python writers did)
+    let mut by_size: HashMap<(u64, usize), u32> = HashMap::new();
     let mut by_ps: HashMap<(u32, usize), u32> = HashMap::new();
     if !plan.edits.is_empty() {
-        let es = eid.to_string();
-        let (ok, v, text) = tool(nonet, rvtmove, "rvtio", dir, &["coverage", cur, "--trace", &es, "--trace-max", "20", "--trace-bytes", "0"], &format!("trace{k}"));
+        let owners: std::collections::BTreeSet<u64> = plan.edits.iter().map(|e| e.owner).collect();
+        let es = owners.iter().map(|o| o.to_string()).collect::<Vec<_>>().join(",");
+        let max = (20 * owners.len()).to_string();
+        let (ok, v, text) = tool(nonet, rvtmove, "rvtio", dir, &["coverage", cur, "--trace", &es, "--trace-max", &max, "--trace-bytes", "0"], &format!("trace{k}"));
         if !good(&v) { *verdict = v.clone(); return Err(format!("nonet_{v}: the channel trace")); }
         if !ok { return Err("rvtio_trace_failed".into()); }
-        for (p, c, ow, sz) in traced(&text) { if ow == eid { by_size.insert(sz, c); by_ps.insert((p, sz), c); } }
+        for (p, c, ow, sz) in traced(&text) { if owners.contains(&ow) { by_size.insert((ow, sz), c); } if ow == eid { by_ps.insert((p, sz), c); } }
     }
     let mut files = Vec::new();
     for (j, e) in plan.edits.iter().enumerate() { let f = format!("op{k}_r{j}.bin"); std::fs::write(dir.join(&f), &e.body).map_err(|e| format!("temp write: {e}"))?; files.push(f); }
     let mut sfiles = Vec::new();
     for (j, (_, b)) in plan.streams.iter().enumerate() { let f = format!("op{k}_s{j}.bin"); std::fs::write(dir.join(&f), b).map_err(|e| format!("temp write: {e}"))?; sfiles.push(f); }
-    let lookup = |e: &crate::geom::Edit| if kind == "retype" { by_ps.get(&(e.partition, e.size)).copied() } else { by_size.get(&e.size).copied() };
+    let lookup = |e: &crate::geom::Edit| if kind == "retype" { by_ps.get(&(e.partition, e.size)).copied() } else { by_size.get(&(e.owner, e.size)).copied() };
     let guesses: Vec<Option<u32>> = if plan.guesses.is_empty() { vec![None] } else { plan.guesses.iter().map(|g| Some(*g)).collect() };
     let mut last = String::new();
     for g in guesses {

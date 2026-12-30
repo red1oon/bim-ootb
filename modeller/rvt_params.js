@@ -191,7 +191,7 @@
   // ── §RVT-ROUNDTRIP-TOUR T-G6 (Witness: W-RVT-HANDBACK-UI): "Save back to Revit…" — the change file (RvtDelta, engine rvtio) + the kept .rvt
   // bytes → the local instrument's POST /v1/apply → one result row per op (applied / YELLOW refused + reason) and one YELLOW row per
   // not_applied_here entry → downloads <stem>.edited.rvt + <stem>.rvtdelta.result.json. Oracle for the witness: window.__rvtHandback.
-  var READER = 'rvt-rs 0.31.0 @ ba1790f';
+  var READER = 'rvt-rs 0.31.0 @ 1778255';
   function vaultUrl() { return 'http://127.0.0.1:' + (window.__rvtVaultPort || 47800); }   // the port is fixed (47800); the hook is the witness's only
   async function hello() {
     // a page busy drawing a big scene answers a fetch late (LargeRVT §4i / §4j: the Viewer's reach took 4.7 s with three models and gave up at 0.3 s). An ABSENT instrument refuses at once, so only a TIMEOUT is retried: once, with a long wait.
@@ -222,7 +222,7 @@
   function whatOf(o, r) {   // one readable line per op, the same for every kind
     var id = r.element_id;
     if (r.kind === 'set_param') return (o.param ? o.param.name.replace(/^ALL_MODEL_(INSTANCE_)?/, '').toLowerCase() : 'parameter') + ' of element ' + id + ' = "' + (r.value == null ? '' : r.value) + '"';
-    if (r.kind === 'move') { var v = o.value || {}; return 'move of element ' + id + ' by (' + [v.dx, v.dy, v.dz].map(function (x) { return (+x || 0).toFixed(3); }).join(', ') + ') m'; }
+    if (r.kind === 'move') { var v = o.value || {}; return 'move of element ' + id + ' by (' + [v.dx, v.dy, v.dz].map(function (x) { return (+x || 0).toFixed(3); }).join(', ') + ') m' + (r.detail && r.detail.moved_with && r.detail.moved_with.length ? ', with what it holds: ' + r.detail.moved_with.length : ''); }   // §RVT-W6-WALL-WITH-OPENINGS
     if (r.kind === 'retype') return 'type of element ' + id + ' → ' + ((o.value && o.value.name) || r.value);
     if (r.kind === 'delete') return 'delete element ' + id;
     if (r.kind === 'insert') return 'new ' + (((o.provenance || {}).device) || ((o.target || {}).class) || 'element') + (r.detail && r.detail.new_element_id ? ' = element ' + r.detail.new_element_id + ' (a copy of element ' + r.detail.template + ')' : ' (a copy of an element like ' + id + ')');   // §RVT-CREATE-INSERT
@@ -241,7 +241,7 @@
     var src = { kind: 'rvt', file: source.name, sha256: source.sha256, revit: source.meta.revit || null, document_guid: source.meta.document_guid || null, document_increments: source.meta.document_increments == null ? null : source.meta.document_increments, reader: READER };
     // §RVT-PARITY step 2: the control table (modeller/rvt_write_capability.json) decides which ops may be written; this menu only asks it
     if (!window.RvtCapability) await loadScript('rvt_capability.js?v=73078f66');
-    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=278c71f1')).json(); } catch (e) { window.__rvtCapTable = null; } }
+    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=9af844cc')).json(); } catch (e) { window.__rvtCapTable = null; } }
     if (!window.__rvtCapTable) return fin('no_capability_table', 'The write-back control table did not load: nothing is written without it.');
     var capTable = window.__rvtCapTable, capDecide = function (q) { return window.RvtCapability.decide(capTable, q); };
     // ALL rows, the undone ones flagged: the Modeller's Delete is soft (the opened element's seed row is undone), so the change file needs them (§RVT-ONE-APPLY)
