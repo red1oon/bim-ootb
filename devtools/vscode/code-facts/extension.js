@@ -932,6 +932,17 @@ function activate(context) {
   context.subscriptions.push(vscode.commands.registerCommand('codeFacts.impactHere', impactHere));
   // JASAD R7 (bim-ootb #4319): Code Facts: Run the witnesses of my change = the terminal's `code-facts impact --changed --run` in a child process; each verdict lands in the
   //   Problems list on the file its witness proves (collection code-facts-witness: FAIL an Error, PASS a note, anything else a Warning). It gates nothing.
+  // JASAD AA1: the save move in the editor (lib/save_move.js over scripts/dict_save_freeze.js and W-DICT-SAVE).
+  const saveDiag = vscode.languages.createDiagnosticCollection('code-facts-saves'); context.subscriptions.push(saveDiag);
+  const saves = fn => (...a) => { const root = findSourceRoot(context); if (!root) { vscode.window.showInformationMessage('Code Facts: open the bim-ootb folder first'); return null; } return fn(require('./lib/save_move'), root, ...a); };
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.saveKeep', saves((M, root) => M.keep(vscode, out, root))));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.saveWrite', saves((M, root) => M.write(vscode, out, root))));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.saveProve', saves((M, root) => M.prove(vscode, out, root, saveDiag))));
+  context.subscriptions.push(vscode.commands.registerCommand('codeFacts.saveStays', saves((M, root, rel, line, why) => M.recordStays(vscode, out, root, rel, line, why))));
+  context.subscriptions.push(vscode.languages.registerCodeActionsProvider(JS, { provideCodeActions(document, range, ctx) {
+    return (ctx.diagnostics || []).filter(d => d.source === 'W-DICT-SAVE' && d.code === 'save-left').map(d => { const root = findSourceRoot(context), a = new vscode.CodeAction('Record why this save stays hand-written', vscode.CodeActionKind.QuickFix);
+      a.command = { command: 'codeFacts.saveStays', title: a.title, arguments: [path.relative(root, document.uri.fsPath).split(path.sep).join('/'), d.range.start.line + 1] }; a.diagnostics = [d]; return a; });
+  } }));
   const witDiag = vscode.languages.createDiagnosticCollection('code-facts-witness');
   context.subscriptions.push(witDiag);
   async function runMyWitnesses() {
