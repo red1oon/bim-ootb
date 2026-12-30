@@ -2127,3 +2127,11 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 **The cast, against Revit's own body:** great roof 74 m, 989,967 triangles, 51 mm at most · roof edge 76 m, 5.7 mm · tower 40 m, 6.9 mm · upper floor's enclosure 45 m, 5.8 mm · solar cables 43 m, 14.9 mm · the site's 13,439 lines and 611 hatched patches.
 **On this machine (private):** `runs/oneknot/` (gate, tallies, unit tests), `runs/roofrun/` (study probe: one element in 2 s, its build in 3 s), `runs/drawing/` (`d3_A.ifc` = the building with everything), `runs/picture/` (`canvas.py`, `ink2.py`, `edges.py`),
 `runs/page/`; trees `src/rvt-rs-0027` to `-0030`, study tree `src/rvt-rs-pic`. Rows `k1`, `k2`, `k3`. Upstream: nothing sent; 0027 and 0028 are candidates.
+
+## §RVT-SITE-LINES-MODELLER — SPEC 2026-12-30 (the site drawing's lines in the Modeller's own open route; step 4 of the CLOSE above)
+**Issue:** the Modeller opens a file by its own route (`ifc_open_worker.js`, the shared extractor), which read no site lines: the site's 13,439 kerbs, bays and planting strokes were missing there, and the film is the Modeller's.
+- **Read:** the ONE reader, `common/ifc_curve_read.js`, called by `ifc_extract_core.js` beside the grid reader, in the frame of the element centres (unit, span factor and map offset the same). Rows to `element_curves`; no such lines = no table. A fault in the lines never stops an open.
+- **Draw:** the ONE drawer, `viewer/site_lines.js`, loaded only for a model that has the table. A picture beside the model: not picked, not in the edit log, gone with Clear and with the next building. `Bonsai.siteLinesShow(on)` hides or shows them.
+- **No "came from a .rvt" branch:** an IFC file with the same curves draws the same.
+- **Witness W-SITE-LINES-OPEN** (`modeller/tests/witness_site_lines_open.js`): SO1 every end by hand sum and colour; SO2 the same file 500 km away keeps the lines beside a body; SO3 a file without them: every table equal; SO4 the real page, open, next building, Clear. RED: the route without the reader.
+- **Result, same day: PASS, all four and the red.** Not done: a Viewer database or IFC exported FROM the Modeller does not carry the lines yet (with the grid table's loss, roadmap D 14).

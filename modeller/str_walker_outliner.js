@@ -311,7 +311,7 @@
     var name = file.name.replace(/\.ifc$/i, ''), what = 'Model (' + (file.size / 1048576 < 10 ? (file.size / 1048576).toFixed(1) : Math.round(file.size / 1048576)) + ' MB)';
     openProgress(what + ': starting the model reader');
     file.arrayBuffer().then(function (arrayBuffer) {
-      var worker = new Worker(new URL('ifc_open_worker.js?v=c60d3f5d', location.href).href);
+      var worker = new Worker(new URL('ifc_open_worker.js?v=7460f4a7', location.href).href);
       worker.onmessage = function (e) {
         var msg = e.data;
         if (msg && msg.type === 'progress') { openProgress(what + ': ' + msg.text, msg.total ? msg.done / msg.total : null); return; }   // §OPEN-PROGRESS: the reader's own stages
@@ -765,6 +765,23 @@
     var s = document.createElement('script'); s.src = '../common/grid_axes.js?v=c4d79b9f'; s.onload = use; s.onerror = function () { console.warn(TAG + ' §GRID-OWN grid_axes.js did not load: the derived lines are used'); }; document.head.appendChild(s);
   }
 
+  // §RVT-SITE-LINES-MODELLER (prompts/RVT_LANE_LOG.md): a site drawing's lines (table element_curves), drawn by their ONE owner viewer/site_lines.js, which loads only for a model that has them.
+  // The Modeller stands in the table's own frame (z up, metres), so a point is placed as stored. The lines are a picture beside the model: not picked, not in the edit log.
+  var _site = null, _siteTurn = 0;
+  function _clearSiteLines() { _siteTurn++; if (_site && _site._siteLines) { var L = _site._siteLines; if (L.parent) L.parent.remove(L); L.children.forEach(function (c) { c.geometry.dispose(); c.material.dispose(); }); } _site = null; }
+  function _drawSiteLines(db, key) {
+    _clearSiteLines(); var rows = null, turn = _siteTurn;
+    try { rows = db.exec('SELECT guid, rgb, lines, xyz FROM element_curves'); } catch (e) { return; } if (!rows.length) return;
+    var use = function () {
+      var g = window.Bonsai && window.Bonsai.group && window.Bonsai.group(); if (turn !== _siteTurn || !g || !g.parent) return;   // another building was opened, or all was cleared, while the file loaded
+      _site = { db: { exec: function () { return rows; } }, scene: g.parent, ifc2three: function (x, y, z) { return { x: x, y: y, z: z }; }, markDirty: function () { if (window.A && window.A.requestRender) window.A.requestRender(); } };
+      var r = window.SiteLines.install(_site, window.THREE); window.Bonsai.siteLinesShow = function (on) { return !!(_site && _site.siteLinesShow(on)); };
+      console.log(TAG + ' §SITE-LINES-OPEN ' + key + ' lines=' + r.lines + ' verts=' + r.verts + ' groups=' + r.groups);
+    };
+    if (window.SiteLines) { use(); return; }
+    var s = document.createElement('script'); s.src = '../viewer/site_lines.js?v=b3b377e7'; s.onload = use; s.onerror = function () { console.warn(TAG + ' §SITE-LINES-OPEN FAIL site_lines.js did not load: the site drawing is not shown'); }; document.head.appendChild(s);
+  }
+
   function _seedArcEditable(O, key, geoBuf, geoIndex) {
     var settle = function (why) { if (window.__arcSeedDone) window.__arcSeedDone(why); };
     if (!(window.ArcEditable && window.__dwBuf && window.SQL && window.KernelOps && O && O.commitSeedGroup)) { settle('not-seedable'); return; }
@@ -776,6 +793,7 @@
         catch (e) { console.error(TAG + ' §GEOM-HARDFAIL geoDb open failed for ' + key + ' — falling back to meta-only (no real geometry)', e && e.message); gdb = null; }
       }
       _readStatedGrid(bdb, key);
+      _drawSiteLines(bdb, key);
       _dbIdentity(key, bdb, gdb, geoBuf);   // §S2 — declare the resolved pair BEFORE seeding (log-only, never blocks)
       // §STR-HELD (prompts/SPEC_MOVE_GRID.md §1): a building only ever looked at (its log holds nothing but seed groups) and seeded before its structure was held is seeded afresh; one with an edit in it is kept as saved
       var hasGroup = function (g) { try { var q = O.db.exec("SELECT COUNT(*) FROM kernel_ops WHERE gid='" + String(g).replace(/'/g, "''") + "'"); return q[0].values[0][0] > 0; } catch (e) { return false; } };
@@ -1238,6 +1256,7 @@
     window.__arcGuidByFid = null; window.__arcFidByGuid = null;
     // the building's lines go with it (SPEC_MOVE_GRID.md §14.2): the walker forgets it, and a grid laid from it returns to the app's default; a grid a person drew stays
     if (window.swbClear) window.swbClear();
+    _clearSiteLines();
     var G = window.Bonsai && window.Bonsai.grid; if (G) { if (G.source === 'stated' || G.source === 'columns' || G.source === 'wings' || G.source === 'walls') G.define(); G.stated = null; G.statedRows = null; }
     if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
     console.log(TAG + ' §GRID-CLEAR-LEAK onClear — ready=false, __dwBuf cleared, swXEdges cleared, arc bridge cleared');

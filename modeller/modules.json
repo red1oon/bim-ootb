@@ -77,7 +77,7 @@
   "modeller/grid_span_gate.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
   "modeller/host_hole.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_PALETTE_LIBRARY.md"},
   "modeller/ids_check_ui.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/ids_check.js","modeller/bonsai_ifc.js","modeller/bonsai_oplog.js","modeller/str_walker_outliner.js","pdf/invoice_xml.js"],"notDeps":[],"owner":"prompts/SPEC_COORDINATION.md"},
-  "modeller/ifc_open_worker.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":["common/dict_save.js"],"uses":["common/georef_frame.js","common/ifc_grid_read.js","common/ifc_storey_of.js","common/lib/sql-wasm.js","common/lib/web-ifc-api-iife.js","modeller/dxf2bim/ifc_extract_core.js","modeller/ifc_open_db.js","modeller/source_shape.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
+  "modeller/ifc_open_worker.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":["common/dict_save.js"],"uses":["common/georef_frame.js","common/ifc_curve_read.js","common/ifc_grid_read.js","common/ifc_storey_of.js","common/lib/sql-wasm.js","common/lib/web-ifc-api-iife.js","modeller/dxf2bim/ifc_extract_core.js","modeller/ifc_open_db.js","modeller/source_shape.js"],"notDeps":[],"owner":"prompts/DXF2BIM_ARCHITECT_REVIEW.md"},
   "modeller/kernel_ops.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["common/dict_save.js"],"uses":[],"notDeps":[],"owner":""},
   "modeller/level_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_LEVELS_JOINS.md"},
   "modeller/library/palette_library.json": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
@@ -119,7 +119,7 @@
   "modeller/stair_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_STAIRS.md"},
   "modeller/str_walker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/STR_ROUTEWALKING_SPEC.md"},
   "modeller/str_walker_bridge.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/cross_edges.js","modeller/grid_carry.js"],"notDeps":[],"owner":""},
-  "modeller/str_walker_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["geomapping/geomap_bridge.js"],"uses":["common/grid_axes.js","modeller/arc_editable.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/cross_edges.js","modeller/kernel_ops.js","modeller/modeller_history.js","modeller/real_geometry.js"],"notDeps":[],"owner":""},
+  "modeller/str_walker_outliner.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["geomapping/geomap_bridge.js"],"uses":["common/grid_axes.js","modeller/arc_editable.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/cross_edges.js","modeller/kernel_ops.js","modeller/modeller_history.js","modeller/real_geometry.js","viewer/site_lines.js"],"notDeps":[],"owner":""},
   "modeller/sw.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":false,"deps":["common/sw_backfill.js"],"uses":[],"notDeps":[],"owner":["prompts/DISC_WALK_SCHEDULE_SOURCE.md","prompts/DISC_WALK_SPACE_TYPE_WORDS.md","prompts/DISC_WALK_DRAWN_MAINS.md","prompts/MODELLER_ONE_FRAME.md","prompts/DISC_WALK_DRAWN_INTEGRATION.md","prompts/DXF2BIM_MODELLER_LANE.md","prompts/MODELLER_LOD_UPGRADE_PILL.md"]},
   "modeller/team_plan.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
   "modeller/team_sync.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/comm/team_avatars.js","common/comm/team_defaults.js","common/comm/team_panel.js","common/comm/team_scope.js","common/comm/team_versions.js","modeller/bonsai_oplog.js","modeller/kernel_ops.js"],"notDeps":[],"owner":"prompts/TEAMWORK_FRAMEWORK.md"},
@@ -127,7 +127,7 @@
   "modeller/viewer_db_export.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/dict_save.js","common/ifc_grid_read.js","modeller/arc_editable.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/dxf2bim/ifc_extract_core.js","modeller/dxf_import_ui.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/DXF2BIM_FOUNDATION_LANE.md"},
   "modeller/walker_confidence.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/WALKER_GUARDS_ROSETTASTONE_SPEC.md"},
   "modeller/wall_geom.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DESIGNER_PARITY.md"},
-  "pdf/invoice_xml.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SHEET_FRONT_DOOR.md"},
+  "pdf/invoice_xml.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/bom_engine/bom_strategies.js": {"load":"lazy","lazyGroup":"modeller/bonsai_kernel.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "viewer/change_ledger.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":["viewer/edit_delta.js","viewer/proj_order_state.js"],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"},
   "viewer/clash_narrow.js": {"load":"lazy","lazyGroup":"modeller/edit_shapes.js","precache":false,"deps":[],"uses":["modeller/edit_shapes.js"],"notDeps":[],"owner":"prompts/CLASH_GATE_OBB_NARROWPHASE.md"},
@@ -143,6 +143,7 @@
   "viewer/rates.js": {"load":"lazy","lazyGroup":"modeller/edit_delta_ui.js","precache":false,"deps":[],"uses":["viewer/locale_loader.js","viewer/schedule_author.js"],"notDeps":[],"owner":""},
   "viewer/rvt_saved_params.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/MODELLER_MASTER.md"},
   "viewer/schedule_author.js": {"load":"lazy","lazyGroup":"modeller/edit_delta_ui.js","precache":false,"deps":[],"uses":["viewer/rates.js"],"notDeps":[],"owner":""},
+  "viewer/site_lines.js": {"load":"lazy","lazyGroup":"modeller/str_walker_outliner.js","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RVT_LANE_LOG.md"},
   "viewer/standin_box.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RVT_LANE.md"},
   "viewer/vo_fold.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":["common/dict_save.js"],"uses":[],"notDeps":[],"owner":""},
   "viewer/vo_seal.js": {"load":"lazy","lazyGroup":"modeller/proj_order_ui.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/TM_4D5D_VARIANCE_LANE.md"}
@@ -334,7 +335,8 @@
   ],
   "modeller/str_walker_outliner.js": [
    {"kind":"lazy","as":"ifc_open_worker.js"},
-   {"kind":"lazy","as":"../common/grid_axes.js"}
+   {"kind":"lazy","as":"../common/grid_axes.js"},
+   {"kind":"lazy","as":"../viewer/site_lines.js"}
   ],
   "modeller/viewer_db_export.js": [
    {"kind":"lazy","as":"dxf2bim/ifc_extract_core.js"}
@@ -369,6 +371,7 @@
   "patches/terminal_rules.db.sql",
   "../common/georef_frame.js",
   "../common/ifc_grid_read.js",
+  "../common/ifc_curve_read.js",
   "../common/grid_axes.js",
   "../common/ifc_storey_of.js",
   "ifc_open_db.js",
@@ -392,6 +395,7 @@
   "cross_edges.js",
   "arc_editable.js",
   "../viewer/standin_box.js",
+  "../viewer/site_lines.js",
   "sdg_cascade.js",
   "sdg_gate.js",
   "proj_order_ui.js",

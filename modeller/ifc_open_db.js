@@ -46,7 +46,7 @@
     var SS = ctx.SourceShape || (typeof self !== 'undefined' ? self.SourceShape : null) || (typeof require === 'function' ? (function () { try { return require('./source_shape.js'); } catch (e) { return null; } })() : null), cap = null;
     if (!SS) log('§SRC-SHAPE unavailable (source_shape.js not loaded): the export keeps triangles');
     var onModel = SS && !ctx.noSourceShape ? function (m) { cap = SS.capture(m); } : null;
-    var ex = await ctx.Core.extractToDb({ onModel: onModel, nativeMaps: ctx.nativeMaps || null, GridRead: ctx.GridRead, GeorefFrame: ctx.GeorefFrame, forceGeorefOffset: ctx.forceGeorefOffset, WebIFC: ctx.WebIFC, ifcApi: ctx.ifcApi, ifcData: ctx.bytes, db: ctx.Core.sqljsDb(db), Buf: ctx.Core.browserBuf,
+    var ex = await ctx.Core.extractToDb({ onModel: onModel, nativeMaps: ctx.nativeMaps || null, GridRead: ctx.GridRead, CurveRead: ctx.CurveRead, GeorefFrame: ctx.GeorefFrame, forceGeorefOffset: ctx.forceGeorefOffset, WebIFC: ctx.WebIFC, ifcApi: ctx.ifcApi, ifcData: ctx.bytes, db: ctx.Core.sqljsDb(db), Buf: ctx.Core.browserBuf,
       buildingName: ctx.name, sourceName: ctx.name + '.ifc', log: log, progress: ctx.progress || function () {} });
     if (cap) SS.writeTables(db, cap);
     var total = one(db, 'SELECT count(*) FROM elements_meta'), r = residentRule(db, ctx.drop);
