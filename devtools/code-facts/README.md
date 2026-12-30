@@ -165,6 +165,7 @@ node devtools/code-facts/code-facts.js advise <file>               # what CI wou
 ```
 The gate (`§IMPACT_GATE … verdict=PASS`) runs nothing: it reads the records that `code-facts run` writes, and prints the command for what is missing. A run made before a later edit of a changed file is STALE.
 Witnesses known to be red on main are rows of `tests/known_red.json`, each with its reason; the gate lists them every time and does not block on them. Paste the `§IMPACT_GATE` line in the pull request.
+Witnesses over 120 s are rows of `tests/nightly_heavy.json`: with no run on your tree the gate lists one as `NIGHTLY` and does not block, so a break only it sees is found by the next night run, on main. Run it yourself when your change is about what it proves.
 *Why: a change passed every check with 45 witnesses listed and none run, and broke a published guide whose witness was on that list (bim-ootb #4387).*
 
 A new writer of a table needs its line in `<app>/questions.json` (`node scripts/gen_code_dict.js --app <app> --declare` adds it). CI fails without it.
