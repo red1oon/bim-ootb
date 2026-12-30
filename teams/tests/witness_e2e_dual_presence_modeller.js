@@ -25,6 +25,7 @@
 //   that fix.
 //   Run: node teams/tests/witness_e2e_dual_presence_modeller.js 2>&1 | tee teams/logs/e2e_dual_presence.log
 'use strict';
+require('../../modeller/tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 var path = require('path'), http = require('http'), fs = require('fs');
 var ROOT = path.join(__dirname, '..', '..');   // repo root — modeller/ and teams/ are siblings here
 var MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.db': 'application/octet-stream' };
@@ -41,7 +42,7 @@ async function paneUsers(page) {
   });
 }
 async function turnOnTeams(page, who, log) {
-  await page.waitForSelector('#b-teams', { timeout: 8000 });
+  await page.waitForSelector('#b-teams', { state: 'attached', timeout: 8000 });
   await page.click('#b-teams');                                    // real click #1 — mounts the (closed) pill
   await page.waitForSelector('#teams-pill', { timeout: 8000 });
   var pressed = await page.getAttribute('#teams-pill', 'aria-pressed');

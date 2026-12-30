@@ -3,6 +3,7 @@
 // Issues proved/disproved: N1-N4 a details sheet's stated grades and casting ratios reach exactly the bodies they name (and a set without the sheet carries none); H1-H3 the below-grade column exists only when its section is stated, stands from the footing top to grade.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_l29.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const CLI = path.join(__dirname, '..', 'dxf2bim_cli.js'), SHD = path.join(process.env.HOME, 'Projects/SYSNOVA/DXF2BIM/ShedDrawing/sheets') + '/';
 let fails = 0; const ok = (id, c, m) => { console.log((c ? '§PASS ' : '§FAIL ') + id + ' ' + (m || '')); if (!c) fails++; };

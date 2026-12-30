@@ -9,6 +9,7 @@
 //         Y2 PRE has fewer of them, so the count can fail; Y3 POST parses back; Y4 no page errors. Nothing walked = INCONCLUSIVE, never PASS.
 // Usage: WALK_DB=<db> [WALK_IFC_OUT=<file>] node witness_walked_export_db.js   (software GL only: no GPU, no bake).
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), SHARED = path.join(process.env.HOME, 'bim-ootb');

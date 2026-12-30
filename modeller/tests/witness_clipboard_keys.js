@@ -13,6 +13,7 @@
 // Input: the Duplex Node model db (default ~/.cache/dxf2bim/db/DXARC.db) + the OCI library (unreachable -> INCONCLUSIVE). Missing input -> MISSING, exit 2.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_clipboard_keys.js [DXARC.db]
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const path = require('path'), fs = require('fs'), os = require('os'), http = require('http'), crypto = require('crypto'), M = path.join(__dirname, '..'), hashHex = s => crypto.createHash('sha256').update(s).digest('hex');
 const Database = require(path.join(process.env.HOME, 'bim-compiler/node_modules/better-sqlite3'));
 let fails = 0, judged = 0; const ok = (id, c, m) => { judged++; console.log((c ? '§PASS ' : '§FAIL ') + id + (m ? '  ' + m : '')); if (!c) fails++; };

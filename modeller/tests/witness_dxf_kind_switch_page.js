@@ -5,6 +5,7 @@
 // fewer, one IfcWindow more at the door's x range; "Keep door" -> the row clears and the DB is today's. F (falsifier): no click = today's DB.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_kind_switch_page.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), SAMPLE = path.join(ROOT, 'samples', 'german_house_scan');

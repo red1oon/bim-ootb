@@ -366,7 +366,8 @@
   async function togglePeople() {
     ensurePeopleUi(); var b = peopleBox; if (!b) return;
     if (b.style.display !== 'none') { b.style.display = 'none'; return; }
-    var ic = $('b-teams'), r = ic ? ic.getBoundingClientRect() : { left: 8, bottom: 56, width: 0 }, w = Math.min(360, global.innerWidth * 0.92);
+    var ic = $('b-teams'); if (ic && !ic.getClientRects().length) ic = document.querySelector('#rl [data-press="b-teams"]');   // folded, or on the ribbon
+    var r = ic ? ic.getBoundingClientRect() : { left: 8, bottom: 56, width: 0 }, w = Math.min(360, global.innerWidth * 0.92);
     b.style.top = Math.round(r.bottom + 8) + 'px'; b.style.left = Math.max(8, Math.min(global.innerWidth - w - 8, Math.round(r.left + r.width / 2 - w / 2))) + 'px'; b.style.display = 'block';
     try { await refreshPeople(); } catch (e) {} if (!pview) b.innerHTML = '<div style="color:#666">Press Visit first — people appear after your first Visit.</div>';
     if (!b.querySelector('#tp-settings')) b.insertAdjacentHTML('beforeend', '<div style="margin-top:8px"><a id="tp-settings" href="#" style="line-height:44px">Team settings (avatar, setup)</a></div>');

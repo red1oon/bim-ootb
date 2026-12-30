@@ -32,6 +32,7 @@
  *   t.assert(name,cond,detail)   tally a claim
  *   t.sleep(ms)
  */
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -433,6 +434,8 @@ async function runE2E(NAME, body, opts) {
   // §COMMIT-TAIL additive (SPEC_INCREMENTAL_FOLD.md §8 — Witness: W-COMMIT-TAIL): opts.preload = a page function run before any page script
   // (puppeteer evaluateOnNewDocument), so a witness can instrument listeners the page registers at load. Absent = byte-unchanged behaviour.
   if (opts.preload) await pg.evaluateOnNewDocument(opts.preload);
+  // the page as it is for a person who has already met the "Keep it on this computer" line (first_step.js offers it once, after the first own change, where a sw.js is built): W-FIRST-STEP judges that line, elsewhere it only takes a click meant for the drawing
+  if (!opts.keepOffer) await pg.evaluateOnNewDocument(() => { try { localStorage.setItem('mod_keep_offered', '1'); } catch (e) { /* no storage: no line either */ } });
   console.log('═══ ' + NAME + ' — real-user, maths-asserted (headless swiftshader) ═══');
   // §GUIDE-POC additive: opts.url / env E2E_URL points the SAME rig at a deployed page (the live site) instead of the local server.
   await pg.goto(opts.url || process.env.E2E_URL || `http://localhost:${port}/modeller/modeller.html`, { waitUntil: 'load', timeout: 60000 });

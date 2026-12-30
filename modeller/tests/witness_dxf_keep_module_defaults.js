@@ -9,6 +9,7 @@
 //   KEEP_BREAK=1 sets window.__dmNoKeepModule (the old behaviour): K1 and K2 must FAIL.
 // Set: SHED_MARKED_DIR = the nine marked Shed sheets (private: SKIP without). Usage: SHED_MARKED_DIR=<dir> NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_keep_module_defaults.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')), sleep = ms => new Promise(r => setTimeout(r, ms));
 const ROOT = path.join(__dirname, '..', '..'), DIR = process.env.SHED_MARKED_DIR || '', BREAK = process.env.KEEP_BREAK === '1', MODULE_KEYS = ['panel.thickness_inherited', 'section.bar.size', 'section.plate.thickness'];

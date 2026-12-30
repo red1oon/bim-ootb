@@ -13,6 +13,7 @@
  * usage: flock /tmp/claude-1000/s/browser.lock flock /tmp/claude-1000/gpu.lock timeout 900 node modeller/tests/witness_paint_coherence.js > log 2>&1
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
 const NM = path.join(os.homedir(), 'bim-compiler', 'node_modules');
 const puppeteer = require(path.join(NM, 'puppeteer')), sharp = require(path.join(NM, 'sharp'));

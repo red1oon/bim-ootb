@@ -11,6 +11,7 @@
 //   §TI-NOERR    0 page errors
 // Run: node modeller/tests/witness_team_icon_modeller.js 2>&1 | tee /tmp/witness_team_icon_modeller.log
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 var path = require('path'), http = require('http'), fs = require('fs'), os = require('os'), crypto = require('crypto');
 var ROOT = path.join(__dirname, '..', '..');
 var MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.css': 'text/css' };

@@ -13,6 +13,7 @@
 // material (SKIP loudly when absent; never copied into the repo; no sheet text is printed).
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_arrange.js [/tmp/db2/DXARC.db]
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), DB = process.argv[2] || '/tmp/db2/DXARC.db';

@@ -11,6 +11,7 @@
 // 'qualifies' with no walls; a proposal offered here is a failure. A blocked set stops the run (nothing after it is judged). P5c: walls, doors, windows, a slab and a roof.
 // usage: NODE_PATH=~/bim-compiler/node_modules SCAN_SET_DIR=<dir> [SCAN_LIB_DIR=<lib/>] [SCAN_DB_OUT=<file.db>] node modeller/tests/witness_dxf_scan_set_page.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')), Database = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'better-sqlite3'));
 const CAT = !!process.env.SCAN_CATALOGUE, NSHEETS = CAT ? (Number(process.env.SCAN_NSHEETS) || 2) : 7;   // BIMCompiler PDF2BIM §82.1: a catalogue set is plan + roof only (DXF2BIM §L55); SCAN_NSHEETS=6 for an older set

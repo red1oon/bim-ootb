@@ -6,6 +6,7 @@
 // P8 Help lists the keys. P9 Guide icon = landing lightbulb. P10 the user fold survives pill off and on. P11 0 page errors. P12 the toggle is ignored during the Arrange play. VACUOUS (exit 2) when the input or a control under test is missing.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_panel_pill.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), MARKED = process.env.SHED_MARKED_DIR || path.join(os.homedir(), 'Videos', 'dxf2bim_film_work', 'why', 'cli', 'marked');

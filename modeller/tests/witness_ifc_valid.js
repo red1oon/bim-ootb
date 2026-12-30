@@ -3,6 +3,7 @@
 // V1 headless writer (CLI): the real shed -> 0 validation statements, header fine, evidence set named Dxf2Bim_Evidence (no reserved Pset_ name); V2 the PAGE writer on the same marked sheets: the same; V3 the doors carry their drawn size (OverallHeight 2.3876 m = 94 in on the real shed, not `*`); V4 CONTROL: the same file with the old defect put back (`*` attributes on a door, `($)` header) must FAIL the validator (so a green V1 means something); V5 the database extracted from it still carries every evidence row (the extractor reads the new name; and the old name, checked on a renamed copy).
 // usage: NODE_PATH=~/bim-compiler/node_modules [EXTRACTOR=<an extractor CLI>] node modeller/tests/witness_ifc_valid.js     (SKIP without the real sheets or without ifcopenshell)
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const PY = require('./pyenv.js'), fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os'), http = require('http');
 const ROOT = path.join(__dirname, '..', '..'), SHD = path.join(process.env.HOME, 'Projects/SYSNOVA/DXF2BIM/ShedDrawing/sheets') + '/', CLI = path.join(ROOT, 'modeller', 'dxf2bim_cli.js');
 const EXTRACTOR = process.env.EXTRACTOR || path.join(ROOT, 'modeller', 'tools', 'extract_ifc2db.js');   // this repo's core (element_dxf2bim exists there; bim-compiler's older core lacks it)

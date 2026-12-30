@@ -33,6 +33,7 @@
  * run length median 2.2–3 m, max 24.9 m (Terminal). M4 stays red until L3 (a real CW/SP cross-section product).
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..');

@@ -10,6 +10,7 @@
 // library fills (the marked Duplex is refused here by 12 GAP:lod400_not_in_subset windows without the local library subset, measured 2026-10-26).
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_convert_fail.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), MARKED = process.env.SHED_MARKED_DIR || path.join(os.homedir(), 'Videos', 'dxf2bim_film_work', 'why', 'cli', 'marked');
