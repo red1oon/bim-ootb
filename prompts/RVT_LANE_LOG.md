@@ -1456,3 +1456,18 @@ Copyright Office's fair-use summaries of the two cases:
   that question is the licensed user's own, as decision 6 says.
 Credits: the reference pictures and export files are made by Autodesk Revit 2025 and 2026 on a licensed seat, shown for
 comparison; Autodesk and Revit are registered trademarks of Autodesk, Inc.; the project is independent of Autodesk.
+
+### §RVT-AFFIRM-COMPACT SPEC (owner 2026-12-30: "See if you need to compact that to be more readable", then "Yes")
+The box before any `.rvt` is opened or saved (`common/rvt_affirm.js`, §RVT-AFFIRM in the full archive, W-RVT-AFFIRM).
+Same content, easier to read; the owner approved these words:
+- title unchanged: "Revit file support: please confirm";
+- the question becomes the statement the button affirms: "I am a licensed Revit user, and opening or saving a Revit
+  file here is consistent with my Autodesk license agreement.";
+- the one 60-word paragraph becomes four lines, one point each: interoperability for licensed users only; independent
+  of Autodesk, no Autodesk code or SDK; no Autodesk program disassembled, built from third-party clean-room readers and
+  files saved by licensed users; his own sentence on US law, word for word.
+Behaviour unchanged: one module, both buttons, Esc declines, fail closed, the record keyed by the text's hash. The hash
+changes, so every user is asked once more: by design (a changed text re-asks).
+Witness: W-RVT-AFFIRM as it stands, its three breaks each exit 1, plus one new check that can fail: the box shows the
+four lines as four list items and the statement, read from the DOM, equal to the module's text. Then every witness
+that names the file, and `code-facts check --ci`.
