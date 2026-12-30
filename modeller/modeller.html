@@ -89,6 +89,7 @@
   body.ol-collapsed #ol-show { display: flex; }
   body.ol-collapsed #hist, body.ol-collapsed #stat, body.ol-collapsed #ins-panel, body.ol-collapsed #dim-row { left: 12px; }
   body.ol-collapsed #s8-delta-pin, body.ol-collapsed #s10-ledger { left: 12px !important; }   /* beside the left panel, and under any card (they stand at 60) */
+  body:has(#keep-card) #s8-delta-pin, body:has(#keep-card) #s10-ledger { visibility: hidden; }   /* the card takes their place while it is open */
 
   /* ── Insert panel (BOM catalog): one consistent surface — shared row component, no inline-style sprawl. ── */
   #ins-panel { position: fixed; left: 252px; top: 60px; width: 244px; background: #1b1d23;

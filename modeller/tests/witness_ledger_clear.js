@@ -14,6 +14,7 @@
  *   L3  (1920 × 1080) an OPENED element nudged and selected: the Δ pin (#s8-delta-pin) shows too; the pin, the ledger and every shown field of #dim-row
  *       overlap nowhere and each is the element at its own centre
  *   L4  neither line lies over the left panel; both move to the edge when it is folded; a card (Keep it on this computer) stands over both
+ *   L5  while that card is open neither line shows; both come back when it goes (on a short screen they lay half under it)
  * usage: flock <lock> timeout 1500 node modeller/tests/witness_ledger_clear.js > log 2>&1
  */
 'use strict';
@@ -103,7 +104,8 @@ runE2E('W-LEDGER-CLEAR', async (t) => {
     // L4: neither line lies over the left panel, both follow it when it is folded, and a card stands over both
     const box = () => pg.evaluate(() => { const q = id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }; return { panel: q('bonsai-outliner'), pin: q('s8-delta-pin'), led: q('s10-ledger') }; }), open = await box();
     await pg.evaluate(() => document.body.classList.add('ol-collapsed')); await sleep(400); const fold = await box(); await pg.evaluate(() => document.body.classList.remove('ol-collapsed')); await sleep(400);
-    await pg.setViewport({ width: 1280, height: 560, deviceScaleFactor: 1 }); await sleep(500); const card = await pg.evaluate(async () => { (await window.Bonsai.firstStep()).keepCard(); await new Promise(r => setTimeout(r, 300)); return [...document.querySelectorAll('#keep-card [data-go]')].map(b => { const r = b.getBoundingClientRect(), n = []; for (const x of [.1, .5, .9]) for (const y of [.15, .5, .85]) { const h = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (!b.contains(h)) n.push(h && (h.id || h.tagName)); } return n; }); });
+    await pg.setViewport({ width: 1280, height: 560, deviceScaleFactor: 1 }); await sleep(500); const card = await pg.evaluate(async () => { (await window.Bonsai.firstStep()).keepCard(); await new Promise(r => setTimeout(r, 300)); return [...document.querySelectorAll('#keep-card [data-go]')].map(b => { const r = b.getBoundingClientRect(), n = []; for (const x of [.1, .5, .9]) for (const y of [.15, .5, .85]) { const h = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y); if (!b.contains(h)) n.push(h && (h.id || h.tagName)); } return n; }); }), off = await pg.evaluate(() => { const v = () => ['s8-delta-pin', 's10-ledger'].map(i => getComputedStyle(document.getElementById(i)).visibility), a = v(); document.getElementById('keep-card').remove(); return [a, v()]; });
+    t.assert('L5 while the card is open neither line shows; both are back when it goes', JSON.stringify(off) === '[["hidden","hidden"],["visible","visible"]]', JSON.stringify(off));
     t.assert('L4 the two lines stand beside the left panel, follow it when it is folded, and never over a card', open.pin[0] >= open.panel[1] && open.led[0] >= open.panel[1] && fold.pin[0] < 20 && fold.led[0] < 20 && card.length === 3 && card.every(c => !c.length), JSON.stringify({ open, fold, over_the_card: card }));
   }
 }, { protocolTimeout: 300000 });
