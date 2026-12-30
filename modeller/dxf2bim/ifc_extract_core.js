@@ -636,7 +636,7 @@ async function extractToDb(ctx) {
     } catch(e) {
       // skip
     }
-    if ((ei+1) % 1000 === 0) progress(`tessellating ${ei+1}/${elements.length}`);
+    if ((ei+1) % 50 === 0 || ei + 1 === elements.length) progress(`tessellating ${ei+1}/${elements.length}`);   // every 50 (was 1000: a model under 1000 elements said nothing); a caller that shows it limits its own rate
   }
   log(`\n§GEOM_EMPTY ${JSON.stringify(geomEmpty)}`);
   log(`§GEOM_DONE elements=${elements.length} geometries=${geometries.length} uniqueHashes=${new Set(geometries.map(g=>g.geomHash)).size} materials=${matCount}`);
