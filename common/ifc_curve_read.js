@@ -27,7 +27,7 @@
     var res = { elements: 0, curves: 0, skipped: 0, points: 0, rows: [] }, S = opts.lengthScale, off = opts.offset || [0, 0, 0];
     var els = T.IFCGEOGRAPHICELEMENT ? api.GetLineIDsWithType(id, T.IFCGEOGRAPHICELEMENT) : { size: function () { return 0; } };
     if (!els.size()) return res;
-    var R = GRID.make(api, id, T), i, j, colourOf = null;
+    var R = GRID.make(api, id, T), i, colourOf = null, lists = {};   // lists: a point list many strokes share is read once
     function colours() {   // styled item → colour, read once and only when a footprint asks
       var m = {}, si = api.GetLineIDsWithType(id, T.IFCSTYLEDITEM);
       for (var k = 0; k < si.size(); k++) {
@@ -41,8 +41,9 @@
     }
     function points(cid) {   // a curve's points in the element's own frame (file units); null = not read
       var c = R.line(cid); if (!c || c.type !== T.IFCINDEXEDPOLYCURVE) return null;
-      var pl = R.line(c.Points), cl = pl && pl.CoordList; if (!cl || cl.length < 2) return null;
-      var at = function (n) { var p = cl[n - 1].map(num); while (p.length < 3) p.push(0); return p; }, all = [];
+      var lid = ref(c.Points), pl = lists[lid]; if (!pl) { var raw = R.line(lid); pl = lists[lid] = ((raw && raw.CoordList) || []).map(function (q) { var p = q.map(num); while (p.length < 3) p.push(0); return p; }); }
+      var cl = pl; if (cl.length < 2) return null;
+      var at = function (n) { return cl[n - 1]; }, all = [];
       if (!c.Segments || !c.Segments.length) { for (var a = 1; a <= cl.length; a++) all.push(at(a)); return all; }
       for (var s = 0; s < c.Segments.length; s++) {
         var g = c.Segments[s], ix = g && g.value && g.value.map(num), isArc = /arc/i.test(String(g && (g.constructor && g.constructor.name) || '') + String(g && g.name || ''));

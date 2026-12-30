@@ -4,6 +4,7 @@
 // ISSUE IT EXPOSES: a site drawing's lines are IFC curves, which the import dropped (it keeps triangles only). Are they read, where they stand, in their colours?
 //   CV1 a small IFC written here: a placed, turned IfcGeographicElement with a line, a three-point arc and a coloured set: every point where the hand sum puts it
 //   CV2 a file with no such element, and the same curves on another class: nothing read (an IFC-only building does not change)
+//   CV6 the rows go the whole way: worker, import.js (which builds the meta of several files anew: it dropped them once, 2026-12-30), builder: a row in is a row in the table, byte for byte
 //   CV3 a curve of a kind not read is counted, not guessed   CV4 the offset and the unit are applied   CV5 (IFC= a reader-made file) curves read = the count the element states
 // usage: [IFC=/path.ifc] node viewer/tests/witness_ifc_curves.js
 'use strict';
@@ -58,9 +59,16 @@ END-ISO-10303-21;`;
   console.log(`§W_IFC_CURVES_CV3 a circle beside them: curves=${ex.curves} not_read=${ex.skipped} → ${claim('CV3', ex.curves === 2 && ex.skipped === 1)}`);
   const mm = run(file('IFCGEOGRAPHICELEMENT', false, '.MILLI.'), { lengthScale: .001, offset: [1, 0, 0] }).r, m0 = Array.from(mm.rows[0].xyz).slice(0, 3), none = run(file('IFCGEOGRAPHICELEMENT', false, '$'), { lengthScale: null }).r;
   console.log(`§W_IFC_CURVES_CV4 millimetres, 1 m taken off x: first point=${m0} ; no unit stated: curves=${none.curves} not_read=${none.skipped} → ${claim('CV4', near(m0, [-0.9, 0.05, 0.002]) && none.curves === 0 && none.skipped === 2)}`);
+  {
+    const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), links = { worker: /elementCurves: _curveRows/.test(src('viewer/import_worker.js')), merged: /allElementCurves\.concat\(result\.meta\.elementCurves\)/.test(src('viewer/import.js')), handed_on: /elementCurves: allElementCurves/.test(src('viewer/import.js')) };
+    let stored = 'sql.js not installed'; const b = src('viewer/import_db_builder.js'), i = b.indexOf('if (data.meta && data.meta.elementCurves'), j = b.indexOf("console.log('§IFC-CURVES_TABLE", i), block = b.slice(i, b.indexOf('}', j) + 1);
+    let init = null; for (const d of NM) try { init = require(path.join(d, 'sql.js')); break; } catch (e) { /* next */ }
+    if (init) { const db = new (await init()).Database(); new Function('data', 'db', block)({ meta: { elementCurves: r.rows } }, db); const q = db.exec('SELECT guid, rgb, lines, xyz FROM element_curves')[0].values[0]; stored = q[0] === r.rows[0].guid && q[2] === 2 && Buffer.compare(Buffer.from(q[3]), Buffer.from(r.rows[0].xyz.buffer)) === 0; }
+    console.log(`§W_IFC_CURVES_CV6 ${JSON.stringify(links)} the builder's own block stores the row byte for byte=${stored} → ${claim('CV6', Object.values(links).every(Boolean) && stored === true)}`);
+  }
   if (!process.env.IFC) console.log('§W_IFC_CURVES_CV5 INCONCLUSIVE no IFC= given (a reader-made file was not read)');
   else {
-    const b = fs.readFileSync(process.env.IFC), t0 = Date.now(), { r: q, id } = run(new Uint8Array(b), M), T = b.toString('latin1'), said = [...T.matchAll(/IFCPROPERTYSINGLEVALUE\('Curves',\$,IFCINTEGER\((\d+)\)/g)].reduce((s, m) => s + +m[1], 0), ms = Date.now() - t0;
+    const b = fs.readFileSync(process.env.IFC), t0 = Date.now(), { r: q, id } = run(new Uint8Array(b), M), T = b.toString('latin1'), said = [...T.matchAll(/IFCPROPERTYSINGLEVALUE\('(?:Curves|HatchStrokes)',\$,IFCINTEGER\((\d+)\)/g)].reduce((s, m) => s + +m[1], 0), ms = Date.now() - t0;
     const f = q.rows.flatMap(x => { const o = []; for (let i = 0; i < x.xyz.length; i += 3) if (!Number.isNaN(x.xyz[i])) o.push([x.xyz[i], x.xyz[i + 1], x.xyz[i + 2]]); return o; }), ext = k => f.reduce((a, p) => [Math.min(a[0], p[k]), Math.max(a[1], p[k])], [1e9, -1e9]).map(x => +x.toFixed(2));
     console.log(`§W_IFC_CURVES_CV5 ${C.line('file', q)} stated_by_the_element=${said} colours=${q.rows.length} x=${ext(0)} y=${ext(1)} z=${ext(2)} ms=${ms} → ${claim('CV5', said > 0 && q.curves === said && q.skipped === 0)}`); api.CloseModel(id);
   }

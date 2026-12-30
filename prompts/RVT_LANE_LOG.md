@@ -2027,6 +2027,16 @@ more than 14.9 mm off and every surface agrees to 0.5 %. They do not close becau
   Said plainly: that leaves it the reader's other checks alone (each face's area, each shared edge's agreement, no face refused).
 - **0028:** refused only when it neither closes nor balances AND the file names no open rim. PASS = the 27 models, lost 0. Unit tests: a cube with a seam cut at another point balances; with a face gone or turned over it does not.
 
+### §RVT-BALANCED-SPLINE — RESULT 2026-12-30 (patch 0028): PASS
+- **The gate, 27 models, rows `k2` against `k1`: 24 newly right by their own bar (this building 21, the ground-floor model 3), 8 more within 50 mm but over their own 1.8 mm bar (tiny parts, 1.9 mm off), lost 0. Colour: 49,381 judged, lost 0.**
+- The roof's edge piece: volume 215.84 of 214.78 m3, surface 329.63 of 329.58 m2, nowhere more than 5.7 mm off. With it both shapes §RVT-POINTED-FACE left are drawn.
+
+## §RVT-DEFAULT-GREY — MEASURE and SPEC 2026-12-30 (patch 0030: the great roof and the tower were teal in the Viewer)
+**Seen first on the canvas, then measured:** no colour check could show it, since neither our file nor Revit's export states a colour for them; the Viewer paints a generic body with no colour in a flag colour (teal).
+- Revit's own pictures, eight frames, against the parts beside them whose colour is stated, at the same slope: the four such bodies are 0.49, 0.51, 0.53 and 0.57 of white. **Revit's plain default grey, 0x7F7F7F.**
+- **0030:** an `IfcBuildingElementProxy` body with no colour, or its parts that have none, is in that grey, under a name that says so ("No material: Revit's default grey"). Other classes keep the viewer's own finish, a better guess than grey.
+- **Found on the way, NOT done (roadmap A):** 287 parts of this building have a colour in Revit's export and none in ours: 153 mullions, 65 panels, 21 stair parts and 17 doors in their category's material, 13 with a family's own. `col.py` had counted them all along as "absent", unread.
+
 ## §RVT-OLD-INSTRUMENT — SPEC 2026-12-30, before the code (the page says when the local instrument is older than its own reader)
 **Issue:** above 100 MB a file is read by the local instrument. One released before a reader change goes on drawing the old shapes, and nothing tells its user: the page asks `/v1/hello` for the version and only logs it.
 **Order needs a version:** the patch hash says "different", never "older". So the page carries one small record beside its reader, `viewer/lib/rvt-0.29.0/reader_build.json`: `patches` (the hash `build_wasm.sh` already computes) and
@@ -2053,7 +2063,12 @@ nearly as empty. The record holds 13,444 curves, Revit's own count (the builder'
 ### §RVT-IMPORT-DRAW — RESULT 2026-12-30 (patch 0029, `common/ifc_curve_read.js`, `viewer/site_lines.js`): the drawing is read whole, 95 % of its ink
 - **ID1:** one drawing, 4,150 sheets (20 not read, counted), curves 13,172 drawn + 268 not read + 4 off the plane = 13,444, Revit's own count. The import reads all 13,172, in four greys (W-IFC-CURVES CV5).
 - **ID3, Revit's own picture, eight frames, the ink outside the building (1,128,339 px):** covered **95.0 %** (0 before), and 95.7 % of ours lies on it. The lines alone 70.8 % / 93.7 %. Control moved by 11 pixels: 80.8 % / 85.5 % (the site is dense in ink).
-- ID2 so far: one on each of two private models that hold it, none on public S08.
+- **ID2:** exactly one on each of the four private models that hold one, none on the other 23 (gate `k2`).
+- **Three faults found by running the whole way, not by the parts' own tests:** (1) `import.js` builds the meta of several files anew and dropped the lines before the database (now W-IFC-CURVES CV6 follows a row through). (2) 268 arcs whose two ends
+  are equal are whole circles; the profile reader refuses such a range: now read, 0 left. (3) **Hatched patches were painted solid black, and the ink measure called that covered.** A fill with pattern data is a hatch; the file holds the
+  pattern in a CAD file's own terms (one is AR-CONC, number for number at 0.8333), so its strokes are laid out and clipped to the sheet (`native_hatch.rs`, four unit tests): 611 sheets, 139,942 strokes.
+- **With the hatches: 95.7 % of Revit's ink covered, 96.4 % of ours on it, and 1.32 million pixels where the solid sheets made 1.91 (Revit's own 1.13).** Lesson: a cover measure needs the amount of ink beside it.
+- Each stroke with its own point list made the file 49 % larger and the import 9 s longer; 2,000 now share one.
 
 ## §RVT-EDGE-LINES — MEASURE and SPEC 2026-12-30, before the code (a display style: the model's edges drawn black, as Revit shows them)
 **Measure (private `runs/picture/edges.py`, eight frames, Revit's own bodies in our rasteriser against the black pixels of Revit's picture, 552,933 of them inside the building):**
@@ -2066,3 +2081,10 @@ nearly as empty. The record holds 13,444 curves, Revit's own count (the builder'
 - **One screen pass over the depth alone** (`common/model_edges.js`): the scene's depth once more, then a black pixel where it bends by more than 0.72 of a pixel's width. No vertex is added, nothing is drawn or loaded while it is off. Off by default.
 - For a perspective camera the second difference is taken of 1/depth, which is straight across a plane; so a floor seen at a slant gives no line.
 - **ED1** a box drawn here: its nine visible edges found, and no pixel inside a face. **ED2** a slanted plane alone: rim only. **ED3** off: the picture is the same to the byte. RED: the threshold at 0 blackens the faces.
+
+### §RVT-EDGE-LINES — RESULT 2026-12-30: W-MODEL-EDGES PASS; the Viewer's own canvas on Revit's camera (private `runs/page/`, `runs/picture/canvas.py`)
+| frame | the building's outline agrees | Revit's black lines we have: without / with the pass |
+|---|---|---|
+| 0 | 99.96 % | 23.5 % / 89.3 % |
+| 45 | 99.90 % | 3.3 % / 92.4 % |
+| 180 | 100.00 % | 58.0 % / 93.6 % (our shaded side is darker than Revit's there: the page's light, for the film's view) |
