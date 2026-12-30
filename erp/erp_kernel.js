@@ -64,26 +64,27 @@ function query(db, sql, params) {
   return r[0].values.map(function (v) { var o = {}; r[0].columns.forEach(function (c, i) { o[c] = v[i]; }); return o; });
 }
 
+// djb2 of `s`, continued from `acc`; and the one read of the projection both hashes below are made from (per table, sorted).
+function djb2(s, acc) { for (var i = 0; i < s.length; i++) { acc = ((acc << 5) + acc + s.charCodeAt(i)) | 0; } return acc; }
+function eachProjectionTable(db, fn) {
+  PROJECTION_TABLES.forEach(function (t) {
+    var rows = query(db, 'SELECT * FROM ' + t + ' ORDER BY id');
+    fn(t, t + '=' + JSON.stringify(rows), rows.length);
+  });
+}
+
 // deterministic djb2 over the whole projection (sorted) — the replay equality witness.
 function projectionHash(db) {
   var acc = 5381;
-  PROJECTION_TABLES.forEach(function (t) {
-    var rows = query(db, 'SELECT * FROM ' + t + ' ORDER BY id');
-    var s = t + '=' + JSON.stringify(rows);
-    for (var i = 0; i < s.length; i++) { acc = ((acc << 5) + acc + s.charCodeAt(i)) | 0; }
-  });
+  eachProjectionTable(db, function (t, s) { acc = djb2(s, acc); });
   return (acc >>> 0).toString(16);
 }
 
-// per-table companion of projectionHash (same djb2 recipe, one hash per table) — verify() uses it to say WHERE a
+// per-table companion of projectionHash (same recipe, one hash per table) — verify() uses it to say WHERE a
 // live projection and a log-fold disagree (§VERIFY_IMAGE, prompts/KERNEL_TIMEBOMB_AUDIT §T0-FIX SPEC).
 function projectionTableHashes(db) {
   var out = {};
-  PROJECTION_TABLES.forEach(function (t) {
-    var rows = query(db, 'SELECT * FROM ' + t + ' ORDER BY id'), s = t + '=' + JSON.stringify(rows), acc = 5381;
-    for (var i = 0; i < s.length; i++) { acc = ((acc << 5) + acc + s.charCodeAt(i)) | 0; }
-    out[t] = { hash: (acc >>> 0).toString(16), rows: rows.length };
-  });
+  eachProjectionTable(db, function (t, s, n) { out[t] = { hash: (djb2(s, 5381) >>> 0).toString(16), rows: n }; });
   return out;
 }
 
