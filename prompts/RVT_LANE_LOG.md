@@ -1861,3 +1861,31 @@ a model that ran before and dies now = FAIL. If the peak is too high, the smalle
 | 3 | the base | centreline 3 | 20 mm |
 **Reading:** the wall that follows a roof is 14 of 273; the wall's END at a join is the gap (142, half of all). 215 of the 273 are drawn from a solid of our own reader's making, not from the shape Revit saved.
 Next (spec first): for those 215, does the file hold a whole saved shape, and is it right by the board's own measure? The reader keeps a wall's own solid by rule; the beams showed today what such a rule can cost.
+
+## §RVT-PICTURE — SPEC 2026-12-30, before the run: Revit's own pictures, measured against ours pixel by pixel
+Owner, 2026-12-30, verbatim: *"Put into the USB for Revit lane task to launch all the sample rvt models and save good perspective images to compare with our canvas. Is that a good idea? But work with
+Jebel's Revit image that we got first"*. **Answer: yes, as a MEASURE** (the primal law: no eye is the instrument): a picture is worth taking when its camera is known and each pixel can be named.
+What it adds to the board: the board judges a body against Revit's EXPORT; a picture is Revit ITSELF (rule 18), with what no export holds (the roads), what covers what, and the colours.
+**First, on what we hold:** Revit 2025's 360 frames of the private architecture model (parallel projection, 25 degrees up, one degree a frame, 1920 x 1080; camera fitted in the film's run `turn_fit.json`).
+Three layers on one camera, eight frames 45 degrees apart: P = the picture; R = Revit's own IFC bodies and O = ours, drawn by one small z-buffer (`runs/picture/raster.c`), each pixel an element.
+- PC0 the camera is right before anything is counted: R's outline against P's edges, and the same after moving it by 3 pixels, which must score worse; else INCONCLUSIVE.
+- PC1 by element: pixels R shows and O does not (another element or nothing there), listed by class with the share of the element's own pixels: "missing in ours", largest first.
+- PC2 pixels with something in P and nothing in R nor O: what no export holds, as a share of the picture. PC3 the colour: per element seen in both, Revit's median colour against ours, by hue.
+- RED: an element taken out of O must come up first in PC1 with its own pixel count.
+**Then the stick:** the same for every sample, with a second picture a view in which Revit paints each element its own flat colour, so a pixel names its element without any export; and the camera written beside it.
+**State at the close: spec and rasteriser only, no picture measured yet.** Private `runs/picture/raster.c` (built). In hand: the frames, the fitted camera, both mesh sets (`board_twin/ref/A`,
+`ours/A_v1`; one frame, identity). The stick's task is written: `rvt_luggage/next_revit_days/README.md` (part P pictures, part W writing); its add-in is not, only its base.
+
+### ▶ CLOSE 2026-12-30 (second session of the day): read this, then `RVT_LANE.md` §5 and §6
+Owner at the close: *"but wrap up for new session. Push and close"*. Three pieces, stacked, proven together and pushed as ONE pull request from the last branch:
+| branch (bim-ootb) | holds | proof |
+|---|---|---|
+| `feat/rvt-pin-1778255e` | the reader's pin moved, nine patches; 50,168 right of 56,088, held-out 31,712 of 32,899, lost 0 | §RVT-PIN-1778255E STEP 3 |
+| `feat/rvt-w6-wall-with-openings` | a wall moves with its doors and windows; three faults of the shipped mover mended; the write queue W1 to W11 | §RVT-W6-WALL-WITH-OPENINGS |
+| `feat/rvt-decision-log` | patch 0023 (the tab draws what the native reader draws), `§RVT_DECISIONS`, the refusal rule by meaning, the gap list, §RVT-PICTURE spec | §RVT-DECISION-LOG, §RVT-GAPLIST |
+**Next, in this order:** 1 §RVT-PICTURE on the frames we hold (the owner's ask, "work with Jebel's Revit image that we got first"). 2 The walls: for the 215 of 273 off walls drawn from our reader's own
+solid, is Revit's saved shape in the file, whole and right? (spec first). 3 The add-in of the stick's part P, so it is ready before he goes. 4 W11 (RvtIO's pin), W7 (a column's height).
+**Owner's rules of this session:** 19, no file is asked for: find the branch in our code, force it, make it log. The write tasks are kept ready for his own return; the Revit trial is short.
+**Not done, said plainly:** the instrument's release (his call); the browser figure of the 27 models is measured on 18 (17 public, one private); nothing here has been opened in Revit.
+Before the push: CI's fast steps, and the light witnesses that name a changed file (stand-in boxes, refusal, merge, storeys, capability table 12 / 0). `witness_no_ai_inside` C1 is red on `main`'s own files (`common/comm/comm_phone.html`, `common/pdfwriter/pdfkit.standalone.js`: not this lane's). Held for his word: everything to upstream (0021, 0022 and 0023 are candidates).
+**On this machine (private):** `runs/pin1778_s3/`, `runs/w6/`, `runs/decisions/`, `runs/picture/`, each with its logs and scripts.

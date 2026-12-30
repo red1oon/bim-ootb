@@ -93,8 +93,8 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-30)
-- **Product (pin move of 2026-12-30, live once its pull request is merged):** rvt-rs at upstream `1778255e` + nine patches (0005, 0006,
-  0009, 0012, 0014, 0017, 0019, 0021, 0022; list and build: `tools/rvt-readers/README-RVT.md`). Wasm `a711952dea1e417f`. No bench beside it.
+- **Product (pin move of 2026-12-30, live once its pull request is merged):** rvt-rs at upstream `1778255e` + ten patches (0005, 0006,
+  0009, 0012, 0014, 0017, 0019, 0021 to 0023; list and build: `tools/rvt-readers/README-RVT.md`). Wasm `6afdb2e691d95503`. The tab decides as the native reader.
 - **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,168 right (before 50,099, lost 0); real stand-in boxes 252.
 - **Held out:** 8 Revit-2023 samples: 31,712 of 32,899 right (96.4 %; before 31,337, lost 0).
 - **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
@@ -115,7 +115,7 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. DONE 2026-12-30: the pin moved, with the 38 beams kept and the column-trimmed beams right (§RVT-PIN-1778255E STEP 3).
-3. The gap list (§RVT-GAPLIST, the owner's direction): the 273 walls off, first those with an edited profile or an attached top; then 84 beams.
+3. First: §RVT-PICTURE on the frames in hand. Then the 273 walls off (§RVT-GAPLIST): is the saved shape of 215 of them right? Then 84 beams.
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
@@ -211,8 +211,8 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
 | §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | write tasks kept for the next Revit days · a wall moves with its openings, PASS |
-| §RVT-GAPLIST | roofs, windows, walls on 27 models; the engineer's faults are fallbacks in our code: §RVT-DECISION-LOG |
-| §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
+| §RVT-GAPLIST · §RVT-DECISION-LOG · §RVT-PICTURE | walls are the gap · decisions logged by class, tab = native · Revit's pictures measured: SPEC |
+| §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT (built: 0022) | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
