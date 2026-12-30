@@ -44,7 +44,7 @@ function git(root, args) {
  * @param {string} root - the bim-ootb checkout
  * @param {string} rel  - the file, relative to root, with forward slashes
  * @param {{fields: object|null, tagIndex: object|null, costNow?: object, extraLogDirs?: string[]}} deps - indexes the caller already holds
- *   (fields: app_surface_index.loadSurface() · tagIndex: tag_index.buildIndex()); a null one makes its section INCONCLUSIVE.
+ *   (fields: app_surface_index.loadSurface() · tagIndex: tag_index.buildIndex() · dict: code_dict.open()); a null one makes its section INCONCLUSIVE.
  * @returns {{found: boolean, text: string, facts: object}} facts repeats, as data, what the text says (the witness reads it).
  */
 function build(root, rel, deps) {
@@ -117,8 +117,30 @@ function build(root, rel, deps) {
   }
   L.push('');
 
+  // JASAD T1: the ANSWERS block, the rows of devtools/code-facts/facts.js (the lens and the table hover ask the same lib)
+  L.push('## ANSWERS: the facts its functions compute, and who else does', '');
+  let F = null; try { F = require(path.join(root, 'devtools', 'code-facts', 'facts.js')); } catch (e) { /* a tree without the lib */ }
+  if (!F || !deps.dict || !deps.dict.ok || !F.has(deps.dict.Query)) { facts.answers = null; L.push('INCONCLUSIVE: ' + (!F ? 'this checkout has no devtools/code-facts/facts.js' : !deps.dict || !deps.dict.ok ? 'no Code Dictionary (node devtools/code-facts/code-facts.js dict)' : 'the Code Dictionary is older than the @answers tables (node devtools/code-facts/code-facts.js dict)')); }
+  else {
+    facts.answers = F.contextLines(deps.dict.Query, rel);
+    if (facts.answers.length) facts.answers.forEach(x => L.push(x)); else L.push('none declared (`q @facts` lists every fact; `q @facts-of <table>` what a table carries)');
+    if (deps.dict.stale) L.push('', '(from a dictionary built at ' + deps.dict.head.slice(0, 9) + '; this checkout is at ' + deps.dict.treeHead.slice(0, 9) + ')');
+  }
+  L.push('');
+
+  // JASAD U1: the concepts this file belongs to (devtools/code-facts/concepts.js: a concept row names it, or it writes one of a concept's tables). Said only when there is one.
+  try { const CN = require(path.join(root, 'devtools', 'code-facts', 'concepts.js')); facts.concepts = deps.dict && deps.dict.ok && CN.has(deps.dict.Query) ? CN.contextLines(deps.dict.Query, rel) : null; } catch (e) { facts.concepts = null; }
+  if (facts.concepts && facts.concepts.length) { L.push('## CONCEPTS: the chains this file is part of', ''); facts.concepts.forEach(x => L.push(x)); L.push(''); }
+
   L.push('## Not in this block', '');
   L.push('Who owns this file, which witnesses prove it, and which project rules apply: those indexes do not exist yet (design parts D and E).');
+  // JASAD T0: the last section: the five nearest names of OTHER files (devtools/code-facts/about.js related(), given by the caller)
+  L.push('', '## Related by name', '');
+  const rel5 = deps.related; facts.related = rel5 ? rel5.rows : null;
+  if (!rel5) L.push('INCONCLUSIVE: no Code Dictionary (`code-facts dict`)');
+  else if (!rel5.rows.length) L.push('nothing in other files is named by this file\'s main words');
+  else { L.push('Main words: ' + rel5.words.join(', ') + '. Before you compute one of these, ask `code-facts about <word>`.', '');
+    rel5.rows.forEach(r => L.push('- ' + r.Kind + ' `' + r.Name + '` · ' + r.File + (r.Line ? ':' + r.Line : '') + ' · ' + r.Why)); }
   return { found: true, text: L.join('\n'), facts };
 }
 

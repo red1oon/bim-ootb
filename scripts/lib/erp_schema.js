@@ -15,6 +15,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), cp = require('child_process');
 const SEED = path.join('erp', 'ad_seed.db'), MARK = '§ERP_SCHEMA_ROWS ';
 const SQL_OF = "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'view' THEN 1 ELSE 2 END";
+const AD_NAMES = 'SELECT tablename FROM ad_table';   // the Application Dictionary's table names (CF_EngineLiteral, scripts/lib/engine_literals.js)
 const isTable = r => r[0] === 'table' || r[0] === 'view', nameOf = r => String(r[1]).toLowerCase();
 
 /** The schema rows of a database file: [[type, name, sql]], tables first. */
@@ -39,32 +40,38 @@ function askKernel(root) {
   return JSON.parse(line.slice(MARK.length));
 }
 
-function give(from, why, list, names, kept) { const seedNames = new Set(names), t = list.filter(isTable);
-  return { rows: list, seedNames, from, why, kernel_tables: from === 'kernel' ? t.length : 0, seed_tables: seedNames.size, kernel_only: t.filter(r => !seedNames.has(nameOf(r))).length, kept: !!kept }; }
+/** AD_Table's names in a database file; [] when it holds no dictionary. */
+async function adNames(file) {
+  const SQL = await require(require('../../witness_kit/paths.js').nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file));
+  try { const r = db.exec(AD_NAMES); return r[0] ? r[0].values.map(v => v[0]) : []; } catch (e) { return []; } finally { db.close(); }
+}
+
+function give(from, why, list, names, adTables, kept) { const seedNames = new Set(names), t = list.filter(isTable);
+  return { rows: list, seedNames, from, why, kernel_tables: from === 'kernel' ? t.length : 0, seed_tables: seedNames.size, adTables: adTables || [], kernel_only: t.filter(r => !seedNames.has(nameOf(r))).length, kept: !!kept }; }
 
 /**
  * The ERP's reference schema: the app's own database.
  * @param {string} root  the tree that holds erp/ad_seed.db and erp/ws_kernel.js
- * @returns {Promise<{rows:string[][], seedNames:Set<string>, from:'kernel'|'seed'|'none', why:string, kernel_tables:number, seed_tables:number, kernel_only:number, kept:boolean}>}  rows = [type, name, sql]; seedNames = the tables and views the seed file itself has
+ * @returns {Promise<{rows:string[][], seedNames:Set<string>, from:'kernel'|'seed'|'none', why:string, kernel_tables:number, seed_tables:number, kernel_only:number, adTables:string[], kept:boolean}>}  rows = [type, name, sql]; seedNames = the tables and views the seed file itself has
  */
 async function rows(root) {
   root = path.resolve(root); const seed = path.join(root, SEED);
-  if (!fs.existsSync(seed) || fs.statSync(seed).size < 100e3) return give('none', SEED + ' is missing or a pointer stub', [], []);
-  const seedOnly = async why => { const s = await fileRows(seed); return give('seed', why, s, s.filter(isTable).map(nameOf)); };
+  if (!fs.existsSync(seed) || fs.statSync(seed).size < 100e3) return give('none', SEED + ' is missing or a pointer stub', [], [], []);
+  const seedOnly = async why => { const s = await fileRows(seed); return give('seed', why, s, s.filter(isTable).map(nameOf), await adNames(seed)); };
   if (process.env.CODE_DICT_ERP_SCHEMA === 'seed') return seedOnly('CODE_DICT_ERP_SCHEMA=seed');
   if (!fs.existsSync(path.join(root, 'erp', 'ws_kernel.js'))) return seedOnly('no erp/ws_kernel.js beside the seed file');
   const kept = cacheFile(root);
-  try { const c = JSON.parse(fs.readFileSync(kept, 'utf8')); if (c.digest === digestOf(root, c.files)) return give('kernel', '', c.rows, c.seedNames, true); } catch (e) { /* nothing kept yet, or not readable: ask */ }
+  try { const c = JSON.parse(fs.readFileSync(kept, 'utf8')); if (c.adTables && c.digest === digestOf(root, c.files)) return give('kernel', '', c.rows, c.seedNames, c.adTables, true); } catch (e) { /* nothing kept yet, or not readable: ask */ }
   const a = askKernel(root); if (a.why) return seedOnly(a.why);
   const seedNames = (await fileRows(seed)).filter(isTable).map(nameOf);
-  try { fs.mkdirSync(path.dirname(kept), { recursive: true }); fs.writeFileSync(kept, JSON.stringify({ digest: digestOf(root, a.files), files: a.files, seedNames, rows: a.rows })); } catch (e) { /* a read-only home: asked again next time */ }
-  return give('kernel', '', a.rows, seedNames);
+  try { fs.mkdirSync(path.dirname(kept), { recursive: true }); fs.writeFileSync(kept, JSON.stringify({ digest: digestOf(root, a.files), files: a.files, seedNames, rows: a.rows, adTables: a.adTables })); } catch (e) { /* a read-only home: asked again next time */ }
+  return give('kernel', '', a.rows, seedNames, a.adTables);
 }
 /** The ERP seed among a build's reference files, and its schema: the tree the seed stands in is the tree whose kernel is asked. -> { file, ...rows() } or null when no seed is among them */
 async function ofRefs(refs) {
   const file = refs.find(f => path.basename(f) === 'ad_seed.db'); if (!file) return null;
   if (path.basename(path.dirname(file)) === 'erp') return Object.assign(await rows(path.dirname(path.dirname(file))), { file });
-  const s = await fileRows(file); return Object.assign(give('seed', 'a seed file outside an erp/ folder', s, s.filter(isTable).map(nameOf)), { file });
+  const s = await fileRows(file); return Object.assign(give('seed', 'a seed file outside an erp/ folder', s, s.filter(isTable).map(nameOf), await adNames(file)), { file });
 }
 /** The words of the §CODE_DICT_REF line. */
 const say = s => 'erp_schema=' + s.from + ' kernel_only=' + s.kernel_only + (s.why ? ' why=' + JSON.stringify(s.why) : '');
@@ -78,7 +85,8 @@ async function child(root) {
   const K = await require(path.join(root, 'erp', 'ws_kernel.js')).load();
   console.log = out; fs.readFileSync = was; Object.keys(require.cache).forEach(note);
   const list = K.q(SQL_OF).map(r => [r.type, r.name, r.sql]);
-  process.stdout.write('\n' + MARK + JSON.stringify({ rows: list, files: [...read].sort() }) + '\n', () => process.exit(0));
+  let adTables = []; try { adTables = K.q(AD_NAMES).map(r => r.tablename); } catch (e) { /* a database with no dictionary */ }
+  process.stdout.write('\n' + MARK + JSON.stringify({ rows: list, files: [...read].sort(), adTables }) + '\n', () => process.exit(0));
 }
 
 module.exports = { rows, ofRefs, say, isTable, nameOf, SEED };

@@ -11,7 +11,7 @@
 'use strict';
 const path = require('path'), cp = require('child_process');
 const argv = process.argv.slice(2);
-const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules', '--mode', '--insert', '--ad']);
+const flags = new Set(['--root', '--compiler-root', '--extra-logs', '--transcript', '--check', '--as-of', '--stuck-days', '--legacy-root', '--legacy', '--limit', '--record', '--db', '--line', '--base', '--out', '--file', '--table', '--function', '--name', '--holds', '--for', '--query', '--what', '--accept', '--why', '--seed', '--app', '--rules', '--mode', '--insert', '--ad']);
 const pos = argv.filter((a, i) => !flags.has(a) && !flags.has(argv[i - 1]));
 const S = require(path.join(__dirname, '..', 'mcp', 'code-facts', 'server.js'));   // reads --root / --compiler-root from the same argv
 const tool = n => S.TOOLS.find(t => t.name === n);
@@ -30,12 +30,13 @@ const VERBS = [
   ['doctor', 'doctor_findings', 'db', 'the SQL Doctor on a SQLite file: findings, the legacy line each rule comes from, the repair (read-only)', 'code-facts doctor erp/ad_seed.db --as-of 2026-12-03'],
 ];
 const EXTRA = [
+  ['about', 'what do we already have about a word (ask before writing): about <word> [<word>]: rows of the Code Dictionary whose names hold it: facts, tables and columns, every function that writes those tables whatever its own name, § tags, functions, then `says`: a file whose header, or a function whose comment directly above it, holds every word (what the code says it does, where no name holds the words), witnesses (--all, --limit N, --app, --json)', 'code-facts about storey floor'],
   ['run', 'start a witness the one way (JASAD Y3): any kind, a browser one too, one at a time, with the repo\'s own module folders on NODE_PATH; its own § verdict line is the verdict (a missing module is NOT-STARTED, never a FAIL), and the run is recorded with the state of the changed files, which is what `impact --changed --gate` reads', 'code-facts run modeller/tests/witness_grid_wings.js'],
   ['pure', 'the core-purity scan (W-CORE-PURE), its verdict line', 'code-facts pure'],
   ['bump', 'scripts/bump.js with your arguments (dry run unless --write)', 'code-facts bump modeller/arc_editable.js'],
-  ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
+  ['q', 'ask a SQLite file the iDempiere Query way, or a saved question: q @writers <table> (q @ lists them; --db <file> for a building or the ERP, --db starter for the Duplex sample\'s elements_meta, shipped as SQL; read-only; --legacy <dir> or $CODE_FACTS_LEGACY = an iDempiere source checkout, so @ports-of MInvoice.completeIt can name the Java method)', 'code-facts q \'new Query("CF_TableAccess","TableName=? AND Mode=?").setParameters("tasks","W").list()\''],
   ['ad', 'ask the Application Dictionary, live (never a copy): ad <Table> lists its columns (name, reference, a list\'s values or the table pointed at, the code registered on each) and where a user meets it; ad <Table>.<Column> gives that column\'s dictionary row, then every layer of code that fires on it with its line and Java file. The app\'s own dictionary is asked (the headless kernel: seed, patch file, boot overlays); --ad <file> asks a saved tenant. Saved questions: q @column, @columns, @list, @windows-of, @code-of-window, @window-of', 'code-facts ad C_Order.DocStatus'],
-  ['dict', 'build the Code Dictionary: the three apps and common/ as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else ~/.cache/bim_code_facts/code_facts.db; --out <file> for another', 'code-facts dict'],
+  ['dict', 'build the Code Dictionary: the three apps and common/ as tables: SQL statements, shared-object fields, § tags, modules, the steps of every function (about 30 s; --app viewer for one, --bundle for the ERP windows, --declare for the contract). Writes $CODE_FACTS_DICT when set (a worktree\'s own file), else this checkout\'s own file under ~/.cache/bim_code_facts/; --out <file> for another', 'code-facts dict'],
   ['impact', 'what must I re-check if I change this function: the tables / fields it writes, every other function that reads them, its callers, the witnesses of those files (with their last verdict), how they load (--all lists a name with more than 40 readers, --json; --changed --gate = every PROVES witness of your change must have a recorded PASS on this state of the changed files, else BLOCKED with the command to run (it runs nothing; known reds: tests/known_red.json); --changed [--base origin/main] = the witnesses your change should run, those that PROVE a changed file first, the ones that only name it counted; --changed --run runs the ones in tests/ci_fast_tier.json, one at a time, and says why each other one was not run). Follows what the text proves: a function passed as a value, an event handler, a table name built at run time have no row', 'code-facts impact viewer/grid_overlay.js A.replayGridMove'],
   ['ratchet', '--gate: the numbers that say how much of the code the dictionary can read (checked on every PR), with the new rows of any that got worse and the two ways out; --accept <name> --why "<reason>" moves one baseline with its reason. Without --gate: the numbers that may only fall (or only rise): each one a command of this repo prints, against ONE baseline file (devtools/code-facts/ratchets.json): Name | Baseline | Now | Verdict (SAME / BETTER / WORSE); exit 1 on WORSE or a command that printed no number; --write moves a BETTER value in (never a worse one); a manual: line needs a browser run and is NOT MEASURED (a few minutes: it builds the dictionary once)', 'code-facts ratchet'],
   ['sustain', 'the SUSTAIN numbers (how hard the code is to keep up), from the tree and 90 days of git: own files over 2,000 lines, the longest, vendored libraries in two versions, bytes of identical vendored copies, file pairs that always change together, files per commit (p90), the share of commits touching a sw.js. sustain <name> --value prints one number (a ratchet\'s how); --json the rows', 'code-facts sustain'],
@@ -46,12 +47,13 @@ const EXTRA = [
   ['drill', 'something to practise on: ONE function of the Code Dictionary (2 to 8 touch rows, one a write) and five questions about it; the same --seed N gives the same function, no seed = today\'s (one a day); --app viewer|modeller|erp; then drill --answer prints the rows of @touches, @outline (counted) and @callers. Reads only', 'code-facts drill'],
   ['pattern', 'how this app already reads or writes a table, to copy: pattern <table> --mode R|W [--file <file> | --app <app>]: the statements of the app on that table grouped by their shape (literals and parameters as ?), most used first, with the handle your file uses most and the example each shape was copied from; --insert <rank> prints the text to insert (a comment naming the example, then the statement); a table the app never reads / writes: "no example in this app", nothing invented (--json)', 'code-facts pattern tasks --mode W --file viewer/schedule_author.js'],
   ['broken', 'what did my change break, as an editor lists compile errors: the field index of the base commit against the working tree; each read of a shared-object field that had a writer and has none now, as file:line (and each read of a new name nothing sets). About 15 s; the base index is built once per commit. --tables adds what your table change broke: each SQL statement (and DictSave call) SQLite prepared at the base and refuses now, with its message and the CREATE / ALTER that changed (the base side is built once per commit). Exit 1 when app code is in a list', 'code-facts broken --tables --base origin/main'],
+  ['review', 'the review of a branch as rows, before you ask for one: Kind | File | Line | What | Verdict | Do, the working tree against the commit the branch left --base at (origin/main): new tables and writers and whether they are declared, new row saves, statements SQLite cannot read, fields, globals, § tags, witnesses, the gated ratchets that moved, and each changed file the dictionary did not read. --all: every ratchet, not only the gated ones (minutes more); --md: the same rows as a Markdown table for the pull request; --json; --limit N. Two dictionary builds (the base one is kept per commit); it edits nothing and gates nothing: exit 0 with rows', 'code-facts review --base origin/main'],
   ['unread', 'the fields of the shared object that are set and read by no app code: the cleaning work list, with the tests that still read each (unread <path> for one file or folder; --limit N). --reasons: each field with the one reason it stays, or CUT (safe by rule: a plain value, set in whole statements, named nowhere else; fenced files are listed, never cut; --also <repo>[@ref] searches another repo for the name too, --skip <regex> leaves files out). --cut --write removes the CUT ones. A field set on purpose for nobody: put `// KEEP: <why>` on the line of its write (class kept, never cut). --twice: the functions defined in more than one file of one app', 'code-facts unread --reasons viewer/walk.js'],
   ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
-const GROUPS = [['Ask the code', ['where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'ad', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'run', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
+const GROUPS = [['Ask the code', ['about', 'where', 'uses', 'tag', 'loaded', 'last', 'context', 'q', 'ad', 'complete', 'drill', 'dict']], ['Ship safely', ['impact', 'run', 'review', 'broken', 'unread', 'advise', 'pattern', 'ratchet', 'sustain', 'scale', 'new', 'cost', 'check', 'pure', 'bump', 'contract']], ['Look at data', ['story', 'doctor']], ['This session', ['session']]];
 function help(verb) {
   if (verb) {
     const v = VERBS.find(x => x[0] === verb); if (v) return 'code-facts ' + v[0] + ' <' + v[2] + '>: ' + tool(v[1]).description + '\n';
@@ -73,7 +75,7 @@ async function askQuery(expr) {
   if (!expr) { process.stderr.write('code-facts q needs a Query expression\n' + help('q')); return 1; }
   // F2: --db starter = an in-memory database built from devtools/code-facts/starter/duplex_meta.sql (the Duplex sample's elements_meta), for a checkout with no building DB
   const starter = opt('--db') === 'starter';
-  const own = !opt('--db'), file = own ? require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile() : starter ? path.join(__dirname, 'starter', 'duplex_meta.sql') : path.resolve(opt('--db'));   // B1: the same file `dict` writes ($CODE_FACTS_DICT, else the shared one)
+  const own = !opt('--db'), file = own ? require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT) : starter ? path.join(__dirname, 'starter', 'duplex_meta.sql') : path.resolve(opt('--db'));   // B1: the same file `dict` writes ($CODE_FACTS_DICT, else this checkout's own)
   if (!fs.existsSync(file)) { process.stderr.write('code-facts q: no database at ' + file + (own ? '\nThe code dictionary is generated, not stored. Run: node devtools/code-facts/code-facts.js dict   (it runs scripts/gen_code_dict.js)\n' : '\n')); return 1; }
   const SQL = await require(P.nodeModule('sql.js'))(), db = starter ? await require(path.join(__dirname, 'starter', 'make_starter.js')).open() : new SQL.Database(fs.readFileSync(file));
   if (own) {
@@ -93,7 +95,7 @@ async function askQuery(expr) {
     AD = R.api(D, QD);
   }
   let v;
-  try { v = SAVED.run(expr, Bound, AD); }
+  try { v = SAVED.run(expr, Bound, AD, { legacy: opt('--legacy') || opt('--legacy-root') }); if (v && v.say) process.stderr.write('code-facts q: ' + v.say + '\n'); }
   catch (e) { process.stderr.write('code-facts q: ' + (e && e.message) + '\n'); db.close(); return 1; }
   db.close();
   if (!argv.includes('--json') && Array.isArray(v) && v.length && v[0] && v[0].WitnessFile != null && v[0].LastVerdict === undefined) { const IM = require(path.join(__dirname, 'impact.js')); v = v.map(r => Object.assign({}, r, { LastVerdict: IM.lastVerdict(r.WitnessFile) })); }   // A1: a witness's last verdict is read live, never stored; only in the printed table: --json stays the Query's own rows
@@ -119,7 +121,7 @@ function printTable(list, cols) {
 async function runVerb(files) {
   const fs = require('fs'), GT = require(path.join(__dirname, 'gate.js'));
   if (!files.length) { process.stderr.write('code-facts run needs one witness file or more\n'); return 1; }
-  let tree = ''; const dict = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+  let tree = ''; const dict = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
   if (fs.existsSync(dict)) { try { const P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dict)), IM = require(path.join(__dirname, 'impact.js')), base = (() => { const i = argv.indexOf('--base'); return i >= 0 ? argv[i + 1] : 'origin/main'; })();
     const r = IM.changed(require(path.join(__dirname, 'query.js')).on(db), { root: S.ROOT, base }); db.close(); if (r.ok) tree = GT.tree(S.ROOT, r.functions.map(f => f.file)); else process.stderr.write('code-facts run: the run is recorded without the state of the changed files (' + r.why + ')\n'); } catch (e) { process.stderr.write('code-facts run: no tree (' + e.message + ')\n'); } }
   else process.stderr.write('code-facts run: no Code Dictionary, so the run is recorded without the state of the changed files (the gate will call it STALE). Run: node devtools/code-facts/code-facts.js dict\n');
@@ -130,19 +132,21 @@ async function runVerb(files) {
 async function impactVerb(args) {
   const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), IM = require(path.join(__dirname, 'impact.js')), Query = require(path.join(__dirname, 'query.js'));
   const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : null; };
-  const file = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+  const file = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
   if (!fs.existsSync(file)) { process.stderr.write('code-facts impact: no Code Dictionary at ' + file + '. Run: node devtools/code-facts/code-facts.js dict\n'); return 1; }
   const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(file)), Q = Query.on(db);
   try {
     if (argv.includes('--changed')) {
       const r = IM.changed(Q, { root: S.ROOT, base: opt('--base') || 'origin/main', all: argv.includes('--all') });
       if (!r.ok) { process.stderr.write('code-facts impact --changed: ' + r.why + '\n'); return 1; }
+      let concepts = ''; try { concepts = require(path.join(__dirname, 'concepts.js')).changedLine(Q, [...IM.changedLines(S.ROOT, r.base).keys()]); } catch (e) { /* no concept table, or no diff: said by nothing */ }   // JASAD U1
+      if (concepts) concepts += '\n';
       if (argv.includes('--gate')) {   // JASAD Y1: it runs nothing; every PROVES witness of the change must have a recorded PASS on this state of the changed files
         const GT = require(path.join(__dirname, 'gate.js')), g = GT.gate({ root: S.ROOT, rows: r.rows, functions: r.functions, base: r.base });
         if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: g.rows, stats: g.stats, line: GT.line(g.stats) }, null, 1) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0; }
         if (g.rows.length) printTable(g.rows, ['Witness', 'State', 'Said']);
         const todo = g.rows.filter(x => x.Command); if (todo.length) process.stdout.write('run, then ask again:\n  node devtools/code-facts/code-facts.js run ' + todo.map(x => x.Witness).join(' ') + '\n');
-        process.stdout.write(IM.changedLine(r.stats) + '\n' + GT.line(g.stats) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0;
+        process.stdout.write(concepts + IM.changedLine(r.stats) + '\n' + GT.line(g.stats) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0;
       }
       const RW = require(path.join(__dirname, 'run_witnesses.js')), json = argv.includes('--json'), all = argv.includes('--all'), COLS = ['Witness', 'Strength', 'Because', 'LastVerdict', 'NotRun'];   // R7: ranked and cut; --run runs the fast-tier ones
       const run = argv.includes('--run') ? await RW.run({ root: S.ROOT, rows: r.rows, all, onStart: json ? null : (w, i, n) => process.stdout.write('running ' + i + '/' + n + ' ' + w.Witness + '\n') }) : null;
@@ -156,7 +160,7 @@ async function impactVerb(args) {
         else printTable(all ? k.shown.concat(k.tail) : k.shown, COLS);
         if (!all && k.tail.length) process.stdout.write(RW.tailLine(k.tail.length) + '\n');
       }
-      process.stdout.write(IM.changedLine(r.stats) + '\n' + (run ? RW.line(run.stats) + '\n' : '')); return code;
+      process.stdout.write(concepts + IM.changedLine(r.stats) + '\n' + (run ? RW.line(run.stats) + '\n' : '')); return code;
     }
     if (args.length < 2) { process.stderr.write('code-facts impact needs <file> <function> (or --changed)\n' + help('impact')); return 1; }
     const r = IM.impact(Q, { file: args[0], fn: args[1], line: opt('--line'), all: argv.includes('--all') });
@@ -184,6 +188,7 @@ async function savedQuery(name, args) {
 if (require.main === module) (async () => {
   const [verb, ...rest] = pos;
   if (!verb || verb === 'help') { const t = help(rest[0]); if (t == null) { process.stderr.write(help()); process.exit(1); } process.stdout.write(t); return; }
+  if (verb === 'about') { process.exitCode = await require(path.join(__dirname, 'about.js')).cli(argv, S.ROOT, rest); return; }   // JASAD T0: devtools/code-facts/about.js (ONE lib)
   if (verb === 'pure') { process.exitCode = run(path.join(S.ROOT, 'erp', 'tests', 'witness_core_pure.js'), []); return; }
   if (verb === 'session') {   // §F.37 (owner F-26): local files only; --hook = the SessionEnd hook (stdin JSON; prints to stderr, exit 2 = shown to the user)
     const SS = require(path.join(__dirname, 'session.js'));
@@ -200,12 +205,12 @@ if (require.main === module) (async () => {
   if (verb === 'ad') {   // JASAD V1: the short form of q @columns / q @column, with where a user meets the table
     const a = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0] || '', m = /^([A-Za-z_][A-Za-z0-9_]*)(?:\.([A-Za-z_][A-Za-z0-9_]*))?$/.exec(a);
     if (!m) { process.stderr.write('code-facts ad needs <Table> or <Table>.<Column>\n' + help('ad')); process.exit(1); }
-    const R = require(path.join(__dirname, 'ad_ref.js')), ai = argv.indexOf('--ad'), D = await R.open({ root: S.ROOT, ad: ai >= 0 ? argv[ai + 1] : null });
+    const R = require(path.join(__dirname, 'ad_ref.js')), ai = argv.indexOf('--ad'), D = await R.open({ root: S.ROOT, ad: (ai >= 0 ? argv[ai + 1] : null) || process.env.CODE_FACTS_AD });
     if (!D.ok) { process.stderr.write('code-facts ad: ' + D.why + '\n'); process.exit(1); }
     process.stderr.write(D.line + '\n');
     const rows = m[2] ? R.column(D, m[1], m[2]) : R.columns(D, m[1]), json = argv.includes('--json');
     if (!rows.length) { process.stderr.write('code-facts ad: the dictionary has no ' + (m[2] ? 'column ' + m[1] + '.' + m[2] : 'table ' + m[1]) + ' (a BIM or a tool table is not in it: code-facts q @writers ' + m[1] + ')\n'); process.exit(1); }
-    if (json) { process.stdout.write(JSON.stringify(m[2] ? rows : { columns: rows, windows: R.windowsOf(D, m[1]) }, null, 1) + '\n'); process.exit(0); }
+    if (json) { process.stdout.write(JSON.stringify(m[2] ? rows : { columns: rows, windows: R.windowsOf(D, m[1]) }, null, 1) + '\n', () => process.exit(0)); return; }   // the add-on reads this through a pipe: leave only when it is flushed
     printTable(rows);
     if (!m[2]) { const w = R.windowsOf(D, m[1]); process.stdout.write('\nwhere a user meets it:\n'); if (w.length) printTable(w); else process.stdout.write('on no window\n');
       process.stdout.write('\nthe code on it: code-facts q @writers ' + m[1].toLowerCase() + ' · q @readers ' + m[1].toLowerCase() + ' · one column: code-facts ad ' + m[1] + '.<Column>\n'); }
@@ -244,6 +249,14 @@ if (require.main === module) (async () => {
     const kept = u.rows.filter(x => x.Kept).length, twice = under ? null : require(path.join(__dirname, 'comb.js')).definedTwice(S.ROOT, u.all);   // O5, O1b (#4279); the whole tree only: a narrowed run would under-count
     if (argv.includes('--twice') && twice) twice.forEach(t => process.stdout.write('APP.' + t.Field + ' is a function defined in ' + new Set(t.Files.map(f => f.split(':')[0])).size + ' files of ' + t.App + ': ' + t.Files.join(' · ') + '\n'));
     process.stdout.write('§UNREAD fields=' + u.fields + ' set_never_read=' + u.rows.length + ' of_those_read_by_a_test=' + u.rows.filter(x => x.TestReads).length + ' kept=' + kept + ' unexplained=' + (u.rows.length - kept) + (twice ? ' defined_twice=' + twice.length : '') + (under ? ' under=' + under : '') + '\n'); return;
+  }
+  if (verb === 'review') {   // JASAD R3: devtools/code-facts/review.js (ONE lib with the add-on's Code Facts: Review my branch)
+    const RV = require(path.join(__dirname, 'review.js')), opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+    const r = await RV.review({ root: S.ROOT, base: opt('--base'), all: argv.includes('--all'), ratchets: opt('--file') && path.resolve(opt('--file')) });
+    if (argv.includes('--json')) process.stdout.write(JSON.stringify({ rows: r.rows.map(x => Object.assign({}, x, RV.problem(x))), stats: r.stats, base: r.base, line: RV.line(r) }) + '\n');
+    else if (argv.includes('--md')) process.stdout.write(RV.md(r));
+    else { if (r.rows.length) printTable(r.rows, RV.COLS); process.stdout.write(RV.line(r) + '\n'); }
+    return;
   }
   if (verb === 'ratchet') {   // JASAD C1: devtools/code-facts/ratchet.js (ONE lib); --file <ratchets.json> for another baseline file (the witness's planted one)
     const RT = require(path.join(__dirname, 'ratchet.js')), fi = argv.indexOf('--file'), bi = argv.indexOf('--base'), o = { root: S.ROOT, file: fi >= 0 ? path.resolve(argv[fi + 1]) : undefined, base: bi >= 0 ? argv[bi + 1] : 'origin/main' };
@@ -297,7 +310,7 @@ if (require.main === module) (async () => {
   }
   if (verb === 'drill') {   // JASAD H4: devtools/code-facts/drill.js (ONE lib); the last pick is kept in ~/.cache/bim_code_facts/drill_last.json for --answer
     const fs = require('fs'), os = require('os'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), DR = require(path.join(__dirname, 'drill.js'));
-    const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
     const last = path.join(os.homedir(), '.cache', 'bim_code_facts', 'drill_last.json');
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts drill: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
     const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile)), Q = Query.on(db);
@@ -322,20 +335,23 @@ if (require.main === module) (async () => {
   }
   if (verb === 'complete') {   // JASAD I1: devtools/code-facts/complete.js (ONE lib with the add-on's completion provider)
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), CP = require(path.join(__dirname, 'complete.js'));
-    const a = rest.filter(x => !/^--/.test(x)), file = a[0], line = +a[1], col = +a[2], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    const a = rest.filter(x => !/^--/.test(x)), file = a[0], line = +a[1], col = +a[2], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
     if (!file || !line || !col) { process.stderr.write('code-facts complete needs <file> <line> <col> (1-based)\n'); process.exitCode = 1; return; }
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts complete: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
     const text = fs.readFileSync(path.join(S.ROOT, file), 'utf8'), L = text.split('\n'); let off = 0; for (let i = 0; i < line - 1; i++) off += L[i].length + 1; off += col - 1;
     const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile));
-    try { const r = CP.complete({ root: S.ROOT, file, text, offset: off, Q: Query.on(db) });
-      if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n'); return; }
+    try { const Q = Query.on(db), r = CP.complete({ root: S.ROOT, file, text, offset: off, Q });
+      if (r.ad) {   // JASAD V2: a SQL column or list value: Detail and the values from the Application Dictionary, asked here (--ad / CODE_FACTS_AD = a saved tenant)
+        const AE = require(path.join(__dirname, 'ad_editor.js')), ai = argv.indexOf('--ad'), D = await require(path.join(__dirname, 'ad_ref.js')).open({ root: S.ROOT, ad: (ai >= 0 ? argv[ai + 1] : null) || process.env.CODE_FACTS_AD });
+        Object.assign(r, await AE.complete(r.ad, AE.inProcess(D), AE.physicalOf(Q)(r.ad.table))); }
+      if (argv.includes('--json')) { process.stdout.write(JSON.stringify(r, null, 1) + '\n', () => process.exit(0)); return; }   // the kernel's modules may keep a timer
       if (r.rows.length) printTable(r.rows, ['Label', 'Kind', 'Detail', 'From']); else process.stdout.write('nothing offered: ' + r.why + '\n');
       process.stdout.write('§COMPLETE file=' + file + ' line=' + line + ' col=' + col + ' where=' + JSON.stringify(r.where) + ' rows=' + r.rows.length + '\n');
-    } finally { db.close(); } return;
+    } finally { db.close(); } process.stdout.write('', () => process.exit(0)); return;
   }
   if (verb === 'advise') {   // JASAD I2: devtools/code-facts/advise.js (ONE lib with the add-on's diagnostic collection code-facts-advise)
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), AD = require(path.join(__dirname, 'advise.js'));
-    const file = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(), ri = argv.indexOf('--rules');
+    const file = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT), ri = argv.indexOf('--rules');
     if (!file) { process.stderr.write('code-facts advise needs <file>\n' + help('advise')); process.exitCode = 1; return; }
     if (!fs.existsSync(path.join(S.ROOT, file))) { process.stderr.write('code-facts advise: no file ' + file + ' in ' + S.ROOT + '\n'); process.exitCode = 1; return; }
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts advise: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
@@ -356,7 +372,7 @@ if (require.main === module) (async () => {
     const fs = require('fs'), P = require(path.join(__dirname, '..', '..', 'witness_kit', 'paths.js')), Query = require(path.join(__dirname, 'query.js')), PT = require(path.join(__dirname, 'pattern.js'));
     const opt = n => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; }, table = rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))[0], mode = String(opt('--mode') || '').toUpperCase();
     if (!table || !/^[RW]$/.test(mode)) { process.stderr.write('code-facts pattern needs <table> --mode R|W\n' + help('pattern')); process.exitCode = 1; return; }
-    const dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile();
+    const dfile = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'code_dict.js')).dictFile(S.ROOT);
     if (!fs.existsSync(dfile)) { process.stderr.write('code-facts pattern: no Code Dictionary at ' + dfile + '. Run: node devtools/code-facts/code-facts.js dict\n'); process.exitCode = 1; return; }
     const SQL = await require(P.nodeModule('sql.js'))(), db = new SQL.Database(fs.readFileSync(dfile)), t0 = Date.now();
     try {

@@ -17,12 +17,14 @@ function install(ROOT) {
       registerCodeActionsProvider(sel, p, meta) { reg.actions = (reg.actions || []).concat([{ sel, p, meta }]); return { dispose() {} }; },
       registerReferenceProvider(sel, p) { reg.refs = (reg.refs || []).concat([{ sel, p }]); return { dispose() {} }; },
       registerCodeLensProvider(sel, p) { reg.lens = (reg.lens || []).concat([{ sel, p }]); return { dispose() {} }; },
+      registerDocumentLinkProvider(sel, p) { reg.links = (reg.links || []).concat([{ sel, p }]); return { dispose() {} }; },
       registerCompletionItemProvider(sel, p, ...triggers) { reg.completion = (reg.completion || []).concat([{ sel, p, triggers }]); return { dispose() {} }; }
     },
     workspace: {
       openTextDocument(x) { reg.opened.push(x); return Promise.resolve({ uri: { fsPath: typeof x === 'string' ? x : '' } }); },
       workspaceFolders: [{ uri: { fsPath: ROOT } }],
       getConfiguration() { return { get() { return ''; } }; },
+      registerTextDocumentContentProvider(scheme, p) { reg.content = (reg.content || []).concat([{ scheme, p }]); return { dispose() {} }; },
       onDidSaveTextDocument(fn) { reg.saves++; reg.saveFns = (reg.saveFns || []).concat([fn]); reg.onSave = d => reg.saveFns.forEach(f => f(d)); return { dispose() {} }; }
     },
     commands: { registerCommand(id, fn) { reg.commands.push(id); reg.commandFns[id] = fn; return { dispose() {} }; } },
@@ -38,6 +40,7 @@ function install(ROOT) {
     tasks: { fetchTasks: async () => [{ name: 'Serve repo (http://localhost:8000)' }], executeTask: async t => { reg.taskRun = t.name; } },
     StatusBarAlignment: { Left: 1, Right: 2 },
     EventEmitter: function () { this.event = function () {}; this.fire = function () {}; this.dispose = function () {}; },
+    DocumentLink: function (range, target) { this.range = range; this.target = target; },
     CodeLens: function (range, command) { this.range = range; this.command = command; },
     Diagnostic: function (range, message, severity) { this.range = range; this.message = message; this.severity = severity; },
     DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
@@ -47,7 +50,7 @@ function install(ROOT) {
     Range: function (a, b, c, d) { this.start = { line: a, character: b }; this.end = { line: c, character: d }; },
     Selection: function (a, b) { this.active = a; },
     ViewColumn: { One: 1, Beside: -2 },
-    Uri: { file(p) { return { fsPath: p, with(o) { return { toString() { return 'file://' + p + '#' + o.fragment; } }; } }; } },
+    Uri: { parse(s) { return { fsPath: s, path: s.replace(/^[\w-]+:/, ''), toString() { return s; } }; }, file(p) { return { fsPath: p, with(o) { return { toString() { return 'file://' + p + '#' + o.fragment; } }; } }; } },
     Location: function (uri, position) { this.uri = uri; this.position = position; },
     Position: function (line, character) { this.line = line; this.character = character; },
     MarkdownString: function (value) { this.value = value; },
