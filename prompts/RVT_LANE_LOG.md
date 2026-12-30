@@ -1977,3 +1977,12 @@ alone (private 2; public S08 12, S12 7, R23_05 4, S10 2), and 4 more on its seco
 - **The picture:** 92.8 % of the building's pixels (40.2 at the start of the day, 86.9 with the roof). Left: the upper floor's enclosure (118,044 px) and the roof's edge piece (45,264).
 **Next, the two that are left, measured so far:** the enclosure's outline does not cross itself; 10 of its 3,296 points have a twin 0.00006 mm away and `close()` stops at 0.00003 mm, so "boundary sample was discarded". With the twin forgiven to
 0.0003 mm it goes on to "trim segments cross inside a strip", which the edge piece names too. 41 elements on the 27 models stand on the discarded sample alone (LC 19 and S08 3 have real crossings, §RVT-DISCARDED-SAMPLE).
+
+### ▶ CLOSE 2026-12-30 (third session of the day): read this, then `RVT_LANE.md` §5 and §6
+**THE GATE, the reader with 0024, 0025 and 0026 on all 27 models (rows `v6` against `v1`): PASS.** 88,987 elements, 18 newly right, **lost 0**; own bar 50,168 -> **50,181** of 56,088 and, held out, 31,712 -> **31,716** of 32,899; colour 98 won,
+lost 0 of 49,360. The tab against the native reader: S08, S10, S12, 14,804 elements, none decided differently, memory as before. The page opens S08 with 195,216 = 195,216 entities.
+- **Done:** §RVT-PICTURE measured (PC0 to PC3); three patches; the instrument 0.5.0 published for three systems, 0.5.1 follows with these patches.
+- **Next, in this order:** 1 the two shapes left in the picture (end of §RVT-POINTED-FACE). 2 the same picture measure on a second building's frames, if we hold any. 3 the table row for moves on Revit 2026 files (§RVT-VAULT-0.5). 4 the 273 walls.
+- **Owner's words of this session:** *"we already agreed not to overthink on small typos as we may still be in error later. Note it so. Release, yes, always release early, update often. The rest admin work u can handle"*.
+- **Upstream:** nothing sent; the text on the mislabelled table is dropped. First in the queue: design options, after he has put 0006 and 0009 in.
+- **On this machine (private):** `runs/picture/`, `runs/roofrun/`, `runs/colour/`, rows `v6`; source trees `src/rvt-rs-0024` to `-0026`, study tree `src/rvt-rs-pic`.

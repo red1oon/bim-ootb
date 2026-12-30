@@ -94,10 +94,12 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-30)
-- **Product (pin move of 2026-12-30, live once its pull request is merged):** rvt-rs at upstream `1778255e` + ten patches (0005, 0006,
-  0009, 0012, 0014, 0017, 0019, 0021 to 0023; list and build: `tools/rvt-readers/README-RVT.md`). Wasm `6afdb2e691d95503`. The tab decides as the native reader.
-- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,168 right (before 50,099, lost 0); real stand-in boxes 252.
-- **Held out:** 8 Revit-2023 samples: 31,712 of 32,899 right (96.4 %; before 31,337, lost 0).
+- **Product (2026-12-30):** rvt-rs at upstream `1778255e` + thirteen patches (0005, 0006, 0009, 0012, 0014, 0017, 0019, 0021 to 0026;
+  list and build: `tools/rvt-readers/README-RVT.md`). Wasm `969e484d43221977`. The tab decides as the native reader.
+- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,181 right (before 50,168, lost 0).
+- **By the picture (§RVT-PICTURE), one private building in Revit's own frames:** 92.8 % of its pixels right (40.2 before): rank a refused
+  element by the pixels it shows, not by how many share its reason.
+- **Held out:** 8 Revit-2023 samples: 31,716 of 32,899 right (96.4 %; before 31,712, lost 0).
 - **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
   export 53,765; on 2,016 of 2,411 curved parts ours is nearer Revit's own solid than its export is.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC; the five service models not re-measured.
@@ -105,7 +107,7 @@ as shown in early rvt film"*.
   copy and found on reopen. Every result line says `revit=not_opened` unless a visit's verdict is cited.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
-- **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.0 released 2026-12-30 with the live reader (§RVT-VAULT-0.5). A reader change that is live gets a release the same day.
+- **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.1, 2026-12-30, the live reader (§RVT-VAULT-0.5). A live reader change gets a release the same day.
 - **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). Held for the owner's word
   ("triple sure"): the label correction, the design-option finding, the 22-box change; three older drafts.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
@@ -116,7 +118,8 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. DONE 2026-12-30: the pin moved, with the 38 beams kept and the column-trimmed beams right (§RVT-PIN-1778255E STEP 3).
-3. First: §RVT-PICTURE on the frames in hand. Then the 273 walls off (§RVT-GAPLIST): is the saved shape of 215 of them right? Then 84 beams.
+3. First: the two shapes left in the picture (§RVT-POINTED-FACE, last lines: twin points, "trim segments cross inside a strip"), then a second
+   building's frames. Then the 273 walls off (§RVT-GAPLIST): is the saved shape of 215 of them right? Then 84 beams.
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
@@ -192,10 +195,8 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | section | outcome |
 |---|---|
 | §RVT-ENVELOPE-SLACK (0016) | 24 Jebel boxes right (unproven: open edges), lost 0; a public pilaster drawn, not right |
-| §RVT-TRIM-SIDE | trial, no patch: the 22 are three-sided patches; three stops deep and the third is not rounding |
-| §RVT-DISCARDED-SAMPLE | finding, no patch: the flat face's outline crosses itself as built (23 of 23 judged) |
-| §RVT-BOXES-LEFT | what holds the remaining boxes, by reason |
-| §RVT-SAMPLES-DISAGREE | trial: gaps of 0.2 mm, not rounding; 13 right at 0.25 mm |
+| §RVT-TRIM-SIDE · §RVT-BOXES-LEFT | trial, no patch: the 22 are three-sided patches; three stops deep and the third is not rounding · what holds the remaining boxes, by reason |
+| §RVT-DISCARDED-SAMPLE · §RVT-SAMPLES-DISAGREE | finding, no patch: the flat face's outline crosses itself as built (23 of 23 judged) · trial: gaps of 0.2 mm, not rounding; 13 right at 0.25 mm |
 | §RVT-SAMPLES-WIDE (0017) | 13 Signage boxes right by both measures (closed), lost 0; kept only where the mesh closes |
 | §RVT-RULED-V-GRID (0018) | a ruled face cut across only as its twist asks: 4.5 million triangles fewer, 11 more right |
 | §RVT-GRID-LEFT | where the 1.54 times is, by class; a straight-line trial changed nothing; the cylinder path next |
@@ -210,7 +211,8 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
 | §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | write tasks kept for the next Revit days · a wall moves with its openings, PASS |
-| §RVT-GAPLIST · §RVT-DECISION-LOG · §RVT-PICTURE | walls are the gap · decisions logged by class, tab = native · Revit's pictures measured: SPEC |
+| §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
+| §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT (built: 0022) | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 | §RVT-VAULT-0.5 | the instrument released; why 0.4.0 never was; it refuses a write on a Revit release not proven |
 
@@ -220,12 +222,10 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | ⚖ OWNER DECISIONS 1 to 12 (13 to 15 in `archive/RVT_LANE_resume_history_2026-12-18_to_23.md`) | §2 above |
 | ▶ RESUME HERE (2026-12-23 / 24 blocks) | superseded by §5 to §7; holds HARVEST, the six patterns, the branch table |
 | §RVT-PARITY | write-back as X of N cells; the control table; proof ladder L1 to L6; the 2026-12-17 results |
-| §RVT-FORMAT-GATE · §RVTIO-NONET | one command judges a written `.rvt` · RvtIO with no network |
-| §MIGRATION TO THE WINDOWS PARTITION | a plan of 2026-12-16; the lane stayed on Linux |
+| §RVT-FORMAT-GATE · §RVTIO-NONET · §MIGRATION TO THE WINDOWS PARTITION | one command judges a written `.rvt` · RvtIO with no network · a plan of 2026-12-16; the lane stayed on Linux |
 | §RVT-AFFIRM · §RVT-EXPORT-STUDY | the licensed-user box, wording B, built (#4067) · IFC / DB to `.rvt`: a concept study only, not production |
 | ▶ REDEMPTION GATE (G1 to G10) | the gaps before the film; G8g rooms for "walk there" fixed (#4056) |
-| §RVT-RICH-DATA | the overlay's inventory and design; decided 2026-12-24; not built |
-| §RVT-TIMELINER · §RVT-READER-GAPS | W-RVT-TIMELINER PASS 5 / 0 · the reader gaps of 2026-12-18 |
+| §RVT-RICH-DATA · §RVT-TIMELINER · §RVT-READER-GAPS | the overlay's inventory and design; decided 2026-12-24; not built · W-RVT-TIMELINER PASS 5 / 0 · the reader gaps of 2026-12-18 |
 | §RVT-ONE-APPLY · §RVT-BIG-TWIN | one apply path, four kinds · the 1 GB file with its DB twin, PASS 10 / 0 |
 | §RVT-CREATE-COPY, -REFS, -INSERT · §RVT-WALK-UNFINISHED | a walk written into a copy; school copy PASS |
 | §RVT-EXTEND-AREA · §RVT-HANDBACK-ANY · §RVT-MOVE-ORIGIN | save back on any standalone file; placement moves, 14 of 14 |
