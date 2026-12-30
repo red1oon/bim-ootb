@@ -26,6 +26,7 @@
     '#rl-menu .rl-cmd{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;background:none;border:1px solid transparent;border-radius:4px;color:inherit;font:inherit;text-align:left;cursor:pointer}#rl-menu svg{width:14px;height:14px}' +
     'body.ribbon-on #bonsai-outliner{top:var(--rl-h)!important;height:calc(100vh - var(--rl-h))!important}body.ribbon-on #title{display:none}body.ribbon-on #ol-show{top:calc(var(--rl-h) + 10px)}' +
     'body.ribbon-on :is(#ins-panel,#pp-panel,#edit-report,#palette-panel,#rules-ed,#dxf-panel,#dm-panel,#team-people,#ids-check-panel){top:calc(var(--rl-h) + 58px)!important}' +
+    'body.ribbon-on #palette-panel{max-height:calc(100vh - var(--rl-h) - 74px)!important;box-sizing:border-box}' +   // 58 px under the ribbon, 16 px of page below
     'body.ribbon-on #cmd-palette{top:var(--rl-h)!important;height:calc(100vh - var(--rl-h) - 2px)!important}';   // the Help panel stands where the Outliner does
 
   function icon(name) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + (table.icons[name] || '') + '</svg>'; }
@@ -55,7 +56,7 @@
   /** The mirror of one button of ours, or of Undo / Redo, which have a key and no button. */
   function own(id) {
     var b = el('button', 'rl-cmd'), k = { undo: ['Undo (Ctrl+Z)', 'undo-2'], redo: ['Redo (Ctrl+Shift+Z)', 'redo-2'] }[id], src = $(id), ic = src && src.querySelector('svg'); b.dataset.press = id;
-    b.innerHTML = k ? icon(k[1]) : ic ? ic.outerHTML : ''; if (!k && !ic) b.appendChild(el('i', '', src.textContent.trim()));   // the language button's picture is a sign, not a drawing b.appendChild(el('span')); if (k) { b.title = k[0]; b.lastChild.textContent = k[0]; }
+    b.innerHTML = k ? icon(k[1]) : ic ? ic.outerHTML : ''; if (!k && !ic) b.appendChild(el('i', '', src.textContent.trim())); /* the language button's picture is a sign, not a drawing */ b.appendChild(el('span')); if (k) { b.title = k[0]; b.lastChild.textContent = k[0]; }
     b.onclick = function (e) { e.stopPropagation(); closeMenu(); console.log(TAG + ' press=' + id); if (k) ctx[id](); else src.click(); }; return b;
   }
   /** Every tool of ours that neither the quick row nor a lit command of an openable tab presses, by group: what our own tab holds. */
