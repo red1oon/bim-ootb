@@ -1312,3 +1312,9 @@ family symbol and its instance, which the reader already draws from saved graphi
 diagnostics do not mention the element at all; upstream names the class only in a skip list (older checkout, to be
 re-read at the pin). Next: spec "an import instance is drawn from its symbol's saved graphics, as its own class and
 Find layer", measured first on the 500 KB record with the study probe (what face kinds it holds).
+**Read the same day: the 2,348 "right, yet over 2.5 % off Revit's solid" (live rows).** On 2,339 of them Revit's own IFC
+body is off the solid too, so the facts volume counts what neither side draws. By class: light fixtures 1,800 (ours a
+median 0.6 % of the stated solid, 2 to 4 solids an element: a light's source volume is a candidate, not read), walls 426
+(0.90 to 1.09: layer joins), supports 45, railings 43, data devices 18, slabs 9. So rule RI must not fail an element
+where ours and Revit's export agree with each other and only the stated solid differs: that is the facts' scope, to be
+read per category (which solids of an element Revit draws), before RI is written.
