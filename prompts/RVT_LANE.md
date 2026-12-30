@@ -93,7 +93,7 @@ as shown in early rvt film"*.
   all 97 spaces (§RVT-REF-BOARD (a)). Counted apart as "stored room differs"; cause open.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
-## 5. State (2026-12-30)
+## 5. State (2026-12-31)
 - **Product (2026-12-30):** rvt-rs at upstream `1778255e` + twenty patches (to 0033), wasm `fcc3f2db12bbe105`: in the tab as in the native
   reader (S08, S10, S12: 14,804 elements, none decided differently). List and build: `tools/rvt-readers/README-RVT.md`.
 - **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,272 of 56,092 right (50,181 before 0027 to 0033), lost 0.
@@ -108,7 +108,7 @@ as shown in early rvt film"*.
   apply path, into a copy; the writer is RvtIO. Every result line says `revit=not_opened` unless a visit's verdict is cited.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
-- **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.2 tagged 2026-12-31, the live reader; its build NOT yet seen green (log, last section).
+- **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.2, 2026-12-31, the live reader; released, the Linux one answers `0.5.2` with the page's patch set.
   A live reader change gets a release the same day.
 - **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). **Nothing new is sent for now: ours matures first
   (owner 2026-12-30: "We delay to let mature").** Candidates when he says so: 0033, 0027, 0028, 0031; the older held texts after them.
@@ -119,7 +119,7 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. DONE 2026-12-30: the pin moved, with the 38 beams kept and the column-trimmed beams right (§RVT-PIN-1778255E STEP 3).
-3. **First: the film, part of this lane** (§RVT-FILM-HARD-SHAPES; its check 4 is built first: a click takes hold of a pipe or duct). Then 287 parts with no colour (§RVT-DEFAULT-GREY),
+3. **The film, part of this lane: a DRAFT is cut, the owner has not seen it** (LOG, CLOSE 2026-12-31; §RVT-SERVICE-HELD built for it). Then 287 parts with no colour (§RVT-DEFAULT-GREY),
    the 273 walls off (§RVT-GAPLIST), 84 beams; the roof's cables and loudspeaker (two boxes, four faults: 0.05 % of the picture).
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
@@ -215,6 +215,7 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |
 | §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT (built: 0022) | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 | §RVT-VAULT-0.5 | the instrument released; why 0.4.0 never was; it refuses a write on a Revit release not proven |
+| §RVT-FILE-SERVICES · §RVT-SERVICE-HELD | a file's own pipes, ducts and electrical seen in the Modeller · a click takes hold of ONE: moved, priced, undone; W-SERVICE-HELD PASS |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |

@@ -1,23 +1,26 @@
 // Copyright (c) 2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
-// ⚠ DO NOT REMOVE — W-FILE-SERVICES. SPEC: bim-ootb prompts/RVT_LANE_LOG.md §RVT-FILE-SERVICES. Read the §FILE-SERVICES line after every run: exit code is not evidence.
-// file_services.js — the ONE owner of "show what the opened file holds and the scene does not": its own pipes, ducts, electrical parts. Seen, not edited: no op-log row, no pick, nothing added to an export.
+// ⚠ DO NOT REMOVE — W-FILE-SERVICES, W-SERVICE-HELD. SPEC: bim-ootb prompts/RVT_LANE_LOG.md §RVT-FILE-SERVICES, §RVT-SERVICE-HELD. Read the §FILE-SERVICES and §SERVICE-HELD lines after every run: exit code is not evidence.
+// file_services.js — the ONE owner of "show what the opened file holds and the scene does not": its own pipes, ducts, electrical parts. Seen, not edited: no op-log row, nothing added to an export.
+// A part a person clicks is taken hold of (hold): then it is one seeded element of the scene like any wall, and leaves this file's care.
 // Which rows, and which are refused: ArcEditable.buildSeedOps({rest:true}) (the seed's own rule). Their shape and place: Bonsai.library.foldInsert (the renderer's own). Here they are only merged and painted.
 (function (window) {
   'use strict';
-  var TAG = '§FILE-SERVICES', CHUNK = 65536, CELL = 25;   // one merged mesh: at most this many vertices, its parts near each other (metres), so what is out of view is skipped
-  var S = { root: null, by: {}, n: 0 };                   // by: guid -> { mesh, at, n, ix (its own indices), on, disc }
+  var TAG = '§FILE-SERVICES', HTAG = '§SERVICE-HELD', HELD = 'heldseed-', CHUNK = 65536, CELL = 25;   // one merged mesh: at most this many vertices, its parts near each other (metres), so what is out of view is skipped
+  var S = { root: null, by: {}, n: 0, held: {} };         // by: guid -> { mesh, at, n, ix (its own indices), on, disc }; held: guid -> feature id of a part taken hold of
   function render() { if (window.A && window.A.requestRender) window.A.requestRender(); }
   function clear() {
     if (S.root) { if (S.root.parent) S.root.parent.remove(S.root); S.root.children.forEach(function (m) { m.geometry.dispose(); m.material.dispose(); }); }
-    S = { root: null, by: {}, n: 0 };
+    S = { root: null, by: {}, n: 0, held: {} };
   }
   // db: the opened building; held: guid -> feature id of what the scene holds already
   function show(db, geoDb, name, held) {
     clear();
     var A = window.ArcEditable, L = window.Bonsai && window.Bonsai.library, g = window.Bonsai && window.Bonsai.group && window.Bonsai.group(), T = window.THREE, t0 = performance.now();
     if (!A || !L || !g || !g.parent) { console.warn(TAG + ' INCONCLUSIVE building=' + name + ' (the page is not ready)'); return null; }
-    var built = A.buildSeedOps(db, geoDb || undefined, { rest: true, building: name, except: held || {} }), disc = {};
+    var kept = keptHolds(), nKept = Object.keys(kept).length, except = held || {};
+    if (nKept) { except = Object.assign({}, except, kept); again(db, geoDb, name, kept); }   // parts taken hold of before: the scene has them, this file's copy is never drawn
+    var built = A.buildSeedOps(db, geoDb || undefined, { rest: true, building: name, except: except }), disc = {};
     var q = db.exec('SELECT guid, discipline FROM elements_meta'); (q.length ? q[0].values : []).forEach(function (v) { disc[v[0]] = v[1] || '?'; });
     var ops = built.ops.filter(function (o) { return !(o.params && o.params.anchorOnly) && o.params.realGeomHash; });
     var added = built.geomAssets.filter(function (a) { return !L.hasRealGeometry(a.hash); }).map(function (a) { return a.hash; }), groups = {}, failed = 0, verts = 0, count = {};
@@ -38,14 +41,70 @@
         var pos = new Float32Array(nv * 3), idx = new Uint32Array(ni), v = 0, x = 0, geo = new T.BufferGeometry(), mat = new T.MeshStandardMaterial({ color: G.color, metalness: 0.1, roughness: 0.85, side: T.DoubleSide, transparent: G.opacity < 1, opacity: G.opacity }), m = new T.Mesh(geo, mat);
         part.forEach(function (p) { var own = new Uint32Array(p.I.length), c = [p.P[0], p.P[1], p.P[2]]; pos.set(p.P, v * 3); for (var j = 0; j < p.I.length; j++) own[j] = p.I[j] + v; idx.set(own, x); S.by[p.guid] = { c: c, mesh: m, at: x, ix: own, on: true, disc: G.disc }; v += p.P.length / 3; x += p.I.length; });
         geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setIndex(new T.BufferAttribute(idx, 1)); geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
-        m.name = 'file_services:' + G.disc; m.userData = { fileDisc: G.disc }; m.raycast = function () {}; m.matrixAutoUpdate = false; root.add(m);
+        m.name = 'file_services:' + G.disc; m.userData = { fileDisc: G.disc, parts: part.map(function (p) { return { guid: p.guid, at: S.by[p.guid].at }; }) }; m.raycast = function () {}; m.matrixAutoUpdate = false; root.add(m);   // the scene's own rays pass through it; hitBy() asks it by name
       }
     });
-    S.root = root; S.n = Object.keys(S.by).length;
+    S.root = root; S.n = Object.keys(S.by).length; S.name = name; S.held = kept;
     if (S.n) { g.parent.add(root); render(); }
     console.log(TAG + ' building=' + name + ' drawn=' + S.n + ' of=' + (built.ops.length + built.skipped.length) + ' refused=' + built.skipped.length + ' not_folded=' + failed + ' by=' + JSON.stringify(count) + ' meshes=' + root.children.length + ' verts=' + verts +
       ' heapMB=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a') + ' ms=' + Math.round(performance.now() - t0) + (S.n ? '' : ' NO-OP (the scene holds everything the file has)'));
-    return { drawn: S.n, refused: built.skipped.length, failed: failed, verts: verts, by: count };
+    return { drawn: S.n, refused: built.skipped.length, failed: failed, verts: verts, by: count, held: nKept };
+  }
+  // §RVT-SERVICE-HELD ---------------------------------------------------------------------------------------------------------------------
+  function learn(guid, fid) { (window.__arcFidByGuid = window.__arcFidByGuid || {})[guid] = fid; (window.__arcGuidByFid = window.__arcGuidByFid || {})[fid] = guid; }   // added to the bridge, never replacing it
+  // the parts this building's kept log says were taken hold of: guid -> feature id
+  function keptHolds() {
+    var O = window.Bonsai && window.Bonsai.oplog, out = {}; if (!O || !O.db) return out;
+    try { var q = O.db.exec("SELECT id, output_guid FROM kernel_ops WHERE gid LIKE 'heldseed-%'"); (q.length ? q[0].values : []).forEach(function (v) { if (v[1]) out[v[1]] = v[0]; }); } catch (e) { console.warn(HTAG + ' the kept log could not be read: ' + e.message); }
+    return out;
+  }
+  // one part's op and shape, from the seed's own rule, the index narrowed to these parts
+  function seedOf(db, geoDb, name, guids) {
+    var only = {}; guids.forEach(function (g) { only[g] = 1; });
+    return window.ArcEditable.buildSeedOps(db, geoDb || undefined, { rest: true, building: name, only: only, geoIndex: window.RealGeometry.indexOf(db, geoDb || db, guids) });
+  }
+  // a building opened again: the held parts are in the log, their shapes are not in this page yet. Bridge, shapes, then the fold made again.
+  function again(db, geoDb, name, kept) {
+    var O = window.Bonsai.oplog, L = window.Bonsai.library, guids = Object.keys(kept), built = seedOf(db, geoDb, name, guids), miss = built.geomAssets.filter(function (a) { return !L.hasRealGeometry(a.hash); }).length;
+    guids.forEach(function (g) { learn(g, kept[g]); });
+    L.registerRealGeometry(built.geomAssets);
+    console.log(HTAG + ' building=' + name + ' kept=' + guids.length + ' shapes=' + built.geomAssets.length + ' newly_registered=' + miss + ' refused=' + built.skipped.length + (built.skipped.length ? ' FAIL a held part has no shape in this file now' : ''));
+    if (miss) S.refold = O.scrubTo(O.cursor).catch(function (e) { console.error(HTAG + ' FAIL the fold after the held shapes: ' + (e && e.message)); });
+  }
+  // the nearest part of the file the ray meets before `nearer` metres (the scene's own nearest hit); kept(point) = the section cut's say
+  function hitBy(rc, nearer, kept) {
+    if (!S.root || !S.n) return null;
+    var T = window.THREE, best = null, lim = nearer == null ? Infinity : nearer;
+    S.root.children.forEach(function (m) {
+      if (!m.visible) return; var h = []; T.Mesh.prototype.raycast.call(m, rc, h);
+      h.forEach(function (x) { if (x.distance < (best ? best.distance : lim) && (!kept || kept(x.point))) best = x; });
+    });
+    if (!best) return null;
+    var at = best.faceIndex * 3, P = best.object.userData.parts, lo = 0, hi = P.length - 1;
+    while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (P[mid].at <= at) lo = mid; else hi = mid - 1; }
+    return S.by[P[lo].guid] ? { guid: P[lo].guid, distance: best.distance, point: best.point } : null;
+  }
+  // take hold of one part: its seed op as one row in a group of its own, its shape registered, the bridge told, this file's copy gone. Returns its feature id, or null (said in the log).
+  async function hold(guid) {
+    var b = S.by[guid], O = window.Bonsai && window.Bonsai.oplog, L = window.Bonsai && window.Bonsai.library, t0 = performance.now(), gdb = null;
+    if (S.off || !b || S.busy) return null;
+    if (!O || !O.commitSeedGroup || !L || !window.ArcEditable || !window.RealGeometry || !window.RealGeometry.indexOf || !window.OpenBuildingDb) { console.warn(HTAG + ' INCONCLUSIVE guid=' + guid + ' (the page is not ready)'); return null; }
+    S.busy = true;
+    try {
+      var db = await window.OpenBuildingDb.get(); if (!db) { console.warn(HTAG + ' INCONCLUSIVE guid=' + guid + ' (no opened building)'); return null; }
+      if (window.__dwGeoBuf && window.SQL) gdb = new window.SQL.Database(new Uint8Array(window.__dwGeoBuf));
+      var built = seedOf(db, gdb, S.name, [guid]), o = built.ops.filter(function (x) { return x.outputGuid === guid && !(x.params && x.params.anchorOnly) && x.params.realGeomHash; })[0];
+      if (!o) { console.warn(HTAG + ' INCONCLUSIVE guid=' + guid + ' (the seed gives no shape for it: left as seen)'); return null; }
+      L.registerRealGeometry(built.geomAssets);
+      var r = await O.commitSeedGroup([{ op_type: o.op_type, params: o.params, outputGuid: guid }], HELD + S.name + '-' + guid), fid = r.ids[0];
+      if (fid == null) { console.error(HTAG + ' FAIL guid=' + guid + ' the row was not written'); return null; }
+      learn(guid, fid); setVisible(guid, false); delete S.by[guid]; S.n--; S.held[guid] = fid;
+      console.log(HTAG + ' guid=' + guid + ' class=' + o.params.ifc_class + ' fid=' + fid + ' again=' + !!r.idempotent + ' verts=' + (built.geomAssets[0] ? built.geomAssets[0].v.length / 3 : 0) + ' held_now=' + Object.keys(S.held).length +
+        ' ms=' + Math.round(performance.now() - t0) + ' heapMB=' + (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 'n/a'));
+      if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
+      return fid;
+    } catch (e) { console.error(HTAG + ' FAIL guid=' + guid + ' ' + (e && e.message)); return null; }
+    finally { S.busy = false; try { if (gdb) gdb.close(); } catch (e) { } }
   }
   // one part: its own triangles are zeroed in the merged mesh (no area, nothing painted) and written back
   function setVisible(guid, on) {
@@ -67,5 +126,5 @@
     if (far && S.farSaid !== far) { S.farSaid = far; console.log(TAG + ' the view leaves out a part far off the rest (' + far + ' side(s)); it is drawn'); }
     return new T.Box3(new T.Vector3().fromArray(lo), new T.Vector3().fromArray(hi));
   }
-  window.FileServices = { show: show, clear: clear, has: function (g) { return !!S.by[g]; }, setVisible: setVisible, setDisc: setDisc, showAll: showAll, yieldTo: yieldTo, box: box, state: function () { return S; } };
+  window.FileServices = { show: show, clear: clear, has: function (g) { return !!S.by[g]; }, hitBy: hitBy, hold: hold, setVisible: setVisible, setDisc: setDisc, showAll: showAll, yieldTo: yieldTo, box: box, state: function () { return S; } };
 })(window);
