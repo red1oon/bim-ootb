@@ -2088,3 +2088,15 @@ nearly as empty. The record holds 13,444 curves, Revit's own count (the builder'
 | 0 | 99.96 % | 23.5 % / 89.3 % |
 | 45 | 99.90 % | 3.3 % / 92.4 % |
 | 180 | 100.00 % | 58.0 % / 93.6 % (our shaded side is darker than Revit's there: the page's light, for the film's view) |
+
+## §RVT-FILM-INSIDE-OUT — the owner's idea for the film, 2026-12-30 (recorded; nothing built)
+**Owner, verbatim:** *"Are other disciplines also displayed? Then our clean load into Modeller can show each from innermost zooming each time to detail before structure then ARC ? And some show of minor adjustment which will give a diff calculation ?"*
+**What stands today, read in the code and the gate, not assumed:**
+| part of the idea | state |
+|---|---|
+| all seven files read | yes, right by their own bar (gate `k2`): structure 4,000 of 4,029, plumbing 3,181 of 3,240, air 2,561 of 2,747, electrical 1,521 of 1,595, low current 189 of 243, ground 113 of 122, architecture 1,968 of 2,293 |
+| several files in one scene | the VIEWER merges (three of these files, 2026-12-19); the MODELLER opening several `.rvt` as one model is not built |
+| show and hide a discipline | the Modeller has it (`setDiscVisible`); not run on this building |
+| a change and its difference | the Modeller shows an edited part's change in material cost and labour time (`edit_delta_ui.js`); not run on this building |
+| the swipe against Revit | architecture only: Revit's own frames in hand are of that file alone |
+**Order proposed:** pipes, ducts, electrical, structure, architecture, each with one close look; then one small change and its difference; the swipe beside it. The gaps and the release still come first (his order of 2026-12-30).
