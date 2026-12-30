@@ -7,7 +7,8 @@
 #   0023 the browser build's limit on one saved shape is the native one; 0024 a material name that is there twice takes the model's own; 0025 a large
 #   Hermite face is cut into its own cells and a band along its outline; 0026 a ruled face that runs to a point, whatever the curve opposite;
 #   0027 two cut lines a rounding apart are one; 0028 a B-spline body whose areas balance is whole; 0029 an imported drawing (a site's roads);
-#   0030 a generic body with no material in Revit's default grey.
+#   0030 a generic body with no material in Revit's default grey; 0031 a part with no colour takes its holder's category material (a glazed roof's
+#   mullions, a stair's parts); 0032 an edge's middle point looked for along the face's other parameter; 0033 a plain one-layer wall from its saved shape.
 # (0001 GFlipControl is upstream since ac16c88a, rvt-rs #2379; 0002 the graph-value limit and 0003 unscaled instances + GText since c696cd4d, rvt-rs #2410:
 # none is carried any more. prompts/RVT_LANE.md §RVT-PIN-AC16C88, §RVT-PIN-C696CD4. 0004, 0007, 0008 (and 0010, 0011, never on main) since ba1790f9: upstream's own work covers them; 0013, 0015, 0016, 0018 since 1778255e, the same. README-RVT.md "Dropped, with thanks".)
 # Every build that compiles rvt-rs uses THIS directory: the local instrument (tools/rvt-vault/Cargo.toml [patch]) and the tab's wasm

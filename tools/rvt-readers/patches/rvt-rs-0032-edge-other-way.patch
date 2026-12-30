@@ -1,0 +1,83 @@
+# ⚠ DO NOT REMOVE — patch 0032 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, inside rvt-rs's refinement of an edge between a plane and a curved face (#1706). Not reported upstream yet.
+# WHAT:  research/native_saved_mesh.rs: where the search for the edge's middle point fails along one of the face's parameters, it is made along the other, under every check that judged the first; if that fails too the first error stands.
+# WHY:   the search can land on the other branch of the intersection ("edge refinement left its span"). It runs only where the reader refused.
+# MEASURED: prompts/RVT_LANE_LOG.md §RVT-EDGE-OTHER-WAY.
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index e6ce8d3..36c07ec 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -444,27 +444,15 @@ fn refine_crossing_edge_within(
+     Ok(out)
+ }
+ 
+-fn bisect_crossing_edge(
++/// The point of the edge at `middle`, with the parameter `solved` moved until it is in the plane;
++/// refused where it is farther from the middle of the chord than the chord is long.
++fn crossing_middle(
+     evaluate: &dyn Fn([f64; 2]) -> Result<[f64; 3]>,
+     signed: &dyn Fn([f64; 3]) -> f64,
+-    limits: &EdgeLimits,
+-    a: [f64; 2],
+-    b: [f64; 2],
+-    depth: u32,
+-    out: &mut Vec<[f64; 2]>,
+-) -> Result<()> {
+-    let (point_a, point_b) = (evaluate(a)?, evaluate(b)?);
+-    let chord = point_distance(point_a, point_b);
+-    ensure!(chord.is_finite(), "edge refinement left the surface");
+-    // Two samples closer than the bound hold the edge between them within it.
+-    if chord <= limits.sagitta {
+-        return Ok(());
+-    }
+-    let chord_middle: [f64; 3] = std::array::from_fn(|k| (point_a[k] + point_b[k]) / 2.);
+-    let middle = [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
+-    // The parameter that changes more is held at its middle value and the other is
+-    // solved so that the point is in the plane: the point of the edge there.
+-    let solved = usize::from((b[0] - a[0]).abs() >= (b[1] - a[1]).abs());
++    middle: [f64; 2],
++    solved: usize,
++    (chord_middle, chord): ([f64; 3], f64),
++) -> Result<([f64; 2], [f64; 3])> {
+     let along = |x: f64| -> [f64; 2] {
+         let mut uv = middle;
+         uv[solved] = x;
+@@ -522,6 +510,38 @@ fn bisect_crossing_edge(
+         point_distance(point, chord_middle) <= chord + 1e-6,
+         "edge refinement left its span"
+     );
++    Ok((exact, point))
++}
++
++fn bisect_crossing_edge(
++    evaluate: &dyn Fn([f64; 2]) -> Result<[f64; 3]>,
++    signed: &dyn Fn([f64; 3]) -> f64,
++    limits: &EdgeLimits,
++    a: [f64; 2],
++    b: [f64; 2],
++    depth: u32,
++    out: &mut Vec<[f64; 2]>,
++) -> Result<()> {
++    let (point_a, point_b) = (evaluate(a)?, evaluate(b)?);
++    let chord = point_distance(point_a, point_b);
++    ensure!(chord.is_finite(), "edge refinement left the surface");
++    // Two samples closer than the bound hold the edge between them within it.
++    if chord <= limits.sagitta {
++        return Ok(());
++    }
++    let chord_middle: [f64; 3] = std::array::from_fn(|k| (point_a[k] + point_b[k]) / 2.);
++    let middle = [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
++    // The parameter that changes more is held at its middle value and the other is
++    // solved so that the point is in the plane: the point of the edge there.
++    let solved = usize::from((b[0] - a[0]).abs() >= (b[1] - a[1]).abs());
++    let near = (chord_middle, chord);
++    let (exact, point) = match crossing_middle(evaluate, signed, middle, solved, near) {
++        Ok(found) => found,
++        // bim-ootb patch 0032: the search went to the other branch of the intersection, or found
++        // no slope: the same point is looked for along the face's other parameter. Every check
++        // that judged the first answer judges this one.
++        Err(first) => crossing_middle(evaluate, signed, middle, 1 - solved, near).map_err(|_| first)?,
++    };
+     let deviation = distance_to_chord(point, point_a, point_b);
+     ensure!(deviation.is_finite(), "edge refinement left the surface");
+     if deviation <= limits.sagitta {

@@ -26,13 +26,13 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 | **RvtIO** (mahach666) | C# / .NET | MIT | `14db78c024f4` | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
 | **NwcIO** (IOExtend / mahach666) | C# / .NET | MIT | `421d248c1b3a` | Navisworks `.nwc` / `.nwd` (`tools/nwd2db/`) |
 
-(Our builds of rvt-rs carry seventeen small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
+(Our builds of rvt-rs carry twenty small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.
 
 ## Patched reader: the changes we carry on rvt-rs (2026-12-30)
 
 **A note from the author (red1):** AI assisted. My domain is not BIM but ERP.
 
-We pin rvt-rs and do not fork it: the pin is upstream `1778255e` (v0.31.0 + 95 commits; `prompts/RVT_LANE_LOG.md` §RVT-PIN-1778255E), and our builds carry seventeen small patches on it, **each dropped when upstream covers it**. "Right" below = the element agrees with Revit's own IFC export of the same model, within the bar of its own thickness. **At this pin, 19 models (seven of a team, twelve Autodesk samples):** 50,239 of 56,088 elements right; the reader before this pin 50,099, none of them lost. **Eight more public samples, saved by Revit 2023, which no patch was shaped on:** 31,716 of 32,899; before 31,337, none lost.
+We pin rvt-rs and do not fork it: the pin is upstream `1778255e` (v0.31.0 + 95 commits; `prompts/RVT_LANE_LOG.md` §RVT-PIN-1778255E), and our builds carry twenty small patches on it, **each dropped when upstream covers it**. "Right" below = the element agrees with Revit's own IFC export of the same model, within the bar of its own thickness. **At this pin, 19 models (seven of a team, twelve Autodesk samples):** 50,239 of 56,088 elements right; the reader before this pin 50,099, none of them lost. **Eight more public samples, saved by Revit 2023, which no patch was shaped on:** 31,716 of 32,899; before 31,337, none lost.
 
 | patch | what it is for | measured (at `ba1790f9f` or earlier where it says so) | whose work |
 |---|---|---|---|
@@ -53,6 +53,9 @@ We pin rvt-rs and do not fork it: the pin is upstream `1778255e` (v0.31.0 + 95 c
 | `rvt-rs-0028-balanced-spline-body.patch` | a body with a B-spline face is drawn where its face areas cancel out, as any closed surface's do, though its seams are cut at different points; or where the file itself saves it open. It had to close edge by edge | at `1778255e`: 24 elements of two private models right, 8 more within 2 mm, none drawn wrong, lost 0 on 27 models | ours, on rvt-rs's rule of #2565, which came from our report #2547. `prompts/RVT_LANE_LOG.md` §RVT-BALANCED-SPLINE |
 | `rvt-rs-0029-imported-drawing.patch` | a CAD drawing imported into the model (a site's roads, bays, planting) is written: its solid patches, its lines in their own colours, its hatches by the pattern the file holds. Revit shows it and leaves it out of its IFC export | at `1778255e`, a private site: 13,444 of its 13,444 curves read; against Revit's own pictures 95.7 % of the site's ink covered (0 before), 96.4 % of ours on it; none on the 23 models without one | ours, on rvt-rs's walk of saved graphics and its site lines (#2424). `prompts/RVT_LANE_LOG.md` §RVT-IMPORT-DRAW |
 | `rvt-rs-0030-default-grey.patch` | a generic body with no material is in Revit's default grey, and says so; viewers flagged it in a loud colour | Revit's own pictures: 0.49 to 0.57 of white on four such bodies | ours, a display choice. `prompts/RVT_LANE_LOG.md` §RVT-DEFAULT-GREY |
+| `rvt-rs-0031-holder-colour.patch` | a part with no colour of its own takes the category material of what holds it: a glazed roof's mullions and panes, a stair's parts, a curtain wall's doors | 244 more parts of one private model with a colour, all of them Revit's own; none changed | ours; not reported upstream yet. `prompts/RVT_LANE_LOG.md` §RVT-HOLDER-COLOUR |
+| `rvt-rs-0032-edge-other-way.patch` | where the search for an edge's middle point lands on the other branch of the intersection, it is made along the face's other parameter | one loudspeaker drawn, right by the board; it runs only where the reader refused | ours; not reported upstream yet. §RVT-EDGE-OTHER-WAY |
+| `rvt-rs-0033-plain-wall.patch` | a wall of one layer made from its centreline, its arc or its trimmed box is drawn from the shape Revit saved | against Revit's own volume and surface on four public samples: 31 walls become equal, 1 stops being | ours; not reported upstream yet. §RVT-PLAIN-WALL |
 
 ### Dropped, with thanks
 
