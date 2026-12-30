@@ -1762,3 +1762,32 @@ would re-join on opening; that is W3's question. Rooms, tags and dimensions are 
 **Witnesses (public samples):** W-RVT-POINT-NORMALS 5 / 0, W-RVT-RULED-OPEN-EDGE 6 / 0, W-RVT-LEVEL-SLOT its file, tree and three REDs (LS2 not given).
 For the dropped patches with the reader of 2026-12-26 as the "before": W-RVT-PLANE-EDGE-LIMIT 7 / 0, W-RVT-RING-WIDE 13 / 0, W-RVT-ENVELOPE-SLACK 3 / 0,
 so upstream covers them. W-RVT-SAMPLES-WIDE INCONCLUSIVE at this pin: no public element meets that stop any more (its proof is the private 24).
+
+### §RVT-W6-WALL-WITH-OPENINGS — RESULT 2026-12-30: a wall moves with its doors and windows. W-RVT-HOST-MOVE PASS (public sample; Revit has not opened the file)
+**Step 1, the measure (92 hosting walls, 132 doors, 6 windows; 268 plain walls): what Revit shifted against what our rule shifted**
+| | Revit shifted | our rule caught | missed | shifted by us alone |
+|---|---|---|---|---|
+| doors and windows | 828 | 828 | 0 | 0 |
+| walls that hold them | 2,469 | 2,336 | 133 | 0 |
+Control at 5 ft: 0 on every row. Three faults came out of the 133 and of the reverse question; no field of the reader shows any of them:
+1. **24 of the 133 are the wall's own: the four corners of a window's opening.** The rule knew points at the wall's base and head, not at a sill. Rule added: a point
+   inside the wall's own box, in x, y and z, is the wall's. On all 360 walls it adds 34 and shifts nothing Revit did not.
+2. **Our rule also moved points of the NEIGHBOURS** kept in the wall's record (25 on hosting walls, 254 on plain ones: a fault of the shipped plain-wall move
+   too). Revit's file could not show it: it moved the neighbours as well. Rule: a wall's points are those on its own line (2 ft past its ends), on the cutter of an
+   opening (exactly 5 ft off a face) or inside its box; the rest stay and are counted in the answer (`points_left_with_neighbours`).
+3. **Near a project's origin, empty bytes were taken for the point (0, 0, 0)** and would have been written over. The sample stands far from the origin, so no
+   file showed it: a unit test does (RED first). Empty and vanishing numbers are no point; a point does not begin inside another one.
+The wall's direction is the reader's own line of it, not a guess (two guesses from the points failed on the 360 walls and were thrown away).
+**Built:** `tools/rvt-vault/src/geom.rs` `plan_move_group`, `hosted_by`, `wall_points`, `is_point`; one write for the group, all or none; RvtIO's trace asked for all owners at once.
+A slanted wall with openings is refused (`slanted_wall_with_openings`): this file has none, so nothing was measured. The insert's template still may host nothing.
+**Step 3, the witness (`viewer/tests/witness_rvt_host_move.py`), nine walls, one of each kind, 14 openings:** HM1 9 of 9 applied, each answer names what moved with it; HM2 every
+field of the openings and every wall's own line as in Revit's file; HM3 931 bytes changed, 0 outside the records asked for, 92 of 92 record checksums right;
+HM4 314 of the 323 numbers Revit shifted, none it did not, the 9 left are off the wall. RED: openings left behind; one element not asked for; the instrument
+before the change refuses 9 of 9.
+**Limits, stated:** a wall's centre, box, trims and reach are worked out by the reader from its neighbours too and are not judged; at a joined corner the wall opens
+(W3). Points that a neighbour keeps of THIS wall are not touched either: Revit re-joins on opening, not proven. Rooms, tags, dimensions are not moved. Release 2024 only (W9).
+**Also run:** the same witness on eight plain walls, one of each kind (`HM_PLAIN=1`): PASS, partial: 151 numbers shifted, none Revit did not, 11 left off the wall; one
+record Revit wrote again at another size is not judged by number. Format gate on the nine-wall file: G1 to G6 PASS (13 of 13 untouched streams identical). Regression: the
+14 door, window and column moves of W-RVT-MOVE-ORIGIN give the same file, byte for byte, before and after the change. Unit tests 6 of 6.
+**Through the Modeller's own button (W-RVT-HANDBACK-UI, public sample): PASS, fail 0, inconclusive 0.** In one save: the wall 20897 with its window ("with what it holds: 1"),
+a plain wall, a Mark, a door's type; the door delete stays yellow by the table. The file reopens with each edit, format gate PASS; three REDs as they must.

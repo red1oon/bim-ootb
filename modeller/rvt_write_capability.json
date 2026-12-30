@@ -378,9 +378,15 @@
      "ref": "prompts/RVT_LANE.md §RVT-ONE-APPLY",
      "date": "2026-12-18",
      "file_sha256": "5cadc192dd8fe139bbc293ce91e9af2e17f820593b5115e5d8a8e056b5a43c97"
+    },
+    {
+     "witness": "W-RVT-HOST-MOVE (viewer/tests/witness_rvt_host_move.py: nine walls of the PUBLIC sample, one of each kind, each moved with the doors / windows it holds; every field of wall and opening changes as in Revit's own moved file, no other element changes)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W6-WALL-WITH-OPENINGS",
+     "date": "2026-12-30"
     }
    ],
-   "note": "Wall move for a wall that hosts NOTHING (the writer refuses a wall with doors / windows: they would stay behind, reason hosts_others). Revit took a wall move written at file level with its box following (visit 3, wall 20847, the group-learning writer); this writer patches the same element's copies.",
+   "note": "A wall moves with the doors and windows it holds, as one write: all of them or none. Points of the walls and columns it meets stay where they are. Refused: a slanted wall with openings (not measured). Revit took a wall move written at file level with its box following (visit 3, wall 20847, the group-learning writer); a wall moved with its openings has not been opened in Revit.",
    "since": "2026-12-18"
   },
   {

@@ -92,12 +92,10 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-30)
-- **Product, live on `main`:** rvt-rs at upstream `ba1790f9f` + eleven patches (0005, 0006, 0009, 0012 to 0019; list and
-  build: `tools/rvt-readers/README-RVT.md`). Wasm `bf4ddd80eaced4f2`.
-- **On the bench, not live:** seven changes on upstream `1778255e` (reader `rvt-ifc-h6`, private `h6_whole.diff`).
-- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** live 50,099 right; bench 50,130 (lost 38
-  beams, won 69); real stand-in boxes 252. Re-made on Ubuntu, equal to the Windows tally (§RVT-UBUNTU-REBASE).
-- **Held out:** 8 Revit-2023 samples: live 31,337, bench 31,341 of 32,899 right (95.3 %); 300 beams off on one, on both.
+- **Product (pin move of 2026-12-30, live once its pull request is merged):** rvt-rs at upstream `1778255e` + nine patches (0005, 0006,
+  0009, 0012, 0014, 0017, 0019, 0021, 0022; list and build: `tools/rvt-readers/README-RVT.md`). Wasm `a711952dea1e417f`. No bench beside it.
+- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,168 right (before 50,099, lost 0); real stand-in boxes 252.
+- **Held out:** 8 Revit-2023 samples: 31,712 of 32,899 right (96.4 %; before 31,337, lost 0).
 - **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
   export 53,765; on 2,016 of 2,411 curved parts ours is nearer Revit's own solid than its export is.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC; the five service models not re-measured.
@@ -115,8 +113,8 @@ Each item: spec in the log → run → log read → the board or its own witness
 **A. The model, shape for shape**
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
-2. Move the pin, step 3 (§RVT-PIN-1778255E): cut the seven changes as patch files, wasm, witnesses. Makes the bench live.
-3. Beams: the 38 lost by the pin move (upstream's 0006); a column-trimmed box never replaced, 376 held-out beams, SPEC (§RVT-BEAM-COLUMN-CUT).
+2. DONE 2026-12-30: the pin moved, with the 38 beams kept and the column-trimmed beams right (§RVT-PIN-1778255E STEP 3).
+3. The other beams off on the held-out sets (84, another cause; §RVT-BEAM-COLUMN-CUT "Open").
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
@@ -205,7 +203,7 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-CYL-V-ROWS (0019) | no row along a cylinder but its outline's: 4.45 million fewer, 7,392 bodies the same surface |
 | §RVT-CYL-ROUND · §RVT-CYL-STEPS (0020, NOT shipped) | steps round a cylinder: 3.5 % fewer, 1,882 closed bodies open: fails |
 | §RVT-REV-GRID | measure: an elbow's revolved face takes the cylinder's steps and adds its own, 2.5 times its bar |
-| §RVT-PIN-1778255E (0 to 2e) · §RVT-GAP · §RVT-FACTS · §RVT-BOX-REGIONS-HOLES | six patches 50,099 -> 50,108 · gap by cause · Revit's facts · 7th change 50,130. Log: ▶ RESUME ON UBUNTU |
+| §RVT-PIN-1778255E (0 to 3) · §RVT-GAP · §RVT-FACTS · §RVT-BOX-REGIONS-HOLES | the live pin: nine patches, 50,099 -> 50,168, lost 0 · gap by cause · Revit's facts · 0021 |
 | §RVT-WINDOWS-MOVE · §RVT-WINDOWS-ARRIVAL | the move's plan · WSL2 set up, 19 of 19 outputs the same but the run's time |
 | §RVT-UBUNTU-REBASE · §RVT-REF-BOARD (b) | back on Ubuntu: 19 of 19 equal Windows (50,130) · 8 held-out samples 95.3 % right |
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |

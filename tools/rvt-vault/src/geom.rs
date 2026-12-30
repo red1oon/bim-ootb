@@ -28,7 +28,8 @@ fn u64le(b: &[u8], p: usize) -> u64 { u64::from_le_bytes(b[p..p + 8].try_into().
 fn f64le(b: &[u8], p: usize) -> f64 { f64::from_le_bytes(b[p..p + 8].try_into().unwrap()) }
 fn put_f64(b: &mut [u8], p: usize, v: f64) { b[p..p + 8].copy_from_slice(&v.to_le_bytes()); }
 
-pub struct El { pub id: u64, pub class: String, pub type_id: Option<i64>, pub host: Option<i64> }
+/// `axis`: a wall's location line as the reader states it, start x y, end x y (feet).
+pub struct El { pub id: u64, pub class: String, pub type_id: Option<i64>, pub host: Option<i64>, pub axis: Option<[f64; 4]> }
 /// One opened file: its inflated partitions (sorted the way rvt-dump's files sort: "Partitions_N.decomp"), its elements, the bbox marker.
 pub struct Doc {
     pub parts: Vec<(String, u32, Arc<rvt::compression::InflatedStream>)>,
@@ -87,7 +88,9 @@ pub fn open(path: &Path, want_elemtable: bool) -> Result<Doc, String> {
         let ps: Vec<Value> = rvt::elements::parameters::parameter_entries_from_decoded(e).iter().map(|p| p.to_json_value()).chain(saved.entries_for(e)).collect();
         let type_id = ps.iter().find(|p| p["parameter_id"].as_i64() == Some(TYPE_PARAM)).and_then(|p| param_i64(&p["value"]));
         let host = ps.iter().find(|p| p["parameter_id"].as_i64() == Some(HOST_PARAM)).and_then(|p| param_i64(&p["value"]));
-        Some(El { id, class: e.class.clone(), type_id, host })
+        let num = |n: &str| e.fields.iter().find(|(k, _)| k == n).and_then(|(_, v)| match v { rvt::walker::InstanceField::Float { value, .. } => Some(*value), _ => None });
+        let axis = match ["m_wall_axis_start_x", "m_wall_axis_start_y", "m_wall_axis_end_x", "m_wall_axis_end_y"].map(num) { [Some(a), Some(b), Some(c), Some(d)] => Some([a, b, c, d]), _ => None };
+        Some(El { id, class: e.class.clone(), type_id, host, axis })
     }).collect();
     let elemtable = if want_elemtable { rf.read_stream("Global/ElemTable").ok().and_then(|raw| decompress("Global/ElemTable", &raw)) } else { None };
     Ok(Doc { parts, els, mk, elemtable })
@@ -111,12 +114,21 @@ pub fn frames(buf: &[u8], owner: u64) -> Vec<(u32, usize, usize)> {
 
 fn round9(x: f64) -> f64 { format!("{x:.9}").parse().unwrap_or(x) }   // Python round(x, 9): both round the exact binary value
 
+/// Three doubles that can be a stored point: not all empty bytes, and none the kind of vanishing number that zero bytes read out of step give.
+/// Without it the empty bytes of a record count as the point (0, 0, 0) of any element near a project's origin.
+fn is_point(x: f64, y: f64, z: f64) -> bool {
+    const NOTHING: f64 = 1e-30;
+    let noise = |v: f64| v != 0.0 && v.abs() < NOTHING;
+    !(noise(x) || noise(y) || noise(z) || (x == 0.0 && y == 0.0 && z == 0.0))
+}
+
 /// W-RVT-MOVE-TUPLES find_tuples(): (offset, has_z) of every placement copy in a record body. A copy is consecutive doubles (x, y[, z]) where x is
 /// one of the element's own box x references and y one of its y references (min / max / centre, so corners count), PLUS solid vertices (z on a box
 /// z level, x / y within MARGIN of the box) PLUS the stacked pass (an already detected (x, y) at another height inside the band +/- ZSTACK).
 pub fn find_tuples(body: &[u8], bb: &[f64; 6]) -> BTreeSet<(usize, bool)> {
     let r = [[bb[0], bb[1], bb[2]], [bb[3], bb[4], bb[5]], [(bb[0] + bb[3]) / 2.0, (bb[1] + bb[4]) / 2.0, (bb[2] + bb[5]) / 2.0]];
     let mut out: BTreeSet<(usize, bool)> = BTreeSet::new();
+    let mut corner: BTreeSet<usize> = BTreeSet::new();   // where the box's own corner or centre stands
     let view = |ph: usize| -> Vec<f64> { let n = (body.len() - ph.min(body.len())) / 8; (0..n).map(|i| f64le(body, ph + 8 * i)).collect() };
     for ph in 0..8 {
         if body.len() < ph { continue; }
@@ -124,12 +136,14 @@ pub fn find_tuples(body: &[u8], bb: &[f64; 6]) -> BTreeSet<(usize, bool)> {
         if v.len() < 3 { continue; }
         let m = v.len() - 2;
         for i in 0..m {
+            if !is_point(v[i], v[i + 1], v[i + 2]) { continue; }
             for kx in 0..3 {
                 if !((v[i] - r[kx][0]).abs() < TOL) { continue; }
                 for ky in 0..3 {
                     if (v[i + 1] - r[ky][1]).abs() < TOL {
                         let hz = (0..3).any(|kz| (v[i + 2] - r[kz][2]).abs() < TOL);
                         out.insert((ph + 8 * i, hz));
+                        corner.insert(ph + 8 * i);
                     }
                 }
             }
@@ -138,9 +152,11 @@ pub fn find_tuples(body: &[u8], bb: &[f64; 6]) -> BTreeSet<(usize, bool)> {
         let (hx, hy) = ((bb[3] - bb[0]) / 2.0 + MARGIN, (bb[4] - bb[1]) / 2.0 + MARGIN);
         for i in 0..m {
             let near = (v[i] - cx).abs() <= hx && (v[i + 1] - cy).abs() <= hy;
-            if near && (0..3).any(|kz| (v[i + 2] - r[kz][2]).abs() < TOL) { out.insert((ph + 8 * i, true)); }
+            if near && is_point(v[i], v[i + 1], v[i + 2]) && (0..3).any(|kz| (v[i + 2] - r[kz][2]).abs() < TOL) { out.insert((ph + 8 * i, true)); }
         }
     }
+    // a point does not begin one number into, or one number before, a corner that is there: that reads the corner's own y as an x
+    out.retain(|(o, _)| corner.contains(o) || !(corner.contains(&(o + 8)) || (*o >= 8 && corner.contains(&(o - 8)))));
     if ZSTACK > 0.0 && !out.is_empty() {
         let anchors: BTreeSet<(u64, u64)> = out.iter().filter(|(o, _)| o + 16 <= body.len())
             .map(|(o, _)| (round9(f64le(body, *o)).to_bits(), round9(f64le(body, o + 8)).to_bits())).collect();
@@ -152,11 +168,38 @@ pub fn find_tuples(body: &[u8], bb: &[f64; 6]) -> BTreeSet<(usize, bool)> {
             if v.len() < 3 { continue; }
             for i in 0..v.len() - 2 {
                 let zin = v[i + 2] >= bb[2] - ZSTACK && v[i + 2] <= bb[5] + ZSTACK;
-                if !zin { continue; }
+                if !zin || !is_point(v[i], v[i + 1], v[i + 2]) { continue; }
                 if anchors.iter().any(|(ax, ay)| (v[i] - ax).abs() < TOL && (v[i + 1] - ay).abs() < TOL) { add.push((ph + 8 * i, true)); }
             }
         }
         out.extend(add);
+    }
+    out
+}
+
+/// §RVT-W6-WALL-WITH-OPENINGS: a wall's record also holds points of the walls and columns it meets, and the corners of the openings cut in it.
+/// Measured on Revit's own move of the public sample (360 walls): which of them are the wall's OWN and move with it.
+pub const WALL_CUT_FT: f64 = 5.0;    // Revit's cutter for a door or window stands this far off a face of the wall
+pub const WALL_JOIN_FT: f64 = 2.0;   // the wall's own line before its ends were trimmed at a join runs on this far past its box
+/// Which way a wall runs, from its own line: 0 along X, 1 along Y, None slanted or with no length.
+pub fn wall_runs_along(axis: &[f64; 4]) -> Option<usize> {
+    let (dx, dy) = ((axis[2] - axis[0]).abs(), (axis[3] - axis[1]).abs());
+    if dy < 1e-6 && dx > 1e-6 { Some(0) } else if dx < 1e-6 && dy > 1e-6 { Some(1) } else { None }
+}
+/// The wall's own points: those `found` on its line or on its openings' cutters, plus every point inside its box (an opening's corners, at any height).
+pub fn wall_points(body: &[u8], bb: &[f64; 6], along: usize, found: &BTreeSet<(usize, bool)>) -> BTreeSet<(usize, bool)> {
+    const T: f64 = 1e-6;
+    let across = 1 - along;
+    let own = |p: [f64; 2]| {
+        let (a, n) = (p[along], p[across]);
+        let on_line = n >= bb[across] - T && n <= bb[across + 3] + T && a >= bb[along] - WALL_JOIN_FT && a <= bb[along + 3] + WALL_JOIN_FT;
+        let cutter = a >= bb[along] - T && a <= bb[along + 3] + T && [bb[across], bb[across + 3]].iter().any(|f| ((n - f).abs() - WALL_CUT_FT).abs() < T);
+        on_line || cutter
+    };
+    let mut out: BTreeSet<(usize, bool)> = found.iter().copied().filter(|(o, _)| own([f64le(body, *o), f64le(body, o + 8)])).collect();
+    for o in 0..body.len().saturating_sub(23) {
+        let p = [f64le(body, o), f64le(body, o + 8), f64le(body, o + 16)];
+        if is_point(p[0], p[1], p[2]) && (0..3).all(|k| p[k] >= bb[k] - T && p[k] <= bb[k + 3] + T) { out.insert((o, true)); }
     }
     out
 }
@@ -210,11 +253,35 @@ pub fn instance_origin_at(body: &[u8]) -> Option<usize> {
 /// The element's header-box centre in feet (the move's sanity check against expect.location_m).
 pub fn centre_ft(doc: &Doc, eid: u64) -> Option<[f64; 3]> { header_of(doc, eid).map(|(_, _, _, b)| [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0]) }
 
-/// w_rvt_move_learn.py --tuples: move ONE element by d (feet): every placement copy of every record of the owner + the header box cache.
+/// §RVT-W6-WALL-WITH-OPENINGS (prompts/RVT_LANE_LOG.md): every element `eid` hosts, and what those host in turn, sorted. The reader's own host link.
+pub fn hosted_by(doc: &Doc, eid: u64) -> Vec<u64> {
+    let mut seen = BTreeSet::from([eid]);
+    let mut todo = vec![eid];
+    while let Some(h) = todo.pop() {
+        for e in doc.els.iter().filter(|e| e.host == Some(h as i64)) { if seen.insert(e.id) { todo.push(e.id); } }
+    }
+    seen.remove(&eid);
+    seen.into_iter().collect()
+}
+/// Move an element WITH everything it hosts by d (feet), as one set of edits: all of them or none (a wall and its doors / windows, as Revit's own move does).
+pub fn plan_move_group(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
+    let with = hosted_by(doc, eid);
+    let mut plan = plan_one(doc, eid, d)?;
+    for &h in &with {
+        let p = plan_one(doc, h, d).map_err(|e| format!("hosted_element_not_movable: element {h}: {e} (the wall stays where it is: all or none)"))?;
+        plan.edits.extend(p.edits);
+    }
+    if !with.is_empty() { plan.detail["moved_with"] = json!(with); }
+    Ok(plan)
+}
+/// Move ONE element that hosts nothing (the insert's template: a clone of a host would need its hosted elements cloned too).
 pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
-    // the writer moves ONE element: an element that hosts others (a wall with its doors / windows) would leave them behind, so it is refused, never half-moved
-    let hosted = doc.els.iter().filter(|e| e.id != eid && e.host == Some(eid as i64)).count();
-    if hosted > 0 { return Err(format!("hosts_others:{hosted} (its hosted doors / windows would stay where they are: the writer moves one element)")); }
+    let hosted = hosted_by(doc, eid).len();
+    if hosted > 0 { return Err(format!("hosts_others:{hosted}")); }
+    plan_one(doc, eid, d)
+}
+/// w_rvt_move_learn.py --tuples: ONE element by d (feet): every placement copy of every record of the owner + the header box cache.
+fn plan_one(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
     let Some((hp, hpos, hsize, bb)) = header_of(doc, eid) else { return Err("records_not_found".into()) };
     let tr = records_of(doc, eid);
     if tr.is_empty() { return Err("records_not_found".into()); }
@@ -223,11 +290,22 @@ pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
     let mut origin_added = 0usize;
     // family instances only: a system element (a wall, a floor ...) can hold nine numbers that form a rotation without being placed by them (RE-87: 5 walls on Snowdon Towers)
     let inst = doc.els.iter().find(|e| e.id == eid).map(|e| !SYSTEM_CLASSES.contains(&e.class.as_str())).unwrap_or(false);
+    let wall = doc.els.iter().find(|e| e.id == eid && e.class == "Wall");
+    let along = wall.and_then(|e| e.axis.as_ref()).and_then(wall_runs_along);
+    let hosts = doc.els.iter().any(|e| e.host == Some(eid as i64));
+    if wall.is_some() && hosts && along.is_none() { return Err("slanted_wall_with_openings (which points are its openings' is measured on walls parallel to X or Y only)".into()); }
+    let mut left_with_neighbours = 0usize;
     for &(pi, p, s) in &tr {
         let b = doc.parts[pi].2.bytes();
         let body = &b[p + 16..p + 16 + s];
         let mut items: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
-        for (off, hz) in find_tuples(body, &bb) {
+        let mut found = find_tuples(body, &bb);
+        if let Some(along) = along {
+            let own = wall_points(body, &bb, along, &found);
+            left_with_neighbours += found.iter().filter(|(o, _)| !own.iter().any(|(q, _)| q == o)).count();
+            found = own;
+        }
+        for (off, hz) in found {
             items.entry(off).or_default().insert(0);
             items.entry(off + 8).or_default().insert(1);
             if hz { items.entry(off + 16).or_default().insert(2); }
@@ -258,7 +336,7 @@ pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
         for &(off, ax) in &per_rec[k] { let v = f64le(&bd, off); put_f64(&mut bd, off, v + d[ax]); }
         edits.push(Edit { partition: part, channel: None, owner: eid, size: s, body: bd });
     }
-    let detail = json!({ "records": tr.len(), "offsets_per_record": per_rec.iter().map(|l| l.len()).collect::<Vec<_>>(), "copies_xyz": cnt, "origin_copies": origin_added, "d_ft": d });
+    let detail = json!({ "records": tr.len(), "offsets_per_record": per_rec.iter().map(|l| l.len()).collect::<Vec<_>>(), "copies_xyz": cnt, "origin_copies": origin_added, "points_left_with_neighbours": left_with_neighbours, "d_ft": d });
     Ok(Plan { edits, streams: vec![], detail, guesses: vec![103, 102] })
 }
 
@@ -344,6 +422,46 @@ mod tests {
         b.extend_from_slice(&42u64.to_le_bytes()); b.extend_from_slice(&[1, 2, 3]);
         let f = frames(&b, 42);
         assert_eq!(f, vec![(102, 8, 20)]);
+    }
+    // wall_points(): along X, 10 ft long, 1 ft thick: its window's corner and its cutter move with it; a neighbour's corner 3 ft off the face does not
+    #[test]
+    fn wall_points_rule() {
+        let bb = [100.0, 50.0, 20.0, 110.0, 51.0, 30.0];
+        let pts = [[100.0, 50.0, 20.0], [110.0, 51.0, 20.0], [104.0, 51.0, 23.5], [104.0, 45.0, 20.0], [98.5, 50.5, 20.0], [104.0, 54.0, 20.0], [120.0, 50.5, 20.0], [110.0, 50.0, 20.0], [100.0, 51.0, 20.0]];
+        let mut body = vec![0u8; 5];   // out of step with 8 on purpose
+        for v in pts.iter().flatten() { body.extend_from_slice(&f64::to_le_bytes(*v)); }
+        let found = find_tuples(&body, &bb);
+        let own: Vec<usize> = wall_points(&body, &bb, 0, &found).iter().map(|(o, _)| (o - 5) / 24).collect();
+        assert_eq!(own, vec![0, 1, 2, 3, 4, 7, 8]);
+        assert!(!find_tuples(&body, &bb).iter().any(|(o, _)| (o - 5) / 24 == 2), "the window corner is what the older rule leaves behind");
+    }
+    // wall_runs_along(): along X, along Y (stated with rounding), slanted, no length
+    #[test]
+    fn wall_direction_rule() {
+        assert_eq!(wall_runs_along(&[48.0, 81.00000000000007, 75.0, 81.0]), Some(0));
+        assert_eq!(wall_runs_along(&[48.0, 81.0, 48.0, 60.0]), Some(1));
+        assert_eq!(wall_runs_along(&[48.0, 81.0, 75.0, 81.5]), None);
+        assert_eq!(wall_runs_along(&[48.0, 81.0, 48.0, 81.0]), None);
+    }
+    // hosted_by(): a wall's door and what the door hosts, once each; another wall's window is not in it; a loop of hosts ends
+    #[test]
+    fn hosted_rule() {
+        let el = |id: u64, host: Option<i64>| El { id, class: "Door".into(), type_id: None, host, axis: None };
+        let doc = Doc { parts: vec![], els: vec![el(1, None), el(2, Some(1)), el(3, Some(2)), el(4, Some(9)), el(9, None), el(20, Some(21)), el(21, Some(20))], mk: None, elemtable: None };
+        assert_eq!(hosted_by(&doc, 1), vec![2, 3]);
+        assert_eq!(hosted_by(&doc, 4), Vec::<u64>::new());
+        assert_eq!(hosted_by(&doc, 20), vec![21]);
+    }
+    // find_tuples(): a wall whose base is at height 0 near the project's origin: the empty (zero) bytes of its record are not points of it
+    #[test]
+    fn zeros_near_the_origin_are_not_points() {
+        let bb = [-4.0, -0.5, 0.0, 6.0, 0.5, 10.0];
+        let mut body = vec![0u8; 64];
+        for v in [6.0f64, 0.5, 0.0] { body.extend_from_slice(&v.to_le_bytes()); }   // its own corner, the only point
+        body.extend_from_slice(&[0u8; 64]);
+        let t = find_tuples(&body, &bb);
+        assert!(t.contains(&(64, true)));
+        assert_eq!(t.iter().filter(|(o, _)| *o != 64).count(), 0, "zero bytes taken for points: {t:?}");
     }
     // find_tuples(): (x, y, z) at the box centre is a copy with z; a lone x is not
     #[test]

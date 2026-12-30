@@ -11,13 +11,13 @@
 // type 17331 → door 20813 deleted (the real Delete path, __deleteSelected: the Modeller's Delete is soft, the seed row is undone) →
 // (columns of this file are NOT Modeller features — measured, §W_RVT_HANDBACK features_by_class — so column move / delete are proven at /v1/apply level, W-RVT-APPLY G1 / G3)
 // the Export menu row "Save back to Revit…" (#b-export, .me-row[data-key=rvt]) → the result panel + the two downloads (saved by the browser to OUTDIR).
-//   H1 ROWS   — four kinds sent through ONE apply: applied = mark of 20898, move of wall 20847, type of 20810; YELLOW = the move of wall 20897 (the WRITER's reason
-//               hosts_others: its window would stay behind) and the delete of door 20813 (the TABLE's reason capability:untested: delete is proven on columns only);
+//   H1 ROWS   — four kinds sent through ONE apply: applied = mark of 20898, move of wall 20847, type of 20810, move of wall 20897 WITH its window
+//               (§RVT-W6-WALL-WITH-OPENINGS); YELLOW = the delete of door 20813 (the TABLE's reason capability:untested: delete is proven on columns only);
 //               the panel's DOM rows agree.
 //   H3 REOPEN — the downloaded .edited.rvt passes the format gate (W-RVT-FORMAT-GATE: pages, header, chain, RvtIO save-as --check, readers) and rvt-rs finds
 //               every APPLIED edit in its bytes and NO yellow one (value / type / axis copies / presence vs the original). Needs BIMC_DIR; INCONCLUSIVE without it.
 // §RVT-HANDBACK-ANY (prompts/RVT_LANE.md): RVT_FILE=<any standalone .rvt> — targets PICKED from the file's own data (§W_RVT_HANDBACK pick), H1's expected rows
-//   from the control table + the writer's hosts_others rule (generic), the public sample keeps its pinned ids + the pinned H1 too. HB_HEAP_MB (tab heap), HB_OPEN_MS.
+//   from the control table (generic), the public sample keeps its pinned ids + the pinned H1 too. HB_HEAP_MB (tab heap), HB_OPEN_MS.
 //   H2 BYTES  — the downloaded <stem>.edited.rvt's SHA-256 (read from disk) = the instrument's output_sha256; the result file is downloaded too.
 //   RED       — instrument stopped → §RVT_HANDBACK refused reason=no_instrument and NO new download (proves H1/H2 can fail).
 // usage: OUTDIR=<dir> VAULT_BIN=<rvt-vault> RVTIO_NONET=<rvtio_nonet.sh> node modeller/tests/witness_rvt_handback_ui.js > log 2>&1
@@ -79,7 +79,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     const feats = {}; page.rows.filter(r => r.feature).forEach(r => { feats[r.cls] = (feats[r.cls] || 0) + 1; });
     say('§W_RVT_HANDBACK features_by_class ' + JSON.stringify(feats) + ' revit=' + JSON.stringify(page.revit) + ' public=' + PUBLIC);
     const byTag = {}; page.rows.forEach(r => { const o = byTag[r.tag]; if (!o || (r.feature && !o.feature) || (o.cls === 'IfcOpeningElement' && r.cls !== 'IfcOpeningElement')) byTag[r.tag] = r; });   // one tag, several rows (an opening shares its filler's id): the feature wins
-    const hostsOf = id => Object.values(BEFORE).filter(e => e.typed && e.typed.host_id === id).length;   // the reader's own host link (the instrument's hosts_others test reads the same)
+    const hostsOf = id => Object.values(BEFORE).filter(e => e.typed && e.typed.host_id === id).length;   // the reader's own host link (the instrument moves these with their host)
     const used = new Set(), FT = 0.3048, noPick = [];
     const pick = (kind, why, f) => { const r = page.rows.find(x => !used.has(x.tag) && BEFORE[x.tag] && f(x)); if (r) used.add(r.tag); say(`§W_RVT_HANDBACK pick kind=${kind} id=${r ? r.tag : 'NONE'} why=${why}`); if (!r) noPick.push(kind + ' (' + why + ')'); return r; };   // no candidate = a fact about the file (logged), not an unjudged claim: H1-H3 judge what was made
     // owner 2026-12-19 ("why not write all the changes one time to brute check?"): by default every set_param target is single-record, so RvtIO takes the whole
@@ -143,9 +143,9 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     const ap = (hb.rows || []).filter(r => r.status === 'applied'), ye = (hb.rows || []).filter(r => r.status !== 'applied');
     if (PUBLIC) {
       const has = re => ap.some(r => re.test(r.what)), yel = (re, why) => ye.some(r => re.test(r.what) && why.test(r.reason));
-      check('H1 ROWS (pinned)', 'four kinds through ONE apply: Mark, wall move, door type written; the hosting wall\'s move YELLOW with the writer\'s reason, the door delete YELLOW with the table\'s; the panel shows the same rows',
-        ap.length === 3 && has(/element 20898 = "W-01"/) && has(/^move of element 20847 by \(-0\.183, 0\.396, 0\.000\) m/) && has(/^type of element 20810 → .*2 Hour/) &&
-        ye.length === 2 && yel(/^move of element 20897/, /^hosts_others:/) && yel(/^delete/, /^capability:untested$/) && r1.dom.length === 5 && r1.dom.filter(d => d.status === 'applied').length === 3,
+      check('H1 ROWS (pinned)', 'four kinds through ONE apply: Mark, wall move, the move of a wall with its window, door type written; the door delete YELLOW with the table\'s reason; the panel shows the same rows',
+        ap.length === 4 && has(/element 20898 = "W-01"/) && has(/^move of element 20847 by \(-0\.183, 0\.396, 0\.000\) m/) && has(/^type of element 20810 → .*2 Hour/) &&
+        has(/^move of element 20897 .*with what it holds: 1$/) && ye.length === 1 && yel(/^delete/, /^capability:untested$/) && r1.dom.length === 5 && r1.dom.filter(d => d.status === 'applied').length === 4,
         `applied=${JSON.stringify(ap.map(r => r.what))} yellow=${JSON.stringify(ye)} dom=${JSON.stringify(r1.dom.map(d => d.status))}`);
     }
     // H1 generic: what the control table + the writer's own rule say for each edit, one row per edit, nothing dropped
@@ -156,7 +156,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     let rowsOk = (hb.rows || []).length === made.length && r1.dom.length === made.length;
     made.forEach((e, i) => {
       const d = decs[i], h = hostsOf(e.r.tag);
-      e.expect = !d ? { status: '?' } : !d.apply ? { status: 'not applied', reason: d.reason } : (e.kind === 'move' && h > 0) ? { status: 'refused', reason: 'hosts_others:' + h } : { status: 'applied' };
+      e.expect = !d ? { status: '?' } : !d.apply ? { status: 'not applied', reason: d.reason } : { status: 'applied' };
       e.row = (hb.rows || []).find(r => (r.kind === e.kind && new RegExp('element ' + e.r.tag + '\\b').test(r.what)) || r.what === e.kind + ' on ' + e.r.guid.slice(0, 8));
       // RvtIO's own element-level refusal (ParameterWriter: an element owning more than one project record) is a legitimate YELLOW the table cannot hold; no other reason is
       // with the record count the call is PREDICTED (1 record → written, more → refused) and judged; without it either is accepted
@@ -173,7 +173,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
     const sp1 = sp.filter(e => recOf(e.r.tag) === 1), spM = sp.filter(e => recOf(e.r.tag) >= 2);
     if (REC) say(`§W_RVT_HANDBACK record_prediction single_record_written=${sp1.filter(e => e.row && e.row.status === 'applied').length}/${sp1.length} multi_record_refused=${spM.filter(e => e.row && e.row.status === 'refused').length}/${spM.length}`);
     say(`§W_RVT_HANDBACK set_param_table_allowed n=${sp.length} applied=${sp.filter(e => e.row && e.row.status === 'applied').length} rvtio_refused_multi_record=${sp.filter(e => e.row && e.row.status === 'refused').length}`);
-    check('H1 ROWS', 'one row per edit (none silently dropped), each status + reason = the control table\'s call, the writer\'s hosts_others rule or RvtIO\'s named element refusal; the panel shows the same rows',
+    check('H1 ROWS', 'one row per edit (none silently dropped), each status + reason = the control table\'s call or RvtIO\'s named element refusal; the panel shows the same rows',
       made.length ? rowsOk : null, `edits=${made.length} rows=${(hb.rows || []).length} dom=${r1.dom.length} applied=${ap.length} yellow=${ye.length}`);
     const ed = path.join(OUT, STEM + '.edited.rvt'), rj = path.join(OUT, STEM + '.rvtdelta.result.json');
     const onDisk = fs.existsSync(ed) ? sha(ed) : null;
