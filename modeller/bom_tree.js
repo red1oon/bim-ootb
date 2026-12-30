@@ -19,8 +19,21 @@
 (function (window) {
 'use strict';
 
+// The name a person reads for a part: Revit writes `Family:Type:Id` into element_name; the number comes off and a word said twice is said once.
+// The one reader of that text (prompts/SPEC_REVIT_LENS.md §4e — Witness: W-PART-NAME). No name in the file: label '', the caller says so.
+function partName(name) {
+  var p = String(name == null ? '' : name).split(':').map(function (x) { return x.trim(); }), last = p[p.length - 1], id = null, tail = '', m;
+  if (p.length > 2 && /^\d+$/.test(last) && /^\d{5,}$/.test(p[p.length - 2])) id = p.splice(-2).join(':');
+  else if (p.length > 1 && (/^\d{5,}$/.test(last) || (p.length > 2 && /^\d+$/.test(last)))) id = p.pop();
+  else if (p.length > 1 && (m = /^(\d{5,})\s+(\S.*)$/.exec(last))) { p.pop(); id = m[1]; tail = m[2]; }
+  p = p.filter(function (x, i) { return x && x !== p[i - 1]; });
+  var type = p.slice(1).join(': '), label = p.join(': ') + (tail ? (p.length ? ', ' : '') + tail : '');
+  if (!/[\p{L}\p{N}]/u.test(label)) return { family: '', type: '', id: id, label: '' };
+  return { family: p[0] || '', type: type, id: id, label: label };
+}
+
 // ── SEED — a derived grouping building → storey → discipline → class → element (provenance: derived-seed) ──
-// elements: [{ guid, storey, disc, cls }]. Returns { nodes:{id:node}, roots:[id] }; node = {id,label,parent,kind,prov,guid?}.
+// elements: [{ guid, storey, disc, cls, name }]. Returns { nodes:{id:node}, roots:[id] }; node = {id,label,parent,kind,prov,guid?}.
 function seedTree(elements, opts) {
   opts = opts || {};
   var building = opts.building || 'BUILDING';
@@ -57,7 +70,7 @@ function seedTree(elements, opts) {
     var dId = ensure(underStorey + '|D|' + dc, dc, underStorey, 'disc');
     var cId = ensure(dId + '|C|' + cl, cl, dId, 'class');
     // element leaf — guid is the id (globally unique, GUID-bound = rename/regroup-proof)
-    nodes[e.guid] = { id: e.guid, label: e.guid, parent: cId, kind: 'element', prov: 'derived-seed', guid: e.guid };
+    nodes[e.guid] = { id: e.guid, label: e.guid, parent: cId, kind: 'element', prov: 'derived-seed', guid: e.guid, name: e.name == null ? null : e.name };
   }
   // Materialize EVERY qualified room as a node under its storey — a real spatial container appears in the
   // tree even when no element is contained in it (e.g. SampleHouse "3 - Entrance hall", 0 contents).
@@ -84,8 +97,10 @@ function seedTree(elements, opts) {
 function seedFromDb(db, opts) {
   opts = opts || {};
   var MIN_H = opts.minHabitableHeight != null ? opts.minHabitableHeight : 1.8;   // m — habitable ceiling clearance
-  var r = db.exec("SELECT guid, ifc_class, storey, discipline FROM elements_meta");
-  var els = (r.length ? r[0].values : []).map(function (v) { return { guid: v[0], cls: v[1], storey: v[2], disc: v[3] }; });
+  var r;
+  try { r = db.exec("SELECT guid, ifc_class, storey, discipline, element_name FROM elements_meta"); }
+  catch (e) { r = db.exec("SELECT guid, ifc_class, storey, discipline FROM elements_meta"); }   // an old file without names
+  var els = (r.length ? r[0].values : []).map(function (v) { return { guid: v[0], cls: v[1], storey: v[2], disc: v[3], name: v[4] }; });
 
   // OPENING signal: doors per storey NAME. A storey name with ≥1 door = habitable; else a layer.
   var doorStoreys = {};
@@ -165,7 +180,7 @@ function clone(tree) {
   var nodes = {};
   Object.keys(tree.nodes).forEach(function (k) {
     var n = tree.nodes[k];
-    nodes[k] = { id: n.id, label: n.label, parent: n.parent, kind: n.kind, prov: n.prov, guid: n.guid };
+    nodes[k] = { id: n.id, label: n.label, parent: n.parent, kind: n.kind, prov: n.prov, guid: n.guid, name: n.name };
   });
   return { nodes: nodes, roots: tree.roots.slice() };
 }
@@ -192,7 +207,7 @@ function leaves(tree) {
   return Object.keys(tree.nodes).filter(function (k) { return tree.nodes[k].kind === 'element'; });
 }
 
-var API = { seedTree: seedTree, seedFromDb: seedFromDb, reparent: reparent, applyOp: applyOp, foldOps: foldOps, bloc: bloc,
+var API = { partName: partName, seedTree: seedTree, seedFromDb: seedFromDb, reparent: reparent, applyOp: applyOp, foldOps: foldOps, bloc: bloc,
             leaves: leaves, wouldCycle: wouldCycle };
 window.BOMTree = API;
 if (typeof module !== 'undefined' && module.exports) module.exports = API;

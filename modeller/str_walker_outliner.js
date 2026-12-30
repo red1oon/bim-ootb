@@ -111,7 +111,7 @@
         .forEach(function (fl, i) {
           rows.push({ id: 'sw-gmf' + i, low: true,
             label: '⚠ z=' + (typeof fl.z === 'number' ? fl.z.toFixed(1) : fl.z) + '  ' +
-              String(fl.ifc_class).replace(/^Ifc/, '') + ' ' + String(fl.guid).slice(0, 10) + '…',
+              ((window.BOMTreeOutliner && window.BOMTreeOutliner.nameOf(fl.guid)) || String(fl.ifc_class).replace(/^Ifc/, '') + ' ' + String(fl.guid).slice(0, 10) + '…'),
             sub: fl.why || 'outside own-class measured band' });
         });
     }

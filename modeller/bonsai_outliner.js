@@ -11,9 +11,12 @@
   const TAG = '§OUTLINER';
 
   // Lucide line disclosure glyphs (verbatim chevron-down / chevron-right) — no unicode triangles.
-  const CHEV = (open) => '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+  const CHEV = (open) => '<svg class="bn-chev" data-open="' + (open ? 1 : 0) + '" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
     'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:4px">' +
     (open ? '<path d="m6 9 6 6 6-6"/>' : '<path d="m9 18 6-6-6-6"/>') + '</svg>';
+  // What a file says (names, storeys, types) is text on this page, never markup.
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const onChev = (e) => !!(e && e.target && e.target.closest && e.target.closest('.bn-chev'));   // the arrow owns its click, as the eye does
   // Leaf marker — a small dot (a leaf row is not expandable, so a chevron would mislead).
   const LEAF = '<svg width="9" height="9" viewBox="0 0 24 24" fill="currentColor" stroke="none" ' +
     'style="vertical-align:-1px;margin-right:5px;opacity:.55"><circle cx="12" cy="12" r="3"/></svg>';
@@ -126,7 +129,7 @@
         'border-right:1px solid #2c303a;color:#c7cdd8;font:12px/1.5 -apple-system,system-ui,sans-serif;' +
         'z-index:20;display:flex;flex-direction:column;user-select:none';
       el.innerHTML =
-        '<div style="padding:9px 11px;font-size:11px;letter-spacing:.12em;color:#5b6473;border-bottom:1px solid #2c303a">OUTLINER</div>' +
+        '<div style="padding:9px 11px;font-size:11px;letter-spacing:.12em;color:#5b6473;border-bottom:1px solid #2c303a" id="bo-title">OUTLINER</div>' +
         '<div style="padding:7px 9px;border-bottom:1px solid #2c303a;display:flex;gap:6px;align-items:center">' +
         '<input id="bo-find" placeholder="🔍 find…" style="flex:1;min-width:0;box-sizing:border-box;background:#13151a;' +
         'border:1px solid #2c303a;border-radius:5px;color:#c7cdd8;padding:5px 8px;font-size:12px;outline:none">' +
@@ -219,7 +222,8 @@
     // Hover moved to ONE delegated listener (mount). GUID↔featureId cross-match preserved (a 3D pick passes
     // the numeric fid, seeded rows are keyed by guid — window.__arcFidByGuid/__arcGuidByFid bridge, 2026-07-02).
     // §P3/§P4 multi-select parity preserved: secondaries painted from window.Bonsai._selSet.
-    setActive(id) {
+    // `painted` = _paint calls: a fold the user made around the selected row stays folded; a new pick opens the way to its row again.
+    setActive(id, painted) {
       window.Bonsai._selId = id;
       if (!this._el) return;
       const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
@@ -257,12 +261,13 @@
         // §V3 auto-expand on pick: the picked row lives inside a collapsed ancestor (or beyond a chunk
         // window) → expand the ancestor path + widen the window, repaint ONCE, retry. One level of
         // recursion only (_expanding); a genuinely absent id stays a clean no-op as before.
-        if (!activeEl && !this._expanding && this._expandTo(id, altId)) {
+        if (!activeEl && !this._expanding && !(painted && this._shownFor === id) && this._expandTo(id, altId)) {
           this._expanding = true;
           try { this._paint(); } finally { this._expanding = false; }
           return;                                           // _paint → setActive retry painted + scrolled it
         }
       }
+      if (activeEl) this._shownFor = id;
       if (activeEl && activeEl.scrollIntoView) activeEl.scrollIntoView({ block: 'nearest' });
       const ms = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0;
       window.__olPickStats = { restyled: this._painted.length, ms: ms };   // W-E2E-OLVIRT oracle
@@ -449,7 +454,7 @@
       const flatCats = this._categories.filter(c => !c.tree);
       const treeCats = this._categories.filter(c => c.tree);
       const f = this._find;
-      const match = n => !f || (n.label + ' ' + n.sub).toLowerCase().includes(f);
+      const match = n => !f || (n.label + ' ' + (n.sub || '') + ' ' + (n.guid || '')).toLowerCase().includes(f);
       let total = 0, shown = 0;
 
       // §POLISH3: fold each tree category ONCE per paint; dim/hide/expand walks below reuse this._lastRoots.
@@ -501,12 +506,12 @@
         if (f && !vis.length) return;
         const col = this._collapsed[g.cat.key];
         flatsHtml += '<div data-grp="' + g.cat.key + '" style="padding:2px 6px 2px 16px;color:#6f7a8b;cursor:pointer">' +
-          CHEV(!col) + g.cat.label + ' <span style="color:#454e5d">(' + g.nodes.length + ')</span></div>';
+          CHEV(!col) + esc(g.cat.label) + ' <span style="color:#454e5d">(' + g.nodes.length + ')</span></div>';
         if (col) return;
         const winKey = 'flat|' + g.cat.key, cap = this._chunk() * (this._chunkWin[winKey] || 1);
         vis.slice(0, cap).forEach(n => {                     // active-blue NOT baked — setActive() paints it
           flatsHtml += '<div data-fid="' + n.id + '" style="padding:3px 6px 3px 32px;cursor:pointer;border-radius:4px;color:#c7cdd8">' +
-            LEAF + n.label + '  <span style="color:#7f8aa0;font-family:ui-monospace,monospace">' + n.sub + '</span></div>';
+            LEAF + esc(n.label) + '  <span style="color:#7f8aa0;font-family:ui-monospace,monospace">' + esc(n.sub) + '</span></div>';
         });
         if (vis.length > cap) flatsHtml += this._moreRow(winKey, vis.length - cap, 32);
       });
@@ -528,7 +533,7 @@
           treeCats.forEach(cat => {
             const walk = (n, discAnc, ancMatched) => {
               const d2 = n.disc || discAnc;
-              const m = ancMatched || match({ label: n.label, sub: n.sub || '' });
+              const m = ancMatched || match(n);
               if (n.kind === 'element') {
                 if (!m) return;
                 const fid = fidByGuid[n.id] != null ? fidByGuid[n.id] : (isNaN(+n.id) ? null : +n.id);
@@ -543,7 +548,7 @@
       }
 
       // selection highlight (over whichever DOM survived) + footer
-      this.setActive(window.Bonsai._selId);
+      this.setActive(window.Bonsai._selId, true);
       // §TYPESET GAP 2 (MODELLER_ZOOM_TO_SELECTION.md §TYPESET): a walk that adds rows scrolls their header into
       // view, so the user sees the category populate (measured on main: header at y=8159 px, view 84-822 px).
       grown.forEach(k => {
@@ -558,6 +563,12 @@
       this._lastPaint = { tree: treeBuilt, flat: flatBuilt };   // whitebox witness reads this (W-BONSAI-OUTLINER-INCR)
       console.log(TAG + ' paint total=' + total + ' shown=' + shown + ' find="' + f + '" trees=' + treeCats.length +
         ' treeBuilt=' + treeBuilt + ' flatBuilt=' + flatBuilt + ' §PAINT_MS=' + (performance.now() - __t0).toFixed(1));
+    },
+    /** The arrow of a row: fold it or open it, and leave the selection alone. */
+    _fold(key) {
+      if (this._collapsed[key]) delete this._collapsed[key]; else this._collapsed[key] = true;
+      this._saveCollapsed(); this._paint();
+      console.log(TAG + ' §OLFOLD key=' + String(key).slice(0, 40) + ' folded=' + !!this._collapsed[key]);
     },
     // Flat op-log group/row wiring (scoped to the #bo-flats container so it re-wires only on a flat rebuild).
     // §P4 (W-OL-SYNC): ctrl/cmd-click a row toggles it IN/OUT of the live multi-selection (the same set the
@@ -581,7 +592,8 @@
     },
     _wireFlat(root) {
       this._wireMore(root);
-      root.querySelectorAll('[data-grp]').forEach(d => d.onclick = () => {
+      root.querySelectorAll('[data-grp]').forEach(d => d.onclick = (e) => {
+        if (onChev(e)) return this._fold(d.getAttribute('data-grp'));
         // §OLSUBTREE-SELECT option 1 (MODELLER_RENDER_MATERIAL_PARITY.md follow-up): a flat group header's
         // single click is now select+zoom ONLY, Find-panel style — was dblclick-only before (§OLGROUPSELECT),
         // promoted to single-click. Deliberately NOT combined with a manual collapse-toggle: setActive()'s
@@ -609,7 +621,7 @@
     //    upstream). GREP-CLEAN of geometry: this renders pointers only, never touches a placement.
     // §V4a: the "… show N more" window-widening row (one per over-cap sibling list).
     _moreRow(winKey, hiddenN, pad) {
-      return '<div data-more="' + winKey + '" style="padding:3px 6px 3px ' + pad + 'px;cursor:pointer;color:#6f9fd8">' +
+      return '<div data-more="' + esc(winKey) + '" style="padding:3px 6px 3px ' + pad + 'px;cursor:pointer;color:#6f9fd8">' +
         '… show ' + Math.min(hiddenN, this._chunk()) + ' more <span style="color:#454e5d">(' + hiddenN + ' windowed)</span></div>';
     },
     _treeHtml(cat, match) {
@@ -617,11 +629,12 @@
       const ckey = 'tcat|' + cat.key, col = this._collapsed[ckey];
       let leafTotal = 0; const countLeaves = ns => ns.forEach(n => { if (n.kind === 'element') leafTotal++; if (n.children) countLeaves(n.children); });
       countLeaves(roots);
+      if (cat.nav) { const ends = ns => ns.reduce((k, n) => k + ((n.children || []).length ? ends(n.children) : 1), 0); leafTotal = ends(roots); }   // a branch of things to open, not of parts
       let html = '<div data-tcat="' + cat.key + '" style="padding:2px 6px 2px 16px;color:#6f7a8b;cursor:pointer">' +
-        CHEV(!col) + cat.label + ' <span style="color:#454e5d">(' + leafTotal + ')</span></div>';
+        CHEV(!col) + esc(cat.label) + ' <span style="color:#454e5d">(' + leafTotal + ')</span></div>';
       let shown = 0;
       if (!col) { const r = this._renderNodes(roots, 1, cat.key, match, 'roots|' + cat.key, false); html += r.html; shown = r.shown; }
-      return { html: html, total: leafTotal, shown: shown };
+      return { html: html, total: cat.nav ? 0 : leafTotal, shown: shown };
     },
     // §POLISH3 §V4a (Witness: W-E2E-OLVIRT): WINDOWED sibling lists — any node with more visible children
     // than the open window (OL_CHUNK × opened windows) renders the window + ONE "… show N more" row. Bounds
@@ -646,7 +659,7 @@
         // rendered mesh, so there is nothing to pick in the 3D canvas; confirmed by grep — no GEOM_INSERT/
         // arc_editable seed ever runs for ifc_class='IfcSpace'). data-room carries the real guid the click
         // dispatches with; mirrors the disc walkGlyph in shape.
-        const roomGlyph = n.room ? ' <span class="bn-roommove" data-room="' + n.room + '" title="Move this room — drag on canvas after grabbing" style="color:#4fc3f7">⛶</span>' : '';
+        const roomGlyph = n.room ? ' <span class="bn-roommove" data-room="' + esc(n.room) + '" title="Move this room — drag on canvas after grabbing" style="color:#4fc3f7">⛶</span>' : '';
         // W-UX-6: adjacency lens — a NEIGHBOUR of the selected element gets a per-EDGE-TYPE badge (⇄ abuts ·
         // ⌂ fills · ⧉ aggregates) + amber tint; the selected element shows its per-kind degree + its element↔
         // datum relations (⊥ anchored · ↕ spans). All read the derived map (window.swXEdges), never a baked table.
@@ -671,12 +684,12 @@
         // §FIND-HIGHLIGHT (2026-07-04): a row whose OWN label/sub matches the find text (not just an ancestor
         // of a match) gets a distinct highlight — "found it, right here" vs. "this folder contains a match
         // somewhere below". Reuses the SAME `match` closure _subtreeMatches already applies; no new match logic.
-        const selfMatch = !!this._find && match({ label: n.label, sub: n.sub || '' });
+        const selfMatch = !!this._find && match(n);
         const rowBg = selfMatch ? 'background:#123a44;color:#bdeaf7' : isNbr ? 'background:#2c2616;color:#e6dcc2' : 'color:#c7cdd8';
         // §V1 eye toggle: own-hidden shows eye-off; a row inside a hidden ancestor renders dimmed too.
         // Only _hidable rows get an eye (marked in _paint — never a toggle that silently does nothing).
         const ownHid = !!this._hidden[n.id], hid = ownHid || ancHidden;
-        const eye = !n._hidable ? '' : '<span class="bn-eye" data-eye="' + n.id + '" title="' + (ownHid ? 'show' : 'hide') + ' in 3D" ' +
+        const eye = !n._hidable ? '' : '<span class="bn-eye" data-eye="' + esc(n.id) + '" title="' + (ownHid ? 'show' : 'hide') + ' in 3D" ' +
           'style="float:right;padding:0 2px;color:' + (ownHid ? '#e0a23a' : '#5b6473') + ';opacity:' + (ownHid ? '1' : '.55') + '">' +
           (ownHid ? EYE_OFF : EYE) + '</span>';
         // §FIND-EXPAND (2026-07-04): while searching, a match hiding inside a COLLAPSED ancestor used to be
@@ -686,12 +699,12 @@
         // above already restricts this branch to ones that DO contain a match, so forcing it open here only
         // ever reveals real hits — never "expand everything" while searching.
         const showKids = kids.length && (!ncol || !!this._find);
-        html += '<div data-bnode="' + n.id + '" data-tcat="' + ckey + '" data-leaf="' + (isLeaf ? 1 : 0) + '"' +
-          (n.disc ? ' data-disc="' + n.disc + '"' : '') + (isNbr ? ' data-adj="1"' : '') + (hid ? ' data-hid="1"' : '') + ' draggable="true" ' +
+        html += '<div data-bnode="' + esc(n.id) + '"' + (n.tip ? ' title="' + esc(n.tip) + '"' : '') + ' data-tcat="' + ckey + '" data-leaf="' + (isLeaf ? 1 : 0) + '"' +
+          (n.disc ? ' data-disc="' + esc(n.disc) + '"' : '') + (isNbr ? ' data-adj="1"' : '') + (hid ? ' data-hid="1"' : '') + ' draggable="true" ' +
           'style="padding:3px 6px 3px ' + pad + 'px;cursor:' + (isLeaf ? 'grab' : 'pointer') + ';border-radius:4px;' +
           (hid ? 'opacity:.45;' : '') + rowBg + '">' + eye +
-          (kids.length ? CHEV(showKids) : LEAF) + n.label + walkGlyph + roomGlyph + adjBadge +
-          (n.sub ? '  <span style="color:#7f8aa0;font-family:ui-monospace,monospace">' + n.sub + '</span>' : '') + '</div>';
+          (kids.length ? CHEV(showKids) : LEAF) + esc(n.label) + walkGlyph + roomGlyph + adjBadge +
+          (n.sub ? '  <span style="color:#7f8aa0;font-family:ui-monospace,monospace">' + esc(n.sub) + '</span>' : '') + '</div>';
         if (showKids) { const r = this._renderNodes(kids, depth + 1, ckey, match, String(n.id), hid); html += r.html; shown += r.shown; }
       });
       if (visNodes.length > cap) html += this._moreRow(parentKey, visNodes.length - cap, 16 + depth * 14);
@@ -731,12 +744,13 @@
       });
       return applied;
     },
-    _subtreeMatches(n, match) { if (match({ label: n.label, sub: n.sub || '' })) return true; return (n.children || []).some(c => this._subtreeMatches(c, match)); },
+    _subtreeMatches(n, match) { if (match(n)) return true; return (n.children || []).some(c => this._subtreeMatches(c, match)); },
     _wireTrees(root, treeCats) {
       if (!root || !treeCats.length) return;
       this._wireMore(root);
       const byKey = {}; treeCats.forEach(c => byKey[c.key] = c);
-      root.querySelectorAll('[data-tcat]:not([data-bnode])').forEach(d => d.onclick = () => {
+      root.querySelectorAll('[data-tcat]:not([data-bnode])').forEach(d => d.onclick = (e) => {
+        if (onChev(e) || byKey[d.getAttribute('data-tcat')].nav) return this._fold('tcat|' + d.getAttribute('data-tcat'));
         // §OLSUBTREE-SELECT option 1 (MODELLER_RENDER_MATERIAL_PARITY.md follow-up): a category header's
         // single click is now select+zoom ONLY, Find-panel style. Deliberately NOT combined with a manual
         // collapse-toggle: setActive()'s own auto-expand-on-pick (§V3) unconditionally re-reveals any row
@@ -766,6 +780,8 @@
             if (cat && cat.onRoomGrab) cat.onRoomGrab(guid);
             return;
           }
+          if (onChev(e)) { this._fold('bn|' + id); return; }
+          const nav = byKey[d.getAttribute('data-tcat')]; if (nav && nav.nav) { const n = this._findNode(nav.key, id); if (n && (n.children || []).length) this._fold('bn|' + id); else nav.onOpen(id); return; }
           if (isLeaf) {
             // The seeded ARC-BOM tree's leaf id IS THE GUID (bom_tree.js `id: e.guid`) — window.Bonsai.select
             // only accepts a NUMERIC featureId, so resolve guid→featureId via arc_editable.js's bridge
