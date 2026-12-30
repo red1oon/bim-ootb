@@ -162,9 +162,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     if (r === 20) { el = mk('input'); el.type = 'checkbox'; e.el = el; e.check = true; e.get = function () { return el.checked ? 'Y' : 'N'; }; e.set = function (v) { el.checked = v === 'Y' || v === true; }; }
     else if (r === 17 || r === 19 || r === 18 || r === 31) {
       el = mk('select'); e.el = el; e.get = function () { return el.value; }; e.set = function (v) { el.value = v == null ? '' : v; };
-      e.reload = function () {   // MLookupInfo.ValidationCode of the info column, read over the window's own values: unresolved -> an empty list
+      e.reload = function (cx) {   // MLookupInfo.ValidationCode of the info column, read over the window's own values: unresolved -> an empty list
         var w = null, keep = el.value; try { if (r === 17) { fill(el, adQ("SELECT value AS k, name AS n FROM ad_ref_list WHERE ad_reference_id=? AND isactive='Y' ORDER BY 2", [c.ad_reference_value_id]).map(function (x) { return [x.k, x.n]; }), keep); return; }
-          if (!li) return; if (c.ad_val_rule_id) { var vr = adQ('SELECT code AS c FROM ad_val_rule WHERE ad_val_rule_id=?', [c.ad_val_rule_id])[0]; if (vr && vr.c) { var t = parseText(vr.c, env.ctx()); if (t == null) { fill(el, [], ''); return; } w = t.replace(new RegExp('\\b' + li.table + '\\.', 'gi'), 'L0.'); } }
+          if (!li) return; if (c.ad_val_rule_id) { var vr = adQ('SELECT code AS c FROM ad_val_rule WHERE ad_val_rule_id=?', [c.ad_val_rule_id])[0]; if (vr && vr.c) { var t = parseText(vr.c, cx || env.ctx()); if (t == null) { fill(el, [], ''); return; } w = t.replace(new RegExp('\\b' + li.table + '\\.', 'gi'), 'L0.'); } }
           fill(el, options(li, env.client, w).map(function (x) { return [x.k, x.n]; }), keep); } catch (x) { log('§INFOWIN-COL-SKIP picker ' + c.columnname + ' ' + String(x.message || x).slice(0, 120)); } };
       e.reload();
     }
@@ -235,7 +235,9 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var andBox = null; if (!def.general && eds.length) { var al = doc.createElement('label'); al.className = 'iwand'; andBox = doc.createElement('input'); andBox.type = 'checkbox'; andBox.checked = true; andBox.setAttribute('data-and', '1'); al.appendChild(andBox); al.appendChild(doc.createTextNode(msg('SearchAND', 'All / Any'))); al.style.gridColumn = per * 2 + ' / span 1'; al.style.textAlign = 'left'; cp.appendChild(al); }
     function J(x) { return JSON.stringify(x); }
     function vals() { return eds.map(function (e) { return e.hidden ? '' : e.get(); }); }
-    function setDefaults() { eds.forEach(function (e) { var c = e.def, id = /_ID$/i.test(c.columnname), v = defaultOf(c.defaultvalue, currentCtx(), id); if (v != null || e.check) e.set(v); }); if (ctx.M_Warehouse_ID && hook.initContext && editors.M_Warehouse_ID) editors.M_Warehouse_ID.set(ctx.M_Warehouse_ID); }
+    // the criteria take their defaults one after the other (:2268 on opening, resetParameters :2752 on Reset), each read over the context as it stands: the opener's record on opening, what is on screen on Reset;
+    //   a value set is the context of the next one, a box not reached yet hides nothing (the Locator's default reads the receipt's warehouse); a list with a rule is read again over it (the receipts of the invoice's partner)
+    function setDefaults(from) { eds.forEach(function (e) { var c = e.def, id = /_ID$/i.test(c.columnname), v = defaultOf(c.defaultvalue, from, id); if (e.reload && c.ad_val_rule_id) e.reload(from); if (v != null || e.check) e.set(v); from[c.columnname] = e.get(); }); eds.forEach(function (e) { if (e.reload && e.def.ad_val_rule_id) e.reload(); }); if (ctx.M_Warehouse_ID && hook.initContext && editors.M_Warehouse_ID) editors.M_Warehouse_ID.set(ctx.M_Warehouse_ID); }
     function display() { eds.forEach(function (e) { var on = logic(e.def.displaylogic, currentCtx()); e.hidden = !on; e.lab.style.visibility = e.cell.style.visibility = on ? '' : 'hidden'; }); }   // evalDisplayLogic :2181-2200: the cell stays, the editor is not shown
     function onChange(e) { eds.forEach(function (o) { if (o !== e && o.reload && o.def.ad_val_rule_id) o.reload(); }); display(); valid(); if (e && e.def.isqueryafterchange === 'Y') auto(); }
     function auto() { if (eds.every(function (o) { return o.hidden || o.def.isqueryafterchange !== 'Y' || o.get() !== ''; })) refresh(); else none(); }   // postQueryAfterChangeEvent :2598-2615: every such criterion on screen has a value -> the query, else an empty list
@@ -250,7 +252,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var pager = doc.createElement('div'); pager.className = 'iwpage'; pager.style.display = 'none'; dlg.win.insertBefore(pager, dlg.foot);
     var bRef = dlg.tool({ key: 'Refresh', title: msg('Refresh', 'ReQuery'), ico: 'redo2', on: function () { state.picked = {}; refresh(); } }); bRef.setAttribute('data-act', 'refresh');
     var bHist = hook.history ? dlg.tool({ key: 'History', title: msg('History', 'History records'), ico: 'docHist', off: true, on: function () { hook.history(selected()[0], client); } }) : null;
-    dlg.tool({ key: 'Reset', title: msg('Reset', 'Reset'), ico: 'undo2', on: function () { state.picked = {}; eds.forEach(function (e) { if (!e.hidden) e.set(null); }); setDefaults(); display(); none(); } }).setAttribute('data-act', 'reset');
+    dlg.tool({ key: 'Reset', title: msg('Reset', 'Reset'), ico: 'undo2', on: function () { state.picked = {}; var was = currentCtx(); eds.forEach(function (e) { if (!e.hidden) e.set(null); }); setDefaults(was); display(); none(); } }).setAttribute('data-act', 'reset');
     if (look && opts.onNew) dlg.tool({ key: 'New', title: msg('New', 'New'), ico: 'plus', on: function () { dlg.close('new'); opts.onNew(); } });
     var bAll = picks ? dlg.tool({ key: 'SelectAll', title: msg('SelectAll', 'Select All'), ico: 'checkList', off: true, on: function () { allRows().forEach(function (r) { state.picked[r.k] = r; }); draw(); } }) : null, bNone = picks ? dlg.tool({ key: 'DeSelectAll', title: msg('DeSelectAll', 'Deselect All'), ico: 'grid', off: true, on: function () { state.picked = {}; draw(); } }) : null;
     var bExp = def.general ? null : dlg.tool({ key: 'Export', title: msg('Export', 'Export'), ico: 'upload', off: true, on: exportRows });
@@ -357,7 +359,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       var dt = tabBody.querySelector('[data-act="detail"]'); if (dt) dt.addEventListener('change', function () { state.detail = dt.checked; loadTab(); });
       log('§INFOWIN tab=' + t.id + ' key=' + state.sel.k + ' rows=' + (res.rows ? res.rows.length : 0) + (res.rows && res.rows.length ? ' row0=' + JSON.stringify(res.rows[0]) : '') + (res.totals ? ' totals=' + JSON.stringify(res.totals) : ''));
     }
-    setDefaults(); display(); draw(); if (def.general) says();   // InfoGeneralPanel :112-116 writes its status on opening
+    setDefaults(Object.assign({}, ctx)); display(); draw(); if (def.general) says();   // InfoGeneralPanel :112-116 writes its status on opening
     if (opts.query != null && String(opts.query) !== '') queryValue(String(opts.query));
     else if (eds.some(function (e) { return e.def.isqueryafterchange === 'Y'; })) auto();   // the editors' first values fire the same event as a typed one (addSelectionColumn :2325)
     // processQueryValue :750-880 — the text of the field: split at the identifier separator over the identifiers, else identifier by identifier until rows are found; nothing found -> the text stays in the first box

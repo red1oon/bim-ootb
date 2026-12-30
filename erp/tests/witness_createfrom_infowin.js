@@ -59,7 +59,7 @@ const J = (id, name, cond, d) => { judged++; if (!cond) fails++; console.log('  
     const btn = '#idmp-content [data-proc-btn="CreateLinesFrom"]'; const hasBtn = await pg.waitForSelector(btn, { timeout: 8000 }).then(() => true, () => false);
     J('I0', 'the Material Receipt form carries the Create-lines-from Button (a Button column with AD_InfoWindow_ID, no AD_Process on the column)', hasBtn, JSON.stringify(rc));
     if (!hasBtn) return;
-    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin', { timeout: 8000 }).then(() => true, () => false);
+    await hc(btn); const opened = await pg.waitForSelector('#idmp-infowin .idmp-dlg', { timeout: 8000 }).then(() => true, () => false);
     J('I1', 'the Button opens Info Window 200022 "Create lines from Shipment/Receipt"', opened && /Create lines from/i.test(await pg.textContent('#idmp-infowin').catch(() => '')), '');
     if (!opened) return;
     const procBtn = '#idmp-infowin [data-infoproc]'; const dis0 = await pg.$eval(procBtn, e => e.disabled).catch(() => null);
