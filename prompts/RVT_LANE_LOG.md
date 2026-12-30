@@ -2194,6 +2194,11 @@ the other parameter, under every check that judged the first. It runs only where
 Against Revit's OWN figures on those: 31 become equal to Revit and 1 stops being. The 3 "lost" are walls of several layers.
 - **0033:** a wall of ONE layer whose body was made from its centreline, its arc or its trimmed box is drawn from its saved shape, where that decoded whole. **PW1** the 27 models, lost 0; **PW2** the private building's plain walls (19 of its 26 off) named by what they become.
 
+### §RVT-PLAIN-WALL, §RVT-HOLDER-COLOUR, §RVT-EDGE-OTHER-WAY — RESULT 2026-12-30: PASS (the reader with 0031 to 0033 on all 27 models, rows `k4` against `k3`)
+- **33 newly right, lost 0**: the private building 14 (structure 12, architecture 2), public S11 7, S12 9, S02 2, S07 1. Own bar, 19 models: 50,239 -> **50,272** of 56,092; held out 31,716 of 32,899, unchanged.
+- **PW2:** of the building's 26 walls off, 13 are right now, 13 stay. Colours over the 27: 47,673 right of 49,664 judged. The reader's own unit tests on the changed files: 109 passed.
+- **The tab equals the native reader** (wasm `fcc3f2db12bbe105`; S08, S10, S12): 14,804 elements, none decided differently; memory 991, 1,302 and 2,497 MB of the 3,200 allowed.
+
 ## §RVT-FILE-SERVICES — SPEC 2026-12-30, before the code (the file's own pipes, ducts and electrical, seen in the Modeller)
 **Owner, verbatim, on the film plan's left-outs:** *"can we do those left out before the film to get a clean slate?"* So the plan's line "pipes, ducts and electrical are left out" falls. His rule of 2026-12-26 for EDITING stands ("MEP unchanged"): they are seen, not edited.
 **Issue, measured:** three files of this building opened alone in the Modeller (3,182, 1,581 and 2,571 parts) list every part and draw nothing; and a small file with no wall and no column draws nothing either, whatever it holds, because the seeding waits for the walker to have something to walk.

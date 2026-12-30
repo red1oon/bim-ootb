@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-// PROVES: modeller/file_services.js the opened file's own pipes, ducts and electrical are drawn, and only seen
+// PROVES: modeller/file_services.js the opened file's own services are drawn and only seen
 // ⚠ DO NOT REMOVE — W-FILE-SERVICES. SPEC: bim-ootb prompts/RVT_LANE_LOG.md §RVT-FILE-SERVICES. Read the § log after EVERY run; exit 0 is not evidence.
 // ISSUE IT EXPOSES: a file of pipes opened in the Modeller listed every part and drew nothing; a file with walls drew the walls and left its services out.
 //   FS1 a wall and three pipes, one turned, two colours: each pipe's box in the scene where the file states it   FS2 none in the edit log, none picked by a ray through it

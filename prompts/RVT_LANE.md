@@ -94,9 +94,9 @@ as shown in early rvt film"*.
 - Detail: §RVT-ROOM-FIGURE, §RVT-FIND-LAYERS (inside §RVT-FROM-2D), parity board STEP 7.
 
 ## 5. State (2026-12-30)
-- **Product (2026-12-30):** rvt-rs at upstream `1778255e` + seventeen patches (to 0030), wasm `b90da788ae7517cf`: in the tab as in the native
+- **Product (2026-12-30):** rvt-rs at upstream `1778255e` + twenty patches (to 0033), wasm `fcc3f2db12bbe105`: in the tab as in the native
   reader (S08, S10, S12: 14,804 elements, none decided differently). List and build: `tools/rvt-readers/README-RVT.md`.
-- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,239 right (50,181 before 0027 to 0030), lost 0.
+- **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** 50,272 of 56,092 right (50,181 before 0027 to 0033), lost 0.
 - **By the picture (§RVT-PICTURE), one private building in Revit's own frames:** 92.8 % of its pixels right before 0027 to 0030; since then its outline is the same
   on 100 %, 94.5 % of Revit's black lines and 95.8 % of the site's ink are there (three frames): rank a refused
   element by the pixels it shows, not by how many share its reason.
@@ -109,8 +109,8 @@ as shown in early rvt film"*.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
 - **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.1, 2026-12-30, the live reader (§RVT-VAULT-0.5). A live reader change gets a release the same day.
-- **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). Held for the owner's word
-  ("triple sure"): the label correction, the design-option finding, the 22-box change; three older drafts.
+- **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). **Nothing new is sent for now: ours matures first
+  (owner 2026-12-30: "We delay to let mature").** Candidates when he says so: 0033, 0027, 0028, 0031; the older held texts after them.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 
 ## 6. Roadmap: take over a Revit file and continue working (owner 2026-12-30; the judge is Revit itself)
