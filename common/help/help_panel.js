@@ -18,6 +18,9 @@
 //   index:{url()->string, rec?(entry)->record}  the per-locale query index (common/help/help_query.js pack; §19.4); an entry's hkey joins it to its record's go.hkey
 //   §19.6 (cfg.doc, optional): {query(sql, params) -> rows | Promise<rows>, select(guid)} the app's read of its building DB and its ONE select+frame path. With it, `#<typed>` (common/help/help_grammar.js `doc`) lists the elements whose GlobalId
 //   starts with the typed run (common/help/help_guid.js: case-sensitive, 4+ characters, at most 20 + "N more"); Enter on one hit, or a click, selects + frames it (the person's act; nothing runs while typing). `?` is dropped, `@` is refused.
+//   §14.5.4 (cfg.book, optional): {url, name()->string, icon (html)} a whole guide in the panel. The file is GENERATED from the guide (modeller/tools/build_guide.js): {guide, sections:[{a:anchor, n:heading, l:level, h:html}]},
+//   fetched when the panel is first opened. Its first row is the guide; opened, it lists the chapters, a chapter its words and its sub-sections; a click opens / closes. A typed search reads ALL the words of every
+//   section (live records, kind `book`); a section found by its words only shows the ONE passage that holds the rarest typed words, a click gives it whole; each ends in the Guide link. Log: §HELP_BOOK_LOAD · §HELP_BOOK.
 //   §19.5: under the list ONE "Did you mean: A · B · C" line (common/help/help_dym.js + common/door/assist_core.js, loaded before this file), shown when the top result is not tier 0; a click fills the box and searches.
 // }
 (function (root) {
@@ -27,7 +30,59 @@
   // §14.8.1 (VOCAB_MESSAGE_CATALOG.md): a guide section heading's dictionary key; the same rule is in W-HOWTO H6 and trl_batch_2026-11-17_howto_headings.js
   function ghKey(anchor) { return 'howto_gh_' + String(anchor).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''); }
 
-  var packs = {};   // url -> {state:'loading'|'ok'|'fail', pack, waiting[]}: one fetch per index file per page session
+  var packs = {};   // url -> {state:'loading'|'ok'|'fail', pack, waiting[]}: one fetch per file (the index, the guide) per page session
+  function load(url, said) {   // said(error, json) writes the caller's own § line; whoever renders while it is on its way puts itself in waiting[]
+    var pk = packs[url]; if (pk) return pk;
+    pk = packs[url] = { state: 'loading', pack: null, waiting: [] };
+    fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (j) { pk.pack = j; pk.state = 'ok'; said(null, j); })
+      .catch(function (e) { pk.state = 'fail'; said(e); })
+      .then(function () { var w = pk.waiting; pk.waiting = []; w.forEach(function (f) { f(); }); });
+    return pk;
+  }
+
+  // ---- §14.5.4 the guide in the panel ----
+  function chevron(open) { return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ffb74d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:0 0 auto"><path d="' + (open ? 'm6 9 6 6 6-6' : 'm9 18 6-6-6-6') + '"/></svg>'; }
+  function bookRow(st, key, name, level, sec, rec) { return { seq: '', name: esc(name), icon: chevron(st.open[key]), hkey: key, indent: level, book: true, sec: sec, rec: Object.assign({ k: 'book', n: name, go: { hkey: key } }, rec) }; }
+  // the guide's rows: nothing typed = the rows opened so far, in the guide's order; typed = every section (the query core ranks them)
+  function bookEntries(cfg, st, typed, book) {
+    var secs = book.sections, out = [bookRow(st, 'book', cfg.book.name(), 0, null, { id: 'book' })], shown = [st.open.book];   // shown[l] = is a section of level l+1 on the page
+    if (cfg.book.icon) out[0].icon = cfg.book.icon;
+    secs.forEach(function (s) {
+      var key = 'book:' + s.a, l = Math.max(1, s.l - 1);   // the title's own words (h1) are the first chapter
+      if (s.text == null) s.text = s.h.replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+      if (typed || shown[l - 1]) out.push(bookRow(st, key, s.n, typed ? 0 : l, s, { id: 'book/' + s.a, h: s.text, a: s.n.indexOf(' — ') > 0 ? [s.n.split(' — ')[0]] : [] }));   // a: the tool's own name, "Wall" of "Wall — draw walls by line…"
+      shown[l] = shown[l - 1] && st.open[key]; shown.length = l + 1;
+    });
+    return out;
+  }
+  // a question that holds a record's WHOLE name ("how do I draw a wall": Wall) is about it: those first, the longest name first, then the core's order (the ERP box's phrase rule, erp/help_search.js, §10 H2)
+  function namedFirst(hits, typed, words) {
+    var q = ' ' + words(typed).join(' ') + ' ', len = function (x) { return [x.rec.n].concat(x.rec.a || []).reduce(function (m, n) { var w = words(n).join(' '); return w && q.indexOf(' ' + w + ' ') >= 0 ? Math.max(m, w.length) : m; }, 0); };
+    return hits.map(function (x, i) { return { x: x, i: i, n: len(x) }; }).sort(function (a, b) { return b.n - a.n || a.i - b.i; }).map(function (o) { return o.x; });
+  }
+  // the one paragraph / step of a section that holds the rarest typed words (rarity = the index's own count of records per word)
+  function passage(sec, words, post) {
+    if (!sec.blocks) {
+      var t = document.createElement('template'); t.innerHTML = sec.h;
+      sec.blocks = Array.prototype.filter.call(t.content.querySelectorAll('p,li'), function (e) { return !e.querySelector('p'); }).map(function (e) {
+        var c = e.cloneNode(true); Array.prototype.forEach.call(c.querySelectorAll('ul,ol'), function (x) { x.remove(); }); return { html: c.innerHTML, has: null, text: c.textContent };
+      });
+    }
+    var best = null, top = 0;
+    sec.blocks.forEach(function (b) {
+      if (!b.has) { b.has = {}; words(b.text).forEach(function (w) { b.has[w] = 1; }); }
+      var n = 0; Object.keys(post).forEach(function (w) { if (b.has[w]) n += 1 / post[w]; });
+      if (n > top) { top = n; best = b; }
+    });
+    return best ? best.html : '';
+  }
+  function bookHowto(entry, st, cur, typed, page) {
+    var s = entry.sec, open = !!st.open[entry.hkey]; if (!s || (!open && !entry._openForMatch)) return null;
+    var html = s.h;
+    if (!open && cur) { var post = {}, ix = cur.h.index; cur.h.terms(typed).forEach(function (w) { if (ix.post[w]) post[w] = ix.post[w].r.length; }); html = passage(s, cur.h.terms, post); }
+    return { text: html.replace(/<a /g, '<a target="_blank" rel="noopener" style="color:#ffb74d" '), guide: { anchor: s.a, heading: s.n, base: page } };
+  }
 
   function toggle(cfg) {
     var id = cfg.id || 'cmd-palette', T = cfg.T || function (k, en) { return en; }, ic = cfg.icon || function () { return ''; };
@@ -78,21 +133,21 @@
     var hqCur = null;   // the last handle: {sig, h}; rebuilt only when the extra records change
     function hqHandle(all) {
       var HQ = root.HelpQuery, ix = cfg.index; if (!HQ || !ix || typeof ix.url !== 'function') return null;
-      var url = ix.url(), pk = packs[url];
-      if (!pk) {
-        pk = packs[url] = { state: 'loading', pack: null, waiting: [] };
-        fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-          .then(function (j) { pk.pack = j; pk.state = 'ok'; console.log('§HELP_QUERY_LOAD url=' + url + ' records=' + (j.records || []).length + ' vocab=' + (j.vocab || []).length); })
-          .catch(function (e) { pk.state = 'fail'; console.log('§HELP_QUERY_LOAD fail url=' + url + ' ' + e.message); })
-          .then(function () { var w = pk.waiting; pk.waiting = []; w.forEach(function (f) { f(); }); });
-      }
+      var url = ix.url(), pk = load(url, function (e, j) { console.log(e ? '§HELP_QUERY_LOAD fail url=' + url + ' ' + e.message : '§HELP_QUERY_LOAD url=' + url + ' records=' + (j.records || []).length + ' vocab=' + (j.vocab || []).length); });
       if (pk.state === 'loading') { if (pk.waiting.indexOf(rerenderLater) < 0) pk.waiting.push(rerenderLater); return null; }
       var pack = pk.pack || { kinds: [], vocab: [], nospace: '', records: [] }, have = {};
       (pack.records || []).forEach(function (r) { if (r.go && r.go.hkey != null) have[String(r.go.hkey)] = 1; });
-      var extra = all.filter(function (e) { return !have[entryKey(e)]; }).map(function (e) { return (ix.rec || liveRec)(e, (pack.kinds || [])[0]); });
+      var extra = all.filter(function (e) { return !have[entryKey(e)]; }).map(function (e) { return e.rec || (ix.rec || liveRec)(e, (pack.kinds || [])[0]); });
       var sig = url + '|' + pk.state + '|' + extra.map(function (r) { return r.id + '\u0001' + r.n + '\u0001' + (r.d || '') + '\u0001' + (r.h || ''); }).join('\u0002');
       if (!hqCur || hqCur.sig !== sig) hqCur = { sig: sig, h: HQ.create(pack, { extra: extra }), extra: extra.length, state: pk.state, recs: (pack.records || []).concat(extra), names: null };
       return hqCur;
+    }
+    // §14.5.4: the guide file, fetched now (the panel is open), never at page start
+    function bookNow() {
+      if (!cfg.book) return null;
+      var url = cfg.book.url, pk = load(url, function (e, j) { console.log(e ? '§HELP_BOOK_LOAD fail url=' + url + ' ' + e.message : '§HELP_BOOK_LOAD url=' + url + ' sections=' + j.sections.length + ' chars=' + JSON.stringify(j).length); });
+      if (pk.state === 'loading' && pk.waiting.indexOf(rerenderLater) < 0) pk.waiting.push(rerenderLater);
+      return pk.pack;
     }
     function rerenderLater() { if (api && document.getElementById(id) === pal) currentMatches = renderList(searchInput.value); }
     // §19.6 step 6b (bim-compiler prompts/VOCAB_MESSAGE_CATALOG.md): the leading character through the ONE grammar. `?` is dropped, `@` is refused (the catalog's words), `#<run>` is a GlobalId prefix when the app gave cfg.doc.
@@ -139,12 +194,14 @@
       if (g && g.kind === 'doc' && cfg.doc && root.HelpGuid) return renderDoc(g.number);
       docTok++;
       if (g && g.kind === 'help') filter = g.rest;   // a help box accepts `?` and drops it (HELP_QUERY_CORE_DESIGN D4)
-      var f = (filter || '').toLowerCase(), all = cfg.entries ? cfg.entries() : [], matches = all, how = 'all', dym = [];
+      var f = (filter || '').toLowerCase(), all = cfg.entries ? cfg.entries() : [], matches = all, how = 'all', dym = [], book = bookNow(), cur = null;
+      if (book) matches = all = bookEntries(cfg, st, !!f.trim(), book).concat(all);
+      all.forEach(function (e) { if (e.book) e.action = function () { st.open[e.hkey] = !st.open[e.hkey]; var top = listEl.scrollTop; currentMatches = renderList(searchInput.value); listEl.scrollTop = top; }; });
       all.forEach(function (e) { e.seq = e.seq || ''; e._openForMatch = false; });
       if (f.trim()) {
-        var cur = hqHandle(all);
+        cur = hqHandle(all);
         if (cur) {
-          var byKey = {}, seen = {}, prim = {}, res = cur.h.query(f); matches = []; how = 'core:' + cur.state;
+          var byKey = {}, seen = {}, prim = {}, res = cur.h.query(f); if (book) res = namedFirst(res, f, cur.h.terms); matches = []; how = 'core:' + cur.state;
           all.forEach(function (e) { byKey[entryKey(e)] = e; });
           res.forEach(function (hit) {
             var g = hit.rec.go, e = g && byKey[String(g.hkey)]; if (!e) return;
@@ -157,7 +214,7 @@
           if (root.HelpDym) { if (!cur.names) cur.names = root.HelpDym.names(cur.recs, { alt: false }); dym = root.HelpDym.suggest(f, cur.names, res.length ? res[0].tier : 3); }
         } else how = 'wait';
       }
-      var nGuide = 0, nCli = 0, en = /^en\b/i.test(document.documentElement.lang || 'en');
+      var nGuide = 0, nCli = 0, nBook = 0, en = /^en\b/i.test(document.documentElement.lang || 'en');
       listEl.innerHTML = '';
       if (dymEl) {   // a pick puts the name in the box and searches (the person's act); nothing runs
         if (root.HelpDym) root.HelpDym.render(dymEl, dym, T('ui_help_dym', 'Did you mean'), function (nm) {
@@ -169,14 +226,14 @@
       matches.forEach(function (entry, i) {
         var row = document.createElement('div');
         row.className = 'cmd-row';
-        row.setAttribute('data-idx', String(i));
-        row.style.cssText = 'padding:8px 14px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#e0e0e0;' +
+        row.setAttribute('data-idx', String(i)); if (entry.book) row.setAttribute('data-book', entry.sec ? entry.sec.a : '');
+        row.style.cssText = 'padding:8px 14px 8px ' + (14 + 12 * (entry.indent || 0)) + 'px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;font-size:13px;color:#e0e0e0;' +
           (i === cursor ? 'background:rgba(255,183,77,0.18)' : '');
         row.innerHTML = '<span style="display:flex;align-items:center;gap:8px">' + (entry.icon || '') + entry.name + '</span>' +
           (entry.seq ? '<kbd style="background:#333;color:#4fc3f7;padding:2px 8px;border-radius:4px;font-family:monospace;font-size:12px;border:1px solid #555">' + entry.seq + '</kbd>' : '');
         row.addEventListener('click', function (e) {
           // left zone (bar + icon, < 36 px) opens / closes the entry; the rest runs it (the panel stays open)
-          if (entry._childDiv) {
+          if (entry._childDiv && !entry.book) {   // a guide row opens / closes wherever it is clicked
             var rect = row.getBoundingClientRect();
             if (e.clientX - rect.left < 36) {
               var open = entry._childDiv.style.display !== 'none';
@@ -190,7 +247,8 @@
         });
         row.addEventListener('mouseenter', function () { cursor = i; highlightRows(); });
         listEl.appendChild(row);
-        var ht = entry.howto, hasHt = !!(ht && (ht.guide || ht.text || (ht.cli && ht.cli.length)));
+        if (entry.book) nBook++;
+        var ht = entry.book ? bookHowto(entry, st, cur, f, book.guide) : entry.howto, hasHt = !!(ht && (ht.guide || ht.text || (ht.cli && ht.cli.length)));
         if ((entry.children && entry.children.length) || hasHt) {
           var childDiv = document.createElement('div');
           var wasOpen = !!(entry._openForMatch || st.open[entry.hkey || entry.name]);
@@ -207,11 +265,11 @@
             tx.innerHTML = ht.text;
             childDiv.appendChild(tx);
           }
-          if (ht && ht.guide && cfg.guideBase) {   // §14.3 the guide section that explains this tool (the guide is English only — said so)
+          if (ht && ht.guide && (ht.guide.base || cfg.guideBase)) {   // §14.3 the guide section that explains this tool (the guide is English only — said so)
             nGuide++;
             var g = document.createElement('div'); g.className = 'cmd-howto-guide';
             g.style.cssText = 'font-size:12px;padding:3px 0';
-            g.innerHTML = '<a href="' + cfg.guideBase + '#' + ht.guide.anchor + '" target="_blank" rel="noopener" title="' + attr(T('ui_howto_guide', 'Guide')) + ': ' +
+            g.innerHTML = '<a href="' + (ht.guide.base || cfg.guideBase) + '#' + ht.guide.anchor + '" target="_blank" rel="noopener" title="' + attr(T('ui_howto_guide', 'Guide')) + ': ' +
               attr(T(ghKey(ht.guide.anchor), ht.guide.heading)) + '" style="color:#ffb74d">' + (cfg.guideIcon ? ic(cfg.guideIcon) : '') + ' ' +
               (en ? T('ui_howto_guide', 'Guide') : T('ui_howto_guide_en', 'Guide (English)')) + '</a>';
             g.addEventListener('click', function (ev) { ev.stopPropagation(); console.log('§HOWTO_GUIDE_OPEN pill=' + entry.name + ' anchor=' + ht.guide.anchor); });
@@ -239,6 +297,7 @@
         }
       });
       console.log('§HOWTO_PALETTE entries=' + matches.length + ' guide=' + nGuide + ' cli=' + nCli + ' loaded=' + !!cfg.howtoLoaded + ' filter="' + f + '" via=' + how);
+      if (book) console.log('§HELP_BOOK rows=' + nBook + ' of=' + (book.sections.length + 1) + ' filter="' + f + '"');
       return matches;
     }
     function highlightRows() {

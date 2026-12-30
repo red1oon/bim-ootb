@@ -175,6 +175,7 @@ const PRECACHE_ASSETS = [
   'dxf2defaults.js',
   'dxf2typology.js',
   'element_defaults.json',
+  'help/guide.json',
   'load_summary.js',
   'dxf2analytical.js',   // §D103 Export ▸ Analytical model (STAAD)… (lazy)
   'reg_report.js', 'reg_report_ui.js',   // RR.6 Export ▸ Regulatory Report…
