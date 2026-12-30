@@ -1946,3 +1946,11 @@ colours AND the first is Revit's: all on the private architecture model (57 roof
 - **Two faults of my own cut, found by its unit test and by the surface figure, not by the volume** (which agreed to 0.03 % while the surface was 17 % and 47 % too large): points almost on a line gave hair-thin triangles of either sign;
   and a work limit that ended the flips quietly left long fans across the curve. Now such points go in one at a time, the flips finish or the face is refused. Lesson: judge a mesh by its surface too, never by volume alone.
 - **The picture (§RVT-PICTURE) again:** the same element at the same depth on **86.9 %** of the building's pixels (40.2 before). Left: the tower 127,527 px, the upper floor's enclosure 118,044, the roof's edge piece 45,264.
+
+## §RVT-POINTED-FACE — SPEC 2026-12-30, before the build (patch 0026: the tower, and 26 more)
+**Measured (study probe, the tower alone):** of its whole saved shape ONE face is refused, 9 mm by 98 mm, near the top: a ruled face that runs to a point. The reader takes such a face only where the other side is an ARC and its range is exactly
+0 to 1 ("unqualified collapsed ruled profiles"). Here the other side is a straight run stored as a spline, and the range reads -1.0e-13 to 1 + 4.9e-11: rounding. So 9 mm hold back 40 m. On the 27 models 27 elements stand on this reason
+alone (private 2; public S08 12, S12 7, R23_05 4, S10 2), and 4 more on its second half, "outside the measured duct fittings" (upstream measured duct fittings and drew nothing else).
+**Why it is sound:** the face is every point of the curve joined to one point by a straight line. Nothing in that asks for an arc; the reader's own evaluation and normal are written for any curve.
+- **0026:** the other side may be any curve that is no point; the range is 0 to 1 within 1e-9; the category gate falls. All later stops stay (the trim must be the face's rectangle, no triangle without area, the area).
+- **PF1** the tower within Revit's body. **PF2** the 31: each named by what it becomes; a body drawn and NOT right is counted, and if the four outside ducts are wrong the gate stays for their class. **PF3** the 27 models, lost 0.
