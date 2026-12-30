@@ -50,7 +50,9 @@ Owner 2026-12-27, one detail at a time, then: "decide for me, as your logic is a
 | Decision 6, placed and flagged: through a wall, foot off its floor, no floor to arrive on. Said in the status line, a toast and `§STAIR-FIT`; judged on the meshes on screen | BUILT · S11. In the "What this edit did" panel, a wall and a floor by name: §3b |
 | Decision 3, the hole in the slab above (§3a) | BUILT 2026-12-30 · W-STAIR-HOLE H1 to H10 · W-STAIR-PAGE P5 P6. Where the floor cannot be cut (an opened file's floor that is not a plain box) the stair stands and the floor is named |
 | "Edit type": riser limit and tread on the type, every stair of it follows; the same typed on one stair | BUILT · S12 (the first run of S12 was red: the type edit was refused, the stair's own list of editable values lacked them) |
-| Mirror of a stair; copy and paste of a stair; rails, landings, turns; stair types read from an opened file; the ModellerGuide's words | NOT in this step |
+| §3c the ceiling under the floor above is opened too; §3d a drawn solid's normals face outward (the treads are lit) | BUILT 2026-12-30 · W-STAIR-HOLE H11 H12 · W-STAIR-PAGE P5b · W-STAIR S13 |
+| The ModellerGuide's words and picture (BIMCompiler `docs/ModellerGuide.md`, "Stair") | WRITTEN 2026-12-30 |
+| Mirror of a stair; copy and paste of a stair; rails, landings, turns; stair types read from an opened file; a beam or furniture in the flight's way flagged | NOT in this step |
 
 The fit check's four distances are decided here, not measured: a wall counts when its plan reaches more than 0.02 m into the flight's and they share more than 0.05 m of height; a floor serves a level when its top is within 0.5 m below it and 0.05 m above it.
 
@@ -102,6 +104,14 @@ The fit check's four distances are decided here, not measured: a wall counts whe
 - **Unchanged and green:** W-STAIR 28 / 0, W-STAIR-HOLE 23 / 0, W-EDIT-REPORT, W-BEAM 54 / 0, W-COLUMN 24 / 0, W-BEAM-PAGE, W-COLUMN-PAGE. The change gate: `§IMPACT_GATE changed_files=6 need=9 pass=9 known_red=0 missing=0 stale=0 not_pass=0 verdict=PASS`.
 - **Lines:** the app files 98 in, 24 out (the page and the worker source included). The tool's four hand-built flag sentences moved to `stair_geom.js flags()`; the panel's close button and NOT-checked foot are one function each, used by both reports.
 - **#4441 (the hole) is live:** the site's `stair_geom.js` has the hash of main's (62d866473a1dba48), checked 2026-12-30.
+
+## §4c Results of the ceiling and of the outward normals (2026-12-30, same branch)
+- **§3c the ceiling:** W-STAIR-HOLE 26 / 0 (H11: floor and ceiling both cut, ceiling volume 2.817000 against 2.817000; H12: the covering at the foot whole, 2.880000; the file has one opening voiding an IfcCovering). W-STAIR-PAGE 12 / 0: under the Duplex's upper floor `cut=[48,118,121,184,185,187,196]` (three floors, four ceilings), and of 45 straight-down rays to the treads none meets a floor or a ceiling first (stair 25, walls it passes through 15, other 5).
+- **§3d the normals:** W-STAIR 30 / 0 (S13: stair 136 of 136 triangles agree, wall 12 of 12, floor 12 of 12; 32 upward flat triangles all carry an upward normal). On main: 28 / 2 (stair 33 of 136, wall 2 of 12, upward normals 0 of 32).
+- **The change gate on the last state:** `§IMPACT_GATE changed_files=8 need=10 pass=10 known_red=0 missing=0 stale=0 not_pass=0 verdict=PASS`. Run beside it, green: W-CUT-MOVE, W-GRIDMOVE-FOLD-PURE, W-GRID-SCALE-YAW-HARDENING, W-GRID-TILT-GUARD, W-INSERT-OPENING, W-OL-PERSIST, W-DAGEVU-SLIDE, W-SLIDE-REAL-WALL, W-DRAW-TOGETHER 20 / 0, W-FOLD-INCR-PARITY 115 / 0, W-TEAM-MODELLER 33 / 0.
+- **Red, not from this work:** W-BOOT-WEIGHT B2 (`before=[0,1,1,1,0,0]`, the same on a clean main the same day) · W_RVT_CAPABILITY K3 (no row for GEOM_COLUMN, GEOM_BEAM, GEOM_STAIR) and K4. **Red, not compared with main:** W-ONE-FRAME 29 / 5, its F5 (IFC-import tables against a base tree; this change touches none of those files).
+- **The guide's frame:** `modeller/tests/capture_guide_stair.js` (not a witness). It finds a place by the tool's own fit (1,824 feet tried on a 0.5 m lattice in four directions: 296 fit and have something to open), and takes the lowest of 24 cameras that sees 85 % of the tread points the best one sees (34 of 45). The place: foot [1.417, -11.26] on Level 1, `cut=[48,49,117,118,120,121,122,187]`.
+- **Seen and left:** from above, 3 of the 45 rays at that place meet `IfcBeam #249` and 4 meet `IfcFurnishingElement #149`: a beam over the flight and furniture in it are in the NOT-checked list, and are not flagged.
 
 ## §4a Results of the hole (2026-12-30, branch `feat/stair-slab-hole`, on the Windows machine's WSL)
 - **W-STAIR-HOLE** 23 / 0; RED control `MODELLER_SRC=<main>/modeller`: 0 / 20. Floor volume 28.170000 against 28.170000 at 0, 90 and 30 degrees; after a type edit, a move, a turn of 40 degrees, a move of the floor, a level raised to 3.6; saved and reopened; 5 openings in the file.
