@@ -116,7 +116,7 @@
   }
   function tx(mode, fn) { return idb().then(function (d) { return new Promise(function (res, rej) { var t = d.transaction(ST, mode), s = t.objectStore(ST), out = fn(s); t.oncomplete = function () { d.close(); res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { d.close(); rej(t.error); }; }); }); }
   function readAll() { return tx('readonly', function (s) { return s.getAll(); }); }
-  function ready() { return Promise.all([readyStore(), loadLibrary()]).then(function (r) { return r[0]; }); }
+  function ready() { return Promise.all([readyStore(), loadShipped()]).then(function (r) { return r[0]; }); }
   function readyStore() {
     if (_cache) return Promise.resolve(_cache);
     if (!_readyP) _readyP = readAll().then(function (a) { _cache = (a || []).sort(sortE); console.log(TAG + ' store entries=' + _cache.length + ' (IndexedDB ' + DBN + '/' + ST + ')'); return _cache; }, function (e) { _readyP = null; console.warn(TAG + ' store unreadable: ' + (e && e.message || e)); _cache = []; return _cache; });
@@ -125,19 +125,19 @@
   function sortE(a, b) { return (ORDER.indexOf(a.cls) - ORDER.indexOf(b.cls)) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); }
   // ── the shipped library (SPEC_PALETTE_LIBRARY.md §2a B, C — Witness: W-PALETTE-LIBRARY): read beside the user's store, never copied into it ──
   var _lib = [], _libInfo = null, _libP = null;
-  function unb64(s, T) { var b = atob(s), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
-  function loadLibrary() {
+  function typedOf64(s, T) { var b = atob(s), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
+  function loadShipped() {
     if (_libP) return _libP;
     var t0 = performance.now();
     _libP = fetch(API.libSrc).then(function (r) { if (!r.ok) throw new Error('status ' + r.status); return r.json(); }).then(function (J) {
-      J.entries.forEach(function (e) { e.origin = 'library'; if (e.mesh) { e.mesh.v = unb64(e.mesh.v, Float32Array); e.mesh.f = unb64(e.mesh.f, Uint32Array); } });
+      J.entries.forEach(function (e) { e.origin = 'library'; if (e.mesh) { e.mesh.v = typedOf64(e.mesh.v, Float32Array); e.mesh.f = typedOf64(e.mesh.f, Uint32Array); } });
       _lib = J.entries.sort(sortE); _libInfo = { notice: J.notice, sources: J.sources, left: J.left };
-      console.log(TAG + '-LIBRARY entries=' + _lib.length + ' doors=' + library('IfcDoorType').length + ' windows=' + library('IfcWindowType').length + ' from=' + J.sources.map(function (s) { return s.model; }).join(',') + ' ms=' + Math.round(performance.now() - t0));
+      console.log(TAG + '-LIBRARY entries=' + _lib.length + ' doors=' + shippedEntries('IfcDoorType').length + ' windows=' + shippedEntries('IfcWindowType').length + ' from=' + J.sources.map(function (s) { return s.model; }).join(',') + ' ms=' + Math.round(performance.now() - t0));
     }).catch(function (e) { _libP = null; console.warn(TAG + '-LIBRARY not loaded: ' + (e && e.message || e) + ' (your own types only; tried again at the next opening)'); });
     return _libP;
   }
   // the shipped entries the user has not added himself (his own copy of the same key hides the shipped one)
-  function library(cls) { return _lib.filter(function (e) { return (!cls || e.cls === cls) && !(_cache || []).some(function (m) { return m.key === e.key; }); }); }
+  function shippedEntries(cls) { return _lib.filter(function (e) { return (!cls || e.cls === cls) && !(_cache || []).some(function (m) { return m.key === e.key; }); }); }
   function cached(cls) { return (_cache || []).filter(function (e) { return !cls || e.cls === cls; }); }
   function get(key) { return (_cache || []).find(function (e) { return e.key === key; }) || _lib.find(function (e) { return e.key === key; }) || null; }
 
@@ -359,7 +359,7 @@
   var _open = {};
   function paint() {
     if (!_ui) return;
-    var L = cached(), S = library(), h = '';
+    var L = cached(), S = shippedEntries(), h = '';
     if (!L.length && !S.length) h = '<div class="pal-empty" style="opacity:.75;padding:6px 2px">Empty. Open a model, then add its types.</div>';
     function palRows(list) { return list.map(function (e) {
       var on = placing && placing.key === e.key;
@@ -444,13 +444,13 @@
     _ui.panel.style.display = vis ? '' : 'none';
     if (_ctx && _ctx.btn) _ctx.btn.classList.toggle('on', vis);
     if (!vis) stopPlacing(true);
-    return ready().then(function () { paint(); console.log(TAG + ' panel ' + (vis ? 'open' : 'closed') + ' entries=' + cached().length + ' library=' + library().length); return vis; });
+    return ready().then(function () { paint(); console.log(TAG + ' panel ' + (vis ? 'open' : 'closed') + ' entries=' + cached().length + ' library=' + shippedEntries().length); return vis; });
   }
 
   var API = {
     TAG: TAG, libSrc: 'library/palette_library.json',   // the page sets it with its version code
     keyOf: keyOf, layersOf: layersOf, commonHeight: commonHeight, drawnEntries: drawnEntries, componentTypes: componentTypes, typeRow: typeRow, occToDrawn: occToDrawn, TYPE_TO: TYPE_TO,
-    ready: ready, cached: cached, library: library, get libraryInfo() { return _libInfo; }, get: get, addModelTypes: addModelTypes, componentEntries: componentEntries, modelTypeOf: modelTypeOf,
+    ready: ready, cached: cached, library: shippedEntries, get libraryInfo() { return _libInfo; }, get: get, addModelTypes: addModelTypes, componentEntries: componentEntries, modelTypeOf: modelTypeOf,
     placeAt: placeAt, placeFreeAt: placeFreeAt, _setCtx: function (c) { _ctx = Object.assign(_ctx || {}, c); }, startPlacing: startPlacing, stopPlacing: stopPlacing, toggle: toggle, FIND: FIND, findQuery: findQuery, findOn: findOn,
     get placing() { return placing; }, get open() { return !!(_ui && _ui.panel.style.display !== 'none'); },
     _reset: function () { _cache = null; _readyP = null; },   // the store is read again at the next ready() (a witness)

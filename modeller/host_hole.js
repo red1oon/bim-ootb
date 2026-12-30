@@ -26,7 +26,7 @@
   }
   // positions turned by -yaw about (ox, oy): x runs across the wall, y along it
   function turned(p, yaw, ox, oy) { var c = Math.cos(yaw), s = Math.sin(yaw), o = new Float64Array(p.length), i; for (i = 0; i < p.length; i += 3) { var x = p[i] - ox, y = p[i + 1] - oy; o[i] = c * x + s * y; o[i + 1] = c * y - s * x; o[i + 2] = p[i + 2]; } return o; }
-  function boxOf(p) { var b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity], i, k; for (i = 0; i < p.length; i += 3) for (k = 0; k < 3; k++) { if (p[i + k] < b[2 * k]) b[2 * k] = p[i + k]; if (p[i + k] > b[2 * k + 1]) b[2 * k + 1] = p[i + k]; } return b; }
+  function meshBounds(p) { var b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity], i, k; for (i = 0; i < p.length; i += 3) for (k = 0; k < 3; k++) { if (p[i + k] < b[2 * k]) b[2 * k] = p[i + k]; if (p[i + k] > b[2 * k + 1]) b[2 * k + 1] = p[i + k]; } return b; }
   // where the plane x = at meets the mesh: line pieces [y, z, y, z]
   function meshSlice(p, ix, at) {
     var out = [], i, e; for (i = 0; i < ix.length; i += 3) { var q = []; for (e = 0; e < 3; e++) { var a = 3 * ix[i + e], b = 3 * ix[i + (e + 1) % 3], da = p[a] - at, db = p[b] - at; if ((da < 0) === (db < 0)) continue; var s = da / (da - db); q.push(p[a + 1] + s * (p[b + 1] - p[a + 1]), p[a + 2] + s * (p[b + 2] - p[a + 2])); } if (q.length === 4) out.push(q); }
@@ -40,10 +40,10 @@
   function solidAt(S, y, z) { var n = 0; S.forEach(function (q) { if ((q[1] < z) === (q[3] < z)) return; if (q[0] + (z - q[1]) / (q[3] - q[1]) * (q[2] - q[0]) > y) n++; }); return n % 2 === 1; }
   // read(wall, part): each {p: positions, i: indices} in one frame → { ok, yaw, origin, hostBox, fillingBox, openingBox {c1, c2}, w, h } in the wall's own frame
   // (x across, y along, turned by -yaw about origin), or { ok: false, reason, why }
-  function read(wall, part) {
+  function readHole(wall, part) {
     function no(reason, why) { return { ok: false, reason: reason, why: why }; }
     var yaw = acrossOf(wall.p, wall.i); if (yaw == null) return no('wall-no-upright-face', 'its wall has no upright face');
-    var f0 = boxOf(part.p), ox = (f0[0] + f0[1]) / 2, oy = (f0[2] + f0[3]) / 2, W = turned(wall.p, yaw, ox, oy), F = turned(part.p, yaw, ox, oy), hb = boxOf(W), fb = boxOf(F);
+    var f0 = meshBounds(part.p), ox = (f0[0] + f0[1]) / 2, oy = (f0[2] + f0[3]) / 2, W = turned(wall.p, yaw, ox, oy), F = turned(part.p, yaw, ox, oy), hb = meshBounds(W), fb = meshBounds(F);
     var t = hb[1] - hb[0], fy = fb[3] - fb[2], fz = fb[5] - fb[4], ym = (fb[2] + fb[3]) / 2, zm = (fb[4] + fb[5]) / 2, filled = 0, L = [], R = [], B = [], U = [];
     if (t >= hb[3] - hb[2] || fb[0] > hb[1] || fb[1] < hb[0]) return no('wall-not-straight', 'its wall is not one straight wall around it');
     [0.27, 0.51, 0.74].forEach(function (a) {
@@ -58,5 +58,5 @@
     if (r - l < 0.5 * fy || u - b < 0.5 * fz) return no('hole-smaller-than-part', 'the hole found is ' + (r - l).toFixed(3) + ' x ' + (u - b).toFixed(3) + ' m, less than half the part');
     return { ok: true, yaw: yaw, origin: [ox, oy], hostBox: hb, fillingBox: fb, openingBox: { c1: [hb[0], l, b], c2: [hb[1], r, u] }, w: r - l, h: u - b };
   }
-  return { read: read, acrossOf: acrossOf, turned: turned, boxOf: boxOf };
+  return { read: readHole };
 });
