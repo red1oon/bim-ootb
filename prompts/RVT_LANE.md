@@ -139,11 +139,9 @@ judged against the author's own sheet (W-2D-ROSETTA). This lane READS and hands 
 15. MEP systems and circuits; groups, assemblies, parts; areas; reinforcement; the analytical and energy models.
 **E. Carried** (status as archived: test before quoting): re-take the Find layers measure on the five service models;
 the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
-
 **F. Write-back: what only Revit can judge** (owner 2026-12-30: the Revit trial is *"limited (18 days)"*, then a free online reader).
 The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
 files of ours it opens. Prepared here to the last step; he says when. W6 is READY (a wall moves with its openings). Next here: W11's pin, W7.
-
 **Waiting on the owner (none blocks A):** releasing the instrument; the held upstream texts; whether the reader may
 drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
 **Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
