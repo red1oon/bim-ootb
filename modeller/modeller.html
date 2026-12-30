@@ -1294,7 +1294,7 @@ let _ribP = null;
 const _ribbonLib = () => {
   if (window.RevitLens) return Promise.resolve(window.RevitLens);
   const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { _ribP = null; rej(new Error(src.split('?')[0] + ' did not load')); }; document.head.appendChild(s); });
-  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=2deb0ba7')]).then(() => window.RevitLens);
+  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=e4cef3eb')]).then(() => window.RevitLens);
   return _ribP;
 };
 bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=b3f3329e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
