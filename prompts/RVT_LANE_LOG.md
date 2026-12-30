@@ -2011,6 +2011,22 @@ segments sort the wrong way. Across, a cut a hair off a corner leaves a triangle
 - **With it, §RVT-BOX-SAMPLE's one-vertex rule** (a left-out outline point within Revit's own vertex tolerance of a kept one is there already): it won nothing alone on 2026-12-29 and the enclosure needs it before it gets as far as this.
 - **OK1** both elements within Revit's body, volume AND surface. **OK2** the 27 models, lost 0, colour lost 0. **OK3** the unit tests: a strip of 1.17e-9, a corner 1.7e-10 off a cut; RED: a loop that truly crosses itself stays refused.
 
+### §RVT-ONE-KNOT — RESULT 2026-12-30 (patch 0027): PASS
+- **The gate, 27 models, 88,987 elements, rows `k1` against `v6`: 34 newly right by their own bar (S06 24, S11 4, the private structure model 4, S10 1, the enclosure 1), lost 0.** Colour not re-run yet: it goes with the next gate.
+- **OK1, the enclosure:** surface 2,478.28 of Revit's 2,478.22 m2, volume 507.1 of 508.9, nowhere more than 5.8 mm off. **The roof's edge piece decodes whole, then stops at another rule:** §RVT-BALANCED-SPLINE.
+- A Hermite face joined only within 0.003 mm where every other face joins at Revit's 0.16 mm: the enclosure's last stop, the same rule for it now.
+- **OK3:** both unit tests fail on the reader before and pass now. The first cut of one passed on BOTH, so it showed nothing; it was written again from the files' own two shapes.
+- **Three slips of the session, for the next one:** (1) one build folder for two source trees: cargo takes the second for fresh and runs the FIRST's tests; one folder a tree. (2) A read that takes the big-file lock before the machine's lock
+  stands against a gate that takes them the other way: the machine's lock first, always. (3) A gate of small models side by side in one capped job: 18 in 4 minutes, all 27 in 13 (20 before).
+
+## §RVT-BALANCED-SPLINE — MEASURE and SPEC 2026-12-30, before the gate (patch 0028: the roof's edge piece, and 26 more of this building)
+**Issue:** upstream draws a body with a B-spline face only where its mesh closes edge by edge (our own idea, #2547). On the private architecture model that holds back 27 bodies. **All 27 are right:** by the board's measure against Revit's body none is
+more than 14.9 mm off and every surface agrees to 0.5 %. They do not close because two faces cut the curve between them at different points; nothing is missing.
+- **The test that forgives a seam and not a gap:** the areas of a closed surface, each along its normal, cancel out. 26 of the 27 leave 1.8e-4 of their area over at most; limit 1e-3. Control: one face taken out of each in turn is noticed unless it is under 0.13 % of the area.
+- **The roof's edge is open in Revit itself** (0.356 left over, in Revit's own body and in ours alike), so no such test can pass it. The file says so: it holds edges that name one face only. Such a body is not asked to close.
+  Said plainly: that leaves it the reader's other checks alone (each face's area, each shared edge's agreement, no face refused).
+- **0028:** refused only when it neither closes nor balances AND the file names no open rim. PASS = the 27 models, lost 0. Unit tests: a cube with a seam cut at another point balances; with a face gone or turned over it does not.
+
 ## §RVT-OLD-INSTRUMENT — SPEC 2026-12-30, before the code (the page says when the local instrument is older than its own reader)
 **Issue:** above 100 MB a file is read by the local instrument. One released before a reader change goes on drawing the old shapes, and nothing tells its user: the page asks `/v1/hello` for the version and only logs it.
 **Order needs a version:** the patch hash says "different", never "older". So the page carries one small record beside its reader, `viewer/lib/rvt-0.29.0/reader_build.json`: `patches` (the hash `build_wasm.sh` already computes) and
@@ -2033,6 +2049,11 @@ nearly as empty. The record holds 13,444 curves, Revit's own count (the builder'
 - **Import (layer 3), for any IFC file:** whether curves reach the building DB at all is not known yet: measure first. No "came from a .rvt" branch: an IFC file with the same curves must draw the same.
 - **ID1** curves written = curves read, and read = Revit's count. **ID2** exactly one drawing on each of the four private models that hold one, none on the others. **ID3** §RVT-PICTURE's PC2: the ink no one draws, before and after, frame by
   frame. **ID4** an IFC-only building identical before and after. RED: the scale stripped must miss Revit's box.
+
+### §RVT-IMPORT-DRAW — RESULT 2026-12-30 (patch 0029, `common/ifc_curve_read.js`, `viewer/site_lines.js`): the drawing is read whole, 95 % of its ink
+- **ID1:** one drawing, 4,150 sheets (20 not read, counted), curves 13,172 drawn + 268 not read + 4 off the plane = 13,444, Revit's own count. The import reads all 13,172, in four greys (W-IFC-CURVES CV5).
+- **ID3, Revit's own picture, eight frames, the ink outside the building (1,128,339 px):** covered **95.0 %** (0 before), and 95.7 % of ours lies on it. The lines alone 70.8 % / 93.7 %. Control moved by 11 pixels: 80.8 % / 85.5 % (the site is dense in ink).
+- ID2 so far: one on each of two private models that hold it, none on public S08.
 
 ## §RVT-EDGE-LINES — MEASURE and SPEC 2026-12-30, before the code (a display style: the model's edges drawn black, as Revit shows them)
 **Measure (private `runs/picture/edges.py`, eight frames, Revit's own bodies in our rasteriser against the black pixels of Revit's picture, 552,933 of them inside the building):**
