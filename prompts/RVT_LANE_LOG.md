@@ -2139,6 +2139,7 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 ## §RVT-FILM-HARD-SHAPES — PLAN 2026-12-30, for the owner to read before anything is built (his four messages: §RVT-FILM-INSIDE-OUT)
 **Owner, 2026-12-30, after the first form of this plan, verbatim:** *"can we do those left out before the film to get a clean slate?"* and *"Your film is to boast more of the Ribbon and Revit parity, where all the Jebel difficult shapes are solved."*
 **Then, the same evening, verbatim:** *"u need not go thru the Ribbon features .. just in the course of showing off the parts"*. So no tour of the ribbon: it stands on top from the first frame and is USED where a part is shown.
+**And, verbatim:** *"But maintain the Revit parity upbeat by talking abit of the zero learning curve"*. So the VOICE carries it, upbeat, a line or two, while the picture stays on the parts: over beat 1 (you know this ribbon already: same tabs, same places, nothing to learn first) and over beat 7 (the hand goes where it always went).
 **One idea:** the Jebel model's hard shapes, solved, standing under the ribbon as they stand in Revit. The parts lead; the ribbon is how the hand gets to them. Form: "The Gap Map" (bim-compiler `scripts/film_revit_gap_map`), about two and a half minutes.
 | beat | on screen | the figure, read from the take or the gate |
 |---|---|---|
@@ -2153,7 +2154,7 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 | 9 the parity board | elements right against Revit's own export, 19 models | the gate's own total, on the day |
 | 10 HAVE / PART / NOT YET | the drawing set, whatever the gate still holds back | counts, not words |
 | 11 thanks | the two BIM engineers, and rvt-rs by name | |
-- **A boast is a measured line:** every figure from the take or the gate, and beat 10 stays. The ribbon is seen in use and nothing is claimed for it: one tab is compared so far, so no line says "the whole ribbon".
+- **A boast is a measured line:** every figure from the take or the gate, and beat 10 stays. The voice says "zero learning curve" of the tools the film uses, each a working command in the place a Revit user looks for it; one tab is compared so far, so no line says "the whole ribbon".
 - **Limits of the ribbon's own spec** (`prompts/SPEC_REVIT_LENS.md` §0, §8.1): no Autodesk artwork, logo or product name in the page; naming the layout after Revit in public waits for the legal check. In the film the word Revit is on our captions, as in the earlier films.
 - **The Modeller course** stays a plain how-to (the owner, through that session): the parity is argued here, not there.
 - **Which tool from the ribbon opens each part** (find, section, hide, measure) is chosen from the commands that work today; a grey one is never pressed.
