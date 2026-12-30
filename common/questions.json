@@ -23,6 +23,7 @@
   {"question":"writes cl_self","owners":["common/comm/comm_store.js"]},
   {"question":"writes cl_snapmeta","owners":["common/comm/comm_store.js"]},
   {"question":"writes cl_verdict","owners":["common/comm/comm_store.js"]},
+  {"question":"writes element_curves","owners":["common/ifc_curve_read.js"]},
   {"question":"writes ifc_grid_axis","owners":["common/ifc_grid_read.js"]},
   {"question":"writes kernel_ops","owners":["common/door/ledger_sign.js","common/door/object_cli.js"]},
   {"question":"writes meta","owners":["common/comm/comm_store.js"]},
