@@ -171,7 +171,6 @@ drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B); the concept m
 ## 9. The Windows stay (2026-12-28 to 30) is over; the lane is on Ubuntu
 - What only Revit could give is at `/data/rvt_windows_side_2026-12-29/` (README first; private): referee IFCs from Revit 2026
   and 2025, facts tables (44 models), sample originals, the reader diffs. Unpacked parts: `/data/rvt_windows_unpacked/`.
-- Revit there was the JUDGE (layer 7) only; §2 stood. How that side was driven: log §RVT-WINDOWS-MOVE, §RVT-WINDOWS-ARRIVAL.
 - **Parity = rules 10 and 18:** no stand-in box, and every element not right has a named cause that is not the reader's.
 
 ## 8. Where each thing lives
