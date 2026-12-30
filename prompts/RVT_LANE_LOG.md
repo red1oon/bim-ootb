@@ -2136,6 +2136,28 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 - **Witness W-SITE-LINES-OPEN** (`modeller/tests/witness_site_lines_open.js`): SO1 every end by hand sum and colour; SO2 the same file 500 km away keeps the lines beside a body; SO3 a file without them: every table equal; SO4 the real page, open, next building, Clear. RED: the route without the reader.
 - **Result, same day: PASS, all four and the red.** Not done: a Viewer database or IFC exported FROM the Modeller does not carry the lines yet (with the grid table's loss, roadmap D 14).
 
+## §RVT-SAVE-BACK-GAP — CONSOLIDATED 2026-12-31 from the logs and the table, no new test (what goes back into a `.rvt`, and what does not)
+**Owner, verbatim:** *"Are we also able to save back to rvt? Credit also RvtIO. But our last check it cannot save fully. Check the logs, need not test further but consolidate in the rvt prompt on that as gap to do also."*
+**Answer: in part.** The Modeller has 45 kinds of edit; 5 of them can be written back, each only for the classes and the Revit releases below. Everything else is listed for the user as not written; nothing is dropped in silence. The write goes into a COPY.
+Source: `modeller/rvt_write_capability.json` (the one table that decides); its judges: rvt-rs and RvtIO both reopen the file.
+| goes back today | class | proven on a file of | who writes it | what Revit itself has said |
+|---|---|---|---|---|
+| Mark | window | 2024 | RvtIO | opened and saved again; the value read back |
+| Comments | window, wall | 2025 | RvtIO | shown, 3 of 3, but by a later RvtIO than our pin (W11) |
+| move | column; wall with its doors and windows | 2024 | our planner, RvtIO's writer | took a column's (in plan) and a plain wall's; the wall WITH openings not opened yet |
+| change of type, to a type the file has | door | 2024 | the same | took one |
+| delete | column | 2024 | the same | took one |
+| add, as a copy of a like fixture the file has | plumbing fixture | 2025 | our copier, RvtIO's writer | took 29 of 29 in place; 5 warnings, the copied Marks |
+**The gap, in the order it hurts a user who edits here and wants the `.rvt` back:**
+1. **Length, height, turn, offsets** (stretch, scale, rotate, a wall's height and base): not written. RvtIO accepted 0 of 110 height edits. A column moved UP: its box moves, its offsets do not (W7).
+2. **Pipes, ducts, beams, floors, roofs:** no kind of edit is written. So a pipe or duct taken hold of in the Modeller (§RVT-FILM-HARD-SHAPES, check 4) can be moved, priced and undone here, and its move will NOT reach the `.rvt` until it is measured (W8).
+3. **Move, change of type and delete on any other class** (W8), and all of them on files saved by Revit 2025 and 2026 (W9): the proofs are on 2024, but for the two rows of 2025 above.
+4. **New things drawn here** (wall, floor, roof, column, beam, stair, opening): not written. By decision 10 Revit creates; the way out is IFC.
+5. **A door's Mark** (written, and Revit goes on showing the old one: the place it reads is not found, W1), a level, a grid line, a join (W3).
+6. Workshared and cloud files are refused, by decisions 4 and 7.
+**What can be done here without Revit, in order:** W11 (move RvtIO's pin past #453, run the number witness again), W7, W8 for pipes and ducts first (they are what the film shows), W9. What only Revit can give: the O items W1 to W5 (§RVT-WRITE-QUEUE).
+**In the film and on every card:** never "saves back to Revit" without its limit. True and short: *"Some edits go back into the .rvt today: marks, comments, a moved wall or column. The rest is next."* **Credit RvtIO** (IOExtend, MIT), the writer, beside rvt-rs, the reader.
+
 ## §RVT-FILM-HARD-SHAPES — THE FILM BRIEF, 2026-12-31 (it is part of "resume rvt", the owner 2026-12-31; for a fresh session; it replaces the plans of 2026-12-30)
 **The owner, in his order, verbatim:** *"Your film is to boast more of the Ribbon and Revit parity, where all the Jebel difficult shapes are solved."* · *"u need not go thru the Ribbon features .. just in the course of showing off the parts"* ·
 *"But maintain the Revit parity upbeat by talking abit of the zero learning curve"* · *"You got old UI.. toggle should replace menu either not both"* · *"And you should get the ground roads etc.. pause to check"* ·
@@ -2148,8 +2170,8 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 | 2 | the hard shapes, one glide: the great roof, its edge, the tower, the cables on the roof | one figure for all: 50,272 of 56,092 parts right against Revit's own export |
 | 3 to 6 | one part a discipline: structure, architecture, pipe, duct. Each the same short rhythm: take it, change it from the ribbon, the cost shows, undo | "Same place, same habit. Zero learning curve." |
 | 7 | ours beside Revit's own picture, the swipe | the outline agrees on 100 % of the building's pixels (three frames) |
-| 8 | one card: what is not there yet; then the thanks: the two BIM engineers, rvt-rs | |
-**Credits (owner, 2026-12-31):** *"our project need not credit internally but the usual upstream and 2 BIM guys"*. So: rvt-rs, and Adithya S (India) and Syafiee MR (Malaysia). No lane, session or tool of ours is named.
+| 8 | one card: what is not there yet; then the thanks: the two BIM engineers, rvt-rs, RvtIO | |
+**Credits (owner, 2026-12-31):** *"our project need not credit internally but the usual upstream and 2 BIM guys"*. So: rvt-rs (the reader), RvtIO (the writer; the owner, 2026-12-31: *"Credit also RvtIO"*), and Adithya S (India) and Syafiee MR (Malaysia). No lane, session or tool of ours is named.
 **Check BEFORE any take (each has failed once, or was never run):**
 1. **The new bar:** the app from `origin/main` at `3fcf3ee6c` (#4460) or later, where the ribbon replaces the tools. The copy in `film_jebel/oo` was made again after that; make it once more from what is live on the day. The left panel stays folded, unless the Modeller lane's "Project Browser" is in by then (ask it).
 2. **The ground is in the ARCHITECTURE file only.** A picture of the structure file has none; that is what the owner saw. Its line in the log: `§SITE-LINES-OPEN Architecture lines=153381`. Look at the first frame of beat 1 before going on.

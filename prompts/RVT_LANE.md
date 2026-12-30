@@ -104,8 +104,8 @@ as shown in early rvt film"*.
 - **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
   export 53,765; on 2,016 of 2,411 curved parts ours is nearer Revit's own solid than its export is.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC; the five service models not re-measured.
-- **Write-back:** set_param, move, retype, delete through ONE apply path (instrument 0.4.0); a walk written into a
-  copy and found on reopen. Every result line says `revit=not_opened` unless a visit's verdict is cited.
+- **Write-back is PARTIAL: 5 of the Modeller's 45 kinds of edit, a few classes each (§RVT-SAVE-BACK-GAP, the list and the order of work).** One
+  apply path, into a copy; the writer is RvtIO. Every result line says `revit=not_opened` unless a visit's verdict is cited.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
 - **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.1, 2026-12-30, the live reader (§RVT-VAULT-0.5). A live reader change gets a release the same day.
@@ -145,7 +145,7 @@ judged against the author's own sheet (W-2D-ROSETTA). This lane READS and hands 
 **E. Carried** (status as archived: test before quoting): re-take the Find layers measure on the five service models;
 the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
 **F. Write-back: what only Revit can judge** (owner 2026-12-30: the Revit trial is *"limited (18 days)"*, then a free online reader).
-The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
+The gap in one list: §RVT-SAVE-BACK-GAP. The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
 files of ours it opens. Prepared here to the last step; he says when. W6 is READY (a wall moves with its openings). Next here: W11's pin, W7.
 **Waiting on the owner (none blocks A):** the held upstream texts, one at a time (first: design options, after 0006 and 0009 are in). Closed 2026-12-30: the reader keeps
 the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post for a small slip that leaves numbers and conclusion true.
@@ -209,7 +209,7 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
-| §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | write tasks kept for the next Revit days · a wall moves with its openings, PASS |
+| §RVT-SAVE-BACK-GAP · §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | what goes back and what does not · write tasks for the next Revit days · a wall moves with its openings, PASS |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |
