@@ -114,7 +114,7 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. DONE 2026-12-30: the pin moved, with the 38 beams kept and the column-trimmed beams right (§RVT-PIN-1778255E STEP 3).
-3. The other beams off on the held-out sets (84, another cause; §RVT-BEAM-COLUMN-CUT "Open").
+3. The gap list (§RVT-GAPLIST, the owner's direction): the 273 walls off, first those with an edited profile or an attached top; then 84 beams.
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. Jebel's 115 boxes by reason (§RVT-BOXES-LEFT; the Revit-2025 referee changed 9 of 14,265: not a cause).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
@@ -141,7 +141,7 @@ the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; RESOLVE 
 
 **F. Write-back: what only Revit can judge** (owner 2026-12-30: the Revit trial is *"limited (18 days)"*, then a free online reader).
 The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
-files of ours it opens. Prepared here to the last step; he says when. First here: W11's pin, W7, W6 (its oracle is in hand, unused).
+files of ours it opens. Prepared here to the last step; he says when. W6 is READY (a wall moves with its openings). Next here: W11's pin, W7.
 
 **Waiting on the owner (none blocks A):** releasing the instrument; the held upstream texts; whether the reader may
 drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
@@ -209,7 +209,8 @@ At `/data/rvt_windows_side_2026-12-29/` (README first; private); unpacked: `/dat
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
-| §RVT-WRITE-QUEUE | the write-only tasks for the next days at Revit; which files hold the shapes still refused |
+| §RVT-WRITE-QUEUE · §RVT-W6-WALL-WITH-OPENINGS | write tasks kept for the next Revit days · a wall moves with its openings, PASS |
+| §RVT-GAPLIST | roofs, windows, walls on 27 models: the engineer's two faults are on none of them; walls are the gap |
 | §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**

@@ -1806,3 +1806,15 @@ record Revit wrote again at another size is not judged by number. Format gate on
 14 door, window and column moves of W-RVT-MOVE-ORIGIN give the same file, byte for byte, before and after the change. Unit tests 6 of 6.
 **Through the Modeller's own button (W-RVT-HANDBACK-UI, public sample): PASS, fail 0, inconclusive 0.** In one save: the wall 20897 with its window ("with what it holds: 1"),
 a plain wall, a Mark, a door's type; the door delete stays yellow by the table. The file reopens with each edit, format gate PASS; three REDs as they must.
+
+## §RVT-GAPLIST — MEASURE 2026-12-30: roofs, windows and walls on the 27 models in hand (rows `v1`, the reader of today's pin; `runs/pin1778_s3/gaplist.log`)
+Asked by the owner (entry above: *"Can we work on those gaps thru present rvt models?"*). Right / all, against Revit's own export:
+| | private 7 | public 12 | public 8 older | what the rest is |
+|---|---|---|---|---|
+| roofs | 129 / 168 | 30 / 44 | 16 / 20 | 56 of the 57 are the saved shape with every corner within the bar, a facet's middle past it; ONE is off (drawn from its slope). None is a box or a flat outline |
+| windows | 2 / 2 | 322 / 324 | 84 / 84 | one as the roofs; one only in ours. None without its panel |
+| walls | 377 / 413 | 1,940 / 2,677 | 666 / 772 | 273 off, 477 as the roofs, 113 only in ours, 16 boxes |
+**Reading: the engineer's two faults (flat slabs for roofs, window panels missing) occur on NONE of the 27 models.** They cannot be worked on here: neither the private
+set nor the public one holds the case. His file, or its reader decisions by class (counts of `BodySource` and `SavedMeshRefusal`) and its Revit release, is the way in.
+**The walls are the gap these models do hold.** Of the 273 off, 152 are drawn from the centreline and layer joins and 58 from the saved shape. Next measure (spec first): how many of
+the 273 have an edited profile or a top attached to a roof or floor, from Revit's facts tables; his third picture shows such a wall.
