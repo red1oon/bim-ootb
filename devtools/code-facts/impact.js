@@ -101,7 +101,9 @@ function impact(Q, o) {
 // ── A3: the witnesses a change should run (a list; it RUNS NOTHING: the gate running them is the owner's item G1) ─────────────────────────────────
 /** The changed lines of the working tree against a base, per file: Map(file -> [[a, b], …]) of NEW-side line ranges (git diff -U0). */
 function changedLines(root, base) {
-  const out = cp.execFileSync('git', ['-C', root, 'diff', '-U0', '--no-color', '--no-ext-diff', base, '--'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
+  // from where the branch left the base, not the base's tip: what the base gained since is not this change (§CI-WASTE W1). No common commit found (a shallow clone): the base itself.
+  let from = base; try { from = cp.execFileSync('git', ['-C', root, 'merge-base', base, 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { /* kept: base */ }
+  const out = cp.execFileSync('git', ['-C', root, 'diff', '-U0', '--no-color', '--no-ext-diff', from, '--'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
   const by = new Map(); let file = null;
   for (const l of out.split('\n')) {
     let m;
