@@ -1,0 +1,273 @@
+# ⚠ DO NOT REMOVE — patch 0021 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, on the maintainer's own rule for a plane face whose area is split (RE-329). Not reported upstream yet. (0020 was a trial, never shipped.)
+# WHAT:  research/native_saved_mesh.rs `plane_regions_tile`: every loop of the face and of each region is read, the outline first and then its holes,
+#        and upstream's four tests run on the areas less their holes (`ring_regions_tile_within`, `triangles_of_rings`). Upstream refused a face or a
+#        region with a second loop before it tried the test ("face regions need subdivision"). A face with no opening tiles as before.
+# WHY:   48 of 48 such stops on three public samples are a plane face with an opening whose area is split.
+# FAIL-CLOSED: regions that do not tile keep the face refused. 21 elements of one family stay refused: a region reaches 31.75 mm outside its face.
+# TEST:  one unit test in the patch, with three cases that must NOT tile (a region laid over the opening; half the face missing; a band with
+#        its hole filled in).
+diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
+index 1829499..55a8bfb 100644
+--- a/src/research/native_saved_mesh.rs
++++ b/src/research/native_saved_mesh.rs
+@@ -2537,7 +2537,24 @@ fn inside_or_on(p: [f64; 2], outline: &[[f64; 2]], tolerance: f64) -> bool {
+ /// `outline` as counter-clockwise triangles whose areas add up to its own, or
+ /// an error where they do not (a ring that crosses itself).
+ fn triangles_of(outline: &[[f64; 2]]) -> Result<Vec<Triangle>> {
+-    let holes: Vec<u32> = Vec::new();
++    triangles_of_rings(std::slice::from_ref(&outline.to_vec()))
++}
++/// The area of a face's rings: its outline's, less its holes'.
++fn rings_area(rings: &[Vec<[f64; 2]>]) -> f64 {
++    let holes: f64 = rings.iter().skip(1).map(|hole| area(hole).abs()).sum();
++    rings.first().map_or(0., |outer| area(outer).abs()) - holes
++}
++/// [`triangles_of`] for an outline with holes, the outline first: triangles whose
++/// areas add up to the outline's less the holes', or an error where they do not.
++fn triangles_of_rings(rings: &[Vec<[f64; 2]>]) -> Result<Vec<Triangle>> {
++    let outline: Vec<[f64; 2]> = rings.iter().flatten().copied().collect();
++    let outline = outline.as_slice();
++    let mut holes: Vec<u32> = Vec::new();
++    let mut start = 0;
++    for ring in rings.iter().take(rings.len().saturating_sub(1)) {
++        start += ring.len();
++        holes.push(u32::try_from(start).ok().context(FACE_REGIONS)?);
++    }
+     let mut indices = Vec::<u32>::new();
+     earcut::Earcut::new().earcut(outline.iter().copied(), &holes, &mut indices);
+     let mut triangles = Vec::new();
+@@ -2562,9 +2579,9 @@ fn triangles_of(outline: &[[f64; 2]]) -> Result<Vec<Triangle>> {
+         sum += twice.abs() / 2.;
+         triangles.push(triangle);
+     }
+-    let whole = area(outline).abs();
++    let whole = rings_area(rings);
+     ensure!(
+-        !triangles.is_empty() && (sum - whole).abs() <= 1e-7 * whole.max(1e-6),
++        !triangles.is_empty() && whole > 0. && (sum - whole).abs() <= 1e-7 * whole.max(1e-6),
+         FACE_REGIONS
+     );
+     Ok(triangles)
+@@ -2618,6 +2635,7 @@ fn shared_area_of(a: &[Triangle], b: &[Triangle], work: &mut usize) -> Result<f6
+ /// the bounds allow, does not tile. Testing a region's vertices against the parent
+ /// costs the product of their counts, which is charged to `work`, the face's counter
+ /// ([`PLANAR_WORK_BUDGET`]): a face past it does not tile (#1770).
++#[cfg(test)]
+ fn regions_tile(
+     parent: &[[f64; 2]],
+     regions: &[&[[f64; 2]]],
+@@ -2635,30 +2653,62 @@ fn regions_tile_within(
+     face_work: &mut u64,
+     budget: u64,
+ ) -> bool {
+-    if regions.len() > 256 {
++    let regions: Vec<Vec<Vec<[f64; 2]>>> = regions.iter().map(|ring| vec![ring.to_vec()]).collect();
++    ring_regions_tile_within(&[parent.to_vec()], &regions, tolerance, face_work, budget)
++}
++
++/// [`regions_tile_within`] where the parent and each region are an outline with
++/// holes, the outline first: a face with an opening in it whose area is split, or a
++/// region that runs round another. A hole's vertices lie inside its own outline or
++/// within `tolerance` of it; the area of each is its outline's less its holes', and
++/// the same four tests are made on those areas. A region that covers a hole of the
++/// parent shares less area with the parent than it has, and does not tile.
++fn ring_regions_tile_within(
++    parent: &[Vec<[f64; 2]>],
++    regions: &[Vec<Vec<[f64; 2]>>],
++    tolerance: f64,
++    face_work: &mut u64,
++    budget: u64,
++) -> bool {
++    if regions.len() > 256 || parent.is_empty() || regions.iter().any(Vec::is_empty) {
+         return false;
+     }
+-    let parent_area = area(parent).abs();
++    let holes_inside = |rings: &[Vec<[f64; 2]>]| {
++        rings[1..]
++            .iter()
++            .all(|hole| hole.iter().all(|&p| inside_or_on(p, &rings[0], tolerance)))
++    };
++    let parent_points: usize = parent.iter().map(Vec::len).sum();
++    let parent_area = rings_area(parent);
+     let area_tolerance = tolerance * parent_area.max(1e-6);
+-    let Ok(parent_triangles) = triangles_of(parent) else {
++    if !holes_inside(parent) {
++        return false;
++    }
++    let Ok(parent_triangles) = triangles_of_rings(parent) else {
+         return false;
+     };
+     let mut tiles: Vec<Vec<Triangle>> = Vec::new();
+     let mut covered = 0.;
+     let mut work = 0usize;
+-    for outline in regions {
++    for region in regions {
++        let points: usize = region.iter().map(Vec::len).sum();
+         *face_work =
+-            face_work.saturating_add((outline.len() as u64).saturating_mul(parent.len() as u64));
++            face_work.saturating_add((points as u64).saturating_mul(parent_points as u64));
+         if *face_work > budget {
+             return false;
+         }
+-        if !outline.iter().all(|&p| inside_or_on(p, parent, tolerance)) {
++        if !region
++            .iter()
++            .flatten()
++            .all(|&p| inside_or_on(p, &parent[0], tolerance))
++            || !holes_inside(region)
++        {
+             return false;
+         }
+-        let Ok(tile) = triangles_of(outline) else {
++        let Ok(tile) = triangles_of_rings(region) else {
+             return false;
+         };
+-        let tile_area = area(outline).abs();
++        let tile_area = rings_area(region);
+         let Ok(inside_area) = shared_area_of(&tile, &parent_triangles, &mut work) else {
+             return false;
+         };
+@@ -2679,8 +2729,8 @@ fn regions_tile_within(
+     (covered - parent_area).abs() <= area_tolerance
+ }
+ /// A plane face whose regions are further plane faces on the same plane, each
+-/// with one loop and no regions of its own, listed once, that tile its single
+-/// outline (`regions_tile`) only has its area split (RE-329): the face is
++/// with no regions of its own, listed once, that tile its outline less its holes
++/// (`ring_regions_tile_within`) only has its area split (RE-329): the face is
+ /// drawn whole. Anything else keeps the face refused.
+ fn plane_regions_tile(
+     g: &ObjectGraph,
+@@ -2701,25 +2751,34 @@ fn plane_regions_tile(
+     // The parent's ring and every region's are earcut and tested against each other,
+     // so together they hold no more points than one planar face may (#1770).
+     let mut left = PLANAR_FACE_POINT_BUDGET;
+-    let mut single_ring = |face: usize| -> Result<Vec<[f64; 2]>> {
+-        let li = index
++    // Every loop of the face, the one of the largest area first: its outline, then its holes.
++    let mut rings_of = |face: usize| -> Result<Vec<Vec<[f64; 2]>>> {
++        let mut li = index
+             .resolve(face, &g.objects[face].fields["m_pFirstLoop"])?
+             .context(FACE_REGIONS)?;
+-        ensure!(
+-            index
+-                .resolve(li, &g.objects[li].fields["m_nextLoop"])?
+-                .is_none(),
+-            FACE_REGIONS
+-        );
+-        let ring = ring_impl(g, index, face, li, EdgeSide::Cylinder, left)?;
+-        left = left.saturating_sub(ring.len());
+-        Ok(ring)
++        let mut rings = Vec::new();
++        let mut seen = BTreeSet::new();
++        loop {
++            ensure!(seen.insert(li) && rings.len() < 256, FACE_REGIONS);
++            let ring = ring_impl(g, index, face, li, EdgeSide::Cylinder, left)?;
++            left = left.saturating_sub(ring.len());
++            rings.push(ring);
++            match index.resolve(li, &g.objects[li].fields["m_nextLoop"])? {
++                Some(next) => li = next,
++                None => break,
++            }
++        }
++        let outer = (0..rings.len())
++            .max_by(|&a, &b| area(&rings[a]).abs().total_cmp(&area(&rings[b]).abs()))
++            .context(FACE_REGIONS)?;
++        rings.swap(0, outer);
++        Ok(rings)
+     };
+     let parent_basis = basis(plane)?;
+-    let parent = single_ring(fi)?;
++    let parent = rings_of(fi)?;
+     ensure!(regions.len() <= 256, FACE_REGIONS);
+     let mut listed = BTreeSet::new();
+-    let mut outlines: Vec<Vec<[f64; 2]>> = Vec::new();
++    let mut outlines: Vec<Vec<Vec<[f64; 2]>>> = Vec::new();
+     for value in regions {
+         let ri = index.resolve(fi, value)?.context(FACE_REGIONS)?;
+         ensure!(listed.insert(ri), FACE_REGIONS);
+@@ -2743,10 +2802,9 @@ fn plane_regions_tile(
+                 .all(|(a, b)| (a - b).abs() <= 1e-9),
+             FACE_REGIONS
+         );
+-        outlines.push(single_ring(ri)?);
++        outlines.push(rings_of(ri)?);
+     }
+-    let rings: Vec<&[[f64; 2]]> = outlines.iter().map(Vec::as_slice).collect();
+-    let tiles = regions_tile(&parent, &rings, 1e-7, work);
++    let tiles = ring_regions_tile_within(&parent, &outlines, 1e-7, work, PLANAR_WORK_BUDGET);
+     // A face the budget stopped says so, as every other planar face does.
+     ensure!(
+         tiles,
+@@ -5034,7 +5092,7 @@ mod tests {
+         RING_TOUCHING, SAME_VERTEX_FEET, StepLength, area, band_mesh, cross, distance_to_chord,
+         isoparametric_axis, joined_ring, joined_ring_keeping, normals_follow_winding,
+         planar_points_with, refine_crossing_edge, refine_crossing_edge_within, regions_tile,
+-        regions_tile_within, retain_boundary_points_within, ring_points_with, split_pinched_rings,
++        regions_tile_within, ring_regions_tile_within, retain_boundary_points_within, ring_points_with, split_pinched_rings,
+         within_envelope,
+     };
+     use anyhow::Result;
+@@ -5241,6 +5299,61 @@ mod tests {
+         assert!(tile(&parent, &regions));
+     }
+ 
++    // A face with an opening in it whose area is split was refused for having a second
++    // loop (48 faces, 45 elements drawn as a box on three public samples). How the test
++    // on rings with holes can go wrong: a region laid over the opening is taken as part
++    // of the face; the opening is counted into the parent's area, so regions that leave
++    // it out fall short; or a ring region's own hole is filled in.
++    #[test]
++    fn regions_tile_a_face_with_an_opening_only_where_they_leave_the_opening_out() {
++        let tiles = |parent: &[Vec<[f64; 2]>], regions: &[Vec<Vec<[f64; 2]>>]| {
++            ring_regions_tile_within(parent, regions, TOLERANCE, &mut 0, PLANAR_WORK_BUDGET)
++        };
++        let parent = vec![rect(0., 0., 4., 4.), rect(1., 1., 3., 3.)];
++        // Two C shapes, left and right of the opening.
++        let left = vec![
++            [0., 0.],
++            [2., 0.],
++            [2., 1.],
++            [1., 1.],
++            [1., 3.],
++            [2., 3.],
++            [2., 4.],
++            [0., 4.],
++        ];
++        let right = vec![
++            [2., 0.],
++            [4., 0.],
++            [4., 4.],
++            [2., 4.],
++            [2., 3.],
++            [3., 3.],
++            [3., 1.],
++            [2., 1.],
++        ];
++        assert!(tiles(&parent, &[vec![left.clone()], vec![right.clone()]]));
++        // One region that is the face itself, opening and all.
++        assert!(tiles(&parent, &[parent.clone()]));
++        // An outer band with its own hole and the inner band it runs round.
++        let band = vec![rect(0., 0., 4., 4.), rect(0.5, 0.5, 3.5, 3.5)];
++        let inner = vec![rect(0.5, 0.5, 3.5, 3.5), rect(1., 1., 3., 3.)];
++        assert!(tiles(&parent, &[band.clone(), inner.clone()]));
++        // A region over the opening does not tile, alone or beside the others.
++        assert!(!tiles(&parent, &[vec![rect(0., 0., 4., 4.)]]));
++        assert!(!tiles(
++            &parent,
++            &[vec![left.clone()], vec![right.clone()], vec![rect(1., 1., 3., 3.)]]
++        ));
++        // Half the face missing, and the band with its hole filled in beside the inner one.
++        assert!(!tiles(&parent, &[vec![left]]));
++        assert!(!tiles(&parent, &[vec![rect(0., 0., 4., 4.)], inner]));
++        // A face without an opening tiles as before.
++        assert!(tiles(
++            &[rect(0., 0., 2., 1.)],
++            &[vec![rect(0., 0., 1., 1.)], vec![rect(1., 0., 2., 1.)]]
++        ));
++    }
++
+     // A region listed twice and the other half missing: the areas add up to the
+     // parent's and both lie inside its bounding box, so only the overlap says no.
+     #[test]

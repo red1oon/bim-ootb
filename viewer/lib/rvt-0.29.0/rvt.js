@@ -435,6 +435,50 @@ export function scheduleCsv(model, kind, metric, excel) {
         wasm.__wbindgen_export4(deferred3_0, deferred3_1, 1);
     }
 }
+
+/**
+ * The model as an Excel workbook (`.xlsx`): an overview, then a sheet for each
+ * kind of element the IFC export writes, with each element's quantities and
+ * saved parameters ([`rvt::workbook::workbook_lossy`]).
+ *
+ * `bytes` is the whole file, opened here for this call alone, under `limits`
+ * as `openRvtBytesWithDiagnosticsModeAndOpenLimits` takes them (`largeModel`,
+ * `maxStreamBytes`, `maxInflateBytes`; `null` for the defaults), and dropped
+ * when it returns. `model` is the exported model, as `scheduleCsv` takes it.
+ * `options` is `null` or `{ unit?: "m" | "ft", title?: string }`: `unit` puts
+ * lengths in that unit (areas and volumes in its square and cube) and defaults
+ * to the project's own, and `title` heads the overview and defaults to the
+ * project's name. Returns the workbook's bytes, the same for the same input.
+ *
+ * A file whose saved parameters cannot be read still makes a workbook, without
+ * them and with the overview saying so. A file that is not a Revit file, an
+ * unknown option and a workbook that would pass a limit of the format throw.
+ * @param {Uint8Array} bytes
+ * @param {any} model
+ * @param {any} options
+ * @param {any} limits
+ * @returns {Uint8Array}
+ */
+export function workbookXlsx(bytes, model, options, limits) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_export);
+        const len0 = WASM_VECTOR_LEN;
+        wasm.workbookXlsx(retptr, ptr0, len0, addHeapObject(model), addHeapObject(options), addHeapObject(limits));
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        if (r3) {
+            throw takeObject(r2);
+        }
+        var v2 = getArrayU8FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export4(r0, r1 * 1, 1);
+        return v2;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,

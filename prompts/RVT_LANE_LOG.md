@@ -1728,3 +1728,37 @@ asks only for a hosted door and a fixture; the slab drag; 14 read-outs of the ad
 **A warning for the O jobs (measured 2026-12-17, resume history of that week):** a move made through the add-in and one made by hand did not save the same
 bytes: the add-in's left older copies of the body as they were. So each O act is saved both ways where the add-in can do it, and a no-edit save
 is taken first in the same sitting, as the zero to compare with.
+
+## §RVT-W6-WALL-WITH-OPENINGS — SPEC 2026-12-30, step 1 a measure, written before it (queue item W6; owner: *"go ahead with the unused write evidence, prepare W6"*)
+**Issue:** the instrument refuses to move a wall that holds a door or a window (`hosts_others`), because its writer moves one element and would leave
+them behind. Revit's own answer has been on disk since 2026-12-17 and was never compared for walls: `original_resaved` and `moved_big`, the
+same public model before and after Revit moved everything 6 ft in X.
+**Step 1, the measure (no product change):** for every wall that hosts something, and for each thing it hosts, every record of the element in both files:
+which 8-byte numbers Revit shifted by exactly 6 ft, against which ones our planner's rule (`plan_move`, as built) would shift. Records are paired by
+channel and size; a record Revit wrote again at another size is counted apart, never guessed.
+- read: per class (wall, door, window): elements, records paired, shifted by Revit, of them caught by our rule, missed, and shifted by us alone.
+- **what it decides:** missed = 0 on the fields the reader names (wall axis start and end, location, box; opening's point) -> W6 is a group move with
+  the rule as it is; missed anywhere else -> each place is named by its offset and record before any code.
+- Controls that can fail: the same count at 5 ft (must find about none); a wall that hosts nothing, as the known good case (Revit has taken one).
+**Step 2, the change (only after step 1):** `move` of a host plans the host and every element it hosts, by the same vector, as ONE rewrite: all of
+them or none. Refused as before: a hosted element whose records can't be read, one in a group, a host in the change file twice. The answer lists what moved
+with the wall. **Step 3, witness W-RVT-HOST-MOVE:** all hosting walls of the public model, each moved with its openings in its own file; every float
+field of the wall and of each opening changes as in Revit's own file (1e-6 ft); no element outside the group changes; RED: the wall moved alone.
+**Known before the run, not hidden:** Revit moved the neighbours too. A wall moved without them opens its joined corner (`m_wall_trim_start`), which Revit
+would re-join on opening; that is W3's question. Rooms, tags and dimensions are not written.
+
+### §RVT-PIN-1778255E STEP 3 — RESULT 2026-12-30: S1 to S6 PASS, the pin moves (reader `rvt-ifc-s3`, rows `v1`; private `runs/pin1778_s3/`)
+| | live before `y0` | bench `u7` | this `v1` | lost against live / bench |
+|---|---|---|---|---|
+| 19 models, 56,088 elements, right | 50,099 | 50,130 | **50,168** | **0 / 0** |
+| 8 held-out samples (Revit 2023), 32,899 | 31,337 | 31,341 | **31,712** | **0 / 0** |
+- S2: won against the bench on the 19 = 38, all beams (S05 25, S12 13), no other cell of the 19 moves. S3: won on the held-out 371, all beams:
+  R23_08 600 -> 928 of 933, R23_09 31, R23_01 / 04 / 10 four each: the 43 of 43 the measure projected, and 328 where it said at least 321.
+- S4: no body of the 19 carries the trimmed source; on the 8 none is left with it. S5: storeys, axes and element counts equal on 27 of 27.
+- S6: 27 of 27 read and boarded, every verdict PASS; the reader's library tests 345 passed, 0 failed. Real stand-in boxes on the 19: 252, as the bench.
+- Architecture's first run was killed at once by my own harness (a variable name shared with `calm.sh` set its cap to 12 bytes); re-run whole.
+**The stack is nine patch files:** 0005, 0006, 0009, 0012, 0014, 0017, 0019, 0021, 0022. Applied by `patch_rvt_rs.sh` they give the measured tree
+(the same diff hash). Dropped: 0013, 0015, 0016, 0018. Wasm `a711952dea1e417f` (19,721,522 bytes, 0.7 MB more), instrument built from the same tree.
+**Witnesses (public samples):** W-RVT-POINT-NORMALS 5 / 0, W-RVT-RULED-OPEN-EDGE 6 / 0, W-RVT-LEVEL-SLOT its file, tree and three REDs (LS2 not given).
+For the dropped patches with the reader of 2026-12-26 as the "before": W-RVT-PLANE-EDGE-LIMIT 7 / 0, W-RVT-RING-WIDE 13 / 0, W-RVT-ENVELOPE-SLACK 3 / 0,
+so upstream covers them. W-RVT-SAMPLES-WIDE INCONCLUSIVE at this pin: no public element meets that stop any more (its proof is the private 24).

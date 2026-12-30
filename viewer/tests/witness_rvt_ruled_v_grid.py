@@ -26,18 +26,15 @@ def say(claim, text, verdict):
 
 
 def bodies(f):
-    out = {}; s = ifcopenshell.geom.settings()
-    for e in f.by_type('IfcElement'):
-        if not e.Tag or not e.Representation:
-            continue
-        try:
-            g = ifcopenshell.geom.create_shape(s, e)
-        except Exception:
-            continue
+    out = {}; tag = {e.id(): e.Tag for e in f.by_type('IfcElement') if e.Tag and e.Representation}
+    if not tag:
+        return out
+    # the same shapes as one at a time, on several cores
+    for g in ifcopenshell.geom.iterate(ifcopenshell.geom.settings(), f, int(E.get('VG_CORES', '6')), include=[f.by_id(i) for i in tag]):
         v = np.array(g.geometry.verts).reshape(-1, 3); t = np.array(g.geometry.faces).reshape(-1, 3)
         if len(t):
             a = 0.5 * np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1).sum()
-            out[e.Tag] = (a, tuple(sorted(v.max(0) - v.min(0))), len(t))
+            out[tag[g.id]] = (a, tuple(sorted(v.max(0) - v.min(0))), len(t))
     return out
 
 

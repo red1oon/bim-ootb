@@ -1,18 +1,15 @@
-# ⚠ DO NOT REMOVE — patch 0009 of our build on top of rvt-rs ba1790f9fa7a618a0f380797ff83938e6a8b974e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
-# OURS, NOT UPSTREAM'S. It builds on the maintainer's Level name-block reader (RE-24, RE-51, RE-107) and leaves upstream's storey rules,
-#        including two storeys at one elevation (RE-592, cab16840), as they are.
+# ⚠ DO NOT REMOVE — patch 0009 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
+# OURS, NOT YET UPSTREAM'S: accepted in #2547, to land there co-authored. It builds on the maintainer's Level name-block reader (RE-24,
+#        RE-51, RE-107) and leaves upstream's storey rules, including two storeys at one elevation (RE-592, cab16840), as they are.
 # WHAT:  research/partition_level_records.rs: a Level's name block is read when the last of its seven 8-byte slots holds -3, as well
 #        as unset. The first six must still be unset; no other value passes. The run search asks for the six slots, the decoder
 #        judges the seventh.
 # WHY:   measured on an Autodesk sample (architecture, Revit 2026): 14 Level elements, 12 blocks read, the other 2 hold -3 there.
-#        A Level without a block leaves the file with no storeys, so it read 0 storeys; Revit's export of it has 14.
-# MEASURED at e7d741a94 on that sample, upstream's plain build -> with our three patches: storeys 0 -> 14, grid axes 0 -> 219;
-#        elements right against Revit's own export 4,383 -> 4,402: 21 won, 2 lost. The 2 are stair supports: once the storeys are read,
-#        upstream's own rule that repeats a stair on every storey it stands on (RE-642) draws 43 stair parts as 5 bodies where they were 1,
-#        and Revit's export holds one body under those two ids. This patch uncovers that; it does not draw it.
+#        A Level without a block leaves the file with no storeys, so it read 0 storeys and 0 grid axes; with it 14 and 219, as Revit's export.
 # SCOPE: -3 is seen on ONE file; what it means is not known. On 2023 and older (32-bit slots) the -3 is 8 bytes against a
 #        4-byte last slot and never matches: nothing changes there.
 # TEST:  none added: upstream bans new unit tests (CONTRIBUTING.md, counts frozen) and no corpus file is known to show -3.
+# UPSTREAM: DROP THIS PATCH when it lands there.
 diff --git a/src/research/partition_level_records.rs b/src/research/partition_level_records.rs
 index a051a6b..0573ff9 100644
 --- a/src/research/partition_level_records.rs

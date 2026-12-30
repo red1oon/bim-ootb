@@ -1,4 +1,4 @@
-# ⚠ DO NOT REMOVE — patch 0005 of our build on top of the pinned rvt-rs (ba1790f9fa7a618a0f380797ff83938e6a8b974e, Apache-2.0). We do not fork: we pin + patch.
+# ⚠ DO NOT REMOVE — patch 0005 of our build on top of rvt-rs 1778255ea91bceffb3405e862195b1f26b11435e (DrunkOnJava/rvt-rs, Apache-2.0). We do not fork: we pin + patch.
 # THE RECOVERY IS rvt-rs's OWN WORK (DrunkOnJava/rvt-rs and its contributors). Upstream ships it experimental and OFF
 #        (RVT_2085_HERMITE_RECOVERY) for its own reasons; turning it on is our local choice, at our own risk. Every body it draws is judged.
 # WHAT:  (1) research/native_saved_mesh.rs: the recovery is ON unless RVT_NO_HERMITE_RECOVERY is set.
@@ -6,33 +6,27 @@
 #        (3) research/native_saved_mesh.rs: the "Hermite surface outside the coordinated repair scope" stop is kept only with
 #            RVT_HERMITE_SCOPE_GUARD set, or where the element's mesh passes 1,000,000 triangles (our stopgap constant).
 #        (4) research/native_saved_mesh{.rs,/recovery.rs}: a mesh whose decoding took a step the default reader does not take
-#            carries `needed_recovery`.
+#            carries `needed_recovery`. "A narrow strip left out" is no longer such a step: upstream's default reader takes it since #2622.
 #        (5) ifc/saved_meshes.rs: a RAILING whose mesh needed the recovery keeps its stop ("saved-mesh recovery on a railing").
-# WHY:   an element whose saved shape needs the recovery otherwise stays a bounding-box block.
-# AT THE PIN ba1790f9f: all three patches together, 19 models, 49,924 of 56,088 elements right (README-RVT.md). The lines below are the earlier per-patch figures, each with the commit it was measured at.
-# MEASURED at caf4e529, all three patches together, each element against Revit's own IFC export (right = on its own thickness bar):
-#        a structure model 3,935 -> 3,971 of 4,029, no element lost (32 "unsupported surface HermiteSurf" refusals gone);
-#        a public sample 4,368 -> 4,368, no element lost, 39 railings unchanged. A signage model is unmoved by this patch (see 0007).
+# WHY:   an element whose saved shape needs the recovery otherwise stays a bounding-box block. At this pin, 19 models, the stop
+#        "unsupported surface HermiteSurf" is on 236 elements without this patch and on none with it.
 # UPSTREAM: DROP THIS PATCH when upstream draws these by default.
-# Applied first of the three (0005, 0006, 0009), with `git apply` on plain e7d741a94.
-# RE-CUT at e7d741a94: the two hunks next to upstream's new B-spline items are placed as upstream's branch try/2547-hermite-patch places them; the changes are the same five.
 diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
-index d66ba1a..603117e 100644
+index c941971..a2833b7 100644
 --- a/src/ifc/saved_meshes.rs
 +++ b/src/ifc/saved_meshes.rs
-@@ -155,6 +155,11 @@ const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
+@@ -161,6 +161,10 @@ const COLLAPSED_RULED_CATEGORY_REFUSAL: &str =
+     "collapsed ruled profile outside the measured duct fittings";
  /// Why a body with a face that a B-spline draws keeps its box where its mesh isn't closed (RE-311).
  const OPEN_SPLINE_MESH_REFUSAL: &str = "a mesh with a B-spline profile doesn't close";
- 
 +/// bim-ootb patch 0005: a railing whose mesh needed the recovery keeps its stop. Measured on
 +/// two public samples against Revit's own export: of six such railings three
 +/// are over the bar of their own thickness and two have 5 % more surface.
 +const HERMITE_RAILING_REFUSAL: &str = "saved-mesh recovery on a railing";
-+
+ 
  /// How far above its base a wall's saved mesh must start, and below its top,
  /// for [`attach_scoped_with_control`] to draw a wall that embeds a curtain
- /// wall from it, feet (#1385, RE-340). On the BIM4LCA office as built and at
-@@ -1338,6 +1343,22 @@ fn attach_impl(
+@@ -1363,6 +1367,22 @@ fn attach_impl(
              }
              return Ok(());
          }
@@ -56,26 +50,18 @@ index d66ba1a..603117e 100644
          if let Some([index]) = walls.get(&element.identity.element_id).map(Vec::as_slice) {
              let id = u32::try_from(element.identity.element_id).ok();
 diff --git a/src/research/native_parametric_mesh.rs b/src/research/native_parametric_mesh.rs
-index fcc3da5..fb550c6 100644
+index 8e34d50..b113590 100644
 --- a/src/research/native_parametric_mesh.rs
 +++ b/src/research/native_parametric_mesh.rs
-@@ -1274,6 +1274,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
-                 None
-             };
+@@ -1445,6 +1445,7 @@ pub fn face_grid(g: &ObjectGraph, fi: usize) -> Result<FaceGrid> {
+                     None
+                 };
              if let Some(bound) = loose {
 +                crate::native_saved_mesh::recovery::note_needed();
                  (bound, Keeps::new())
              } else {
                  // The gaps the coordinated join takes; the polygon still refuses the loop if any
-@@ -2198,6 +2199,7 @@ fn trimmed_cells_on(
-             && (crate::native_saved_mesh::hermite_recovery_enabled()
-                 || switch_enabled(|| std::env::var_os("RVT_2085_NARROW_TRIM_STRIP").is_some()))
-         {
-+            crate::native_saved_mesh::recovery::note_needed();
-             active.retain(|s| s.u0 <= middle && middle < s.u1);
-         }
-         active.sort_by(|a, b| a.at(middle).total_cmp(&b.at(middle)));
-@@ -2286,9 +2288,12 @@ fn trimmed_cells_on(
+@@ -2482,9 +2483,12 @@ fn trimmed_cells_on(
          }
      }
      ensure!(
@@ -90,10 +76,10 @@ index fcc3da5..fb550c6 100644
  }
  
 diff --git a/src/research/native_saved_mesh.rs b/src/research/native_saved_mesh.rs
-index 0b4f3ec..2eac382 100644
+index 02f5e3e..eaf59c6 100644
 --- a/src/research/native_saved_mesh.rs
 +++ b/src/research/native_saved_mesh.rs
-@@ -982,7 +982,7 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
+@@ -1026,7 +1026,7 @@ pub(crate) fn shared_plane_anchor_enabled() -> bool {
  pub(crate) fn hermite_recovery_enabled() -> bool {
      static ON: OnceLock<bool> = OnceLock::new();
      recovery::switch_enabled(|| {
@@ -102,7 +88,7 @@ index 0b4f3ec..2eac382 100644
      })
  }
  
-@@ -4331,6 +4331,12 @@ pub struct GraphicsMeshes {
+@@ -4499,6 +4499,12 @@ pub struct GraphicsMeshes {
      /// only where its mesh closes.
      #[serde(default, skip_serializing_if = "is_false")]
      pub has_spline_profile: bool,
@@ -115,7 +101,7 @@ index 0b4f3ec..2eac382 100644
      pub primitives: Vec<Primitive>,
      pub diagnostics: Vec<String>,
      pub unbounded_faces: usize,
-@@ -4467,6 +4473,7 @@ pub(crate) fn graphics_impl<'a>(
+@@ -4635,6 +4641,7 @@ pub(crate) fn graphics_impl<'a>(
      // for each unbounded face cost faces × objects (#1833).
      let mut empty_trims = BTreeMap::new();
      let recover_hermite = hermite_recovery_enabled();
@@ -123,7 +109,7 @@ index 0b4f3ec..2eac382 100644
      let recover_planar_corner = recovery::planar_corner_enabled();
      // Evidence from one resolved owner cannot qualify another owner's Hermite faces.
      let mut hermite_perimeters = BTreeMap::<Option<u64>, bool>::new();
-@@ -4719,10 +4726,18 @@ pub(crate) fn graphics_impl<'a>(
+@@ -4898,10 +4905,18 @@ pub(crate) fn graphics_impl<'a>(
              Err(e) => out.diagnostics.push(format!("object {oi}: {e:#}")),
          }
      }
