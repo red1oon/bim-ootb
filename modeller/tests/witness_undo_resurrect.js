@@ -11,6 +11,7 @@
  *   R4 DELETE   — delete element A, move element B, Ctrl+Z, Ctrl+Y: B's move active, A still deleted.
  *   R5 NO-ERROR — 0 pageerror, op-log verifies.
  */
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const http = require('http'), fs = require('fs'), path = require('path');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
 const ROOT = path.join(__dirname, '..', '..'), BLD = 'Duplex', DISC = 'PLB';

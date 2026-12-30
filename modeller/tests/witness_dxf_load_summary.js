@@ -17,6 +17,7 @@
 //   L5 the defaults' basis is not the table: element_defaults.json load.* values = the reference text's numbers (22.8, 0.63, 18.9, 77.0, 0.096).
 // Input (U5): today's converter on the CLI-marked shed (SHED_MARKED_DIR, default ~/Videos/dxf2bim_film_work/why/cli/marked; missing -> MISSING, exit 2); SHED_BODIES pins a bodies.json (logged).
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os');
 const ROOT = path.join(__dirname, '..', '..'), M = path.join(ROOT, 'modeller'), L = require(path.join(M, 'load_summary.js'));
 // U5 (prompts/DXF2BIM_ARCHITECT_REVIEW.md): the input is TODAY's converter on the CLI-marked shed (it was a bodies.json frozen 2026-10-22, before §D100 b); SHED_BODIES pins a file (logged)

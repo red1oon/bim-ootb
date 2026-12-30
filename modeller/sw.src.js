@@ -95,6 +95,7 @@ const PRECACHE_ASSETS = [
   'bonsai_oplog.js',
   'dxf2ifc.js',
   'props_panel.js',   // U1 the Properties panel (what the selected part's IFC carries)
+  'tool_rail.js',
   'open_building_db.js',   // U7 the one reader of the open building's DB (Properties panel, edit deltas, project order)
   'ifc_open_worker.js',
   'dxf2bim/native_maps.json',

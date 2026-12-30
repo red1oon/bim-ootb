@@ -3,6 +3,7 @@
 // Issues proved/disproved: S1 no cell is attached to the wrong header (the (A) stirrup must not land under Main_Bar); S2-S3 the shed builds its below-grade columns from its own schedule with no manual setting and carries the rows only where the rule allows; S4-S6 controls (stated beats sheet, no sheet, non-square cell); S7 the page agrees.
 // usage: NODE_PATH=~/bim-compiler/node_modules node modeller/tests/witness_dxf_l30.js
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), cp = require('child_process'), os = require('os');
 const CLI = path.join(__dirname, '..', 'dxf2bim_cli.js'), SHD = path.join(process.env.HOME, 'Projects/SYSNOVA/DXF2BIM/ShedDrawing/sheets') + '/';
 let fails = 0; const ok = (id, c, m) => { console.log((c ? '§PASS ' : '§FAIL ') + id + ' ' + (m || '')); if (!c) fails++; };

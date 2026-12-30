@@ -13,6 +13,7 @@
  * Usage: SHED_DB=<ShedFilm3_extracted.db> NODE_PATH=<dir with better-sqlite3> node modeller/tests/witness_fp_reroute.js
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')), ROOT = path.join(__dirname, '..', '..'), DB = process.env.SHED_DB, DX = 0.4;
 let fail = 0, judged = 0; const say = s => console.log(s), check = (id, issue, ok, d) => { judged++; if (!ok) fail++; say((ok ? 'PASS ' : 'FAIL ') + id + ' | ' + issue + ' | ' + d); };

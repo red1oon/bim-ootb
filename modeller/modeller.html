@@ -36,20 +36,14 @@
     background: #3a2c12; color: #f0d9a8; font: inherit; cursor: pointer; }
   #title { position: fixed; top: 12px; right: 14px; color: #4a5163; font-size: 11px; z-index: 10; letter-spacing: .08em; }
 
-  /* ── Toolbar as a bottom-right WRAPPING pill rail (a new style): icon-only glass pills stack UP from the ⋯
-     trigger and WRAP to a new column LEFTWARD when they reach the top (flex column-reverse + wrap-reverse,
-     right-anchored). DEFAULT-OPEN + STICKY — only a deliberate ⋯ tap closes it (no outside-tap close),
-     persisted. The #bar buttons keep their ids/handlers/disabled-state; only chrome changes. */
-  /* ⋯ trigger — transparent glass button, bottom-right (the only thing outside the rail). */
-  #m-dots { position: fixed; bottom: 16px; right: 16px; z-index: 12; width: 46px; height: 46px;
+  /* ── The tool tray (tool_rail.js, SPEC_REVIT_LENS §4d): six round group buttons up the right edge, the open group's tools under theirs. ── */
+  /* #m-pill, the red and blue pill, bottom right: switches between our tray and the ribbon. */
+  #m-pill { position: fixed; bottom: 16px; right: 16px; z-index: 12; width: 46px; height: 46px;
     display: flex; align-items: center; justify-content: center; color: #cdd6e4; cursor: pointer;
     background: rgba(22,24,32,0.34); border: 1px solid rgba(255,255,255,0.14); border-radius: 50%;
     backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 3px 14px rgba(0,0,0,0.35); }
-  #m-dots:hover { background: rgba(46,52,68,0.55); }
-  #m-dots.on { color: #9fd4f7; border-color: #4fc3f7; background: rgba(31,49,71,0.5); }
-  /* L-PATH rail: buttons are absolutely positioned (set in JS) — they stack UP the right edge from the ⋯, then
-     turn the corner and flow horizontally LEFT along the top edge. They ROLL OUT in sequence on open. The ? help
-     is the FIRST button in this rail (in line with the tools), not a separate floating button. */
+  #m-pill:hover { background: rgba(46,52,68,0.55); }
+  #m-pill svg { width: 30px; height: 30px; }
   #bar { position: fixed; inset: 0; z-index: 11; pointer-events: none; display: block; }
   /* pointer-events is inherited — #bar's own `none` (so empty toolbar space doesn't eat canvas drag/orbit)
      silently propagated to every toolbar <input> too, only `button` got the override back. Real bug, found
@@ -67,10 +61,14 @@
   #bar.rolled button { opacity: 1; transform: none; }                  /* rolled-out (per-index delay set in JS) */
   #bar button:hover { background: rgba(46,52,68,0.60); }
   #bar button:active { background: rgba(46,52,68,0.78); }
+  #bar button.folded { display: none; }
+  #bar button[data-head] { background: #2b3550; border-color: rgba(159,212,247,0.35); }
+  #bar button[data-head].open { background: #1f3147; border-color: #4fc3f7; color: #9fd4f7; }
+  body.ribbon-on #bar { display: none; }
   #bar button.on { background: #4fc3f7; color: #000; border-color: #4fc3f7; }   /* HIGHLIGHTED when active (Viewer parity) */
   #bar button span { display: none; }                                  /* label → tooltip (title) */
   #bar button .ic { width: 20px; height: 20px; }
-  #hist { right: 70px !important; }                                    /* clear the bottom-right ⋯ trigger */
+  #hist { right: 70px !important; }                                    /* clear the pill */
 
   /* ? Help — the panel is common/help/help_panel.js (#cmd-palette), shared with the Viewer (VOCAB_MESSAGE_CATALOG §14.5). */
 
@@ -142,50 +140,50 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<button id="m-pill" title="Switch layout" aria-label="Switch layout" aria-pressed="false"><svg viewBox="0 0 40 40" aria-hidden="true"><g transform="rotate(-24 20 20)"><path d="M20 12H10a8 8 0 0 0 0 16h10Z" fill="#e0352b"/><path d="M20 12h10a8 8 0 0 1 0 16H20Z" fill="#2f6fe4"/><path d="M9 15.5h22" stroke="#fff" stroke-opacity=".55" stroke-width="1.8" stroke-linecap="round" fill="none"/></g></svg></button>
 <div id="bar">
-  <button id="b-home" title="Back to the Matrix" onclick="location.href='../index.html?home=1'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Home</span></button>
-  <button id="b-open" title="Open a building — load a resident or a local .db → walk + bom-graph (O)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg><span>Open</span></button>
-  <button id="b-2d" style="display:none" title="2D Drawings: show or hide the panel (D)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span>2D</span></button>
-  <button id="b-fit" title="Zoom to fit (F) — frames the selection, or all"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Fit</span></button>
-  <button id="b-view" title="Cycle view: Iso / Top"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 16-9 5-9-5V8l9-5 9 5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg><span>Iso</span></button>
-  <button id="b-grid" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg><span>Grid</span></button>
-  <button id="b-gridmove" disabled title="Drag a gridline — attached walls recompose"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="m15 5-3-3-3 3"/><path d="m15 19-3 3-3-3"/><path d="M2 12h20"/></svg><span>Move Grid</span></button>
-  <button id="b-move" disabled title="Move the selected object — drag an axis handle or nudge with arrow keys (M)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 2 12l3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></svg><span>Move</span></button>
-  <button id="b-itemdrag" disabled title="Drag a fixture/fitting freely — gated by the real placement resolver (ROOM_MOVE_AND_ITEM_DRAG_SPEC.md §3)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/></svg><span>Drag Item</span></button>
-  <button id="b-sketch" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg><span>Sketch</span></button>
-  <button id="b-wall" title="Wall: draw walls by line, polyline, rectangle or arc, with a typed thickness and height (one gesture, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 9v6"/><path d="M16 15v6"/><path d="M16 3v6"/><path d="M3 15h18"/><path d="M3 9h18"/><path d="M8 15v6"/><path d="M8 3v6"/></svg><span>Wall</span></button>
-  <button id="b-slab" title="Slab: draw a floor, a ceiling or a flat roof by outline, rectangle or picked walls, with a typed thickness (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l10 5 10-5"/><path d="M2 12l10 5 10-5-10-5z"/></svg><span>Slab</span></button>
-  <button id="b-column" title="Column: pick a section from the Palette or type one (0.3x0.5, 0.4, d0.4), click where it stands; R turns it; its top follows the level above"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M9 3v18M15 3v18"/></svg><span>Column</span></button>
-  <button id="b-beam" title="Beam: pick a section from the Palette or type one (0.3x0.5: width x depth), click its two ends (by a column: its centre); its top is at the level, or the typed height above it"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v10M21 7v10M3 9h18M3 15h18"/></svg><span>Beam</span></button>
-  <button id="b-stair" title="Stair: one straight flight; click its foot, then the direction it rises in. It rises from the active level to the next level above; the steps are counted from the type's highest riser (typed: 0.2x0.25), or the defaults table"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg><span>Stair</span></button>
-  <button id="b-roof" title="Roof: a pitched roof from a convex outline and one pitch; click an edge to make it a gable, Enter to place (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13 12 4l10 9"/><path d="M5 11v9h14v-9"/></svg><span>Roof</span></button>
-  <button id="b-palette" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
-  <button id="b-schedule" title="Schedule: a table of the model's doors, windows and drawn walls with their type and sizes — edit a cell: it is the same one-row change as typing it on the element (one Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg><span>Schedule</span></button>
-  <button id="b-section" title="Section: cut the view — Plan (a horizontal cut 1 m above the floor), Section X, Section Y, Off (click to change); type the plane's position (m) + Enter. A view, not an edit: nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M5 12V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6"/><path d="M5 16v2"/><path d="M19 16v2"/><path d="M9 18h6"/></svg><span>Section</span></button>
-  <button id="b-extrude" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
-  <button id="b-constrain" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
-  <button id="b-cut" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
-  <button id="b-insopen" disabled title="Copy into wall — place a copy of the selected door/window into a wall you click, cutting its own opening (one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="9" y="9" width="6" height="11"/><path d="M12 2v4"/></svg><span>Copy into wall</span></button>
-  <button id="b-route" disabled title="Sweep a profile along a route (MEP run)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Route</span></button>
-  <button id="b-run" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg><span>Sweep Run</span></button>
-  <button id="b-fillet" disabled title="Round a selected solid's picked edges"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21H7a4 4 0 0 1-4-4V3"/><path d="M21 3a14 14 0 0 0-14 14"/></svg><span>Fillet</span></button>
-  <button id="b-applyfillet" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Apply</span></button>
-  <button id="b-insert" disabled title="Insert a library component (assemble, don't draw)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></svg><span>Insert</span></button>
-  <button id="b-lod" disabled style="display:none" title="Refine the selected component's level of detail (same signed row)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span>LOD 200</span></button>
-  <button id="b-lodup" disabled title="Upgrade — choose what to add (rebar, …)" aria-label="Upgrade"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
-  <button id="b-export" disabled title="Export — Native .db (full fidelity: the signed op-log), IFC4, or a BCF 2.1 issue (E)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Export</span></button>
-  <button id="b-save" disabled title="Save — clash-check + auto-heal, then write a physical-DB snapshot (blocks on residual RED)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>Save</span></button>
-  <button id="b-worldhist" title="World History: cross-page timeline (Viewer, iDempiere, Gravity, Modeller)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="12" r="6.5"/><circle cx="14.5" cy="12" r="6.5"/></svg><span>History</span></button>
-  <button id="header-flag-btn" title="Language" onclick="window._TRL_LOADER &amp;&amp; window._TRL_LOADER.openFlagPicker()" style="font-size:16px;min-width:34px">🌐</button>
-  <button id="b-ribbon" title="Ribbon layout: the tools along the top, by tab and panel; what is not there yet is grey"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></svg><span>Ribbon</span></button>
-  <button id="b-guide" title="Modeller User Guide — how to Open, walk, edit & export"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span>Guide</span></button>
-  <button id="b-del" disabled title="Delete selected (Del)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/></svg><span>Delete</span></button>
-  <button id="b-clear" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Clear</span></button>
-  <button id="b-sound" title="Authoring sound feedback" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Sound</span></button>
-  <button id="b-connect" title="Connect Scene — share selection/timeline with the Viewer &amp; ERP (opt-in; surfaces stay separate)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></svg><span>Connect</span></button>
-  <button id="b-teams" title="Team — click to start or join a team" aria-pressed="false" data-team-state="off"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Teams</span></button>
-  <button id="b-xray" title="X-ray reveal (X) — structure goes glass so the routed MEP systems glow through in their discipline colours"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg><span>X-ray</span></button>
-  <button id="b-rules" title="Walker rules (JSON): read and edit the rules the walker uses for this building type"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2"/><path d="M16 3h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2"/></svg><span>Rules</span></button>
+  <button id="b-home" data-group="file" title="Back to the Matrix" onclick="location.href='../index.html?home=1'"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg><span>Home</span></button>
+  <button id="b-open" data-group="file" title="Open a building — load a resident or a local .db → walk + bom-graph (O)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 14 1.45-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.55 6a2 2 0 0 1-1.94 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.93a2 2 0 0 1 1.66.9l.82 1.2a2 2 0 0 0 1.66.9H18a2 2 0 0 1 2 2v2"/></svg><span>Open</span></button>
+  <button id="b-2d" data-group="view" style="display:none" title="2D Drawings: show or hide the panel (D)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span>2D</span></button>
+  <button id="b-fit" data-group="view" title="Zoom to fit (F) — frames the selection, or all"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Fit</span></button>
+  <button id="b-view" data-group="view" title="Cycle view: Iso / Top"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 16-9 5-9-5V8l9-5 9 5z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg><span>Iso</span></button>
+  <button id="b-grid" data-group="view" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v18H3z"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg><span>Grid</span></button>
+  <button id="b-gridmove" data-group="change" disabled title="Drag a gridline — attached walls recompose"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"/><path d="m15 5-3-3-3 3"/><path d="m15 19-3 3-3-3"/><path d="M2 12h20"/></svg><span>Move Grid</span></button>
+  <button id="b-move" data-group="change" disabled title="Move the selected object — drag an axis handle or nudge with arrow keys (M)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9 2 12l3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></svg><span>Move</span></button>
+  <button id="b-itemdrag" data-group="change" disabled title="Drag a fixture/fitting freely — gated by the real placement resolver (ROOM_MOVE_AND_ITEM_DRAG_SPEC.md §3)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M12 2v4"/><path d="M12 18v4"/><path d="M2 12h4"/><path d="M18 12h4"/></svg><span>Drag Item</span></button>
+  <button id="b-sketch" data-group="build" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg><span>Sketch</span></button>
+  <button id="b-wall" data-group="build" title="Wall: draw walls by line, polyline, rectangle or arc, with a typed thickness and height (one gesture, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 9v6"/><path d="M16 15v6"/><path d="M16 3v6"/><path d="M3 15h18"/><path d="M3 9h18"/><path d="M8 15v6"/><path d="M8 3v6"/></svg><span>Wall</span></button>
+  <button id="b-slab" data-group="build" title="Slab: draw a floor, a ceiling or a flat roof by outline, rectangle or picked walls, with a typed thickness (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l10 5 10-5"/><path d="M2 12l10 5 10-5-10-5z"/></svg><span>Slab</span></button>
+  <button id="b-column" data-group="build" title="Column: pick a section from the Palette or type one (0.3x0.5, 0.4, d0.4), click where it stands; R turns it; its top follows the level above"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M9 3v18M15 3v18"/></svg><span>Column</span></button>
+  <button id="b-beam" data-group="build" title="Beam: pick a section from the Palette or type one (0.3x0.5: width x depth), click its two ends (by a column: its centre); its top is at the level, or the typed height above it"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v10M21 7v10M3 9h18M3 15h18"/></svg><span>Beam</span></button>
+  <button id="b-stair" data-group="build" title="Stair: one straight flight; click its foot, then the direction it rises in. It rises from the active level to the next level above; the steps are counted from the type's highest riser (typed: 0.2x0.25), or the defaults table"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg><span>Stair</span></button>
+  <button id="b-roof" data-group="build" title="Roof: a pitched roof from a convex outline and one pitch; click an edge to make it a gable, Enter to place (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13 12 4l10 9"/><path d="M5 11v9h14v-9"/></svg><span>Roof</span></button>
+  <button id="b-palette" data-group="build" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
+  <button id="b-schedule" data-group="view" title="Schedule: a table of the model's doors, windows and drawn walls with their type and sizes — edit a cell: it is the same one-row change as typing it on the element (one Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg><span>Schedule</span></button>
+  <button id="b-section" data-group="view" title="Section: cut the view — Plan (a horizontal cut 1 m above the floor), Section X, Section Y, Off (click to change); type the plane's position (m) + Enter. A view, not an edit: nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M5 12V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6"/><path d="M5 16v2"/><path d="M19 16v2"/><path d="M9 18h6"/></svg><span>Section</span></button>
+  <button id="b-extrude" data-group="build" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
+  <button id="b-constrain" data-group="build" data-ctx="1" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
+  <button id="b-cut" data-group="change" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
+  <button id="b-insopen" data-group="change" disabled title="Copy into wall — place a copy of the selected door/window into a wall you click, cutting its own opening (one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="9" y="9" width="6" height="11"/><path d="M12 2v4"/></svg><span>Copy into wall</span></button>
+  <button id="b-route" data-group="fill" disabled title="Sweep a profile along a route (MEP run)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Route</span></button>
+  <button id="b-run" data-group="fill" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg><span>Sweep Run</span></button>
+  <button id="b-fillet" data-group="change" disabled title="Round a selected solid's picked edges"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 21H7a4 4 0 0 1-4-4V3"/><path d="M21 3a14 14 0 0 0-14 14"/></svg><span>Fillet</span></button>
+  <button id="b-applyfillet" data-group="change" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><span>Apply</span></button>
+  <button id="b-insert" data-group="build" disabled title="Insert a library component (assemble, don't draw)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.29 7 12 12 20.71 7"/><line x1="12" x2="12" y1="22" y2="12"/></svg><span>Insert</span></button>
+  <button id="b-lod" data-group="build" data-ctx="1" disabled style="display:none" title="Refine the selected component's level of detail (same signed row)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></svg><span>LOD 200</span></button>
+  <button id="b-lodup" data-group="fill" disabled title="Upgrade — choose what to add (rebar, …)" aria-label="Upgrade"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
+  <button id="b-export" data-group="file" disabled title="Export — Native .db (full fidelity: the signed op-log), IFC4, or a BCF 2.1 issue (E)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg><span>Export</span></button>
+  <button id="b-save" data-group="file" disabled title="Save — clash-check + auto-heal, then write a physical-DB snapshot (blocks on residual RED)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>Save</span></button>
+  <button id="b-worldhist" data-group="share" title="World History: cross-page timeline (Viewer, iDempiere, Gravity, Modeller)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="12" r="6.5"/><circle cx="14.5" cy="12" r="6.5"/></svg><span>History</span></button>
+  <button id="header-flag-btn" data-group="file" title="Language" onclick="window._TRL_LOADER &amp;&amp; window._TRL_LOADER.openFlagPicker()" style="font-size:16px;min-width:34px">🌐</button>
+  <button id="b-guide" data-group="file" title="Modeller User Guide — how to Open, walk, edit & export"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span>Guide</span></button>
+  <button id="b-del" data-group="change" disabled title="Delete selected (Del)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/></svg><span>Delete</span></button>
+  <button id="b-clear" data-group="change" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Clear</span></button>
+  <button id="b-sound" data-group="file" title="Authoring sound feedback" class="on"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Sound</span></button>
+  <button id="b-connect" data-group="share" title="Connect Scene — share selection/timeline with the Viewer &amp; ERP (opt-in; surfaces stay separate)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" x2="16" y1="12" y2="12"/></svg><span>Connect</span></button>
+  <button id="b-teams" data-group="share" title="Team — click to start or join a team" aria-pressed="false" data-team-state="off"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Teams</span></button>
+  <button id="b-xray" data-group="view" title="X-ray reveal (X) — structure goes glass so the routed MEP systems glow through in their discipline colours"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg><span>X-ray</span></button>
+  <button id="b-rules" data-group="fill" title="Walker rules (JSON): read and edit the rules the walker uses for this building type"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2"/><path d="M16 3h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2"/></svg><span>Rules</span></button>
 </div>
 <!-- Typed dimension fields (Move step/rotate/scale/depth/profile/radius/sketch W+H): found LIVE 2026-07-07 —
      as plain flow children of #bar (position:fixed;inset:0;pointer-events:none), every one of these inputs
@@ -281,6 +279,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
+<script src="tool_rail.js?v=4b76eb3c" onerror="console.warn('§TOOL_GROUPS LOAD_FAIL tool_rail.js')"></script>
 <script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
 <script src="bonsai_ifc.js?v=8226ffae" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
@@ -388,7 +387,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/comm/team_defaults.js?v=22ee9150"></script><script src="../common/comm/team_avatars.js?v=3b9fbee9"></script><script src="../common/comm/team_panel.js?v=7ca5cd39"></script>
 <!-- §MANIFEST:END modeller tags -->
 <script>if (/[?&]team=1(&|$)/.test(location.search) || (function () { try { return localStorage.getItem('teamMode') === '1'; } catch (e) { return false; } })()) { ['../common/comm/team_trial.js', '../common/comm/comm_envelope.js', '../common/comm/comm_order.js', '../common/comm/team_keys.js', '../common/comm/comm_roster.js', '../common/comm/comm_admit.js',
-  '../common/comm/comm_pipe.js', '../common/lib/noble-ml-kem.js', '../common/comm/comm_store.js', '../common/comm/team_people.js', '../common/comm/team_focus.js', '../common/comm/team_people_ui.js', '../common/comm/team_locks.js', '../common/comm/team_trust.js?v=049fbe68', '../common/comm/team_scope.js?v=c452fae8', '../common/comm/op_versions.js?v=5a61a8df', '../common/comm/team_versions.js?v=6967626d', 'team_plan.js?v=04594d59', 'team_sync.js?v=d989a04b'].forEach(function (f) { document.write('<script src="' + f + '"><\/script>'); }); }</script>
+  '../common/comm/comm_pipe.js', '../common/lib/noble-ml-kem.js', '../common/comm/comm_store.js', '../common/comm/team_people.js', '../common/comm/team_focus.js', '../common/comm/team_people_ui.js', '../common/comm/team_locks.js', '../common/comm/team_trust.js?v=049fbe68', '../common/comm/team_scope.js?v=c452fae8', '../common/comm/op_versions.js?v=5a61a8df', '../common/comm/team_versions.js?v=6967626d', 'team_plan.js?v=04594d59', 'team_sync.js?v=9096d371'].forEach(function (f) { document.write('<script src="' + f + '"><\/script>'); }); }</script>
 <!-- §b-teams (§15.15.1, 2026-10-25): THE Team control. Not in a team (or team mode off) -> the Team panel: Start a team / Join / avatar / setup.
      Enrolled -> the People popover under this icon. The older Teams overlay (dots on the Outliner rows, same-browser presence) is no longer behind this button:
      it is reached from the panel ("Show dots on this machine"). Supersedes the 2026-07-04 note that forwarded this click to the overlay pill. -->
@@ -1225,7 +1224,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=7e46af90'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=bd8c90d2'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1264,7 +1263,7 @@ const bSchedule = document.getElementById('b-schedule');
 let _schP = null;
 window.Bonsai.scheduleLib = function () {
   if (window.SchedulePanel && window.SchedulePanel.ctx) return Promise.resolve(window.SchedulePanel);
-  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=179d772c'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
+  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=063cb763'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
   return _schP;
 };
 if (bSchedule) bSchedule.onclick = () => window.Bonsai.scheduleLib().then(S => S.toggle()).catch(e => setStat('Schedule did not load: ' + e.message));
@@ -1285,14 +1284,14 @@ window.Bonsai.holeLib = function () {
   return _holeP;
 };
 // §REVIT_LENS (prompts/SPEC_REVIT_LENS.md §4a — Witness: W-REVIT-LENS): the ribbon is revit_lens.js, loaded with its table at the first switch-on (BROWSER_BOOT_WEIGHT rule 4).
-const bRibbon = document.getElementById('b-ribbon');
+const bPill = document.getElementById('m-pill');   // the red and blue pill, both ways
 let _ribP = null;
 const _ribbonLib = () => {
   if (window.RevitLens) return Promise.resolve(window.RevitLens);
-  if (!_ribP) _ribP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'revit_lens.js?v=b0f46423'; s.onload = () => res(window.RevitLens); s.onerror = () => { _ribP = null; rej(new Error('revit_lens.js did not load')); }; document.head.appendChild(s); });
+  if (!_ribP) _ribP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'revit_lens.js?v=be3ca24d'; s.onload = () => res(window.RevitLens); s.onerror = () => { _ribP = null; rej(new Error('revit_lens.js did not load')); }; document.head.appendChild(s); });
   return _ribP;
 };
-bRibbon.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bRibbon, src: 'revit_lens.json?v=5a4f3323' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=b3f3329e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -5221,7 +5220,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 bClear.disabled = bSketch.disabled = document.getElementById('b-lodup').disabled = document.getElementById('b-export').disabled = bGrid.disabled = bRoute.disabled = bFillet.disabled = bGridMove.disabled = bInsert.disabled = bSave.disabled = bItemDrag.disabled = false;
-if (/[?&]lens=revit(&|$)/.test(location.search) || (() => { try { return localStorage.getItem('dagevu_modeller_ribbon') === '1'; } catch (e) { return false; } })()) bRibbon.onclick();   // §REVIT_LENS: remembered on this machine
+if (/[?&]lens=revit(&|$)/.test(location.search) || (() => { try { return localStorage.getItem('dagevu_modeller_ribbon') === '1'; } catch (e) { return false; } })()) bPill.onclick();   // §REVIT_LENS: remembered on this machine
 window.Bonsai.outliner.mount();   // Blender-style Outliner (the richer Find) over the signed op-log — loads defaults (Walls/Openings)
 // Routes category for the Outliner: GEOM_SWEEP runs (MEP). Registered (not hardcoded) via the addCategory seam.
 // NOTE: the modeller's Outliner is an AUTHORING tree only — it deliberately carries NO 4D/5D info; that is the
@@ -7464,50 +7463,13 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
   document.head.appendChild(sc);
 })();
 
-// ── CHROME (MODELLER_BOM_CATALOG_SPEC §panel-reorg): the toolbar becomes a Viewer-style ⋯ pill rail and the
-// Outliner becomes a collapsible Bonsai-style left panel. PURE chrome — no engine/op-log change; the existing
-// #bar buttons keep their ids/handlers/disabled-state (just reparented visually + label→tooltip). The ⋯ rail is
-// DEFAULT-OPEN + STICKY: only a deliberate ⋯ tap closes it (no outside-tap close), persisted so it reopens open.
+// ── CHROME: the tool tray (tool_rail.js: six groups, prompts/SPEC_REVIT_LENS.md §4d), the Help panel, and the Outliner as a collapsible
+// left panel. Presentation only: the #bar buttons keep their ids, handlers and disabled state.
 (function initChrome() {
   const bar = document.getElementById('bar');
-  if (bar && !document.getElementById('m-dots')) {
+  if (bar) {
     bar.querySelectorAll('button').forEach(b => {              // keep a tooltip once the text label is hidden
       if (!b.title) { const s = b.querySelector('span'); if (s) b.title = s.textContent.trim(); } });
-    const dots = document.createElement('button'); dots.id = 'm-dots'; dots.title = 'Toolbar';
-    dots.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>';
-    document.body.appendChild(dots);
-    const PK = 'dagevu_modeller_pill_open';
-    let pOpen = localStorage.getItem(PK); pOpen = (pOpen === null) ? true : pOpen === '1';   // DEFAULT OPEN
-    // L-PATH layout: stack UP the right edge from the ⋯, then turn the corner and flow LEFT along the top.
-    const layoutRail = () => {
-      const btns = [...bar.querySelectorAll('button')].filter(b => b.style.display !== 'none');
-      const S = 36, G = 4, M = 16, startBottom = 112, top = M + (+document.body.dataset.top || 0);   // above the ⋯ trigger; under the ribbon when it is on (§REVIT_LENS)
-      const upRoom = window.innerHeight - top - 40 - startBottom;
-      const colN = Math.max(1, Math.floor(upRoom / (S + G)) + 1);     // how many fit up the right edge
-      const perRow = Math.max(4, Math.floor((window.innerWidth - M - (S + G) - 252) / (S + G)));   // the top row wraps before it runs under the Outliner
-      btns.forEach((b, i) => {
-        if (i < colN) { b.style.right = M + 'px'; b.style.bottom = (startBottom + i * (S + G)) + 'px'; b.style.top = 'auto'; b.style.left = 'auto'; }
-        else { const n = i - colN, k = n % perRow; b.style.top = (top + Math.floor(n / perRow) * (S + G)) + 'px'; b.style.right = (M + (k + 1) * (S + G)) + 'px'; b.style.bottom = 'auto'; b.style.left = 'auto'; }
-        b.style.transitionDelay = (pOpen ? i * 26 : (btns.length - i) * 14) + 'ms';   // roll OUT forward, roll IN reverse
-      });
-    };
-    const applyPill = (animate) => {
-      layoutRail();
-      dots.classList.toggle('on', pOpen);
-      requestAnimationFrame(() => bar.classList.toggle('rolled', pOpen));
-      if (animate) audioCue(pOpen ? 'rollout' : 'rollin');
-    };
-    dots.onclick = () => { pOpen = !pOpen; try { localStorage.setItem(PK, pOpen ? '1' : '0'); } catch (e) {} applyPill(true); console.log('§MODELLER pill open=' + pOpen); };
-    window.addEventListener('resize', () => { if (pOpen) layoutRail(); });
-    applyPill(false);
-    // Pills revealed on mode-enter (Extrude/Run/Apply-fillet + the dim-* inputs) must JOIN the L-rail — layoutRail
-    // only positions CURRENTLY-visible buttons and runs at startup/resize/toggle, NOT on reveal. Without this a
-    // freshly-shown button keeps its default position:fixed origin (0,0), stranded top-left under the panel and
-    // UNCLICKABLE (W-E2E-SKETCH caught the Extrude pill stuck there). Re-layout on any #bar button display change;
-    // disconnect around our OWN style writes so layoutRail's positioning never re-triggers the observer (no loop).
-    const _railObs = new MutationObserver(() => { if (!pOpen) return; _railObs.disconnect(); layoutRail(); _railObs.observe(bar, { attributes: true, attributeFilter: ['style'], subtree: true }); });
-    _railObs.observe(bar, { attributes: true, attributeFilter: ['style'], subtree: true });
-
     // ? Help — the PILL REGISTRY: every visible tool's icon + name + keyboard shortcut, built from the live #bar.
     const SHORTCUTS = { 'b-fit': 'F', 'b-insert': 'R', 'b-del': 'Del', 'b-move': 'M', 'b-open': 'O', 'b-export': 'E', 'b-2d': 'D' };   // Undo/Redo are keyboard-only rows below (§P7: M was a real, undocumented shortcut)
     // §L32 (prompts/DXF2BIM_MODELLER_LANE.md): a key runs the pill's own click. Unmodified only, no repeat, not while typing or in a dropdown; a hidden or disabled pill does nothing.
@@ -7521,9 +7483,10 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
       e.preventDefault(); b.click(); console.log('§MODELLER key=' + e.key + ' pill=' + id);
     });
     const help = document.createElement('button'); help.id = 'm-help'; help.title = 'Help — toolbar & shortcuts (?)';
+    help.dataset.group = 'help';
     help.innerHTML = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>';
-    bar.insertBefore(help, bar.firstChild);   // ? is the FIRST button IN the rail (in line, nearest the ⋯), not floating outside
-    layoutRail();                             // position the newly-added ? along the L-path
+    bar.insertBefore(help, bar.firstChild);   // it stands alone, in sight whatever group is open
+    if (window.ToolRail) window.ToolRail.mount(bar); else console.error('§TOOL_GROUPS LOAD_FAIL: tool_rail.js is not there, so the tool tray is not shown');
     // §14.5 (bim-compiler prompts/VOCAB_MESSAGE_CATALOG.md): ? and the Guide pill open THE help panel (common/help/help_panel.js,
     // the same one the Viewer uses). This is the MODELLER ADAPTER: entries = the live #bar pills (icon, name, SHORTCUTS key) + the
     // keyboard-only rows + the guide SECTIONS (initGuide) as How To text. Place = the outliner's strip (0..240 px, so #bar at
@@ -7550,12 +7513,13 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
     function _helpEntries() {
       const all = [], notes = [];
       bar.querySelectorAll('button').forEach(b => {
-        const ic = b.querySelector('.ic'); if (!ic || b.style.display === 'none' || b.id === 'm-help') return;   // skip hidden tools + self
+        const ic = b.querySelector('.ic'); if (!ic || b.style.display === 'none' || b.id === 'm-help' || b.dataset.head) return;   // skip hidden tools + self
         const s = b.querySelector('span');
         all.push({ seq: SHORTCUTS[b.id] || '', name: s ? s.textContent.trim() : (b.title || b.id), icon: _icon(ic), hkey: b.id, action: () => b.click() });
       });
       [['<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', 'Start again: the three choices', F => F.card('help')], ['<path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>', 'Keep it on this computer', F => F.keepCard()]]
         .reverse().forEach(r => all.unshift({ seq: '', name: r[1], icon: _svg(r[0]), hkey: 'first:' + r[1], action: () => window.Bonsai.firstStep().then(r[2]) }));
+      all.push({ seq: '', name: 'Switch layout: our tools, or the ribbon', icon: _icon(bPill.querySelector('svg')), hkey: 'm-pill', action: () => bPill.click() });
       KEY_ROWS.forEach(k => all.push({ seq: k[2], name: k[1], icon: _svg(k[0]), hkey: 'key:' + k[1] }));
       const gIc = _icon(document.querySelector('#b-guide .ic'));
       // a guide paragraph is put on the page only while its section is open or a search is typed (it is searched then): folded, a

@@ -12,6 +12,7 @@
  * Usage: NODE_PATH=<dir with puppeteer's parent> node modeller/tests/witness_ifc_reopen_ride.js
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')), ROOT = path.join(__dirname, '..', '..');
 const IFC = process.env.IFC_FILE || path.join(process.env.HOME, 'bim-compiler/reference/residential/Ifc2x3_Duplex_Architecture.ifc'), DX = 0.5;

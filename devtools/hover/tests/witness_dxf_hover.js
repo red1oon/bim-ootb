@@ -15,6 +15,7 @@
 // INCONCLUSIVE (exit 2) if a sweep hovered 0 bodies or the marked shed is missing. Run it alone, at low priority (two of these at once saturate the machine):
 //   nice -n 19 ionice -c3 node devtools/hover/tests/witness_dxf_hover.js < /dev/null > <log>      (NODE_PATH=~/bim-compiler/node_modules; SHED_MARKED overrides the input)
 'use strict';
+require('../../../modeller/tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 const ROOT = path.join(__dirname, '..', '..', '..'), M = path.join(ROOT, 'modeller');
 const MK = process.env.SHED_MARKED || path.join(os.homedir(), 'Videos', 'dxf2bim_film_work', 'why', 'cli', 'marked');

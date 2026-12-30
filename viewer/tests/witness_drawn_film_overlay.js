@@ -9,6 +9,7 @@
 // modeller/tests/witness_drawn_walk.js (that file runs on require and exports nothing); keep the two in step. The walk runs IN THE MODELLER PAGE (_discWalkOne), the export is the page's own.
 // Usage: NODE_PATH=~/bim-compiler/node_modules node viewer/tests/witness_drawn_film_overlay.js > log 2>&1
 'use strict';
+require('../../modeller/tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), os = require('os'), path = require('path'), cp = require('child_process'), http = require('http');
 const ROOT = path.join(__dirname, '..', '..'), M = path.join(ROOT, 'modeller');
 const NM = path.join(process.env.HOME, 'bim-compiler', 'node_modules');

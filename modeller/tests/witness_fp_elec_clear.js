@@ -13,6 +13,7 @@
  * Usage: SHED_DB=<SHED_extracted.db> NODE_PATH=<dir with better-sqlite3> node modeller/tests/witness_fp_elec_clear.js
  */
 'use strict';
+require('../tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const fs = require('fs'), path = require('path'), http = require('http');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer')), ROOT = path.join(__dirname, '..', '..');
 const DB = process.env.SHED_DB, MC = 0.155;

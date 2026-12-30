@@ -146,6 +146,7 @@ runE2E('W-FIRST-STEPS', async (t) => {
   {
     const saveLog = []; const h = m => { const x = m.text(); if (/^§SAVE_/.test(x)) saveLog.push(x); }; pg.on('console', h);
     const enabled = await pg.evaluate(() => !document.getElementById('b-save').disabled);
+    if (await pg.evaluate(() => !!window.ToolRail && window.ToolRail.open !== 'file')) { await pg.click('#bar button[data-head="file"]'); await t.sleep(400); }   // Save stands in the File group
     await shotRect('step9-save-button', [await rectOf('#b-save')], 60);
     await pg.click('#b-save');
     const t1 = Date.now(); while (Date.now() - t1 < 60000 && !saveLog.some(l => /SAVE_SNAPSHOT|SAVE_BLOCKED/.test(l))) await t.sleep(300);

@@ -17,6 +17,7 @@
 // INCONCLUSIVE when nothing was judged. CPU only (--disable-gpu). READ the log: viewer/tests/logs/witness_modeller_i18n.log
 // Run:  node viewer/tests/witness_modeller_i18n.js [--locales de_DE,ar_SA]
 'use strict';
+require('../../modeller/tools/tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const os = require('os'), fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require(process.env.PW || (os.homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const T = require('../tools/trl_common');
@@ -98,7 +99,7 @@ async function openPage(browser, base, lang, opts) {
 async function walk(page, plog) {   // the trailer's screens, real clicks
   const click = async (sel, ms) => { if (await page.locator(sel).first().isVisible().catch(() => false)) { await page.locator(sel).first().click({ timeout: 3000 }).catch(() => {}); await page.waitForTimeout(ms || 800); return true; } return false; };
   const all = new Map(); const snap = async () => (await page.evaluate(COLLECT, null)).forEach(s => all.set(s.k + '|' + s.t, s));
-  await snap(); await click('#m-dots'); await click('#m-help'); await snap(); await click('#m-help');
+  await snap(); for (const g of ['file', 'build', 'change', 'view', 'fill', 'share']) { await click('#bar [data-head="' + g + '"]'); await snap(); } await click('#m-help'); await snap(); await click('#m-help');
   await click('#b-open', 1200); await snap();
   const n0 = plog.length; const dup = page.locator('#m-open-panel >> text=/^Duplex · wall-bearing$/').first();
   if (await dup.isVisible().catch(() => false)) await dup.click().catch(() => {});
@@ -132,7 +133,7 @@ async function walk(page, plog) {   // the trailer's screens, real clicks
   if (LOCALES.includes('de_DE')) {
     const { ctx, page, plog } = await openPage(browser, base, T.BASE);
     await page.evaluate(() => { window.__mark = 'kept'; });
-    await page.locator('#m-dots').click().catch(() => {}); await page.waitForTimeout(500);
+    
     const n0 = plog.length; await page.locator('#header-flag-btn').click().catch(() => {}); await page.waitForSelector('#ootb-flag-popup.active', { timeout: 5000 }).catch(() => {});
     const pk = await page.evaluate(() => { const vw = innerWidth, vh = innerHeight; const bs = Array.from(document.querySelectorAll('#ootb-flag-popup button'));
       const bad = bs.filter(b => { const r = b.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
