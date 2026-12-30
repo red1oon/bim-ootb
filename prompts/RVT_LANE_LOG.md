@@ -2100,3 +2100,5 @@ nearly as empty. The record holds 13,444 curves, Revit's own count (the builder'
 | a change and its difference | the Modeller shows an edited part's change in material cost and labour time (`edit_delta_ui.js`); not run on this building |
 | the swipe against Revit | architecture only: Revit's own frames in hand are of that file alone |
 **Order proposed:** pipes, ducts, electrical, structure, architecture, each with one close look; then one small change and its difference; the swipe beside it. The gaps and the release still come first (his order of 2026-12-30).
+**Owner's answer, the same evening, verbatim:** *"Whatever is cheap, easy then flaunt it"*. So nothing large is built for the film: the Modeller opening several files is NOT done for it. Inside to outside = the VIEWER, which merges the files today;
+the small change with its difference = the MODELLER, on the architecture file alone; the swipe = the frames in hand.
