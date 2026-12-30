@@ -10,9 +10,8 @@ import re, subprocess, sys, os, json, sqlite3
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'ad_views_overlay.js')
 # the legacy views an ERP statement or a menu window reads and the base patch does not carry: rv_unposted = UnPosted Documents (AD_Window 294); m_product_bom = what bomPriceStd/List/Limit and
-#   bomQtyOnHand/OnHandForReservation/Ordered/Reserved read (erp/callouts/sqlfn.js); x_packagelineweight = MPackage.beforeSave :218-231 (erp/processes/PackageCreate.js);
-#   ad_allclients_v, ad_allroles_v, ad_allusers_v = the tables behind 18 displayed lookups and the info windows Role (All) and Support Users vs Roles
-VIEWS = ['rv_unposted', 'm_product_bom', 'x_packagelineweight', 'ad_allclients_v', 'ad_allroles_v', 'ad_allusers_v']
+#   bomQtyOnHand/OnHandForReservation/Ordered/Reserved read (erp/callouts/sqlfn.js); x_packagelineweight = MPackage.beforeSave :218-231 (erp/processes/PackageCreate.js)
+VIEWS = ['rv_unposted', 'm_product_bom', 'x_packagelineweight']
 def pg(sql):
     r = subprocess.run(['docker', 'exec', '-i', 'postgres', 'psql', '-U', 'postgres', '-d', 'idempiere_pilot', '-tA', '-c', 'set search_path=adempiere;' + sql], capture_output=True, text=True)
     if r.returncode: raise SystemExit('pilot query failed: ' + r.stderr[:200])
