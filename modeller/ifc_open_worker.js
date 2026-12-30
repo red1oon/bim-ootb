@@ -10,14 +10,19 @@ try { importScripts('../common/ifc_grid_read.js'); } catch (eG) { console.warn('
 try { importScripts('../common/georef_frame.js'); } catch (eF) { console.warn('§GEOREF unavailable: georef_frame.js failed to load ' + eF.message); }   // §ONE-FRAME: the rebase rule + site facts, the same module the Viewer import calls
 self.onmessage = async function (e) {
   var d = e.data, logs = [], base = self.location.href;
+  // §OPEN-PROGRESS (prompts/LargeRVT.md §4k): the page is told each stage, and the element count at most 4 times a second (the core calls back per element)
+  var lastSay = 0, say = function (text, done, total, force) { var now = Date.now(); if (!force && now - lastSay < 250) return; lastSay = now; self.postMessage({ type: 'progress', text: text, done: done || 0, total: total || 0 }); };
   try {
+    say('loading the model reader', 0, 0, true);
     var api = new self.WebIFC.IfcAPI();
     await api.Init(function (p) { return new URL((p === 'web-ifc.wasm' ? '../common/lib/' : 'lib/') + p, base).href; });
     var SQL = await self.initSqlJs({ locateFile: function (f) { return new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, base).href; } });
     var nativeMaps = null;   // §12b: the unit / meaning data rows for the authoring tool's own property sets; absent = no untyped value gets an SI value
     try { var rm = await fetch(new URL('dxf2bim/native_maps.json', base).href); if (rm.ok) nativeMaps = await rm.json(); else logs.push('§PSET_NATIVE maps unavailable (' + rm.status + ')'); } catch (eM) { logs.push('§PSET_NATIVE maps unavailable ' + eM.message); }
-    var out = await self.IfcOpenDb.open({ nativeMaps: nativeMaps, WebIFC: self.WebIFC, ifcApi: api, SQL: SQL, Core: self.IfcExtractCore, bytes: new Uint8Array(d.bytes), name: d.name, forceGeorefOffset: d.forceGeorefOffset || null,
+    say('reading the file', 0, 0, true);
+    var out = await self.IfcOpenDb.open({ progress: function (t) { var m = /(\d+)\/(\d+)/.exec(String(t)); if (m) say('shaping the elements: ' + m[1] + ' of ' + m[2], +m[1], +m[2], m[1] === m[2]); else say(String(t)); }, nativeMaps: nativeMaps, WebIFC: self.WebIFC, ifcApi: api, SQL: SQL, Core: self.IfcExtractCore, bytes: new Uint8Array(d.bytes), name: d.name, forceGeorefOffset: d.forceGeorefOffset || null,
       log: function (l) { l = String(l); if (/^§(SUMMARY|PSET_COMMON|PSET_NATIVE|GEOM_EMPTY|REL_FILLS_HOST|IFC-OPEN-X|GEOREF|SRC-SHAPE)|\[S220\] §GEOREF|FAIL/.test(l)) logs.push(l); } });
+    say('writing the model (' + out.kept + ' elements)', 0, 0, true);
     var bytes = out.db.export(); out.db.close();
     self.postMessage({ type: 'done', bytes: bytes, logs: logs, georefOffset: out.georefOffset, total: out.total, kept: out.kept, ms: out.ms }, [bytes.buffer]);
   } catch (err) {

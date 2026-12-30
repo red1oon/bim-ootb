@@ -1,0 +1,75 @@
+<!-- Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com> · SPDX-License-Identifier: MIT -->
+# ⚠ DO NOT REMOVE — SPEC_REVIT_LENS: a Revit-shaped view of the Modeller, as the parity instrument of the authoring lane
+
+```
+SCOPE: a "Revit lens" in the Modeller (bim-ootb modeller/*): Revit's parts, tabs, panels and command NAMES in Revit's order, drawn in our own
+style; what the Modeller does not have is shown grey. The lens is drawn FROM one table, and that table is the parity count "X of N".
+LANE: the Modeller's (index: bim-compiler prompts/MODELLER_MASTER.md). NOT the rvt lane: file read / write parity is theirs and does not move this.
+Read the log after every run (Log Mandate). Spec only: NOTHING is built yet. Part of "resume Modeller" (owner 2026-12-30: one keyword): read §0 then §6.
+```
+
+## §0 The owner's words (2026-12-30), and what was settled that day
+- *"Should we have a 'Revit' UI lens that mimics exactly Revit UI? In that way we can grey out what we do not have and it acts as a parity process similar to how we doing for ERP."* (seeing a BIM engineer's picture of his Revit screen beside our Modeller)
+- *"Yes on the Revit parity UI lane, spec it up and we can use https://help.autodesk.com/view/RVT/2024/ENU/?guid=GUID-7793667D-5657-4382-9BEC-F7CB6AC8F53E . Just use standard icons similar to how others ie FreeCAD, Bonsai uses in industry"*
+- On which lane: *"Yes it is better separation of concern, that UI lens is not affected by the RVT I/O file parity."* So: the lens and its table are the MODELLER's; the rvt lane feeds one column (§3).
+- **Advice given and not objected to (the session's, not his words):** not a pixel-exact copy. The ERP twin copies iDempiere exactly because iDempiere is open source; Revit is Autodesk's product, its icons and artwork are theirs, and an exact copy of its look invites a claim and would weaken the footing of the `.rvt` interoperability work. The same benefit comes from the same STRUCTURE and WORDS (a command's name and its place are how a tool is found, not artwork), in our own drawing style. This is a risk noted by a non-lawyer: have it checked before the lens is shown publicly as "Revit-like".
+
+## §1 The principle
+**A person who knows Revit finds each thing where their hands expect it, sees at once what is not there yet, and the project counts its distance to Revit by the same screen.**
+1. **The lens is a switch, not a replacement.** The Modeller's own interface stays the default. The lens is chosen (a setting, and `?lens=revit`), as a language is chosen.
+2. **One table, and the screen is drawn from it.** Nothing in the lens is laid out by hand: tabs, panels and commands are rows. A command with no row cannot appear; a row with no tool behind it is grey. So the lens cannot say more than the table, and the table cannot be flattered by the screen.
+3. **Grey is honest, and says why.** A grey command is shown, not hidden, with one line on hover: not built / partly (what works) / not planned (why). No "coming soon".
+4. **The count is the parity number:** "X of N Revit commands", N from Autodesk's own list (§2), never a hand-picked list. The ERP lane's rule, applied here: a claim is "X of N", not "walls work".
+5. **Lit means proven.** A row is lit only when it names the witness that proves the command does what Revit's command of that name does, to the degree the row states.
+
+## §2 Where N comes from (extract, never invent)
+| level | source (Revit 2024 help, public) | state |
+|---|---|---|
+| The parts of the screen | "Parts of the User Interface" (the owner's link; content URL `https://help.autodesk.com/cloudhelp/2024/ENU/Revit-GetStarted/files/GUID-7793667D-5657-4382-9BEC-F7CB6AC8F53E.htm`). It names 12 parts, in this order: Revit Home · File tab · Quick Access toolbar · InfoCenter · Options Bar · Type Selector · Properties palette · Project Browser · Status bar · View Control Bar · Drawing area · Ribbon; and of the ribbon: tabs, a contextual tab ("tools relevant to the selected object or current action"), tools, panels | READ 2026-12-30 |
+| The ribbon's behaviour | "Ribbon" (`…/Revit-GetStarted/files/GUID-1CA04013-04CE-4F55-9B0C-68FD7E7FF80B.htm`): expanded panels (an arrow by the panel title, a pin to keep it open), a dialog launcher on some panels, contextual tabs that close when the tool is left or the selection cleared. The page lists NO tab names (they are in a picture) | READ 2026-12-30 |
+| The commands | "Keyboard Shortcuts" (`…/Revit-Customize/files/GUID-39D549F2-75EE-4C06-8B6A-3DADE1FBEF59.htm`) links two files of the DEFAULT shortcuts: a PDF (`https://www.autodesk.com/revit-keyboard-shortcut-list-pdf-2024-enu`) and a spreadsheet (`https://www.autodesk.com/revit-keyboard-shortcut-list-xls-2024-enu`). Its page "Export Keyboard Shortcuts" says Revit's own export "contains a list of all Revit tools or commands" and opens in a spreadsheet program | NOT READ: the first step of the lane (§6.1). Whether the spreadsheet gives each command's tab and panel is not known until it is read |
+| Tab and panel of each command, if the spreadsheet lacks them | the export a Revit user makes (Keyboard Shortcuts dialog ▸ Export), or the help's per-tool pages | only if needed; a file from a user's machine is checked for private names before it enters the repo |
+
+The table is one release's (2024). A later release is a new column, not a new table.
+
+## §3 The table (`modeller/revit_lens.json`, built by a script from the source files of §2 plus one hand-kept column)
+One row a command: `{ id (Autodesk's command id if the source gives one, else a slug of its path), tab, panel, name, shortcut, order, state, does, witness, since, rvt }`.
+- `state`: `have` · `partly` · `none` · `not-planned`. Hand-kept, the ONLY hand-kept column with `does` (one line: what ours does, or what is missing), `witness` and `since` (the pull request).
+- `rvt`: filled by the rvt lane's table, not by this lane: can the command's RESULT be written back into a `.rvt` (`modeller/rvt_write_capability.json`, W_RVT_CAPABILITY). The lens shows it as a small mark on a lit command. A command is lit by `state` alone: file parity does not grey a tool, and a tool does not light a file claim.
+- The 12 parts of §2 are rows of the same table (`tab: "(part)"`), so "X of 12 parts" is counted the same way.
+- **Our tool for a Revit command** is named by its button id / verb in a column `ours`; one of ours may serve several Revit rows, and a Revit row may be served by none.
+
+## §4 The screen
+- **Ribbon:** tabs in the table's order; panels with their titles; commands as a button with our icon and Revit's name; a contextual tab appears for the selected element or running tool, from rows whose `tab` is contextual. An expanded panel and a dialog launcher are drawn only where rows need them.
+- **The other parts** (Properties palette, Project Browser, Type Selector, Options Bar, Status bar, View Control Bar, Quick Access toolbar): each is first MAPPED to what the Modeller already shows in that role, then moved or renamed by the lens; a part with nothing behind it is a grey frame with its name. Candidates seen in the code on 2026-12-30, to be verified, not claims: the Properties panel (`modeller/props_panel.js`), the Outliner at the left, the status line (`#stat`), the type and level fields of the drawing tools, the history bar, the Open menu.
+- **Properties palette words:** the parameter names a Revit user reads (Location Line, Base Constraint, Top Constraint, Unconnected Height …) are DATA of the opened file where the model came from a `.rvt`, and rows of the table for elements drawn here.
+- **Icons:** a standard, permissively licensed set, as the owner said ("standard icons similar to how others … uses in industry"). Take a set whose licence lets the work stay MIT (for example Lucide (ISC), Tabler (MIT), Material Symbols (Apache-2.0)); do not copy FreeCAD's or Bonsai's own icon FILES (copyleft: ideas only, per the project's rule on copyleft work), and never Autodesk's. The choice of set is the lane's to make and to state in one line.
+- **No Autodesk artwork, logo or product name in the interface.** The switch may be labelled by what it is ("Revit-style layout").
+- **Weight:** the lens loads nothing at page start; its table and code load when it is switched on. Bytes added are logged in a `§` line.
+
+## §5 Witness (written before the code)
+**W-REVIT-LENS**, ISSUE: "a Revit user cannot find our tools, and nobody can say how far the Modeller is from Revit". Judged on the page, over the whole table, never one happy tab:
+- L1 the screen equals the table: every row is on the screen under its tab and panel, in order; nothing on the screen has no row (counts both ways).
+- L2 every lit command RUNS: clicking it arms the tool `ours` names (X of the lit rows), and each lit row's `witness` file exists and names that tool.
+- L3 every grey command says why on hover, and clicking it changes nothing in the model (op-log length unchanged).
+- L4 the count printed on the screen ("X of N") equals the table's own count.
+- L5 the lens off: the Modeller's own interface is byte-for-byte what it was (start-up files and their sizes unchanged).
+- VACUOUS, not PASS, when the table is empty or N is 0.
+
+## §6 Order of work
+1. **Read the two default-shortcut files (§2)** and report: how many commands, which columns, whether tab and panel are given. That decides the table's `id` and whether a user's export is needed. No code before this.
+2. **The table builder** (`modeller/tools/build_revit_lens.js`): source files in, `revit_lens.json` out, the hand-kept column kept across rebuilds; `§REVIT_LENS_TABLE commands=N tabs=… have=… partly=… none=…`.
+3. **Map the 12 parts** to what the Modeller shows today (a table in this file, each row with the file and line that shows it).
+4. **First slice of the screen:** the ribbon, ONE tab (Architecture: the tab the authoring order of MODELLER_MASTER §STRATEGY-AUTHOR already works through: walls, doors, windows, roofs, floors, stairs, columns, curtain walls), with W-REVIT-LENS red first. Fill `state` only for that tab's rows.
+5. The other tabs' rows as `none` until judged; then tab by tab, in the order the owner gives.
+6. Each new Modeller tool, in any lane, sets its row in the same pull request (the rule that keeps the count true).
+
+## §7 Not in this lane
+- Reading or writing `.rvt` (the rvt lane; `prompts/RVT_LANE.md`). The lens does not wait for it and is not judged by it.
+- How a model LOOKS beside Revit's (roofs, windows, colours of an opened file): the rvt lane's, `prompts/RVT_LANE_LOG.md`. Display styles of the canvas (for example black outlines as Revit draws them) are a row of the View Control Bar part here.
+- Revit's dialogs, family editor and add-in API as such: rows, grey, until a lane takes one.
+
+## §8 Open, to ask the owner ONE at a time (not asked yet)
+1. The label of the switch, and whether the lens may be named after Revit on the public site before the legal check of §0.
+2. After Architecture, which tab next.
+3. Whether a grey command may link to the guide of our nearest tool.
