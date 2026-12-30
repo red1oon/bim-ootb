@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4543 |
+| files scanned | 4546 |
 | distinct fields | 2109 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
 | read but never written (phantom) | 133 |
@@ -1184,7 +1184,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._silRefined` | `viewer/streaming.js:3124` *(as `A.`)* | 1 | 4 |
 | `APP._silSeen` | `viewer/streaming.js:3123` *(as `A.`)* | 1 | 6 |
 | `APP._singleBuildingName` | `viewer/streaming.js:290` *(as `A.`)* | 1 | 8 |
-| `APP._siteLines` | `viewer/site_lines.js:24` *(as `A.`)* *(probable)* | 2 | 5 |
+| `APP._siteLines` | `viewer/site_lines.js:26` *(as `A.`)* *(probable)* | 2 | 5 |
 | `APP._siteStore` | `viewer/mission_processor.js:126` *(as `A.`)* | 1 | 5 |
 | `APP._siteTaskRows` | `viewer/mission_processor.js:93` *(as `A.`)* | 1 | 2 |
 | `APP._sky` | `viewer/scene.js:272` *(as `A.`)* | 1 | 87 |
@@ -2032,7 +2032,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.saveModelDb` | `viewer/scene.js:1040` *(as `A.`)* | 1 | 16 |
 | `APP.saveSectionFromScissors` | `viewer/grid_overlay.js:1797` *(as `A.`)* | 1 | 1 |
 | `APP.savedStreams` | `viewer/streaming.js:17` *(as `A.`)* | 1 | 8 |
-| `APP.scene` | `viewer/scene.js:161` *(as `A.`)* | 1 | 1079 |
+| `APP.scene` | `viewer/scene.js:161` *(as `A.`)* | 1 | 1080 |
 | `APP.sceneScopeBuilding` | `viewer/streaming.js:323` *(as `A.`)* | 1 | 5 |
 | `APP.scheduleKindChoice` | `viewer/export_menu.js:14` *(as `A.`)* | 1 | 1 |
 | `APP.screenshot` | `viewer/tools.js:632` *(as `A.`)* | 2 | 6 |

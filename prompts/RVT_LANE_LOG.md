@@ -2270,3 +2270,20 @@ Against Revit's OWN figures on those: 31 become equal to Revit and 1 stops being
 - **Witness W-SERVICE-HELD** (`modeller/tests/witness_service_held.js`, the real page, a file with a wall, two pipes and a duct): SH1 a click on a pipe: one row naming it and no other, its box where the file states it, the file's copy gone, it is selected; SH2 a click where the wall is nearer takes the wall and adds no row;
   SH3 the held pipe stretched by half along its length: its box, and the cost line = the rate x the added metres, worked by hand; SH4 undo: the pipe as the file states it, the hold stays; undo again takes back the edit made BEFORE the hold; SH5 the export holds every part once, the held one where the scene has it;
   SH6 the page loaded again and the file opened again: the held pipe once, its own shape, the bridge knows it; SH7 all eyes on and a walked discipline do not bring the file's copy back; Clear leaves none. RED: the click with the hold switched off: no row, nothing selected.
+
+### §RVT-SERVICE-HELD — RESULT 2026-12-31: W-SERVICE-HELD PASS (RED, SH1 to SH7); the private building's pipe, duct, wall, column and beam each take an edit, a cost line and an undo
+- **Built as specified.** `file_services.js` (`hitBy`, `hold`, the kept holds read first in `show`), `arc_editable.js` (`only`), `real_geometry.js` (`indexOf`), the click in `modeller.html` (taken on the release, and only if the pointer stayed: a drag that starts on a pipe is the orbit), `bonsai_oplog.js` (undo passes over seed rows).
+- **The private building, each file opened alone, ribbon on (private `runs/film_jebel/held.js`, `edit3.js`):**
+| part clicked or taken | file's parts | the hold | stretched by half | cost line | undo |
+|---|---|---|---|---|---|
+| a pipe (plumbing) | 2,992, of them 1,511 pipes | 135 ms, ray 44 ms, heap 712 MB before and after | 0.095 m to 0.142 m | material +1 at 18 a metre, labour +56 s | back to the file's box |
+| a duct (air) | 2,311, of them 881 ducts | 56 ms, ray 15 ms, heap 228 MB | 1.802 m to 2.703 m | material +47 at 52 a metre, labour +1,548 s | back |
+| a column (structure; check 3) | held at open | | 1.0 m to 1.5 m | material +260 at 520 a metre, labour +350 s | back (two undos: stretch, move) |
+| a beam (structure; check 3) | held at open | | 0.248 m to 0.372 m | material +35 at 285 a metre, labour +884 s | back |
+| a wall (architecture; check 3) | held at open | | 4.555 m2 to 6.832 m2 | material +109 at 48 a m2, labour +0 s (flat per element) | back |
+  A move alone prints "material +0": a move changes no quantity. The rates are the rate pack of the page's language, read from the page, not from this file.
+- **So the film brief's checks 3 and 4 hold** on today's reader outputs (rows `k4`). The edits above were made by the edit log's own calls; the ribbon's buttons are what the take's rehearsal must still press.
+- **Found by the witness's first runs, not by reading:** a selection glides the camera for a while, so a click made straight after one lands elsewhere (the witness now waits for a still camera; a take must too). And a comment put in the middle of a one-line statement cut `root.add(m)` off: nothing drawn, the open line said `meshes=0`.
+- **Not done, said:** `team_sync.js isSeedRow` knows `arcseed-` only (neither `strseed-` nor `heldseed-`): a held row would travel to a team as an edit. A held part of a discipline the walker then walks is not hidden with the file's own. A hold is one mesh and one row a click: a hundred holds are a hundred draw calls.
+  The hold's move does not reach the `.rvt` (§RVT-SAVE-BACK-GAP item 2).
+- **The upstream watch read no pin since #4462** (`fetch.sh` writes it as `pin_of()` now): its line of 2026-12-31 00:54 in `UPSTREAM_NEWS.md`, "pin unknown: ERROR", is that fault, left in place; the script reads both forms now and the line after it is the true one (main = our pin, nothing new).
