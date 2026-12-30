@@ -30,10 +30,8 @@ function treeNodes(tree) {
   function build(id) {
     var n = tree.nodes[id], ch = (kids[id] || []).slice();
     var isLeaf = n.kind === 'element';
-    var node = { id: id, kind: isLeaf ? 'element' : 'group',
-      label: isLeaf ? shortGuid(n.guid != null ? n.guid : n.label) : n.label,
-      sub: isLeaf ? (n.prov === 'user-authored' ? '✎ moved' : '') : ('(' + leafCount(id) + ')'),
-      children: isLeaf ? [] : ch.map(build).sort(byLabel) };
+    if (isLeaf) return leaf(id, n);
+    var node = { id: id, kind: 'group', label: n.label, sub: '(' + leafCount(id) + ')', children: ch.map(build).sort(byLabel) };
     // W-UX-4: tag a DISCIPLINE node so the Outliner can make it a WALKER entry point (click → walk that disc).
     if (n.kind === 'disc') node.disc = n.label;
     // ROOM_MOVE_AND_ITEM_DRAG_SPEC.md §2.1/§2.5 — tag a ROOM node with its real IfcSpace guid so the Outliner
@@ -44,7 +42,12 @@ function treeNodes(tree) {
   }
   return tree.roots.map(build);
 }
-function byLabel(a, b) { return a.kind !== b.kind ? (a.kind === 'group' ? -1 : 1) : (a.label < b.label ? -1 : a.label > b.label ? 1 : 0); }
+/** A part's row: its name, then its number (or the start of its GlobalId, so two alike can be told apart); Find reads the whole GlobalId (SPEC_REVIT_LENS.md §4e). */
+function leaf(id, n) {
+  var g = String(n.guid != null ? n.guid : n.label), p = T.partName(n.name), no = p.id != null ? '#' + p.id : shortGuid(g), label = p.label || '(no name)';
+  return { id: id, kind: 'element', label: label, sub: no + (n.prov === 'user-authored' ? ' ✎ moved' : ''), guid: g, tip: label + '\n' + (p.id != null ? no + '\n' : '') + g, children: [] };
+}
+function byLabel(a, b) { return a.kind !== b.kind ? (a.kind === 'group' ? -1 : 1) : a.label !== b.label ? (a.label < b.label ? -1 : 1) : (a.sub < b.sub ? -1 : a.sub > b.sub ? 1 : 0); }
 function shortGuid(g) { g = String(g); return g.length > 12 ? g.slice(0, 10) + '…' : g; }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -157,6 +160,14 @@ if (typeof window !== 'undefined' && window.document) {
   }
 
   window.BOMTreeOutliner = {
+    /** The parts of the open building as the file states them: [{ guid, name, cls }]; one array per building. */
+    parts: function () {
+      if (!State.seed) return []; if (State.parts && State.parts.seed === State.seed) return State.parts.list;
+      var N = State.seed.nodes, list = T.leaves(State.seed).map(function (g) { return { guid: g, name: N[g].name, cls: N[N[g].parent].label }; });
+      State.parts = { seed: State.seed, list: list }; return list;
+    },
+    /** The name a person reads for one part of the open building; '' when the file states none. */
+    nameOf: function (guid) { var n = State.seed && State.seed.nodes[guid]; return n ? T.partName(n.name).label : ''; },
     dropMemo: function () { _nodesMemo = null; },   // §COMMIT-TAIL: W-COMMIT-TAIL's forced full repaint builds the tree from scratch
     register: function () {
       if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.addCategory(category());

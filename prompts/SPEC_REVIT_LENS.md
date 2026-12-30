@@ -72,7 +72,7 @@ Each tool gets its group ONCE, in one table both faces read. Pill OFF: six round
 To place while building (not in the table shown to him): Sketch, Extrude, Constraint, drag a fixture, Grid on / off, Clear, Language, Sound, Guide, Help. The witness counts from `#bar`: a button with no group fails it.
 **Order (his):** (1) the grouping for both faces, the pill as the switch · (2) the Outliner as Project Browser, real names in place of codes · (3) the pilot film. **Before the films, because they show our own tray:** regrouped afterwards, they would be shot again.
 
-**This replaces §4a's "what stands at the top today starts below the ribbon": ON = a Revit user's screen, OFF = ours. Counted the same day: the tray has 36 buttons, the ribbon reaches 6 of them,** so the tray cannot simply be hidden.
+**Point 2 is specified in §4e.** **This replaces §4a's "what stands at the top today starts below the ribbon": ON = a Revit user's screen, OFF = ours. Counted the same day: the tray has 36 buttons, the ribbon reaches 6 of them,** so the tray cannot simply be hidden.
 1. **Tray off.** A quick-access row (Home, Open, Save, Undo, Redo, 3D view, Section); every other button of ours that no ribbon row reaches yet stands on ONE tab of our own, filled from `#bar` itself, so a tool added later cannot go missing. The ribbon already presses our buttons, so they are only hidden.
 2. **Left side.** The Outliner becomes the Project Browser (Views, Levels, Schedules, Sheets, Families: only what exists), Properties stands with it. A part is listed by its name, not by its GlobalId prefix (`3bXiCStxP6…`): that helps our own face too.
 3. **Tools move to their Revit tabs, one tab at a time;** our own tab shrinks. MOST of our tools have a Revit command, layered differently: Move, Copy, Delete → Modify · Beam, rebar → Structure · Section, 3D View, Schedule → View · Team → Collaborate (Worksets, Synchronize with Central, Editing Requests) ·
@@ -103,6 +103,36 @@ G1 every button has a group that exists · G2 the closed face: only the heads, H
 G5 a running tool's buttons are on the ribbon · G6 one click on the pill brings our face back exactly · G7 the pill is clear of everything in both faces. VACUOUS (INCONCLUSIVE) when `#bar` is empty. Red control `GROUPS_BREAK=1`: a button with no group is added.
 **Tests that click a tool** go through `modeller/tests/tool_click.js`: as a person does, it opens the tool's group first, by a real click on its head.
 
+## §4e The Outliner as Project Browser (specified before the code, 2026-12-31)
+**Both faces: a part is listed by its name.** The file's `element_name` is Revit's `Family:Type:Id` (or `Family:Type:Type:Id`, `Family:Type:Id Run 1`, `Family:Type:Id:1`); measured over nine buildings, one rule reads them:
+the part name is what is left when the number is taken off and a word said twice is said once. ONE owner: `bom_tree.js partName(name)` → `{family, type, id, label}`.
+| the last piece | read as |
+|---|---|
+| digits after a piece of 5 or more digits | both are the number (`151086:1`) |
+| 5 or more digits, or digits as the third piece or later | the number |
+| 5 or more digits, then words (`1471597 Run 1`) | the number; the words stay in the name |
+| anything else | no number: the name is shown as it is |
+The row shows the name, then the number in the grey column (no number: the start of the GlobalId, so that two alike can be told apart); the hover gives name, number and the whole GlobalId. A name with no letter and no digit (LTU's `-`), or none at all: "(no name)", never an invented one.
+**Find** also matches the number and the whole GlobalId, though the code is no longer on the row. Everything a file says is escaped before it is written into the page. The anomaly rows of the STR walker name the part too.
+**Both faces: the arrow folds and opens its own row** (until now it was a picture: only "Collapse all" folded, and only a selection opened). The label still selects.
+
+**Pill ON: the panel is the Project Browser** (`modeller/project_browser.js`, loaded with the ribbon, never before). Its branches stand above and around the levels, in this order; a branch with nothing in it is not shown, nothing is listed that does not open:
+| branch | rows | a click, or Revit's double-click |
+|---|---|---|
+| Views | Floor Plans: one for each level that has a height, lowest first (the file's storeys through `LevelGeom.modelStoreys`, the levels written here through `LevelGeom.levels`); a file that states no height gets one "Plan", at the floor most parts stand on (the section tool's own rule) · 3D Views: 3D, Top · Sections: Section X, Section Y | looks at it: the page's own section cut (1 m above that level) and its own Iso / Top. No row in the log. The open one is marked |
+| Levels | the tree that is there today (building, level, room, discipline, class, part), under this name | as today |
+| Schedules | Doors, windows and walls | opens the one schedule we have; a second click leaves it open |
+| Sheets | the drawings read into this project, one row for each, when there are any | opens the 2D Drawings panel |
+| Families | class, family, type, with the number of parts | a type selects all its parts (Revit: "Select All Instances"); parts that cannot be selected are counted in the status line |
+After them, what is ours: STR Walker, Walked Fixtures, Building Parts, routes, the features drawn. Pill OFF: the Outliner as before, in the same order.
+Read on Autodesk's page (`GUID-C8D3E5A6-02A5-43A9-AFFC-D49DD27398B1`, 2024): the browser shows "views, schedules, sheets, groups, and other parts of the current project"; a double-click opens a view. It gives no order of branches and does not name levels: the order above is ours, "Levels" is the owner's list (§4c, 2).
+**Not in this slice:** rename, duplicate, delete, a right-click menu, a view kept with its own settings (the Modeller 2D lane), groups, links, one schedule per category.
+**Witness W-PROJECT-BROWSER** (`modeller/tests/witness_project_browser.js`), ISSUE: "the tree lists codes, and a Revit user finds no views, sheets or families in it". On the real page, by real clicks, counted from the opened file, never from a list kept here:
+B1 every part of the tree whose file states a name shows `partName` of it and no code (X of N) · B2 Find reaches a part by its name, its number and its GlobalId · B3 the arrow folds and opens · B4 pill ON: the branches, in order; as many floor plans as storeys with a height ·
+B5 each view, clicked, gives exactly its cut and its direction (numbers from the page's plane and camera) and no log row; a double-click ends in the same place · B6 the families' counts add up to all named parts; a type, clicked, selects its parts · B7 the schedule opens and stays · B8 pill OFF: the tree's HTML is the same as before ·
+B9 with the ribbon never on, `project_browser.js` is not fetched. VACUOUS (INCONCLUSIVE) when the file states no name. Red control `BROWSER_BREAK=1`: one name is replaced by its code, one view opens nothing.
+`modeller/tests/witness_part_name.js` (Node): the rule above against every name of every building on the disk, and the escape.
+
 ## §4a The first slice's screen (Architecture), specified 2026-12-30
 - **Switch:** the red and blue pill (§4d), also `?lens=revit`; remembered on the machine. `modeller/revit_lens.js` and the table load at the first switch-on, not before.
 - **The ribbon** lies across the top: the row of tabs, then the panels of the open tab, buttons in the picture's order and sizes, the panel's title under it. Icons: Lucide (ISC), the set the Modeller's buttons already use.
@@ -122,7 +152,7 @@ G5 a running tool's buttons are on the ribbon · G6 one click on the pill brings
 | Options Bar | the typed fields of the running tool (thickness, height, level, top), at the bottom left | `#dim-row`, `designer_wall.js` `_mkUi` | have: another place on the screen |
 | Type Selector | the type list among those fields, and "change type" on a selected element | `#dim-wall-type`, `#dim-retype` | partly |
 | Properties palette | the Properties panel of a selected element; read only, dimensions are typed in the fields | `modeller/props_panel.js` | partly |
-| Project Browser | the Outliner: elements by level and room. No views, sheets or families in it | `modeller/bonsai_outliner.js` | partly |
+| Project Browser | with the ribbon on: Views, Levels, Schedules, Sheets, Families (§4e). No rename, duplicate or right-click menu; no groups or links | `modeller/project_browser.js` | partly |
 | Status bar | the status line | `#stat` | have |
 | View Control Bar | Section, X-ray and Iso / Top, as round buttons; no scale, detail level or display style | `#b-section`, `#b-xray`, `#b-view` | partly |
 | Drawing area | the canvas | `#c` | have |
@@ -147,7 +177,9 @@ Next slice of the screen: move the first two that only need another place (Optio
 4. ✅ **First slice: the ribbon with the Architecture tab.** 50 commands: 3 done, 15 partly, 32 not there. W-REVIT-LENS 14 / 0 (`LENS_BREAK=1`: 3 fail).
    How strict: `have` only where our tool does the command's main act with no named lack (Wall: Architectural, Structural Column, Floor: Architectural). Everything with a lack is `partly` and names it.
 5. ✅ **The whole face** (§4d, 2026-12-30): six groups, the pill as the switch, the tray gone while the ribbon is on. W-TOOL-GROUPS 14 / 0 (`GROUPS_BREAK=1`: red), W-REVIT-LENS 14 / 0. Of the 37 tools in sight with no tool running: 5 in the quick row, 9 on Architecture, 23 on our own tab (`DAGeVu`): that 23 is what point 3 of §4c brings down.
-6. ▶ **Next:** the Outliner as Project Browser (§4c, 2); then the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
+5b. ✅ **The Project Browser** (§4e, 2026-12-31): parts by name in both faces, the arrow folds, five branches with the ribbon on. W-PART-NAME, W-PROJECT-BROWSER.
+   Found on the way and mended: "Top" pressed while the camera still flew to a selection was pulled back to the old direction (`Bonsai.lookFrom` ends the flight).
+6. ▶ **Next:** the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
    **Not done in this slice:** the ribbon's words and the button's title are English only; `shortcut` is empty (§2a); on a screen narrower than the ribbon its panels scroll sideways.
 7. Each new Modeller tool, in any lane, gets its group (`data-group` on its button, `data-ctx` if it shows only while a tool runs) and sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
 
