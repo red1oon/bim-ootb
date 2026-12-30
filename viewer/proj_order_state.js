@@ -205,7 +205,26 @@
     return st;
   }
 
-  // the state machine red1 described. edited = the selection carries a quantity-changing edit.
+  // what the order LINES hold per class (a class can have several lines: one per 4D phase/task) — the one base for a VO and for the gap below.
+  function orderAmounts(state, env) {
+    var BD = env.BigDecimal || global.BigDecimal, o = {};
+    (state.lines || []).forEach(function (l) { o[l.cls] = (o[l.cls] || BD.ZERO).add(BD.of(String(l.amt))); });
+    return o;
+  }
+  // §S13.1 (bim-compiler prompts/TM_4D5D_VARIANCE_LANE.md): the selection against the order line, on the line's own basis (rowsAmount).
+  //   pending = the lines do NOT already hold the edited parts (B would send something); note = the order holds neither the parts as they are
+  //   now nor the unedited ones ('more'|'less' than now), i.e. its scope is not the selection.
+  function orderGap(state, db, guids, env, edits, fallback) {
+    var BD = env.BigDecimal || global.BigDecimal, ex = orderAmounts(state, env);
+    var now = rowsAmount(pricedRowsFor(db, guids, env, edits, fallback).rows, env), base = rowsAmount(pricedRowsFor(db, guids, env, null, fallback).rows, env);
+    function total(o, keys) { return keys.reduce(function (s, c) { return o[c] ? s.add(o[c]) : s; }, BD.ZERO); }
+    var keys = Object.keys(now), held = total(ex, keys), cur = total(now, keys);
+    var gen = !!state.generated && !!(state.inPO && state.inPO.length);
+    var note = gen && held.compareTo(cur) !== 0 && held.compareTo(total(base, keys)) !== 0 ? (held.compareTo(cur) > 0 ? 'more' : 'less') : null;
+    return { pending: gen && voRowsFromEdit(db, guids, env, edits, fallback, ex).length > 0, note: note, orderAmt: held.toString(), partsAmt: cur.toString() };
+  }
+
+  // the state machine red1 described. edited = the selection carries a quantity-changing edit the order does not hold yet (§S13.1).
   function decide(state, edited) {
     if (!state.generated || !state.inPO.length) return { kind: 'not-generated', actions: ['generate'] };
     if (!edited) return { kind: 'in-po', actions: [] };
@@ -277,7 +296,7 @@
   function voStatusLabel(s) { return s === 'DR' ? 'Drafted' : s === 'CO' ? 'Approved' : s === 'IP' ? 'In progress' : s === 'RE' ? 'Reversed' : String(s); }
 
   var API = { BUILDING_LABELS: BUILDING_LABELS, projectKey: projectKey, openStore: openStore, persist: persist, storeStamp: storeStamp, shared: shared, persistShared: persistShared, invalidateShared: invalidateShared, sharedOpens: sharedOpens, sharedStamp: sharedStamp, lastPersist: null, pricedRowsFor: pricedRowsFor, readState: readState, decide: decide, generate: generate,
-    deleteReissue: deleteReissue, voRowsFromEdit: voRowsFromEdit, rowsAmount: rowsAmount, voStatusLabel: voStatusLabel, issueVO: issueVO, launchUrl: launchUrl, countProjects: countProjects, STORE_FILE: STORE_FILE };
+    deleteReissue: deleteReissue, orderAmounts: orderAmounts, orderGap: orderGap, voRowsFromEdit: voRowsFromEdit, rowsAmount: rowsAmount, voStatusLabel: voStatusLabel, issueVO: issueVO, launchUrl: launchUrl, countProjects: countProjects, STORE_FILE: STORE_FILE };
   if (typeof window !== 'undefined') window.ProjOrderState = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=d72a3ca9', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=a90fbaf3', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -55,18 +55,18 @@
     // fold, export or plan that meets a GEOM_WALL row, or the Wall tool. Loader copied from Bonsai.ifc.lib() (one promise, cleared on error).
     _wgP: null,
     wallGeom() {
-      if (window.WallGeom && window.RoofGeom && window.LevelGeom) return Promise.resolve(window.WallGeom);
+      if (window.WallGeom && window.RoofGeom && window.LevelGeom && window.SectionGeom) return Promise.resolve(window.WallGeom);
       if (this._wgP) return this._wgP;
       // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2, §5 "WallGeom, RoofGeom … one lazy module"): roof_geom.js comes with wall_geom.js, one promise
       const one = (f, g) => window[g] ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(f, _self).href;
         s.onload = () => { console.log(TAG + ' §WALL ' + f.replace(/\?.*$/, '') + ' loaded on first use'); res(); };
         s.onerror = () => { console.warn(TAG + ' LOAD_FAIL ' + f.replace(/\?.*$/, '')); rej(new Error('load failed ' + f.replace(/\?.*$/, ''))); }; document.head.appendChild(s); });
       // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS): level_geom.js (what the level rows mean over a log) comes in the same promise
-      this._wgP = Promise.all([one('wall_geom.js?v=547fbaa1', 'WallGeom'), one('roof_geom.js?v=49acf724', 'RoofGeom'), one('level_geom.js?v=017b6dab', 'LevelGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
+      this._wgP = Promise.all([one('wall_geom.js?v=4fd71a49', 'WallGeom'), one('roof_geom.js?v=e370efe4', 'RoofGeom'), one('level_geom.js?v=37db3fde', 'LevelGeom'), one('section_geom.js?v=fcfadd8b', 'SectionGeom'), one('stair_geom.js?v=62d86647', 'StairGeom')]).then(() => window.WallGeom, (e) => { this._wgP = null; throw e; });
       return this._wgP;
     },
-    _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
-    _needsWallGeom(ops) { return !(window.WallGeom && window.RoofGeom && window.LevelGeom) && (ops || []).some(o => o && (this._DRAWN[o.op_type] || o.op_type === 'GEOM_LEVEL' || o.op_type === 'GEOM_LEVEL_SET')); },
+    _DRAWN: { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1, GEOM_STAIR: 1 },   // §WALL/§SLAB/§ROOF: rows whose worker copy is resolved by wall_geom.js / roof_geom.js
+    _needsWallGeom(ops) { return !(window.WallGeom && window.RoofGeom && window.LevelGeom && window.SectionGeom && window.StairGeom) && (ops || []).some(o => o && (this._DRAWN[o.op_type] || o.op_type === 'GEOM_LEVEL' || o.op_type === 'GEOM_LEVEL_SET')); },
     // §PARAM (prompts/SPEC_DESIGNER_PARITY.md §3 GEOM_PARAM — Witness: W-PARAM-EDIT): designer_param.js (Bonsai.params.effective, the ONE owner of an
     // element's parameters now) loads on first use — the first fold / export that meets a GEOM_PARAM row, or the first edit. Loader copied from wallGeom().
     _dpP: null,
@@ -78,7 +78,7 @@
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
       const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=ca0e27be', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=18d2b7e9', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });
@@ -107,6 +107,42 @@
       }
       return out;
     },
+    // §STAIR-HOLE (prompts/SPEC_STAIRS.md §3a — Witness: W-STAIR-HOLE): a cut tied to a stair (P.stair) is the stair's own plan, read here on every fold (its effective
+    // parameters + its own moves, from the SAME expansion the fold applies) and cut LAST, in world coordinates: a floor moved later keeps its hole over the stair.
+    // The worker keys a late cut by the solid it cuts. A floor with a later row that picks its edges / faces by number keeps the cut at its place in the log.
+    stairHoles(ex, ops) {
+      const par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {})), S = String;
+      if (!ex.some(o => o.op_type === 'GEOM_CUT' && par(o).stair != null)) return ex;
+      const SG = window.StairGeom, DP = window.DesignerParam, NUMBERED = { GEOM_FILLET: 1, GEOM_FILLET_VARIABLE: 1, GEOM_SHELL: 1, GEOM_DRAFT: 1, GEOM_CHAMFER_DIST_ANGLE: 1, GEOM_ARRAY: 1 }, plans = new Map(), out = [], late = [];
+      const planOf = (k) => {
+        if (plans.has(k)) return plans.get(k);
+        let st = null, bad = null; const moves = [];
+        for (const o of ex) {
+          if (o.op_type === 'GEOM_STAIR' && S(o.id) === k) { st = o; continue; }
+          if (!st) continue; const P = par(o), mine = P.parent != null && S(P.parent) === k;
+          if (o.op_type === 'GEOM_MOVE' && mine) moves.push({ dx: +P.dx || 0, dy: +P.dy || 0 });
+          else if (o.op_type === 'GEOM_ROTATE' && mine) moves.push({ turn: (P.drot != null ? P.drot : (P.deg || 0)) * Math.PI / 180 });
+          else if (o.op_type === 'GEOM_SCALE' && mine) bad = 'scaled';
+          else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && S(m.featureId) === k) moves.push({ dx: +P.dx || 0, dy: +P.dy || 0 }); });
+          else if (o.op_type === 'GEOM_MIRROR') { const M = this._mirrorOf(P); if (M && (P.members || []).some(f => S(f) === k)) moves.push({ mirror: M }); }
+          else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => {
+            if (!c || S(c.featureId) !== k || c.axis === 'z') return; const n = c.axis === 'n' ? c.n : c.axis === 'x' ? [1, 0] : [0, 1], d = +c.delta || 0;
+            if (c.action === 'TRANSLATE') moves.push({ dx: d * n[0], dy: d * n[1] }); else if (c.yawRad || c.tiltXRad || c.tiltYRad) bad = 'stretched-turned'; else moves.push({ stretch: { n, f: c.newScale != null ? c.newScale : 1, t: +c.translateDelta || 0 } }); });
+        }
+        const v = st && !bad ? SG.hole(par(DP ? DP.resolve(st, ops) : st), moves) : null, R = { st, v, why: !st ? 'no-stair' : bad || (v ? null : 'not-a-rectangle') };
+        plans.set(k, R); return R;
+      };
+      ex.forEach((o, i) => {
+        const P = o.op_type === 'GEOM_CUT' ? par(o) : null; if (!P || P.stair == null) { out.push(o); return; }
+        const R = planOf(S(P.stair)); if (!R.st) { console.log(TAG + ' §STAIR-HOLE fold cut=' + o.id + ' stair=' + P.stair + ' is not in this fold: not cut'); return; }
+        if (!R.v) { console.warn(TAG + ' §STAIR-HOLE fold cut=' + o.id + ' stair=' + P.stair + ' kept as placed: ' + R.why); out.push(o); return; }
+        const stay = ex.slice(i + 1).some(q => NUMBERED[q.op_type] && S(par(q).parent) === S(P.parent)), v = { c1: [R.v.c1[0], R.v.c1[1], P.void.c1[2]], c2: [R.v.c2[0], R.v.c2[1], P.void.c2[2]], through: 'host', k: 2 };
+        if (R.v.yaw != null) v.yaw = R.v.yaw; if (!stay) v.late = true;
+        const row = Object.assign({}, o, { parameters: Object.assign({}, P, { void: v }), op_hash: (o.op_hash || ('nohash:' + o.id)) + '@stair:' + [v.c1[0], v.c1[1], v.c2[0], v.c2[1], v.yaw || 0].map(q => q.toFixed(9)).join(',') });
+        (stay ? out : late).push(row);
+      });
+      return out.concat(late);
+    },
     // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
     async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); await this._needCatalogMeshes(ops); },
     // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): a catalog insert draws its real mesh at once, so the catalog's mesh
@@ -127,6 +163,9 @@
       let fp;
       if (o.op_type === 'GEOM_SLAB') { const s = window.RoofGeom.slab(P); fp = { ring: s.ring, z0: s.z0, z1: s.z1 }; }
       else if (o.op_type === 'GEOM_ROOF') fp = { faces: window.RoofGeom.roof(P).faces };
+      else if (o.op_type === 'GEOM_COLUMN') { const c = window.SectionGeom.column(P); fp = { rings: c.rings, z0: c.z0, z1: c.z1 }; }   // §2d: its section's rings where it stands
+      else if (o.op_type === 'GEOM_BEAM') { const b = window.SectionGeom.beam(P); fp = { rings: b.rings, vec: b.vec, z0: b.z0 }; }
+      else if (o.op_type === 'GEOM_STAIR') { const s = window.StairGeom.stair(P); fp = { rings: s.rings, vec: s.vec, z0: s.z0 }; }   // §STAIR (SPEC_STAIRS.md §2): its side outline swept across its width
       else fp = { segs: window.WallGeom.footprint(P).segs };
       return Object.assign({}, o, { parameters: Object.assign({}, P, { _fp: fp }) });
     },
@@ -152,7 +191,7 @@
         else if (o.op_type === 'GEOM_ROTATE') { const w = walls.get(String(P.parent)); if (w) w.moves.push({ at: i, rot: (P.drot != null ? P.drot : (P.deg || 0)) * Math.PI / 180, row: o.id }); }   // §2c: the worker's own angle
         else if (o.op_type === 'GEOM_SCALE') skip.add(String(P.parent));
         // §2b (SPEC_LEVELS_JOINS.md §2b): a grid move's TRANSLATE and a room move are translations — the same moves (a grid SCALE stretches: skipped)
-        else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (!c || c.featureId == null) return; const w = walls.get(String(c.featureId)); if (c.action === 'TRANSLATE' && w) { const dd = +c.delta || 0; w.moves.push({ at: i, dx: c.axis === 'x' ? dd : 0, dy: c.axis === 'y' ? dd : 0, dz: c.axis === 'z' ? dd : 0 }); } else skip.add(String(c.featureId)); });
+        else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (!c || c.featureId == null) return; const w = walls.get(String(c.featureId)); if (c.action === 'TRANSLATE' && w) { const dd = +c.delta || 0; w.moves.push({ at: i, dx: c.axis === 'n' ? dd * c.n[0] : c.axis === 'x' ? dd : 0, dy: c.axis === 'n' ? dd * c.n[1] : c.axis === 'y' ? dd : 0, dz: c.axis === 'z' ? dd : 0 }); } else skip.add(String(c.featureId)); });
         else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (!m || m.featureId == null) return; const w = walls.get(String(m.featureId)); if (w) w.moves.push({ at: i, dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); });
       });
       const list = [...walls.values()].map(w => Object.assign(w, { skip: skip.has(String(w.id)) }));
@@ -560,7 +599,7 @@
       // §LEVEL: level rows are definitions too (they draw nothing; their edits reached the batch as virtual moves above)
       const TY = { GEOM_PARAM: 1, GEOM_TYPE: 1, GEOM_TYPE_OVERRIDE: 1, GEOM_RETYPE: 1, GEOM_LEVEL: 1, GEOM_LEVEL_SET: 1, GEOM_JOIN: 1 };   // §3: a corner row is a relation (its walls go with their caps)
       const WJ = this.wallJoins(ops);   // §WALL-JOINS: a wall whose derived join differs from its stored one goes with it (P._jc, keyed)
-      return this.splitReorder(this._rideExpand(ops)).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
+      return this.stairHoles(this.splitReorder(this._rideExpand(ops)), ops).filter(o => o.op_type !== 'GEOM_INSERT' && o.op_type !== 'GEOM_LINK' && o.op_type !== 'GEOM_UNLINK' && !TY[o.op_type])
         .map(o => { let r = pi && (pi.size || pi.typed || pi.topBound || pi.splits) ? DP.resolve(o, ops) : o; if (WJ && o.op_type === 'GEOM_WALL' && o.rideOf == null && WJ.byId[String(o.id)]) r = this._withJoin(r, WJ.byId[String(o.id)]);
           if (WJ && o.op_type === 'GEOM_ROTATE' && WJ.pivots[String(o.id)]) r = Object.assign({}, r, { parameters: Object.assign({}, typeof r.parameters === 'string' ? JSON.parse(r.parameters) : r.parameters, { _pv: WJ.pivots[String(o.id)] }) });
           return this._resolveWall(r); });
@@ -759,7 +798,7 @@
           t.top.forEach(f => out.add(f));
           return [...out];
         }
-        case 'GEOM_WALL': case 'GEOM_SLAB': case 'GEOM_ROOF': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1) / §SLAB/§ROOF (§2): a drawn element touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
+        case 'GEOM_WALL': case 'GEOM_SLAB': case 'GEOM_ROOF': case 'GEOM_COLUMN': case 'GEOM_BEAM': case 'GEOM_STAIR': return [o.id];   // §WALL (SPEC_DESIGNER_PARITY.md §1) / §SLAB/§ROOF (§2): a drawn element touches itself; it is a worker solid, so the worker re-folds (op_hash-cached)
         case 'GEOM_GRID_MOVE': return (P.commands || []).map(c => c && c.featureId).filter(f => f != null);
         default: return null;
       }
@@ -768,7 +807,7 @@
     // branches + applyFeature leaves). A changed row of one of these re-runs the worker fold (op_hash-cached: only what changed is rebuilt)
     // and replaces only the worker meshes whose shape key changed; host insert meshes stay. Any other type → the full replay.
     _WORKER_OPS: new Set(['GEOM_CUT', 'GEOM_CUT_MOVE', 'GEOM_CUT_RESIZE', 'GEOM_FILLET', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE',
-      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF', 'GEOM_PARAM']),
+      'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_ARRAY', 'GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_LOFT', 'GEOM_REVOLVE', 'GEOM_OPENING', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF', 'GEOM_COLUMN', 'GEOM_BEAM', 'GEOM_STAIR', 'GEOM_PARAM']),
     async _foldIncremental(ops, promoted, opts, seeds) {
       const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
       const t0 = now();

@@ -554,6 +554,12 @@
             for (let i = 0; i < positions.length; i += 3) if (cmd.at == null || cmd.n[0] * positions[i] + cmd.n[1] * positions[i + 1] >= cmd.at) { positions[i] += cmd.dx; positions[i + 1] += cmd.dy; }
             continue;
           }
+          if (cmd.axis === 'n') {                                        // §12 SPEC_MOVE_GRID.md (W-GRID-TURNED): the same two commands along the line's own direction n, anchored at the low edge along n
+            const nx = cmd.n[0], ny = cmd.n[1], f = cmd.action === 'TRANSLATE' || cmd.newScale == null ? 1 : cmd.newScale; let mn = Infinity, t = cmd.delta || 0;
+            if (cmd.action !== 'TRANSLATE') { for (let i = 0; i < positions.length; i += 3) mn = Math.min(mn, positions[i] * nx + positions[i + 1] * ny); t = mn * (1 - f) + (cmd.translateDelta || 0); }
+            for (let i = 0; i < positions.length; i += 3) { const by = (f - 1) * (positions[i] * nx + positions[i + 1] * ny) + t; positions[i] += by * nx; positions[i + 1] += by * ny; }
+            continue;
+          }
           if (cmd.action === 'TRANSLATE') {
             const d = cmd.delta || 0; for (let i = k; i < positions.length; i += 3) positions[i] += d;
           } else {                                                       // SCALE about the world min edge

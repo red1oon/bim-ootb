@@ -124,7 +124,7 @@
       // its row) and each cut's host placement at the cut, read from the worker's own fold (Bonsai.queryFeatures) — never re-derived here.
       // A solid with no entry was never moved: it is written exactly as before. A query that fails is logged and the rows are written raw (as before).
       // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2): a drawn floor / ceiling / roof is placed the same way (its ring / faces from roof_geom.js)
-      const _drawn = (t) => t === 'GEOM_WALL' || t === 'GEOM_SLAB' || t === 'GEOM_ROOF';
+      const _drawn = (t) => t === 'GEOM_WALL' || t === 'GEOM_SLAB' || t === 'GEOM_ROOF' || t === 'GEOM_COLUMN' || t === 'GEOM_BEAM' || t === 'GEOM_STAIR';
       const _ownOps = ops, _xfFids = _ownOps.filter(o => _drawn(o.op_type) || o.op_type === 'GEOM_EXTRUDE_POLY' || o.op_type === 'GEOM_INSERT').map(o => o.id);
       let _XF = {}, _CUTAT = {}, _xfWhy = null;
       if (window.__dwBuf || _ownOps.some(o => _drawn(o.op_type))) await window.Bonsai.wallGeom();   // level_geom.js too: an opened building's storeys (§RT-STOREYS)
@@ -191,9 +191,10 @@
       // and Elevation; a seed element is contained in the storey its source row names (elements_meta.storey). A name the model gives two
       // different heights, a storey with no height, an element whose storey is not declared ('Unknown'): the building, as before — never guessed.
       // A GEOM_LEVEL row made from a model storey (source.guid) IS that storey: one entity, not two.
+      let _msBasis = null;   // §1.10: measured | stated, or why the stated heights were not used (the status line says it)
       const _ms = (() => { const buf = typeof window !== 'undefined' ? window.__dwBuf : null; if (!buf || !window.SQL || !LGm) return null; let d = null;
         try { d = new window.SQL.Database(new Uint8Array(buf));
-          const M = LGm.modelStoreys(d); return M.list.length ? Object.assign(M, { list: M.list.filter(m => M.byName[m.name] === m) }) : null;   // level_geom.js, the one reader
+          const M = LGm.modelStoreys(d); _msBasis = { basis: M.basis, reason: M.reason }; return M.list.length ? Object.assign(M, { list: M.list.filter(m => M.byName[m.name] === m) }) : null;   // level_geom.js, the one reader
         } catch (e) { console.log(TAG + ' §RT-STOREYS model storeys not read: ' + e.message); return null; } finally { try { if (d) d.close(); } catch (e) { /* closed */ } } })();
       const _msStat = { written: 0, contained: 0, notDeclared: 0, viaLevel: 0 };
       // the open model's storeys are written only when its own elements are in this export (a stale __dwBuf after New / a DXF convert writes none)
@@ -201,6 +202,7 @@
         const gbf = (typeof window !== 'undefined' && window.__arcGuidByFid) || {}, fbg = (typeof window !== 'undefined' && window.__arcFidByGuid) || {};
         const fid = op.outputGuid != null && fbg[op.outputGuid] != null ? fbg[op.outputGuid] : op.id; return gbf[op.id] != null ? gbf[op.id] : (gbf[fid] != null ? gbf[fid] : null); };
       const _msUsed = !!_ms && ops.some(o => { const g = _seedGuidOf(o); return g != null && _ms.of[g] != null; });
+      if (_msBasis && _msBasis.reason) console.log(TAG + ' §RT-STOREYS written=0 stated heights not used reason=' + _msBasis.reason);
       if (_ms && !_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=0 (none of the open model\'s elements is in this export)');
       if (_msUsed) _ms.list.forEach(m => {
         const lv = _lvT ? [...storeys.values()].find(s => s.level && s.level.source && s.level.source.guid === m.guid) : null;
@@ -312,12 +314,12 @@
       // §ROOF: GEOM_ROOF → IfcRoof with its own Body: roof_geom.js roof()'s planar faces, triangulated (exact: they are planar), written by the one
       // tessellation writer (triFaceSet), PredefinedType from the edge marks. No IfcSlab-ROOF decomposition under it (spec §2, decided).
       const slabStat = { floor: 0, ceiling: 0, flatroof: 0, room: 0, roof: 0, moved: 0, tess: 0 }, slabCls = {};
-      const _PDT = { IFCSLAB: 'IfcSlabTypeEnum', IFCCOVERING: 'IfcCoveringTypeEnum', IFCROOF: 'IfcRoofTypeEnum' };
+      const _PDT = { IFCSLAB: 'IfcSlabTypeEnum', IFCCOVERING: 'IfcCoveringTypeEnum', IFCROOF: 'IfcRoofTypeEnum', IFCCOLUMN: 'IfcColumnTypeEnum', IFCBEAM: 'IfcBeamTypeEnum', IFCSTAIR: 'IfcStairTypeEnum' };
       const drawnProduct = (op) => {
-        const P = op.parameters, RG = window.RoofGeom, x = _XF[String(op.id)], roofOp = op.op_type === 'GEOM_ROOF';
-        const cls = roofOp ? 'IfcRoof' : (P.ifc_class || (RG.KINDS[P.kind] || {}).ifc_class || 'IfcSlab'), ent = String(cls).toUpperCase();
-        const pdt = roofOp ? RG.predefinedType(P.footprint.points.length, P.gable) : (P.predefined_type || (RG.KINDS[P.kind] || {}).predefined_type || 'NOTDEFINED');
-        const PDT = ent === 'IFCSPACE' ? null : enumOf(_PDT[ent], pdt), name = (roofOp ? 'Roof ' : ({ floor: 'Floor ', ceiling: 'Ceiling ', flatroof: 'Roof ', room: 'Room ' })[P.kind] || 'Slab ') + op.id;
+        const P = op.parameters, RG = window.RoofGeom, x = _XF[String(op.id)], roofOp = op.op_type === 'GEOM_ROOF', colOp = op.op_type === 'GEOM_COLUMN', beamOp = op.op_type === 'GEOM_BEAM', stairOp = op.op_type === 'GEOM_STAIR';
+        const cls = stairOp ? 'IfcStair' : beamOp ? 'IfcBeam' : colOp ? 'IfcColumn' : roofOp ? 'IfcRoof' : (P.ifc_class || (RG.KINDS[P.kind] || {}).ifc_class || 'IfcSlab'), ent = String(cls).toUpperCase();
+        const pdt = stairOp ? 'STRAIGHT_RUN_STAIR' : beamOp ? 'BEAM' : colOp ? 'COLUMN' : roofOp ? RG.predefinedType(P.footprint.points.length, P.gable) : (P.predefined_type || (RG.KINDS[P.kind] || {}).predefined_type || 'NOTDEFINED');
+        const PDT = ent === 'IFCSPACE' ? null : enumOf(_PDT[ent], pdt), name = (stairOp ? 'Stair ' : beamOp ? 'Beam ' : colOp ? 'Column ' : roofOp ? 'Roof ' : ({ floor: 'Floor ', ceiling: 'Ceiling ', flatroof: 'Roof ', room: 'Room ' })[P.kind] || 'Slab ') + op.id;
         let rep, pl;
         if (x && x.nonRigid) {   // a GRID SCALE stretched it: its folded triangles, said (as §WALL-EXPORT)
           const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null; if (!fs) return null;
@@ -329,6 +331,19 @@
           if (_flip(x)) { rp = Array.from(rp); for (let i = 1; i < rp.length; i += 3) rp[i] = -rp[i]; ri = Array.from(ri); for (let i = 0; i + 2 < ri.length; i += 3) { const k = ri[i + 1]; ri[i + 1] = ri[i + 2]; ri[i + 2] = k; } }   // §3b.1: flipped, each triangle's turn kept
           const fs = triFaceSet(_arrMesh(rp, ri)); if (!fs) return null;
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]); pl = xfPlacement(x, 0);
+        } else if (stairOp) {   // §STAIR (prompts/SPEC_STAIRS.md §2 — Witness: W-STAIR): the side outline the fold sweeps, as a profile standing along the flight (x = along, y = up), swept across the width
+          const s = window.StairGeom.stair(P), dir = (a) => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(a[0]), real(a[1]), real(0)]), q = s.profile.map(pt2); q.push(q[0]);
+          const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Stair flight'), api.CreateIfcEntity(mID, T.IFCPOLYLINE, q));
+          const pos = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(s.rings[0][0][0]), len(s.rings[0][0][1]), len(0)]), dir([-s.across[0], -s.across[1]]), dir(s.along));
+          const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, pos, z3(), plm(s.width));
+          rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, s.z0);
+        } else if (colOp || beamOp) {   // §2d: the same rings the fold extrudes, its holes as voids of the profile. A beam's profile stands across it (x = its left, y = up) and is swept along it; mirrored: the line is flipped, its left with it
+          const f = _flip(x) ? -1 : 1, c = beamOp ? window.SectionGeom.beam(P) : window.SectionGeom.column(P), dir = (a) => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(a[0]), real(a[1]), real(0)]);
+          const line = (r) => { const q = (beamOp ? (f < 0 ? r.map(p => [-p[0], p[1]]).reverse() : r) : flipRing(x, r)).map(pt2); q.push(q[0]); return api.CreateIfcEntity(mID, T.IFCPOLYLINE, q); }, area = T.IFC4.IfcProfileTypeEnum.AREA, nm = label(String((P.section && P.section.name) || cls.slice(3))), R = beamOp ? P.section.rings : c.rings;
+          const prof = R.length > 1 ? api.CreateIfcEntity(mID, T.IFCARBITRARYPROFILEDEFWITHVOIDS, area, nm, line(R[0]), R.slice(1).map(line)) : api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, area, nm, line(R[0]));
+          const pos = beamOp ? api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(c.at[0]), len(f * c.at[1]), len(0)]), dir([c.along[0], f * c.along[1]]), dir([f * c.across[0], c.across[1]])) : place3([0, 0, 0]);
+          const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, pos, z3(), plm(beamOp ? c.len : c.z1 - c.z0));
+          rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, c.z0);
         } else {
           const sb = RG.slab(P), cp = flipRing(x, sb.ring).map(pt2); cp.push(cp[0]);
           const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label(name.split(' ')[0]), api.CreateIfcEntity(mID, T.IFCPOLYLINE, cp));
@@ -336,7 +351,7 @@
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, sb.z0);
         }
         if (_isMoved(x)) slabStat.moved++;
-        slabStat[roofOp ? 'roof' : P.kind] = (slabStat[roofOp ? 'roof' : P.kind] || 0) + 1; slabCls[cls + ' ' + pdt] = (slabCls[cls + ' ' + pdt] || 0) + 1;
+        { const sk = stairOp ? 'stair' : beamOp ? 'beam' : colOp ? 'column' : roofOp ? 'roof' : P.kind; slabStat[sk] = (slabStat[sk] || 0) + 1; } slabCls[cls + ' ' + pdt] = (slabCls[cls + ' ' + pdt] || 0) + 1;
         const pds = api.CreateIfcEntity(mID, T.IFCPRODUCTDEFINITIONSHAPE, null, null, [rep]);
         if (ent === 'IFCSPACE') {   // §ROOM (SPEC_DESIGNER_PARITY.md §9b — Witness: W-ROOM-AREA): a space is a SPATIAL element: aggregated (never contained), its area stated
           const sb = RG.slab(P), area = Math.abs(sb.area), height = sb.z1 - sb.z0;
@@ -349,6 +364,15 @@
           api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYPROPERTIES, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, [e], eq));
           console.log(TAG + ' §ROOM-EXPORT fid=' + op.id + ' "' + name + '" NetFloorArea=' + area.toFixed(6) + ' Height=' + height.toFixed(6) + ' corners=' + sb.ring.length);
           return e;
+        }
+        if (stairOp) {   // one IfcStair (no body of its own, contained in its storey) holding one IfcStairFlight (the solid): the two rows an opened stair has
+          const s = window.StairGeom.stair(P), int = (v) => api.CreateIfcType(mID, T.IFCINTEGER, v);
+          const fl = api.CreateIfcEntity(mID, T.IFCSTAIRFLIGHT, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label('Stair flight ' + op.id), null, null, pl, pds, null, int(s.n), int(s.n - 1), plm(s.riser), plm(s.going), enumOf('IfcStairFlightTypeEnum', 'STRAIGHT'));
+          const st = api.CreateIfcEntity(mID, T.IFCSTAIR, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(name), null, null, xfPlacement(x, s.z0), null, null, PDT);
+          api.WriteLine(mID, fl); api.WriteLine(mID, st); contain(st, T.IFCSTAIR);
+          api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELAGGREGATES, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, st, [fl]));
+          console.log(TAG + ' §STAIR-EXPORT fid=' + op.id + ' IfcStair holding 1 IfcStairFlight risers=' + s.n + ' treads=' + (s.n - 1) + ' riser=' + s.riser.toFixed(6) + ' tread=' + s.going + ' width=' + s.width + ' volume=' + s.volume.toFixed(6));
+          return st;
         }
         const e = api.CreateIfcEntity(mID, T[ent], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, label(name), null, null, pl, pds, null, PDT);
         api.WriteLine(mID, e); contain(e, T[ent]);
@@ -386,6 +410,8 @@
           if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => { if (c && c.featureId != null) _edited.add(String(c.featureId)); }); });
       }
       const _guidByFid = (typeof window !== 'undefined' && window.__arcGuidByFid) || {};
+      const _own = { used: new Set(), name: {} };
+      if (Object.keys(_guidByFid).length && window.__dwBuf && window.SQL) { let d = null; try { d = new window.SQL.Database(new Uint8Array(window.__dwBuf)); const q = d.exec("SELECT guid, element_name FROM elements_meta WHERE element_name IS NOT NULL AND element_name <> ''"); if (q.length) q[0].values.forEach(v => { _own.name[v[0]] = String(v[1]); }); } catch (e) { console.log(TAG + ' §OWN-ID names not read: ' + e.message); } finally { if (d) d.close(); } }
       const _isEd = (id, g) => _edited.has(String(id)) || (g != null && _fidByGuid[g] != null && _edited.has(String(_fidByGuid[g])));
       const _meshBox = (mesh) => { const p = mesh.geometry.attributes.position, b = [1e300, 1e300, 1e300, -1e300, -1e300, -1e300];
         for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)]; for (let k = 0; k < 3; k++) { if (v[k] < b[k]) b[k] = v[k]; if (v[k] > b[k + 3]) b[k + 3] = v[k]; } } return b; };
@@ -493,7 +519,9 @@
             const gp = mesh.geometry.attributes.position, vv = []; for (let i = 0; i < gp.count; i++) vv.push([gp.getX(i), gp.getY(i), gp.getZ(i)]);
             pdx = window.Dxf2Ifc.openingAttrs(ent, window.Dxf2Ifc.bboxOf(vv), { api, T, mID, enumOf }, tp && tp.PredefinedType);
           }
-          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P._dw && P._dw.name) ? String(P._dw.name) : ((P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id))), op.carried ? op.carried.guid : gn++, pdx, (tp && tp.type_name) || (P._dw && P._dw.device) || undefined, srcPl);   // §WALKED-NAME (DISC_WALK_SCHEDULE_SOURCE §8): a walked fixture keeps its family name (Name) and device word (ObjectType)
+          // §OWN-ID (prompts/SPEC_MOVE_GRID.md §5): an element of the opened file leaves as itself: its own GlobalId and Name, edited or not (each once)
+          const _og = op.carried ? null : _guidByFid[op.id], _ownId = _og && /^[0-9A-Za-z_$]{22}$/.test(_og) && !_own.used.has(_og) ? _og : null; if (_ownId) _own.used.add(_ownId);
+          const prodE = productFromRep(rep, T[ent], (tp && tp.type_name) || (op.carried ? (op.carried.name || cls) : ((P._dw && P._dw.name) ? String(P._dw.name) : (_own.name[_ownId] || (P.ifc_class || (P._dw && P._dw.ifc) || (_cat && _cat.ifc_class) || 'Element') + ' ' + op.id))), op.carried ? op.carried.guid : (_ownId || gn++), pdx, (tp && tp.type_name) || (P._dw && P._dw.device) || undefined, srcPl);   // §WALKED-NAME (DISC_WALK_SCHEDULE_SOURCE §8): a walked fixture keeps its family name (Name) and device word (ObjectType)
           if (_sg) productByGuid.set(_sg, prodE);
           if (srcRep && _src.openingsOf(_sg).length) _srcHosts.push([prodE, _sg]);
           if (tp) seedTyped++;
@@ -507,7 +535,7 @@
           seeded++;
           continue;
         }
-        if (op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF') {   // §SLAB/§ROOF: a product a cut can void (productByFeature), not a wall
+        if (op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF' || op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM' || op.op_type === 'GEOM_STAIR') {   // §SLAB/§ROOF: a product a cut can void (productByFeature), not a wall
           const pe = drawnProduct(op);
           if (pe) productByFeature.set(op.id, pe);
           else console.log(TAG + ' §SLAB-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
@@ -633,7 +661,7 @@
       // instance through an IfcMaterialLayerSetUsage at that wall's own offset), and ONE IfcRelDefinesByType over its instances — the same relation
       // the array writer makes above (IfcMemberType), one pattern. A typed GlobalId would come from an extracted type (§5); a typed-by-hand type gets a new one.
       if (_types) {
-        const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE', IfcDoorType: 'IFCDOORTYPE', IfcWindowType: 'IFCWINDOWTYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum', IfcDoorType: 'IfcDoorTypeEnum', IfcWindowType: 'IfcWindowTypeEnum' };
+        const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE', IfcColumnType: 'IFCCOLUMNTYPE', IfcBeamType: 'IFCBEAMTYPE', IfcStairType: 'IFCSTAIRTYPE', IfcDoorType: 'IFCDOORTYPE', IfcWindowType: 'IFCWINDOWTYPE', IfcFurnitureType: 'IFCFURNITURETYPE', IfcSystemFurnitureElementType: 'IFCSYSTEMFURNITUREELEMENTTYPE', IfcSanitaryTerminalType: 'IFCSANITARYTERMINALTYPE', IfcElectricApplianceType: 'IFCELECTRICAPPLIANCETYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum', IfcDoorType: 'IfcDoorTypeEnum', IfcWindowType: 'IfcWindowTypeEnum' };
         // §PALETTE (SPEC_DESIGNER_PARITY.md §5): a door / window type (a palette component type) adds its operation / partitioning enum (IFC4: NOTDEFINED, the
         // file states nothing more here); an EXTRACTED type keeps its source GlobalId when no element of this file already carries it (the §M3B-CARRY reserve rule)
         const TEXTRA = { IfcDoorType: () => [enumOf('IfcDoorTypeOperationEnum', 'NOTDEFINED'), null, null], IfcWindowType: () => [enumOf('IfcWindowTypePartitioningEnum', 'NOTDEFINED'), null, null] }, usedTypeGuid = new Set();
@@ -645,7 +673,7 @@
           const TE = _types.DP.typeEffective(key, _types.ops); if (!TE || !TENT[TE.cls] || T[TENT[TE.cls]] == null) { tst.skipped++; return; }
           const prods = fids.map(f => ({ f, p: wallByFeature.get(+f) || wallByFeature.get(f) || productByFeature.get(+f) })).filter(x => x.p);
           if (!prods.length) return;
-          const ty = api.CreateIfcEntity(mID, T[TENT[TE.cls]], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, typeGuid(TE)), null, label(String(TE.name)), null, null, null, null, null, null, enumOf(TENUM[TE.cls], 'NOTDEFINED'), ...(TEXTRA[TE.cls] ? TEXTRA[TE.cls]() : []));
+          const ty = api.CreateIfcEntity(mID, T[TENT[TE.cls]], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, typeGuid(TE)), null, label(String(TE.name)), null, null, null, null, null, null, ...(TE.cls === 'IfcFurnitureType' ? [enumOf('IfcAssemblyPlaceEnum', 'NOTDEFINED')] : []), enumOf(TENUM[TE.cls] || TE.cls + 'Enum', 'NOTDEFINED'), ...(TEXTRA[TE.cls] ? TEXTRA[TE.cls]() : []));
           api.WriteLine(mID, ty); tst.types++; tst.instances += prods.length; if (TEXTRA[TE.cls]) tst.components++;
           api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYTYPE, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, prods.map(x => new T.Handle(x.p.expressID)), new T.Handle(ty.expressID)));
           const L = Array.isArray(TE.params.layers) && TE.params.layers.length ? TE.params.layers : null;
@@ -682,6 +710,21 @@
       });
       console.log(TAG + ' §IFC-WALKSET sets=' + wsN + ' fixtures=' + walkFixtures + ' provisional=' + walkProvisional + (window.__ifcNoWalkSet ? ' OFF(witness switch)' : '') + ' ms=' + (Date.now() - _ws0) +
         ' heapDeltaMB=' + (_wsHeap0 ? ((performance.memory.usedJSHeapSize - _wsHeap0) / 1048576).toFixed(1) : 'n/a'));
+      // §GRID-EXPORT (prompts/SPEC_MOVE_GRID.md §5 — Witness: W-GRID-EXPORT): the opened file's own grid, each line where it stands now: one IfcGrid per grid of the file, its axes as straight lines in world
+      // metres, in the storey it was in. Written only with the opened building's own elements (as its storeys are).
+      const _gx = _fidByGuid && Object.keys(_fidByGuid).length && window.Bonsai && window.Bonsai.grid && window.Bonsai.grid.exportRows ? window.Bonsai.grid.exportRows() : null;
+      if (_gx) {
+        const G = new Map(); _gx.rows.forEach(r => { (G.get(r.grid_guid) || G.set(r.grid_guid, []).get(r.grid_guid)).push(r); }); let n = 0, ax = 0, short = 0;
+        G.forEach((L, gg) => {
+          const set = (k) => L.filter(r => (r.axis_set || 'U') === k).map(r => { ax++; return api.CreateIfcEntity(mID, T.IFCGRIDAXIS, r.tag == null ? null : label(String(r.tag)), api.CreateIfcEntity(mID, T.IFCPOLYLINE, [pt2([r.x0, r.y0]), pt2([r.x1, r.y1])]), api.CreateIfcType(mID, T.IFCBOOLEAN, true)); });
+          let U = set('U'), V = set('V'); const W = set('W');
+          if (!V.length && U.length > 1) { const of = L.filter(r => (r.axis_set || 'U') === 'U'), dir = r => Math.atan2(r.y1 - r.y0, r.x1 - r.x0), par = r => Math.abs(Math.sin(dir(r) - dir(of[0]))) < 0.02, all = U; U = all.filter((_, i) => par(of[i])); V = all.filter((_, i) => !par(of[i])); }   // a file that names one family only: split by direction
+          if (!U.length || !V.length) { short++; return; }   // IFC wants both families
+          const id = /^[0-9A-Za-z_$]{22}$/.test(String(gg)) ? gg : guid(gn++), e = api.CreateIfcEntity(mID, T.IFCGRID, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, id), null, L[0].grid_name == null ? null : label(String(L[0].grid_name)), null, null, worldPl, null, U, V, W.length ? W : null, null);
+          api.WriteLine(mID, e); const st = L[0].storey != null && storeys.get('§M:' + L[0].storey); (st ? st.products : buildingProducts).push(e); n++;
+        });
+        console.log(TAG + ' §GRID-EXPORT grids=' + n + ' axes=' + ax + ' moved=' + _gx.moved + ' ' + JSON.stringify(_gx.lines.map(l => [l.label, +l.d.toFixed(4)])) + (short ? ' notWritten=' + short + ' (one family of lines only)' : ''));
+      }
       // §IFC-SPATIAL: aggregation + containment, then one log line with the counts (read it).
       const rel = (type, a, b) => api.WriteLine(mID, api.CreateIfcEntity(mID, type, spatialGid(500000 + (gn++)), null, null, null, a, b));
       rel(T.IFCRELAGGREGATES, project, [site]);
@@ -709,7 +752,7 @@
       Object.keys(matProducts).sort().forEach(name => { const mat = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(name), null, null); api.WriteLine(mID, mat); rel(T.IFCRELASSOCIATESMATERIAL, matProducts[name], mat); });
       if (Object.keys(matProducts).length) console.log(TAG + ' §IFC-MATERIAL ' + JSON.stringify(Object.keys(matProducts).sort().map(n => [n, matProducts[n].length])));
       if (_lvT) console.log(TAG + ' §LEVEL-IFC storeys=' + LGm.levels(ops).length + ' contained=' + _lvStat.contained + ' byLevel=' + JSON.stringify(_lvStat.by) + ' ' + JSON.stringify(LGm.levels(ops).map(L => [L.name, L.z, L.elevation])));
-      if (_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=' + _msStat.written + ' viaLevel=' + _msStat.viaLevel + ' contained=' + _msStat.contained + ' notDeclared=' + _msStat.notDeclared + ' ambiguousNames=' + JSON.stringify(_ms.ambiguous) + ' ' + JSON.stringify(_ms.list.map(m => [m.name, m.z, m.elevation])));
+      if (_msUsed) console.log(TAG + ' §RT-STOREYS declared=' + _ms.list.length + ' written=' + _msStat.written + ' viaLevel=' + _msStat.viaLevel + ' contained=' + _msStat.contained + ' notDeclared=' + _msStat.notDeclared + ' basis=' + _ms.basis + ' ambiguousNames=' + JSON.stringify(_ms.ambiguous) + ' ' + JSON.stringify(_ms.list.map(m => [m.name, m.z, m.elevation])));
       console.log(TAG + ' §IFC-SPATIAL storeys=' + stList.length + ' ' + JSON.stringify(stList.map(s => [s.e.Name && s.e.Name.value, s.elev, s.products.length])) +
         ' inBuilding=' + buildingProducts.length + ' contexts=1');
       let bytes = window.Dxf2Ifc ? window.Dxf2Ifc.fixHeader(api.SaveModel(mID)) : api.SaveModel(mID);
@@ -734,7 +777,8 @@
       console.log(TAG + ' §IFC-SEED seeded=' + seeded + ' tris=' + seedTris + ' anchorsExcluded=' + seedAnchors +
         ' noMeshSkipped=' + seedNoMesh + ' proxyTyped=' + seedProxy + ' typed=' + seedTyped + ' coloured=' + seedColoured + ' glass=' + seedGlass + ' psets=' + seedPsets + ' byClass=' + JSON.stringify(seedByClass));
       return { bytes, walls, openings, rels, arrays, arrayMembers, firstWall, firstArray, slabs: slabCls,
-               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null };
+               seeded, seedTris, seedAnchors, seedNoMesh, seedProxy, seedTyped, seedColoured, seedPsets, seedByClass, walkSets: wsN, walkFixtures, walkProvisional, srcShape: _src ? srcStat : null,
+               storeySay: LGm && LGm.storeySay ? LGm.storeySay(_msUsed || (_msBasis && _msBasis.reason) ? _msBasis : null) : '' };
     },
 
     // Build + trigger a browser download of the .ifc file.

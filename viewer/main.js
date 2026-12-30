@@ -209,7 +209,7 @@ async function initViewer() {
         // rooms are tagged too (the door-exempt display default missed them); exclude CORRIDOR_ROOM nodes.
         // v8 (ROOM_GRAPH_REAL_AABB.md §4 item 3, 2026-09-18): buildGraph() gains an OPTIONAL
         // opts.doorRealXY — no behaviour change unless a caller passes one (see below).
-        '../common/room_graph.js?v=537ec531',
+        '../common/room_graph.js?v=95c711e1',
         // ROOM_GRAPH_REAL_AABB.md §4 item 3 — real_geometry.js is the SAME module cross_edges.js
         // (modeller) already uses; the Viewer never loaded it before this. Pure DB read, no THREE/DOM
         // dep (see its own header) — safe alongside room_graph.js's lazy-load discipline. Must load
@@ -243,15 +243,15 @@ async function initViewer() {
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
         'find_ask_grammar.js?v=435e6745',
-        'find_ask.js?v=ab39000a',
+        'find_ask.js?v=22988f97',
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=d35a23ce',
         'nf_ui_history.js?v=cdb3cfaa',
-        'nf_tree_lens.js?v=b82dfa01',
+        'nf_tree_lens.js?v=3843eda5',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=37c151d1',
-        'nf_room.js?v=e0b3d05f',
-        'nf_trees.js?v=b6657b5d',
+        'nf_highlight_cost.js?v=e248cebc',
+        'nf_room.js?v=3f602c75',
+        'nf_trees.js?v=178ba335',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=988eeaf0',
         'nf_panel_search.js?v=0b0918c5',
@@ -292,11 +292,14 @@ async function initViewer() {
   }
   var _navProxy = function(searchTerm) {
     console.log('[S275] §FIND_PROXY loading navigate modules…');
-    if (APP.status) APP.status.textContent = _trlD('ui_loading_find', null, 'Loading Find…');
+    var loading = _trlD('ui_loading_find', null, 'Loading Find…'), before = APP.status ? APP.status.textContent : '';
+    if (APP.status) APP.status.textContent = loading;
     APP.loadNavigate().then(function() {
       // After load, APP.openFindPanel is the real function (set by setupNavigate)
       if (APP.openFindPanel !== _navProxy) APP.openFindPanel(searchTerm);
       else console.warn('[S275] §FIND_PROXY_FAIL openFindPanel still proxy after load');
+      // §FILM-ASK-FIX F2: the loading message goes once Find is up — the line says again what it said before, unless something newer has been written.
+      if (APP.status && APP.status.textContent === loading) APP.status.textContent = before === loading ? '' : before;
     }).catch(function(e) {
       console.warn('[S275] §FIND_PROXY_ERR', e);
       if (APP.status) APP.status.textContent = _trlD('ui_find_load_failed', null, 'Find failed to load');
@@ -1540,7 +1543,7 @@ async function initViewer() {
   // Order across rows is the caller's job (APP.lazy('a').then(() => APP.lazy('b'))). One promise per name; a failed load can be retried.
   // Next moves ADD ROWS here, never a second loader.
   var _LAZY = {
-    cpe: { src: ['cinema_path_editor.js?v=84efc4be'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
+    cpe: { src: ['cinema_path_editor.js?v=b57a2cb7'], ready: function() { return !!(APP.cinemaPathEditor && APP.cinemaPathEditor.open); } },
     // SHARD (prompts/NLP_GUIDED_CATEGORIES.md "SHARD", owner 2026-12-09): `tasks` = the shared mission loader (any walk); the site mission's own arrival rule + task card (`sitetasks`) load only for a site
     // mission (viewer/task_mission.js loadMission), never for a pick mission
     tasks: { src: ['route_line.js?v=451335d6', 'task_mission.js?v=1e1e1c04'],
@@ -1552,13 +1555,13 @@ async function initViewer() {
       init: function() { window.WHWalk.init(APP); if (APP._pickOnStep) window.WHWalk.onStep = APP._pickOnStep; if (APP._pickOnScan) window.WHWalk.onScan = APP._pickOnScan; }, ready: function() { return !!(window.WHRoute && window.WHWalk && window.WHWalk.toggle); } },
     // WO-25: the desktop processor (Find › ERP › "Prepare site mission"); desktop only (phoneGroup hq), never requested at boot
     // WO-28: the same row also carries the site-progress fold (erp/site_progress.js) and its view (the Find "Show site progress" toggle)
-    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=d2dffba0', '../erp/ledger_core.js?v=55de6f07', '../erp/ad_access.js?v=f43f4372', '../erp/idmp_session.js?v=90279b7e', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=4460bbf6', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=e3bae27c', 'site_progress_view.js?v=138aacdf'],
+    missionproc: { src: ['../erp/op_upcaster.js?v=45284870', '../erp/erp_signer.js?v=2e0ea5d3', '../erp/crud_core.js?v=1f037c8e', '../erp/ledger_core.js?v=46e1ca86', '../erp/ad_access.js?v=f43f4372', '../erp/idmp_session.js?v=90279b7e', 'request_ledger.js?v=2f3d24ea', '../erp/request_changed.js?v=4bd94938', '../erp/ad_site_task_overlay.js?v=4460bbf6', '../erp/site_progress.js?v=3bffce9d', 'mission_processor.js?v=e3bae27c', 'site_progress_view.js?v=138aacdf'],
       init: function() { window.setupRequestLedger(APP); window.setupMissionProcessor(APP); window.setupSiteProgressView(APP); }, ready: function() { return !!(APP.prepareMission && APP.requestLedger && window.RequestChanged && window.AdSiteTaskOverlay && window.SiteProgress && APP.siteProgressToggle); } },
     // PICK AS A MISSION (bim-ootb prompts/NLP_GUIDED_CATEGORIES.md "PICK AS A MISSION"): the ERP's own model layer (Inventory Move save + Complete = erp/model_movement.js) for HQ's pick draft / report apply; desktop only (phoneGroup hq),
     // + the posting chain (model_post/doc_poster/model_cost/post_resolver): the Complete posts immediately where AD_SysConfig CLIENT_ACCOUNTING = 'I' (DocumentEngine.java:349), as the ERP page's Complete does.
     // Loaded after `missionproc` the first time a pick mission is prepared or a pick report is applied, never at boot
     // CONSTRUCTION CHAIN (NLP_GUIDED_CATEGORIES.md): + MProject / MProjectLine / MProjectIssue (erp/model_project.js, erp/model_projectissue.js) - the project from a storey's takeoff, the receipt, the pick as Issue to Project
-    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=33a4f0d0', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=f2958e4d', '../erp/model_initial_defaults.js?v=6b32d6e4', '../erp/ad_callout.js?v=85a47049', '../erp/model_trade.js?v=fd084138', '../erp/model_asi.js?v=b7cc9c4c', '../erp/model_order.js?v=7a81ad86', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=aaea2d8d', '../erp/model_post.js?v=ebc32457'],
+    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=33a4f0d0', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=f2958e4d', '../erp/model_initial_defaults.js?v=6b32d6e4', '../erp/ad_callout.js?v=38347194', '../erp/model_trade.js?v=cfaa753d', '../erp/model_asi.js?v=b7cc9c4c', '../erp/model_order.js?v=7a81ad86', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=aaea2d8d', '../erp/model_post.js?v=ebc32457'],
       ready: function() { return !!(window.ModelLayer && window.ModelMovement && window.ModelPost && window.DocPoster); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],

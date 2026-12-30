@@ -48,11 +48,27 @@ function toList(env) {
   return (env && env.why ? String(env.why) : String(env && env.status)) + '\n';
 }
 
-// a rendering by name; the form of a file follows its name (.csv = CSV, .json = envelope, anything else = list)
-function formOf(file) { return /\.csv$/i.test(file) ? 'csv' : (/\.json$/i.test(file) ? 'json' : 'list'); }
+// ───────────── --html : the same envelope as a page a browser shows ─────────────
+// One more rendering, nothing added: the verb, the status, the rows as a table or the record as name / value lines, and the record's link as a link (§ONE-PATH step 3).
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function toHtml(env) {
+  const t = tableOf(env), a = env && env.answer, link = a && typeof a.link === 'string' ? a.link : null, out = [];
+  out.push('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + esc(env && env.verb || 'answer') + '</title>',
+    '<style>body{font:14px/1.4 sans-serif;margin:1.5em}table{border-collapse:collapse}td,th{border:1px solid #bbb;padding:.25em .6em;text-align:left;vertical-align:top}th{background:#eee}</style></head><body>',
+    '<h1>' + esc(env && env.verb || '') + '</h1>', '<p>status: <b>' + esc(env && env.status) + '</b>' + (env && env.why ? ' — ' + esc(env.why) : '') + '</p>');
+  if (link) out.push('<p>' + (/^https?:\/\//.test(link) ? '<a href="' + esc(link) + '">open the record</a>' : 'link: ' + esc(link) + ' (run erp.view for an address a browser opens)') + '</p>');
+  if (t.rows) out.push('<table><tr>' + t.columns.map(c => '<th>' + esc(c) + '</th>').join('') + '</tr>', ...t.rows.map(r => '<tr>' + t.columns.map(c => '<td>' + esc(cell(r[c])) + '</td>').join('') + '</tr>'), '</table>', '<p>shown ' + t.rows.length + ' of ' + t.total + '</p>');
+  const rec = t.record && t.record.record && typeof t.record.record === 'object' && !Array.isArray(t.record.record) ? t.record.record : t.record;   // an answer about one record: its columns, not the wrapper
+  if (!t.rows && rec) out.push('<table>', ...Object.keys(rec).map(k => '<tr><th>' + esc(k) + '</th><td>' + esc(cell(rec[k])) + '</td></tr>'), '</table>');
+  out.push('</body></html>');
+  return out.join('\n') + '\n';
+}
+// a rendering by name; the form of a file follows its name (.csv = CSV, .json = envelope, .html = a page, anything else = list)
+function formOf(file) { return /\.csv$/i.test(file) ? 'csv' : (/\.json$/i.test(file) ? 'json' : (/\.html?$/i.test(file) ? 'html' : 'list')); }
 function render(env, form) {
   if (form === 'csv') return toCsv(env);
   if (form === 'list') return toList(env);
+  if (form === 'html') return toHtml(env);
   return JSON.stringify(env) + '\n';
 }
 // a file inside the folder, or null: a path that leaves it is refused
@@ -94,4 +110,4 @@ function help(vocab, line) {
   return { ok: false, text: 'no such topic: "' + topic + '". Apps: ' + apps.join(', ') + '. Or one verb, e.g. ' + exampleOf(verbs[0]).split(' ')[0] + '. Or all.\n' };
 }
 
-module.exports = { tableOf, toCsv, toList, render, formOf, inside, help, isHelp, exampleOf, cell };
+module.exports = { toHtml, tableOf, toCsv, toList, render, formOf, inside, help, isHelp, exampleOf, cell };

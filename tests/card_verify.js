@@ -24,7 +24,6 @@ const tools = src('tools.js');
 const gc = src('grid_contours.js');
 const gd = src('grid_dims.js');
 const da = src('grid_door_arcs.js');
-const drag = src('grid_drag.js');
 const scissors = src('grid_scissors.js');
 const scene = src('scene.js');
 const kops = src('kernel_ops.js');
@@ -324,74 +323,8 @@ for (const [bn, cfg] of Object.entries(GRID_BUILDINGS)) {
   check(bn + ': has openings for grid detection', (dN + wN) >= 2, 'openings=' + (dN + wN));
 }
 
-// ═══ 15. GRID DRAG — highlight, path, cascade, variance, undo ══════
-console.log('\n═══ 15. GRID DRAG ═══');
-
-check('rebuildPanel on drag', drag.includes('rebuildPanel'));
-check('Position delta computed', drag.includes('delta'));
-check('grid_rules.json reference', drag.includes('grid_rules') || drag.includes('_gridRules'));
-
-// HIGHLIGHT: must highlight ONLY the dragged line, not the whole block
-check('Highlight: orange color on drag start (0xff6600)', drag.includes('0xff6600'));
-check('Highlight: linewidth=3 on drag start', drag.includes('linewidth') && drag.includes('3'));
-check('Highlight: reset to default color on drag end', drag.includes('defColor') || drag.includes('0xcccccc'));
-check('Highlight: reset linewidth=1 on drag end', drag.includes('linewidth = 1') || drag.includes('linewidth=1'));
-// Should NOT highlight block/bay — only the line mesh
-check('Highlight: targets lineMeshes[label] (single line)', drag.includes('lineMeshes[') && drag.includes('.line.material'));
-
-// VISUAL FEEDBACK DURING DRAG: ghost + proposed + shadows
-check('Drag ghost (red origin slab)', drag.includes('dragGhostMesh') || drag.includes('Ghost'));
-check('Drag proposed (blue destination slab)', drag.includes('dragProposedMesh') || drag.includes('Proposed'));
-check('Cascade shadows (orange wireframe outlines)', drag.includes('shadowGroup') || drag.includes('showShadows'));
-check('Shadows cleared on drag end', drag.includes('clearShadows'));
-check('Status text shows mm delta', drag.includes('mm') && drag.includes('status'));
-
-// CASCADE: elements affected by grid move
-check('Cascade elements computed', drag.includes('cascadeElements') || drag.includes('cascade'));
-check('Cascade uses clearance from rules', drag.includes('clearance'));
-
-// AFTER DRAG: kernel_ops + cost panel
-check('Drag commits to KernelOps', drag.includes('KernelOps.commitOp'));
-check('Drag op type is GRID_MOVE', drag.includes("'GRID_MOVE'") || drag.includes('"GRID_MOVE"'));
-check('Drag stores from/to positions', drag.includes('from:') && drag.includes('to:'));
-check('Drag stores cascade in KernelOps', drag.includes('cascade: cascadeMoves'));
-check('CostPanel.refresh after drag', drag.includes('CostPanel.refresh'));
-check('CostPanel.refresh after undo/redo', drag.lastIndexOf('CostPanel.refresh') > drag.indexOf('Replayed'));
-
-// UNDO/REDO: kernel_ops based
-check('Undo: KernelOps.undoOp', drag.includes('KernelOps.undoOp') || drag.includes('undoOp'));
-check('Redo: KernelOps.redoOp', drag.includes('KernelOps.redoOp') || drag.includes('redoOp'));
-check('Ctrl+Z handler', drag.includes("'z'") && drag.includes('ctrlKey'));
-check('applyReplayedMove function', drag.includes('applyReplayedMove'));
-check('Replay: shiftLine + updateGridData + rebuildAnnotations',
-  drag.includes('shiftLine') && drag.includes('updateGridData') && drag.includes('rebuildAnnotations'));
-
-// Replay path must persist cascade to DB + move scene meshes
-const replayFn = drag.slice(drag.indexOf('function applyReplayedMove'));
-const replayBody = replayFn.slice(0, replayFn.indexOf('\n  return {') > 0 ? replayFn.indexOf('\n  return {') : 800);
-check('Replay: UPDATE element_transforms for cascade', replayBody.includes('UPDATE element_transforms'));
-check('Replay: moveSceneMeshes for cascade', replayBody.includes('moveSceneMeshes'));
-check('Replay: logs §GRID_REPLAY_CASCADE', replayBody.includes('§GRID_REPLAY_CASCADE'));
-// Ctrl+Z passes cascade and direction=-1
-check('Ctrl+Z passes cascade to applyReplayedMove', drag.includes('op.parameters.cascade, -1'));
-// Ctrl+Y/Ctrl+Shift+Z passes cascade and direction=+1
-check('Ctrl+Y passes cascade to applyReplayedMove', drag.includes('op.parameters.cascade, +1'));
-
-// Scene mesh sync: drag and undo must visually reposition cascade elements
-check('moveSceneMeshes function exists', drag.includes('function moveSceneMeshes'));
-check('moveSceneMeshes: traverses scene', drag.includes('A.scene.traverse'));
-check('moveSceneMeshes: shifts position.x', drag.includes('position.x += d.dx'));
-check('moveSceneMeshes: shifts position.z', drag.includes('position.z +='));
-check('moveSceneMeshes: logs §DRAG_SCENE_MOVE', drag.includes('§DRAG_SCENE_MOVE'));
-
-// Drag completion calls moveSceneMeshes(+1)
-const dragCompletionBlock = drag.slice(drag.indexOf('§DRAG_PERSIST'), drag.indexOf('commitOp'));
-check('Drag: moveSceneMeshes(+1) after persist', dragCompletionBlock.includes('moveSceneMeshes(cascadeMoves, +1)'));
-
-// Undo calls moveSceneMeshes(-1)
-const undoSection = drag.slice(drag.indexOf('function undo'));
-const undoBody = undoSection.slice(0, undoSection.indexOf('\n  function') > 0 ? undoSection.indexOf('\n  function') : 800);
-check('Undo: moveSceneMeshes(-1) to revert meshes', undoBody.includes('moveSceneMeshes(rec.elements, -1)'));
+// ═══ 15. COST PANEL ══════
+console.log('\n═══ 15. COST PANEL ═══');
 
 // COST PANEL VARIANCE
 const cp = src('cost_panel.js');
@@ -404,16 +337,6 @@ check('Cost: close button (✕)', cp.includes('close') || cp.includes('\\u2715')
 check('Cost: queries grid bounding box (BETWEEN)', cp.includes('BETWEEN'));
 check('Cost: SUM area (bbox_x * bbox_y)', cp.includes('bbox_x') && cp.includes('bbox_y'));
 check('Cost: SUM volume (bbox_x * bbox_y * bbox_z)', cp.includes('bbox_z'));
-
-// §DRAG_PERSIST: drag must UPDATE element_transforms in DB for cascaded elements
-const dragPersists = drag.includes('UPDATE element_transforms') || drag.includes("UPDATE element_transforms");
-console.log('    §DRAG_PERSIST updates_element_transforms=' + dragPersists);
-check('Drag: persists cascade to element_transforms DB', dragPersists, 'elements stay at moved positions after reload');
-
-// §DRAG_UNDO_PERSIST: undo must revert element_transforms too
-const undoRevertDB = drag.includes('oldPos') && (drag.includes('UPDATE element_transforms') || drag.includes('revertTransforms'));
-console.log('    §DRAG_UNDO_PERSIST reverts_db_on_undo=' + undoRevertDB);
-check('Undo: reverts element_transforms in DB', undoRevertDB, 'meshes must return to original DB positions');
 
 // §COST_RATE: cost panel should show unit rate × volume = Δ Cost
 const hasCostCol = cp.includes('Cost') || cp.includes('cost') || cp.includes('Rate') || cp.includes('rate');
@@ -759,12 +682,6 @@ check('Auto-create: checks _noauto before creating', go.includes("_noauto") && g
 // ═══ 24. UX DEBT — 2D_022-030 outstanding items ═════════════════
 console.log('\n═══ 24. UX DEBT (2D_022-030) ═══');
 
-// Debt 1: Grid drag highlight — draggable lines must have hover/pointer cursor
-check('Grid drag: pointer cursor on hover', drag.includes('cursor') || drag.includes('pointer'),
-  'user must see which lines are draggable');
-check('Grid drag: highlight on hover', drag.includes('highlight') || drag.includes('hover') || drag.includes('emissive'),
-  'visual feedback on draggable line');
-
 // Debt 2: IFC popup on element click — raycaster must exist (scene.js handles globally)
 // Card sets visible=false on non-storey meshes → Three.js raycaster auto-skips invisible
 const hasPick = scene.includes('Raycaster') || scene.includes('raycaster');
@@ -873,7 +790,7 @@ console.log('\n═══ 27. DEPLOYED vs LOCAL (curl) ═══');
 
 const DEPLOY_BASE = 'https://objectstorage.ap-kulai-2.oraclecloud.com/n/ax3cp6tzwuy2/b/bim-ootb-dev/o/sandbox/';
 const filesToCheck = ['grid_overlay.js', 'grid_views.js', 'section_cut.js', 'grid_contours.js',
-                      'grid_scissors.js', 'grid_dims.js', 'grid_door_arcs.js', 'grid_drag.js',
+                      'grid_scissors.js', 'grid_dims.js', 'grid_door_arcs.js',
                       'tools.js', 'scene.js', 'cost_panel.js'];
 
 let deployChecked = 0, deployMismatches = [];

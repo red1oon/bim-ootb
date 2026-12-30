@@ -6,7 +6,7 @@
 import { OcctKernel } from './lib/kernel/index.js';
 // §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE's meaning — a classic triple-export
 // script evaluated here as a module (it binds `self.CutMove`; the main thread's <script> binds window.CutMove).
-import './cut_move.js?v=ed0f5d8e';
+import './cut_move.js?v=ab53884c';
 const CutMove = self.CutMove;
 
 let kernelPromise = null;
@@ -230,6 +230,15 @@ function applyFeature(kernel, op) {
     if (!fp.z0) return body;
     const out = kernel.translate(body, 0, 0, fp.z0); kernel.release(body);
     return out;
+  }
+  if (op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM' || op.op_type === 'GEOM_STAIR') {   // §COLUMN / §BEAM (prompts/SPEC_DESIGNER_PARITY.md §2d — Witness: W-COLUMN-BEAM): the section's rings (section_geom.js column() / beam()) extruded up, or along the beam; its holes cut out
+    const fp = P._fp; if (!fp || !fp.rings || !fp.rings.length) throw new Error(op.op_type + ' ' + op.id + ' reached the worker without its resolved section (section_geom.js not loaded on the host)');
+    const V = fp.vec || [0, 0, fp.z1 - fp.z0], prism = (ring) => { const v = (p) => ({ x: p[0], y: p[1], z: p[2] || 0 }), edges = ring.map((a, i) => kernel.makeLineEdge(v(a), v(ring[(i + 1) % ring.length]))), wire = kernel.makeWire(edges), face = kernel.makeFace(wire), b = kernel.extrude(face, V[0], V[1], V[2]);
+      edges.forEach(e => kernel.release(e)); kernel.release(wire); kernel.release(face); return b; };
+    let body = prism(fp.rings[0]);
+    for (const r of fp.rings.slice(1)) { const h = prism(r.slice().reverse()), c = kernel.cut(body, h); kernel.release(body); kernel.release(h); body = c; }
+    if (!fp.z0) return body;
+    const out = kernel.translate(body, 0, 0, fp.z0); kernel.release(body); return out;
   }
   if (op.op_type === 'GEOM_ROOF') {               // §ROOF (prompts/SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): a pitched roof
     // P._fp.faces = the roof's planar faces in 3D (roof_geom.js roof(): one top + one bottom per slope edge's region, one vertical face per
@@ -463,9 +472,9 @@ function _xfRot(track, fid, cx, cy, rad) {
 // push in the GEOM_CUT branch then takes it 1 cm past both faces, as for any flush void.
 function _planCentre(kernel, shape) { const b = kernel.getBoundingBox(shape, false); return [(b.xmin + b.xmax) / 2, (b.ymin + b.ymax) / 2]; }
 function _throughVoid(kernel, shape, vd, k) {
-  const hb = kernel.getBoundingBox(shape, false), lo = k ? hb.ymin : hb.xmin, hi = k ? hb.ymax : hb.xmax;
+  const hb = kernel.getBoundingBox(shape, false), lo = [hb.xmin, hb.ymin, hb.zmin][k], hi = [hb.xmax, hb.ymax, hb.zmax][k];
   const a = vd.c1.slice(), b = vd.c2.slice(); if (a[k] <= b[k]) { a[k] = lo; b[k] = hi; } else { a[k] = hi; b[k] = lo; }
-  return { c1: a, c2: b };
+  return vd.yaw != null ? { c1: a, c2: b, yaw: vd.yaw } : { c1: a, c2: b };
 }
 function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyDrop) {
   const solids = new Map();
@@ -566,17 +575,17 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
     const key = key0 + sufOf(op.parent);                          // (+ §CUT-MOVE-KEY suffix of the feature this row writes)
     if (op.op_type === 'GEOM_CUT') {
       const pe = solids.get(op.parent); if (!pe) throw new Error('GEOM_CUT parent ' + op.parent + ' not found');
-      const ov = cutMoves.byCut[String(op.id)], thru = !!(P.void && P.void.through === 'host' && (P.void.k === 0 || P.void.k === 1));
+      const ov = cutMoves.byCut[String(op.id)], thru = !!(P.void && P.void.through === 'host' && (P.void.k === 0 || P.void.k === 1 || P.void.k === 2)), ck = P.void && P.void.late ? key + '@' + pe.hash : key;   // §STAIR-HOLE (SPEC_STAIRS.md §3a): a late cut is keyed by the solid it cuts
       if (track) {   // §WALL-XF: the host's placement when it was cut (+ §PARAM-THROUGH: the void this fold subtracts, for the IFC opening)
         const rec = Object.assign({ parent: op.parent }, _xfOf(track, op.parent));
         if (thru) rec.void = _throughVoid(kernel, pe.shape, ov ? CutMove.applyOverrides(P.void, ov) : P.void, P.void.k);
         track.at.set(String(op.id), rec);
       }
-      if (shapeCache.has(key)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(key), hash: key }); continue; }
+      if (shapeCache.has(ck)) { _stats.hits++; solids.set(op.parent, { shape: shapeCache.get(ck), hash: ck }); continue; }
       _stats.rebuilt++;
       const v = (a) => ({ x: a[0], y: a[1], z: a[2] });
       let vd = ov ? CutMove.applyOverrides(P.void, ov) : P.void;   // §CUT-MOVE/§CUT-RESIZE: the void at its net-overridden place
-      if (thru) { vd = _throughVoid(kernel, pe.shape, vd, P.void.k); console.log('§PARAM-THROUGH cut=' + op.id + ' parent=' + op.parent + ' k=' + 'xy'[P.void.k] + ' extent=[' + vd.c1[P.void.k].toFixed(6) + ',' + vd.c2[P.void.k].toFixed(6) + ']'); }
+      if (thru) { vd = _throughVoid(kernel, pe.shape, vd, P.void.k); console.log('§PARAM-THROUGH cut=' + op.id + ' parent=' + op.parent + ' k=' + 'xyz'[P.void.k] + ' extent=[' + vd.c1[P.void.k].toFixed(6) + ',' + vd.c2[P.void.k].toFixed(6) + ']'); }
       // §CUT-THROUGH (MODELLER_MASTER §SESSION 2026-09-30b — Witness: W-E2E-SLIDE-REAL E3): a void face FLUSH with the parent's
       // bounding face (|Δ| < 0.1 mm — an authored IFC opening is exactly as deep as its wall; a door starts at the wall base)
       // is pushed 1 cm OUTWARD before the boolean. The removed region INSIDE the parent is identical (the push is outside
@@ -596,7 +605,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
       }
       const cut = kernel.cut(pe.shape, void_);
       kernel.release(void_);                          // local intermediate (parent is cached → NOT released)
-      shapeCache.set(key, cut); solids.set(op.parent, { shape: cut, hash: key });
+      shapeCache.set(ck, cut); solids.set(op.parent, { shape: cut, hash: ck });
     } else if (op.op_type === 'GEOM_CUT_MOVE') {       // §CUT-MOVE: folded at ITS CUT's position via the pre-scan above
       continue;                                        // (a no-op here; never a leaf, never a parent lookup)
     } else if (op.op_type === 'GEOM_CUT_RESIZE') {     // §CUT-RESIZE: folded at ITS CUT's position via the pre-scan above
@@ -717,14 +726,15 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
     } else if (op.op_type === 'GEOM_GRID_MOVE') {     // one op recomposes N features → cache per (op_hash, featureId)
       for (const c of (P.commands || [])) {
         const pe = solids.get(c.featureId); if (!pe) continue;
-        if (track) { if (c.action === 'TRANSLATE') { const d = c.delta || 0; _xfMove(track, c.featureId, c.axis === 'x' ? d : 0, c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0); } else _xfOf(track, c.featureId).nonRigid = true; }
+        const nd = c.axis === 'n' ? c.n : null;   // §12 SPEC_MOVE_GRID.md (W-GRID-TURNED): along the line's own direction
+        if (track) { if (c.action === 'TRANSLATE') { const d = c.delta || 0; _xfMove(track, c.featureId, nd ? d * nd[0] : c.axis === 'x' ? d : 0, nd ? d * nd[1] : c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0); } else _xfOf(track, c.featureId).nonRigid = true; }
         const ckey = key0 + sufOf(c.featureId) + ':' + c.featureId;   // §CUT-MOVE-KEY: the suffix of the feature this command writes
         if (shapeCache.has(ckey)) { _stats.hits++; solids.set(c.featureId, { shape: shapeCache.get(ckey), hash: ckey }); continue; }
         _stats.rebuilt++;
         let out;
         if (c.action === 'TRANSLATE') {
           const d = c.delta || 0;
-          out = kernel.translate(pe.shape, c.axis === 'x' ? d : 0, c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0);
+          out = kernel.translate(pe.shape, nd ? d * nd[0] : c.axis === 'x' ? d : 0, nd ? d * nd[1] : c.axis === 'y' ? d : 0, c.axis === 'z' ? d : 0);
         } else {                                       // SCALE: non-uniform axis-stretch about the stationary (min) edge
           // §SCALE-YAW-GUARD — Implementing GRID_ROTATED_SCALE_HARDENING.md §1 — Witness: W-GRID-SCALE-YAW-HARDENING.
           // A world-axis stretch of a yawed solid is a SHEAR, not a stretch (no world axis is a local axis of the
@@ -746,7 +756,7 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
           // no safe correction here — composing a correct rotate→scale→rotate-back for an arbitrary 3-axis
           // tilt is real design work (this file's own §3 "genuinely open question", explicitly out of scope).
           // REFUSE instead: leave the solid UNCHANGED rather than shear it. Tolerance is distance from ZERO
-          // (not the nearest 90°-multiple like yaw above) — see grid_kinematics.js's _hasTilt for why a pure
+          // (not the nearest 90°-multiple like yaw above) — see grid_carry.js's _hasTilt for why a pure
           // roll/pitch has no "safe at 90°" exemption the way in-plane yaw does. Found live-reachable:
           // SampleCastle_ARC.db fids 933/1291/2514/3055 (GRID_ROTATION_GUARD.md §5) — this is defense in
           // depth for those exact fids should a future caller ever route them into a SCALE command.
@@ -756,6 +766,10 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
           let M;
           if (tilted) {
             out = pe.shape;   // REFUSE: no-op, shape stays as-is (skips shapeCache/generalTransform below)
+          } else if (nd) {   // I + (f−1)·n·nᵀ, anchored at the low edge along n (read on a copy turned so that n lies on x)
+            const q = kernel.rotate(pe.shape, { point: { x: 0, y: 0, z: 0 }, direction: { x: 0, y: 0, z: 1 } }, -Math.atan2(nd[1], nd[0])), mn = kernel.getBoundingBox(q, false).xmin; kernel.release(q);
+            const t = mn * (1 - f) + (c.translateDelta || 0), g = f - 1;
+            M = [1 + g * nd[0] * nd[0], g * nd[0] * nd[1], 0, t * nd[0], g * nd[0] * nd[1], 1 + g * nd[1] * nd[1], 0, t * nd[1], 0, 0, 1, 0];
           } else if (oblique && (c.axis === 'x' || c.axis === 'y')) {
             // L = R(yaw)·S·R(−yaw) in-plan (2D about Z): L = [[sx·c²+sy·s², (sx−sy)·c·s], [(sx−sy)·c·s, sx·s²+sy·c²]]
             const cs = Math.cos(c.yawRad), sn = Math.sin(c.yawRad);

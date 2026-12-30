@@ -101,11 +101,21 @@ const PRECACHE_ASSETS = [
   'patches/terminal_rules.db.sql',   // §12 (DISC_WALK_BAND_NO_HOST.md): borrowed-band source floors, self-heal rules patch
   '../common/georef_frame.js',   // §ONE-FRAME the one rebase rule + site facts (open worker, dxf export; shared with the Viewer import)
   '../common/ifc_grid_read.js',   // §4.2a the one IFC grid reader (open worker + Viewer import)   // P-X a raw .ifc opened: the shared extractor in a worker
+  '../common/grid_axes.js',   // §GRID-OWN: the file's stated grid
   '../common/ifc_storey_of.js',
   'ifc_open_db.js',   // P-X the residents' rule over the extractor's DB (the one owner of IFC -> building DB)
   'source_shape.js',
   'bonsai_ifc.js',
+  '../common/bcf_write.js',
+  'bcf_export.js',
+  '../common/history_bar.js',
+  '../common/whole_history.js',
+  'modeller_history.js',
+  'cut_move.js',
   'bonsai_grid.js',
+  'draw_together.js',
+  'grid_carry.js',
+  'model_now.js',
   'bonsai_gridmove.js',
   'bonsai_outliner.js',
   'bonsai_library.js',
@@ -143,10 +153,10 @@ const PRECACHE_ASSETS = [
   'edit_report.js',
   'edit_report_panel.js',
   'edit_shapes.js',   // §NARROW_BUILD the real-shape check glue (lazy-loaded; stored so it works offline)
+  'edit_rooms.js',
   'edit_report_coverage.json',
   'str_walker_outliner.js',
   'walker_confidence.js',
-  'grid_kinematics.js',
   'kernel_ops.js',
   'real_placement_resolver.js',   // WalkerDoctrine.md §10 — shared real-placement gate (routewalker.js's first call site)
   'bonsai_roommove.js',           // ROOM_MOVE_AND_ITEM_DRAG_SPEC.md §2 — whole-room move (GEOM_ROOM_MOVE)
@@ -211,6 +221,8 @@ const PRECACHE_ASSETS = [
   'wall_geom.js',
   'roof_geom.js',
   'level_geom.js',
+  'section_geom.js',
+  'stair_geom.js',
   'designer_param.js',
   '../viewer/bom_engine/bom_strategies.js',
   'family_flex.js',

@@ -5,7 +5,7 @@
 //   else the column is set and the record saved through the model's save rules. D3, a divergence, until this witness passes.
 //   KF1 Sales Order grouped by Priority (a list field): the columns == the active AD_Ref_List values of its reference (independent SQL on ad_seed.db, X of N), each card sits in its record's value (independent SQL on the fixture image)
 //   KF2 a Drafted order dragged to another Priority: the board card and the DOM move, the record reads the new value on a re-read of the tip, a signed CRUD_UPDATE op exists, the books (Fact_Acct) and its DocStatus are untouched
-//   KF3 a Completed order dragged to another Priority: refused with the KDB_CompletedCard text, value unchanged, no write op, card back                       [falsifier KANBAN_BREAK=completed: must FAIL]
+//   KF3 a Completed order dragged to another Priority: refused with the KDB_CompletedCard text in a message box above the board, value unchanged, no write op, card back   [falsifiers KANBAN_BREAK=completed, KANBAN_BREAK=nobox: must FAIL]
 //   KF4 a table with no DocAction (the dictionary says which) opens straight on a boardable field (F4) and a move is kept whatever the record is
 //   KF5 a move the model refuses (a registered AFTER_CHANGE save rule) puts the card back with the reason; the tip keeps the old value                        [falsifier KANBAN_BREAK=fieldoptimistic: must FAIL]
 //   INCONCLUSIVE (never PASS) when a board has < 2 columns or 0 cards, or a premise row (a DR and a CO order) is missing.
@@ -47,7 +47,7 @@ const REFUSE_TEXT = 'W-KANBAN-FIELD save rule: Priority Minor is refused';
   const browser = await chromium.launch(), logs = [], errs = [];
   const openPage = async (windowId) => {
     const page = await browser.newPage();
-    if (process.env.KANBAN_BREAK) await page.addInitScript((b) => { window.KANBAN_BREAK = b; }, process.env.KANBAN_BREAK);
+    if (process.env.KANBAN_BREAK) await page.addInitScript((b) => { window.KANBAN_BREAK = b; if (b === 'nobox') window.addEventListener('DOMContentLoaded', () => { window.AdMessageBox.zk = t => { document.getElementById('idmp-status-main').textContent = t; }; }); }, process.env.KANBAN_BREAK);
     page.on('console', m => logs.push(m.text())); page.on('pageerror', e => errs.push(e.message));
     await page.goto('http://localhost:' + server.address().port + '/erp/idempiere.html?client=garden&window=' + windowId + '&seed=' + SEED, { waitUntil: 'networkidle' });
     await page.waitForSelector('#idmp-login-users .idmp-login-user:not(.disabled)', { timeout: 20000 });
@@ -124,11 +124,13 @@ const REFUSE_TEXT = 'W-KANBAN-FIELD save rule: Priority Minor is refused';
       const to = otherOf(pbA.status), fromV = pbA.status;
       const opsA0 = await updateOps(page, 'c_order', A.j.id, 'priorityrule');
       const r = await drop(page, A.j.id, to);
+      const mb = await page.evaluate(() => { const w = document.querySelector('.idmp-dlg.msgbox'), r = w && w.getBoundingClientRect(), e = r && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return w ? { text: w.querySelector('[data-del-msg]').textContent, title: w.querySelector('.hd').innerText.trim(), above: !!(e && w.contains(e)), board: !!document.querySelector('.kanban-card') } : null; });   // W-MESSAGEBOX M2: WKanbanBoard.java:662 Messagebox.show
+      if (mb) await page.click('.idmp-dlg.msgbox [data-del-ok]');
       const val = await tipVal(page, 'c_order', 'c_order_id', A.j.id, 'priorityrule'), opsA1 = await updateOps(page, 'c_order', A.j.id, 'priorityrule');
       const refused = (r.slice || []).some(l => /§KANBAN-FIELD refused/.test(l) && l.indexOf(LEGACY_COMPLETED) >= 0);
-      console.log('§KANBAN-FIELD KF3 from=' + fromV + ' to=' + to + ' card=' + r.card + ' dom=' + r.dom + ' tip=' + val + ' refusedWithLegacyText=' + refused + ' updateOps ' + opsA0 + '->' + opsA1);
-      chk('KF3 a Completed order dragged ' + fromV + ' -> ' + to + ': refused with legacy\'s KDB_CompletedCard text, value unchanged (' + fromV + '), no write op, card back',
-        r.key && refused && r.card === fromV && r.dom === fromV && String(val) === String(fromV) && opsA1 === opsA0, 'card=' + r.card + ' tip=' + val + ' refused=' + refused + ' ops ' + opsA0 + '->' + opsA1);
+      console.log('§KANBAN-FIELD KF3 from=' + fromV + ' to=' + to + ' card=' + r.card + ' dom=' + r.dom + ' tip=' + val + ' refusedWithLegacyText=' + refused + ' box=' + JSON.stringify(mb) + ' updateOps ' + opsA0 + '->' + opsA1);
+      chk('KF3 a Completed order dragged ' + fromV + ' -> ' + to + ': refused with legacy\'s KDB_CompletedCard text in a message box above the board, value unchanged (' + fromV + '), no write op, card back',
+        r.key && refused && mb && mb.text === LEGACY_COMPLETED && mb.above && mb.board && r.card === fromV && r.dom === fromV && String(val) === String(fromV) && opsA1 === opsA0, 'card=' + r.card + ' tip=' + val + ' refused=' + refused + ' ops ' + opsA0 + '->' + opsA1);
     }
     // ── KF5: a save rule refuses (a registered model validator, the mechanism a plugin uses) ──
     if (!pb || pb.kind !== 'field' || !pbB) incon('KF5', 'order B is not on the Priority board');

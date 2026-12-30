@@ -1,17 +1,16 @@
-# ⚠ DO NOT REMOVE — patch 0006 of our build on top of the pinned rvt-rs (10a3c6ae0f30 = v0.29.0 + 62 commits, Apache-2.0), applied after 0004. We do not fork: we pin + patch.
-# OURS, NOT UPSTREAM'S: written here 2026-12-23, not reported upstream (on hold; the owner decides that).
+# ⚠ DO NOT REMOVE — patch 0006 of our build on top of the pinned rvt-rs (ba1790f9fa7a618a0f380797ff83938e6a8b974e, Apache-2.0), applied after 0005. We do not fork: we pin + patch.
+# OURS, NOT UPSTREAM'S. It builds on rvt-rs's own beam and saved-mesh code (credit DrunkOnJava/rvt-rs and its contributors). Not reported upstream.
 # WHAT:  src/ifc/saved_meshes.rs, the beam branch of attach_impl + one helper (body_is_rectangle): a beam drawn along its line as a PLAIN RECTANGLE
 #        (no section read from its type), whose saved mesh decodes whole and has a face that is not a plane, is drawn from that saved mesh, and
 #        no end is moved on it. A beam drawn with a section of its own (an I, a tube) is left as it is.
-# WHY:   the reader read a beam's saved mesh for quantities and end cuts only, and both need flat faces. A round bar has a curved face, so it
-#        got neither, kept the square box around it (1.27 times Revit's own volume) and no refusal was written.
-# MEASURED: prompts/RVT_LANE.md §RVT-BEAM-SHAPE RESULT (witness W-RVT-BEAM-SHAPE; counts only): a private structure model 3,461 of 3,472 such
-#        beams moved to their saved shape, all within their own bar and with Revit's volume (0.999), nothing else changed; two public Autodesk
-#        samples 66 of 66 and 11 of 13 (2 within their bar with open seams: unproven); a public control whose 377 beams have an I section:
-#        the IFC equal to the unpatched reader's but for its stamps. RED: the rule without the rectangle test spoils 71 of that control's beams.
-# COST:  each such body is written in full (about 1.5 to 4 times Revit's own triangle count on those beams); sharing one shape among the
-#        copies of a type is not done here.
-# UPSTREAM: DROP THIS PATCH when upstream draws a beam of a section it does not know from the saved mesh.
+# WHY:   upstream's own beam work (1e8393cb, cda55866) now covers a structure model's round bars. This patch is kept for the 38 beams of two
+#        public samples it does not reach: there the body is a plain solid, 9 to 12 times Revit's own volume on one sample
+#        (25 beams) and 1.03 to 1.96 times on the other (13); with it, Revit's volume to 0.1 % on all 38.
+# MEASURED at e7d741a94, upstream's plain build -> with our three patches (0005, 0006, 0009) together, each element against Revit's own IFC
+#        export (right = on its own thickness bar; which patch won an element is read from its source on the board, no one-patch build):
+#        two public Autodesk samples: 1,943 -> 1,987 right (25 beams by this patch, 19 by 0005) and 2,294 -> 2,307 (13 beams by this patch);
+#        a structure model: 3,947 -> 3,983 (8 beams by this patch, 28 by 0005). None lost on any of the three.
+# UPSTREAM: DROP THIS PATCH when upstream draws those beams from the saved mesh too.
 diff --git a/src/ifc/saved_meshes.rs b/src/ifc/saved_meshes.rs
 index b71e0b1c..9a111780 100644
 --- a/src/ifc/saved_meshes.rs

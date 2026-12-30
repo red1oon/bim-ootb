@@ -7,7 +7,7 @@
 //         (Next record) does NOT prompt — it SAVES first (M/GridTab.navigate:2558-2582 → dataSave; AutoCommit Y) and
 //         lands on the next record clean (§GT-NAV autosave … verdict=saved). The prompt below is WINDOW CLOSE only.
 //     A — after a real field edit, CLOSING THE WINDOW (×) is BLOCKED by the iDempiere-style confirm
-//         (#idmp-dirty-ov) and §DIRTY-GATE prompt is logged (onExit → CloseUnSave?).
+//         (#idmp-delete-ov) and §DIRTY-GATE prompt is logged (onExit → CloseUnSave?).
 //     B — "Cancel" KEEPS the form and it stays dirty (§DIRTY-GATE choice=cancel).
 //     C — "Close without saving" proceeds: the gate clears, nav lands on a fresh (clean) record
 //         (§DIRTY-GATE choice=discard).
@@ -53,7 +53,7 @@ const clickToolbar = (page, re) => page.evaluate((rs) => {
   await page.waitForTimeout(800);
 
   const inlineOpen = () => page.evaluate(() => !!document.getElementById('idmp-inline-mount'));
-  const dialogOpen = () => page.evaluate(() => !!document.getElementById('idmp-dirty-ov'));
+  const dialogOpen = () => page.evaluate(() => !!document.getElementById('idmp-delete-ov'));
   const needsSave = () => page.evaluate(() => !!(window.__crud && window.__crud.formNeedsSave && window.__crud.formNeedsSave()));
   const editField = () => page.evaluate(() => {
     const m = document.getElementById('idmp-inline-mount'); if (!m) return null;
@@ -108,7 +108,7 @@ const clickToolbar = (page, re) => page.evaluate((rs) => {
   const actA = !!A.edited && A.dirty && A.dialog && A.promptLogged;
 
   // ── ACT B — Cancel keeps the form, still dirty ──
-  await page.evaluate(() => { const ov = document.getElementById('idmp-dirty-ov'); const b = ov && Array.from(ov.querySelectorAll('button')).find(x => /^Cancel$/i.test((x.textContent || '').trim())); if (b) b.click(); });
+  await page.evaluate(() => { const b = document.querySelector('#idmp-delete-ov [data-del-cancel]'); if (b) b.click(); });
   await page.waitForTimeout(300);
   const B = { dialogGone: !(await dialogOpen()), stillInline: await inlineOpen(), stillDirty: await needsSave(), cancelLogged: logs.some(t => /^§DIRTY-GATE choice=cancel/.test(t)) };
   console.log('§DGW-B afterCancel inlineKept=' + B.stillInline + ' stillDirty=' + B.stillDirty + ' cancelLogged=' + B.cancelLogged);
@@ -117,7 +117,7 @@ const clickToolbar = (page, re) => page.evaluate((rs) => {
   // ── ACT C — Discard proceeds: the window closes, nothing pending ──
   await closeWin();
   await page.waitForTimeout(300);
-  await page.evaluate(() => { const ov = document.getElementById('idmp-dirty-ov'); const b = ov && Array.from(ov.querySelectorAll('button')).find(x => /Close without saving/i.test(x.textContent || '')); if (b) b.click(); });
+  await page.evaluate(() => { const b = document.querySelector('#idmp-delete-ov [data-del-ok]'); if (b) b.click(); });
   await page.waitForTimeout(600);
   const C = { dialogGone: !(await dialogOpen()), nowClean: !(await inlineOpen()) && (await page.evaluate(() => !document.querySelector('#idmp-wintabs .idmp-wintab'))), discardLogged: logs.some(t => /^§DIRTY-GATE choice=discard/.test(t)) };
   console.log('§DGW-C afterDiscard dialogGone=' + C.dialogGone + ' windowClosedFormGone=' + C.nowClean + ' discardLogged=' + C.discardLogged);

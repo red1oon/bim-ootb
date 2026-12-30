@@ -44,10 +44,10 @@ const M = function () {
 };
 // The ONLY programs a verb may call. A vocabulary entry names one of these keys; it never names a path or a program (W-VOCAB-NOESCAPE).
 const CLI_TABLE = { edit_cli: locate('edit_cli.js'), model_session: locate('model_session.js'), viewer_verbs: locate('viewer_verbs.js'), film_path_vis: locate('film_path_vis.js'), schedule_verbs: locate('schedule_verbs.js'), object_cli: locate('object_cli.js'), erp_cli: locate('erp_cli.js'), walk_cli: locate('walk_cli.js'), ops_cli: locate('ops_cli.js'), legacy_cli: locate('legacy_cli.js') };
-const HARM = ['read', 'trial', 'writes', 'posts', 'sends'];
+const HARM = ['read', 'trial', 'draft', 'writes', 'posts', 'sends'];   // draft (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT §ONE-PATH): a document or a line added to an open draft; posts nothing
 const STATUS = ['ok', 'refused', 'claim', 'error', 'inconclusive'];
 // §0.6 detail 4. Only the local actors are wired; any other name (email, mobile, device, an outside system) has no proof here: read only, the rest is a claim.
-const ACTORS = { human: { proof: 'local-session', allow: HARM }, ai: { proof: 'local-user', allow: ['read', 'trial'] } };
+const ACTORS = { human: { proof: 'local-session', allow: HARM }, ai: { proof: 'local-user', allow: ['read', 'trial', 'draft'] } };
 const NO_PROOF = { proof: 'none', allow: ['read'] };
 const BREAK = () => process.env.DOOR_BREAK || '';   // the witnesses' falsifiers: shape | float | halve | confirm_ai | confirm_twice | continue | dry_real
 // §12.14 S4: the programs that keep every write in the op-log (their headers: "Writes never touch the .db: each op is appended to an op-log"), so a dry run on a copy of that log holds their writes back
@@ -143,10 +143,16 @@ function buildArgv(entry, args) {   // the argv template: strings with {input} h
   if (entry.calls.rest) Object.keys(args).filter(k => !entry.inputs.some(i => i.name === k)).forEach(k => out.push(entry.calls.rest.flag, k + '=' + args[k]));
   return out;
 }
-function mcpTools(vocab) {   // the connector's tools/list, generated: legacy names, descriptions and schemas byte for byte (W-VOCAB-FRESH)
-  return vocab.verbs.filter(e => e.mcp_name).map(e => ({
+// A tool is offered when its program can run here, or when the door can say how to fetch it (the published download: FETCHABLE). An ERP tool in a folder
+// without erp_cli.js is not offered: it could only answer "needs a checkout" (bim-compiler NEURO_SYMBOLIC_ORDER_CONTRACT.md §ONE-PATH step 1; W-MCP-DOWNLOAD D1).
+const FETCHABLE = { edit_cli: ['edit_cli.js'], viewer_verbs: ['viewer_verbs.js', 'viewer_driver.js'] };
+const canOffer = (e, cli) => !e.calls || !!FETCHABLE[e.calls.cli] || (!!cli[e.calls.cli] && fs.existsSync(cli[e.calls.cli]));
+function mcpTools(vocab, cli) {   // the connector's tools/list, generated: legacy names, descriptions and schemas byte for byte (W-VOCAB-FRESH)
+  return vocab.verbs.filter(e => e.mcp_name && canOffer(e, cli || CLI_TABLE)).map(e => ({
     name: e.mcp_name, description: e.description,
-    inputSchema: { type: 'object', properties: Object.fromEntries(e.inputs.map(i => [i.name, { type: jsType(i.type), description: i.description }])), required: e.inputs.filter(i => i.required).map(i => i.name) }
+    // a verb that takes more than its named inputs (calls.rest, e.g. column=value) says so, so a client sends them
+    inputSchema: Object.assign({ type: 'object', properties: Object.fromEntries(e.inputs.map(i => [i.name, { type: jsType(i.type), description: i.description }])), required: e.inputs.filter(i => i.required).map(i => i.name) },
+      e.calls && e.calls.rest ? { additionalProperties: { type: 'string', description: e.calls.rest.what } } : {})
   }));
 }
 
@@ -257,7 +263,7 @@ function createDoor(opts) {
   const vocab = opts.vocab || loadVocab(opts.vocabFile), cli = Object.assign({}, CLI_TABLE, opts.cli || {});
   const journalFile = opts.journal || process.env.BIM_DOOR_JOURNAL || path.join(os.homedir(), '.cache', 'bim_door', 'journal.jsonl');
   const say = opts.say || ((s) => process.stderr.write('§DOOR ' + s + '\n'));
-  const inflight = new Map(), door = { vocab, spawned: 0, journalFile, validate: (v, a) => validate(vocab.byVerb.get(v), a), mcpTools: () => mcpTools(vocab) };
+  const inflight = new Map(), door = { vocab, spawned: 0, journalFile, validate: (v, a) => validate(vocab.byVerb.get(v), a), mcpTools: () => mcpTools(vocab, cli) };
   let seq = 0;
   checkComposed();
 
@@ -292,7 +298,7 @@ function createDoor(opts) {
   function spawnCli(key, argv) {
     return new Promise((res) => {
       const file = cli[key];
-      if (!file || !fs.existsSync(file)) return res({ code: 1, out: '', err: key === 'edit_cli' ? M('door.cli_missing_edit', key, file, curlFor(['edit_cli.js'])) : key === 'viewer_verbs' ? M('door.cli_missing_viewer', key, file, curlFor(['viewer_verbs.js', 'viewer_driver.js'])) : M('door.cli_missing_checkout', key, file) });
+      if (!file || !fs.existsSync(file)) return res({ code: 1, out: '', err: key === 'edit_cli' ? M('door.cli_missing_edit', key, file, curlFor(FETCHABLE.edit_cli)) : key === 'viewer_verbs' ? M('door.cli_missing_viewer', key, file, curlFor(FETCHABLE.viewer_verbs)) : M('door.cli_missing_checkout', key, file) });
       door.spawned++;
       let out = '', err = '';
       const p = spawn(process.execPath, [file].concat(argv), { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -482,7 +488,7 @@ if (require.main === module) {
     for (let i = 0; i < a.length; i++) {
       if (a[i] === '--actor') o.actor = a[++i]; else if (a[i] === '--request') o.request = a[++i]; else if (a[i] === '--journal') o.journal = a[++i];
       else if (a[i] === '--script') script = a[++i]; else if (a[i] === '--dry') o.dry = true; else if (a[i] === '--confirm') o.confirm = a[++i]; else if (a[i] === '--claims') o.claims = true;
-      else if (a[i] === '--list') form = 'list'; else if (a[i] === '--csv') form = 'csv'; else if (a[i] === '--json') form = 'json'; else if (a[i] === '--out') outFile = a[++i]; else rest.push(a[i]);
+      else if (a[i] === '--list') form = 'list'; else if (a[i] === '--csv') form = 'csv'; else if (a[i] === '--html') form = 'html'; else if (a[i] === '--json') form = 'json'; else if (a[i] === '--out') outFile = a[++i]; else rest.push(a[i]);
     }
     { const miss = missingFiles(CATALOG); if (miss.length) { console.error('§DOOR FAIL ' + catalogMissing(miss)); process.exit(1); } }   // every answer's text is in the catalog (§6 P2b)
     // the readable forms live in render.js (beside this file in a download, else in the repo); a missing one is named with its curl line

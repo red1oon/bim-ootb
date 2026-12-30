@@ -172,7 +172,9 @@
       if (op.op_type === 'GEOM_GRID_MOVE') {
         var cmds = P.commands || [];
         for (var j = 0; j < cmds.length; j++) {
-          var c = cmds[j]; if (!c || !same(c.featureId, host) || c.axis !== name) continue;
+          var c = cmds[j]; if (!c || !same(c.featureId, host)) continue;
+          if (c.axis === 'n') { if (c.action === 'TRANSLATE') { tPost += k < 2 ? (+c.delta || 0) * c.n[k] : 0; continue; } return { ok: false, f: F, tPost: tPost, reason: 'turned-line-scale-after-cut (GEOM_GRID_MOVE #' + op.id + ')' }; }   // SPEC_MOVE_GRID.md §12
+          if (c.axis !== name) continue;
           if (c.action === 'TRANSLATE') { tPost += +c.delta || 0; continue; }
           var tiltX = typeof c.tiltXRad === 'number' && isFinite(c.tiltXRad) ? Math.abs(c.tiltXRad) : 0;
           var tiltY = typeof c.tiltYRad === 'number' && isFinite(c.tiltYRad) ? Math.abs(c.tiltYRad) : 0;
@@ -239,6 +241,7 @@
         var cmds = P.commands || [];
         for (var j = 0; j < cmds.length; j++) {
           var c = cmds[j]; if (!c || !same(c.featureId, host)) continue;
+          if (c.axis === 'n') { if (c.action === 'TRANSLATE') { events.push({ type: 't', d: [(+c.delta || 0) * c.n[0], (+c.delta || 0) * c.n[1], 0] }); continue; } return { ok: false, reason: 'turned-line-scale-after-cut (GEOM_GRID_MOVE #' + op.id + ')' }; }   // SPEC_MOVE_GRID.md §12
           var k = AX[c.axis]; if (k == null) continue;
           if (c.action === 'TRANSLATE') { var d0 = [0, 0, 0]; d0[k] = +c.delta || 0; events.push({ type: 't', d: d0 }); continue; }
           var tiltX = typeof c.tiltXRad === 'number' && isFinite(c.tiltXRad) ? Math.abs(c.tiltXRad) : 0;

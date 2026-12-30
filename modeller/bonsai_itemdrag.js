@@ -50,7 +50,7 @@
 //      proximity) and the dims are the filling's OWN measured pre-drag AABB — the very boxByFid snapshot
 //      sdg_cascade.js stretchRide already rides on (extent never changes in a slide; a rigid translate needs no
 //      catalog). Refusals (session → null, logged `§ITEMDRAG §SLIDE REFUSED`): host not WALL-class; host obliquely
-//      yawed/tilted per GridKinematics' OWN _isObliqueYaw/_hasTilt (an oblique host's AABB long edge is not its
+//      yawed/tilted per grid_carry.js's _isObliqueYaw/_hasTilt (an oblique host's AABB long edge is not its
 //      plane — the same §ROTATION-GUARD gridmove applies); host body not a plain axis-aligned box — for a
 //      GEOM_INSERT per Bonsai._insertCutBox's OWN vertex test (a real LOD-300 wall mesh carries its door holes BAKED
 //      IN — no op can translate them; measured 2026-09-10: EVERY real SampleHouse host refuses here, honestly), for
@@ -288,8 +288,8 @@
     if (!hb) return refuse('host has no pre-drag AABB in the session snapshot');
     var hcls = (ctx.classByFid || {})[fe.hostFid];
     if (hcls != null && HOST_CLASSES.WALL.indexOf(hcls) === -1) return refuse('host class ' + hcls + ' is not a WALL (HOST_CLASSES.WALL) — only the wall-face slide is defined');   // unrecorded class (sketched) stays eligible, as in gridmove
-    var GK = _dep(ctx.kinematics, 'GridKinematics', './grid_kinematics.js');
-    if (!GK || !GK._isObliqueYaw || !GK._hasTilt) return refuse('GridKinematics yaw guard unavailable — cannot verify the host plane is AABB-representable');
+    var GK = _dep(ctx.kinematics, 'GridCarry', './grid_carry.js');
+    if (!GK || !GK._isObliqueYaw || !GK._hasTilt) return refuse('the yaw guard (grid_carry.js) is unavailable — cannot verify the host plane is AABB-representable');
     var pose = hostPose((ctx.placementByFid || {})[fe.hostFid]);
     if (GK._isObliqueYaw(pose.yawRad) || GK._hasTilt(pose.tiltX, pose.tiltY))
       return refuse('host is obliquely yawed / tilted (§ROTATION-GUARD, yaw=' + pose.yawRad + ') — its AABB long edge is not its plane; refusing rather than sliding along an unreal axis');
@@ -548,7 +548,7 @@
     var dw = (ctx.wallByFid || {})[tf] || null, WG = dw ? _dep(ctx.wallGeom, 'WallGeom', './wall_geom.js') : null;
     if (dw && !WG) return refuse('target-unmeasured', 'target #' + tf + ' is a drawn wall but wall_geom.js is not loaded');
     if (dw && dw.P.axis && dw.P.axis.arc) return planIntoArc(ctx, S, dw, WG, CM);   // §8b
-    var GK = _dep(ctx.kinematics, 'GridKinematics', './grid_kinematics.js');
+    var GK = _dep(ctx.kinematics, 'GridCarry', './grid_carry.js');
     var tpose = dw ? { yawRad: (Math.atan2(dw.P.axis.line[1][1] - dw.P.axis.line[0][1], dw.P.axis.line[1][0] - dw.P.axis.line[0][0]) + (dw.drot || 0) * Math.PI / 180) } : hostPose((ctx.placementByFid || {})[tf]);
     if (GK && (GK._isObliqueYaw(tpose.yawRad) || GK._hasTilt(tpose.tiltX, tpose.tiltY))) return refuse('target-oblique', 'target #' + tf + (dw ? ' is a drawn wall at ' + (tpose.yawRad * 180 / Math.PI).toFixed(1) + '° — the opening box (GEOM_CUT void) is axis-aligned, so an oblique wall would get a skewed hole' : ' is obliquely yawed / tilted (§ROTATION-GUARD) — its AABB is not its plane'));
     if (typeof ctx.canCut !== 'function' || !ctx.canCut(tf)) return refuse('target-not-cuttable', 'target #' + tf + ' cannot take a GEOM_CUT (Bonsai.canCut: not a box, layered or uncut real wall)');
@@ -598,10 +598,18 @@
   }
   // the plan's two rows, for a straight and a curved target alike. The copy: the source's own params (same real mesh, class, colour, measured bbox), new
   // placement only. placement.x/y is the yaw pivot (bonsai_library foldInsert): new pivot = new centre nc − piv (= R(rot)·(source centre − source pivot)).
-  function copyRows(ctx, S, tf, dw, nc, piv, rot, vd) {
-    var sp = S.params, fb = S.fillingBox, from = S.from || {}, sf = from.fid, P = JSON.parse(JSON.stringify(sp)), spl = sp.placement || {};
+  function copyAt(S, nc, piv, rot) {
+    var fb = S.fillingBox, P = JSON.parse(JSON.stringify(S.params)), spl = S.params.placement || {};
     P.placement = { x: nc[0] - piv[0], y: nc[1] - piv[1], z: spl.z + (nc[2] - (fb[4] + fb[5]) / 2), rot: ((spl.rot || 0) + rot) % 360 };
-    delete P.slideHost; P.provenance = from.palette ? 'palette:' + from.palette : 'copy-of:' + sf;
+    delete P.slideHost; return P;
+  }
+  // §PALETTE §6b: a copy with its box centre at nc, turned rot degrees, on `level` (null: on none): the row of a part that stands on a surface
+  function placedCopy(S, nc, rot, level) {
+    var spl = S.params.placement || {}, fb = S.fillingBox, a = rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), px = (fb[0] + fb[1]) / 2 - spl.x, py = (fb[2] + fb[3]) / 2 - spl.y;
+    var P = copyAt(S, nc, [c * px - s * py, s * px + c * py], rot); delete P.level; if (level != null) P.level = level; return P;
+  }
+  function copyRows(ctx, S, tf, dw, nc, piv, rot, vd) {
+    var from = S.from || {}, sf = from.fid, P = copyAt(S, nc, piv, rot); P.provenance = from.palette ? 'palette:' + from.palette : 'copy-of:' + sf;
     // §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1.2): the copy stands on its HOST wall's level (read from the host row, never the active level); none otherwise
     delete P.level; if (dw && dw.P && dw.P.level != null) P.level = dw.P.level;
     var ins = { op_type: 'GEOM_INSERT', parameters: P };
@@ -704,6 +712,7 @@
       // §PALETTE: the same planner with a stored SOURCE record (a palette type) instead of a scene instance
       planInsertWithOpeningFrom: function (record, targetFid, pick, nextId) { return planInsertWithOpening(this._insCtx({ source: record, targetFid: targetFid, pick: pick, nextId: nextId })); },
       // §PALETTE: a scene door / window as the planner's SOURCE record (the checks of Copy into wall), for the palette to keep
+      placedCopy: placedCopy,
       sourceRecordAt: function (sourceFid) { return this.sourceReader()(sourceFid); },
       // the same for many sources: the context (every row, every scene box) is built once. A snapshot: use it at once, never keep it over a commit
       sourceReader: function () { var ctx = this._insCtx({}); return function (sourceFid) { ctx.sourceFid = sourceFid; return sourceRecord(ctx); }; },

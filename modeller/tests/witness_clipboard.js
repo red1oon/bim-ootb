@@ -80,4 +80,4 @@ ok('C5 a copy carries no bayCopy / spanSplit of its source', B5.ok && p5 && !p5.
 const B6 = Clipboard.build([1], S, OPS, FIRST, null, {}), c6 = B6.ops.find(o => o.op_type === 'GEOM_CUT');
 ok('C6 without the cascade a copied wall comes alone: its cut is copied, fillingFid null, no edge', B6.ok && B6.items.length === 1 && c6 && c6.params.slide.fillingFid === null && !B6.edges.length,
   'items ' + B6.items.length + ' cut fillingFid=' + (c6 && c6.params.slide.fillingFid) + ' edges=' + B6.edges.length);
-console.log('§W-CLIPBOARD ' + (fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE') + ' judged=' + judged + ' fail=' + fails); process.exit(fails || !judged ? 1 : 0);
+console.log('§W-CLIPBOARD ' + (fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE') + ' judged=' + judged + ' fail=' + fails + ' verdict=' + (fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE'));   // verdict=: the word the one runner reads (code-facts run) process.exit(fails || !judged ? 1 : 0);

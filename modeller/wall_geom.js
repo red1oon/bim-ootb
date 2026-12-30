@@ -473,10 +473,11 @@
   // index = [{fid, hull}] → the snap for a plan point: a hull CORNER within tol (nearest), else the nearest point on a hull EDGE within tol,
   // else null (the caller falls back to the grid). {x, y, kind:'corner'|'edge', fid, d}
   function snapPlan(index, x, y, tol) {
-    tol = tol == null ? PLAN_SNAP_TOL : tol; var bc = null, be = null;
+    tol = tol == null ? PLAN_SNAP_TOL : tol; var bc = null, be = null, bo = null;
     for (var i = 0; i < index.length; i++) {
       var w = index[i], h = w.hull, n = h.length; if (!n) continue;
       if (w.box && (x < w.box[0] - tol || x > w.box[2] + tol || y < w.box[1] - tol || y > w.box[3] + tol)) continue;
+      if (w.at) { var dc = Math.hypot(w.at[0] - x, w.at[1] - y); if (!bo || dc < bo.d) bo = { x: w.at[0], y: w.at[1], kind: 'column', fid: w.fid, d: dc }; continue; }   // §2d: a column takes a beam's end to its centre
       for (var j = 0; j < n; j++) {
         var a = h[j], d = Math.hypot(a[0] - x, a[1] - y);
         if (d <= tol && (!bc || d < bc.d)) bc = { x: a[0], y: a[1], kind: 'corner', fid: w.fid, d: d };
@@ -486,7 +487,7 @@
         if (de <= tol && (!be || de < be.d)) be = { x: px, y: py, kind: 'edge', fid: w.fid, d: de };
       }
     }
-    return bc || be;
+    return bo || bc || be;
   }
 
   return { TAG: TAG, SNAP_TOL: SNAP_TOL, PLAN_SNAP_TOL: PLAN_SNAP_TOL, planHull: planHull, snapPlan: snapPlan, sweep: sweep, offsets: offsets, radii: radii, footprint: footprint, bbox: bbox, polyArea: polyArea,

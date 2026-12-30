@@ -154,6 +154,9 @@
   <button id="b-sketch" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg><span>Sketch</span></button>
   <button id="b-wall" title="Wall: draw walls by line, polyline, rectangle or arc, with a typed thickness and height (one gesture, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 9v6"/><path d="M16 15v6"/><path d="M16 3v6"/><path d="M3 15h18"/><path d="M3 9h18"/><path d="M8 15v6"/><path d="M8 3v6"/></svg><span>Wall</span></button>
   <button id="b-slab" title="Slab: draw a floor, a ceiling or a flat roof by outline, rectangle or picked walls, with a typed thickness (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 15l10 5 10-5"/><path d="M2 12l10 5 10-5-10-5z"/></svg><span>Slab</span></button>
+  <button id="b-column" title="Column: pick a section from the Palette or type one (0.3x0.5, 0.4, d0.4), click where it stands; R turns it; its top follows the level above"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10M9 3v18M15 3v18"/></svg><span>Column</span></button>
+  <button id="b-beam" title="Beam: pick a section from the Palette or type one (0.3x0.5: width x depth), click its two ends (by a column: its centre); its top is at the level, or the typed height above it"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v10M21 7v10M3 9h18M3 15h18"/></svg><span>Beam</span></button>
+  <button id="b-stair" title="Stair: one straight flight; click its foot, then the direction it rises in. It rises from the active level to the next level above; the steps are counted from the type's highest riser (typed: 0.2x0.25), or the defaults table"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h5v-5h5v-5h5V5h3"/></svg><span>Stair</span></button>
   <button id="b-roof" title="Roof: a pitched roof from a convex outline and one pitch; click an edge to make it a gable, Enter to place (one outline, one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 13 12 4l10 9"/><path d="M5 11v9h14v-9"/></svg><span>Roof</span></button>
   <button id="b-palette" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
   <button id="b-schedule" title="Schedule: a table of the model's doors, windows and drawn walls with their type and sizes — edit a cell: it is the same one-row change as typing it on the element (one Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg><span>Schedule</span></button>
@@ -234,8 +237,8 @@
 <!-- Bonsai kernel host (classic global window.Bonsai) — author() spawns the worker lazily. -->
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
-<script src="cut_move.js?v=ed0f5d8e" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=e6e7ae02" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
+<script src="bonsai_kernel.js?v=ac1eaef9" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -243,7 +246,7 @@
 <script src="../common/dict_save.js?v=aebb7e3f" onerror="console.warn('§OPLOG LOAD_FAIL dict_save.js: saves through it are not stored')"></script>
 <script src="kernel_ops.js?v=38ed2612" onerror="console.warn('§OPLOG LOAD_FAIL kernel_ops.js')"></script>
 <!-- Bonsai feature tree: the SIGNED op-log; geometry is a fold over it; history scrubber replays the recipe. -->
-<script src="bonsai_oplog.js?v=1ef014e5" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
+<script src="bonsai_oplog.js?v=a26890f4" onerror="console.warn('§OPLOG LOAD_FAIL bonsai_oplog.js')"></script>
 <!-- §WORLD-HIST-MODELLER (RESUME_WORLD_HISTORY_DEDUP_RESTORE.md 4-step handoff): the SAME cross-page
      "W" log (common/whole_history.js) the Viewer/iDempiere/Gravity already write to. Loaded BEFORE
      history_bar.js so its internal WholeHistory.record mirror (the BUILDING_OPEN doc-type) has a live
@@ -272,41 +275,43 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=41bcbda1" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=a24d6224" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=a7d2c94f" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=8226ffae" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=021a9e85" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="viewer_db_export.js?v=4cc9886e" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
-<script src="bonsai_grid.js?v=e4d92c05" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
-<!-- Grid Kinematics engine (§S270, pure recompose math) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
-<script src="grid_kinematics.js?v=06ff0665" onerror="console.warn('§GRIDMOVE LOAD_FAIL grid_kinematics.js')"></script>
-<script src="bonsai_gridmove.js?v=8e2e0b4a" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
+<script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
+<!-- The one rule of a grid move (grid_carry.js) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
+<script src="draw_together.js?v=2509a39a" onerror="console.warn('§DRAW-TOGETHER LOAD_FAIL draw_together.js')"></script>
+<script src="grid_carry.js?v=3315bd20" onerror="console.warn('§GRID-CARRY LOAD_FAIL grid_carry.js')"></script>
+<script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
+<script src="bonsai_gridmove.js?v=f5ff1875" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
-<script src="bonsai_outliner.js?v=1d8858c3" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
+<script src="bonsai_outliner.js?v=69ce8364" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
 <script src="bom_tree.js?v=1a2e7fb0" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree.js')"></script>
 <script src="bom_tree_outliner.js?v=1469245d" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"></script>
 <!-- Cross-edges: the typed SDG lateral edges (abuts/...) derived on-the-fly from the bbox substrate. -->
-<script src="cross_edges.js?v=1b92b819" onerror="console.warn('§XEDGE LOAD_FAIL cross_edges.js')"></script>
+<script src="cross_edges.js?v=b30abf04" onerror="console.warn('§XEDGE LOAD_FAIL cross_edges.js')"></script>
 <!-- Real per-element geometry (component_geometries/base_geometries) — read+recentre, no THREE/DOM deps.
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=d0fc48a7" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
-<script src="../viewer/standin_box.js?v=a2baff61" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
-<script src="arc_editable.js?v=72a51e84" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
-<script src="sdg_cascade.js?v=b9a31803" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=8d95817b" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="../viewer/standin_box.js?v=f295679f" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
+<script src="arc_editable.js?v=741e292c" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
+<script src="sdg_cascade.js?v=69171377" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
+<script src="clipboard.js?v=153ab97c" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
-<script src="dagevu_engine.js?v=7af76f04" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
+<script src="dagevu_engine.js?v=e49b76c1" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
 <!-- §SAVE-1/2 (MODELLER_SAVE_COMPLETEIT.md): Save = validated snapshot promotion. sdg_save.js = pure
      classify/plan-op core (auto-heal planning); save_catalog.js = the shared landing-page IndexedDB
      versions[]/latestVersion catalog writer (same store import_own.js reads/writes). -->
@@ -314,19 +319,19 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="save_catalog.js?v=77435247" onerror="console.warn('§SAVE LOAD_FAIL save_catalog.js')"></script>
 <!-- STR Walker (STR_ROUTEWALKING_SPEC.md): STR is a WALKED discipline. Open an STR building → walk the structure
      (skeleton f(grid) + tessellated systems); a grid drag re-walks + surfaces a cited structural exception. -->
-<script src="str_walker.js?v=6632b620" onerror="console.warn('§STRWALK LOAD_FAIL str_walker.js')"></script>
+<script src="str_walker.js?v=58bd9aae" onerror="console.warn('§STRWALK LOAD_FAIL str_walker.js')"></script>
 <script src="walker_confidence.js?v=8ecd4f4e" onerror="console.warn('§STRWALK LOAD_FAIL walker_confidence.js')"></script>
 <!-- §GEOMAP-WIRE (RESUME_IFC_BOM_GEOMAPPING.md §WIRE-SPEC): IFC→BOM classifier + bridge — AUDIT-ONLY channel
      (op substrate provably untouched, W-GEOMAP-WIRE W1). Load-failure tolerant: the ARC seed gates on
      window.GeomapBridge && gmReady(), so a missing/failed script just means "no audit", never a broken seed. -->
 <script src="../geomapping/classify_geom.js?v=fd414332" onerror="console.warn('§GEOMAP LOAD_FAIL classify_geom.js')"></script>
 <script src="../geomapping/geomap_bridge.js?v=b3b134e8" onerror="console.warn('§GEOMAP LOAD_FAIL geomap_bridge.js')"></script>
-<script src="str_walker_bridge.js?v=cd9cef57" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
+<script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=1976435a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=e714bdbf" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
-<script src="bonsai_library.js?v=01a19fbb" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
+<script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
      identity) over the one signed op-log; surfaces stay separate, only context crosses. Opt-in toggle. -->
 <script src="../viewer/connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
@@ -336,9 +341,9 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      (viewer/i18n), translating by exact English text (dictionary page) incl. panels built later; flag button #header-flag-btn. -->
 <script>window.__TRL_INPLACE = true; window.__TRL_DICT_PAGE = true;</script>
 <script src="../viewer/locale_loader.js?v=aa9e070a"></script>
-<script src="edit_delta_ui.js?v=20aad11e" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
+<script src="edit_delta_ui.js?v=72465ffc" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
 <!-- §S9 (TM_4D5D_VARIANCE_LANE §S9): "ERP ▸ Project Order" for the selected parts. Lazy: the Viewer-side ERP owners load only when the button is clicked. -->
-<script src="proj_order_ui.js?v=a89051a0" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
+<script src="proj_order_ui.js?v=dc566b4f" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
 <!-- Real-placement gate (WalkerDoctrine.md §10): the ONE shared resolveRealPlacement() every leaf placement
      (fixture, pipe, future component) must route through instead of inventing a bbox constant. Loaded BEFORE
      routewalker.js, whose _rwPlaceFromBOM (Path B fixture placement) is its first wired call site. -->
@@ -348,8 +353,8 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      bonsai_roommove.js CALLS sdg_cascade.js (loaded above) for its second hop; bonsai_itemdrag.js CALLS
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
-<script src="bonsai_roommove.js?v=9e9b7753" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=0d1758be" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_roommove.js?v=d60bf7e5" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
+<script src="bonsai_itemdrag.js?v=2d5a389c" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=29a2d33e" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -579,7 +584,8 @@ window.A.paint = _paint;   // the witness reads its mode
 (function loop() {
   requestAnimationFrame(loop);
   controls.update();
-  if (_paint.ok) _paint.render(); else renderer.render(scene, camera);
+  const draw = () => { if (_paint.ok) _paint.render(); else renderer.render(scene, camera); };
+  if (window.DrawTogether && window.Bonsai) window.DrawTogether.paint(window.Bonsai._group, draw); else draw();   // §DRAW-TOGETHER: small elements in one draw call, for this paint only
 })();
 
 // ── CAMERA: zoom-to-fit + view presets (operability v4) — geometry is Z-up but camera.up stays Y so the
@@ -1169,21 +1175,24 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=8080cd7c'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=8cc7f40c'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
 // one lazy load (the §1 Wall tool's clicks, snapping, typed values and preview — no second drawing tool); roof_geom.js comes with wall_geom.js.
-const bSlab = document.getElementById('b-slab'), bRoof = document.getElementById('b-roof');
+const bSlab = document.getElementById('b-slab'), bRoof = document.getElementById('b-roof'), bColumn = document.getElementById('b-column'), bBeam = document.getElementById('b-beam'), bStair = document.getElementById('b-stair');
 const _drawTool = (tool, label) => async () => {
   setStat('loading the ' + label + ' tool…');
   let W; try { W = await _wallTool(); } catch (e) { setStat(label + ' tool did not load: ' + e.message); return; }
   if (sketching) exitSketch();
-  W.toggle(null, { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, btns: { wall: bWall, slab: bSlab, roof: bRoof }, clearSelection: () => highlight(null), showSnapMarker, clearSnapMarker }, tool);   // §1b WALL-SNAP: Move's snap marker
+  W.toggle(null, { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, btns: { wall: bWall, slab: bSlab, roof: bRoof, column: bColumn, beam: bBeam, stair: bStair }, clearSelection: () => highlight(null), showSnapMarker, clearSnapMarker }, tool);   // §1b WALL-SNAP: Move's snap marker
 };
 bWall.onclick = _drawTool('wall', 'Wall');
 bSlab.onclick = _drawTool('slab', 'Slab');
 bRoof.onclick = _drawTool('roof', 'Roof');
+bColumn.onclick = _drawTool('column', 'Column');
+bBeam.onclick = _drawTool('beam', 'Beam');
+bStair.onclick = _drawTool('stair', 'Stair');   // prompts/SPEC_STAIRS.md
 // §SECTION (prompts/SPEC_DESIGNER_PARITY.md §9a — Witness: W-SECTION-CUT): the section cut is section_plane.js, loaded on the first click (BROWSER_BOOT_WEIGHT
 // rule 4). A view, not an edit: no row. #b-section cycles Off → Plan → Section X → Section Y; #dim-section + Enter moves the plane.
 const bSection = document.getElementById('b-section'), dimSection = document.getElementById('dim-section');
@@ -1215,13 +1224,15 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=6b0caa80'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=fbdeb88d'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
-  pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z] }; },
+  pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
+  groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
+    return raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -(W && W.ctx ? W._planeZ() : 0)), v) ? { fid: null, point: v.toArray(), normal: null } : null; },   // §6b: empty ground = the active level
   // §P1 (SPEC_PALETTE_LIBRARY.md §6a): a drawn type opens its own tool: wall, slab (floor / ceiling), roof
-  useDrawnType: async (key, cls) => { const T = { IfcWallType: 'wall', IfcSlabType: 'slab', IfcCoveringType: 'slab', IfcRoofType: 'roof' }[cls], W = await _wallTool(); if (!(W.active && W.tool === T)) await _drawTool(T, T[0].toUpperCase() + T.slice(1))();
+  useDrawnType: async (key, cls) => { const T = { IfcWallType: 'wall', IfcSlabType: 'slab', IfcCoveringType: 'slab', IfcRoofType: 'roof', IfcColumnType: 'column', IfcBeamType: 'beam', IfcStairType: 'stair' }[cls], W = await _wallTool(); if (!(W.active && W.tool === T)) await _drawTool(T, T[0].toUpperCase() + T.slice(1))();
     if (T === 'slab' && W._typeCls() !== cls) W.cycleKind(cls === 'IfcCoveringType' ? 'ceiling' : 'floor'); await W.usePaletteType(key); } });
 bPalette.onclick = async () => {
   let P; try { P = await window.Bonsai.paletteLib(); } catch (e) { setStat('Palette did not load: ' + e.message); return; }
@@ -1491,7 +1502,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=7f566a9f'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=b689b994'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge
@@ -1532,7 +1543,7 @@ function _propsPanel() {
 // "name=value" to designer_param.js (loaded on first use, BROWSER_BOOT_WEIGHT rule 4), which checks the §3 refusals and writes ONE signed GEOM_PARAM
 // row. A drawn wall / sketched solid selected loads it too, so the Properties panel can list its editable values with their source.
 const dimParam = document.getElementById('dim-param');
-const _PARAM_LEAF = new Set(['GEOM_WALL', 'GEOM_EXTRUDE_POLY', 'GEOM_SLAB', 'GEOM_ROOF']);
+const _PARAM_LEAF = new Set(['GEOM_WALL', 'GEOM_EXTRUDE_POLY', 'GEOM_SLAB', 'GEOM_ROOF', 'GEOM_COLUMN', 'GEOM_BEAM', 'GEOM_STAIR']);
 function _paramField() {
   const dp = document.getElementById('dim-param'); if (!dp) return;
   const one = selectedIds.size <= 1 && selectedId != null, op = one && window.Bonsai.oplog.db ? window.Bonsai.oplog._geomOps().find(o => o.id === selectedId) : null;
@@ -1583,7 +1594,8 @@ if (dimParam) dimParam.addEventListener('keydown', (e) => {
   const oc = /^\s*oc\s*=\s*(\S+)\s*$/i.exec(text || '');
   if (oc) { offsetWall(fid, oc[1], { copy: true }).then(r => { if (r && r.ok) { dimParam.value = ''; _propsPanel(); } }); return; }
   const om = /^\s*o(?:ffset)?\s*=\s*(\S+)\s*$/i.exec(text || '');
-  if (om) { offsetWall(fid, om[1]).then(r => { if (r && r.ok) { dimParam.value = ''; _propsPanel(); } }); return; }
+  const row = window.Bonsai.oplog._geomOps().find(x => x.id === fid), flat = row && (row.op_type === 'GEOM_SLAB' || row.op_type === 'GEOM_ROOF');   // §2c (SPEC_DESIGNER_PARITY.md): a slab's / roof's o= moves its outline: a dimension like any other
+  if (om && !flat) { offsetWall(fid, om[1]).then(r => { if (r && r.ok) { dimParam.value = ''; _propsPanel(); } }); return; }
   window.Bonsai.paramLib().then(DP => DP.commitTyped(fid, text, { setStat, toast, syncHistory })).then(r => {
     if (r && r.ok) { dimParam.value = ''; _propsPanel(); }
   }).catch(err => { setStat('FAIL ' + (err && err.message || err)); console.warn('§PARAM fail ' + (err && err.message || err)); });
@@ -1627,7 +1639,7 @@ window.__cornerJoin = cornerJoin;
 // plane = the mirror line → ONE GEOM_MIRROR row: the worker reflects each member's solid (its holes with it); its hosted doors / windows (the ONE relation
 // index's ride closure) take the rigid motion that puts them into the mirrored hole with their swing side kept (a mesh is never reflected). One Ctrl+Z.
 var _mirror = null;   // var: read by inSelectCtx / modeCursor, which may run before this line on a slow boot (no TDZ)
-const _DRAWN_T = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1 };
+const _DRAWN_T = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1 };
 function _mirrorRefuse(reason, why, ids) { console.log('§MIRROR-REFUSE reason=' + reason + ' ids=' + (ids || []).join(',') + ' — ' + why + ' (nothing committed)'); setStat('mirror refused: ' + why); toast('⛔ ' + why, 'error'); _mirror = null; applyModeCursor(); return { ok: false, reason }; }
 function mirrorArm() {
   const ids = Array.from(selectedIds), ops = window.Bonsai.oplog._geomOps(), byId = new Map(ops.map(o => [o.id, o]));
@@ -2473,7 +2485,7 @@ function featLabel(op) {
   if (!op) return ''; const P = op.parameters || {};
   switch (op.op_type) {
     case 'GEOM_EXTRUDE_POLY': return 'Wall'; case 'GEOM_EXTRUDE': return 'Wall'; case 'GEOM_WALL': return 'Wall';
-    case 'GEOM_SLAB': return ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' })[P.kind] || 'Slab'; case 'GEOM_ROOF': return 'Roof';   // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2)
+    case 'GEOM_SLAB': return ({ floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' })[P.kind] || 'Slab'; case 'GEOM_ROOF': return 'Roof'; case 'GEOM_COLUMN': return 'Column'; case 'GEOM_BEAM': return 'Beam'; case 'GEOM_STAIR': return 'Stair';   // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2)
     case 'GEOM_CUT': return 'Opening'; case 'GEOM_SWEEP': return 'Route'; case 'GEOM_LOFT': return 'Loft';
     case 'GEOM_FILLET': return P.kind === 'chamfer' ? 'Chamfer' : 'Round'; case 'GEOM_GRID_MOVE': return 'Grid move';
     case 'GEOM_REVOLVE': return 'Revolve'; case 'GEOM_SHELL': return 'Shell'; case 'GEOM_OFFSET': return 'Offset';
@@ -2551,6 +2563,7 @@ slider.addEventListener('input', async () => { await scrubToShared(+slider.value
 const bGrid = document.getElementById('b-grid');
 window.Bonsai.grid.define();   // default column grid A–D × 1–3
 bGrid.onclick = () => {
+  if (!window.Bonsai.grid.active) window.Bonsai.grid.layOwn();
   const on = window.Bonsai.grid.show(!window.Bonsai.grid.active);
   bGrid.classList.toggle('on', on);
   audioCue('tick');
@@ -2559,23 +2572,23 @@ bGrid.onclick = () => {
 
 // ── GRID MOVE (gridline-drag recompose) ───────────────────────────────────────────────────────────
 // The §S270 parametric-grid payoff: drag a gridline and the attached walls RECOMPOSE (ATTACH→translate,
-// SPAN/EDGE→stretch) via the pure GridKinematicEngine, committed as ONE signed GEOM_GRID_MOVE op.
+// SPAN/EDGE→stretch) by the one rule (grid_carry.js), committed as ONE signed GEOM_GRID_MOVE op.
 const bGridMove = document.getElementById('b-gridmove');
 const GM_MOVE = _ico('<path d="M12 2v20"/><path d="m15 5-3-3-3 3"/><path d="m15 19-3 3-3-3"/><path d="M2 12h20"/>') + '<span>Move Grid</span>';
 const GM_CANCEL = _ico('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>') + '<span>Cancel</span>';
 let gridMoving = false, _dragGrid = null, gmPreview = null;
 function nearestGridline(x, y) {
   const G = window.Bonsai.grid; let best = null, bd = 0.6;
-  G.xs.forEach((gx, i) => { const d = Math.abs(x - gx); if (d < bd) { bd = d; best = { id: 'gx' + i, axis: 'x', coord: gx }; } });
-  G.ys.forEach((gy, j) => { const d = Math.abs(y - gy); if (d < bd) { bd = d; best = { id: 'gy' + j, axis: 'y', coord: gy }; } });
+  // §GRID-OWN: a line is taken where it runs; §12: measured along its own normal, whatever way it runs
+  G.allLines().forEach(l => { if (l.lo != null) { const L = Math.hypot(l.b[0] - l.a[0], l.b[1] - l.a[1]) || 1, v = ((x - l.a[0]) * (l.b[0] - l.a[0]) + (y - l.a[1]) * (l.b[1] - l.a[1])) / L; if (v < -0.6 || v > L + 0.6) return; }
+    const d = Math.abs(x * l.n[0] + y * l.n[1] - l.pos); if (d < bd) { bd = d; best = { id: l.id, axis: l.axis, n: l.n }; } });
   return best;
 }
-function gmPreviewLine(axis, coord) {
+function gmPreviewLine(id, delta) {
   if (gmPreview) { scene.remove(gmPreview); gmPreview = null; }
   const G = window.Bonsai.grid;
   const gz = (G.z || 0) + 0.03;   // §GRID-SPAN-GATE: a column-derived grid sits at the columns' foot, not z=0
-  const a = axis === 'x' ? [new THREE.Vector3(coord, G.ys[0], gz), new THREE.Vector3(coord, G.ys[G.ys.length - 1], gz)]
-                         : [new THREE.Vector3(G.xs[0], coord, gz), new THREE.Vector3(G.xs[G.xs.length - 1], coord, gz)];
+  const l = G.lineById(id, delta), a = [new THREE.Vector3(l.a[0], l.a[1], gz), new THREE.Vector3(l.b[0], l.b[1], gz)];
   gmPreview = new THREE.Line(new THREE.BufferGeometry().setFromPoints(a), new THREE.LineBasicMaterial({ color: 0xffd24f }));
   scene.add(gmPreview);
 }
@@ -2590,6 +2603,23 @@ const GM_RED = 0xc81e1e;        // §DAGEVU: a refused host/opening pair (the dr
 function gmClearTints() {
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return;
   g.children.forEach(m => { if (m.isMesh && m.material && m.material.emissive) m.material.emissive.setHex(0x000000); });
+}
+// §GRID-LIVE (prompts/SPEC_MOVE_GRID.md §4 — Witness: W-GRID-LIVE): while the line is dragged each held mesh is SHOWN at the plan's result, by a transform on the mesh (its vertices are world positions,
+// so the transform is the fold's own arithmetic: bonsai_library.js foldInsert, TRANSLATE / SCALE about the least edge). Nothing is written. preview = null takes it off.
+let _gmLive = new Map(), _gmLiveMs = [];
+function gmLive(preview) {
+  const byFid = window.Bonsai.gridmove.meshByFid(), box = window.Bonsai.gridmove._boxByFid(), next = new Map();
+  if (preview) {
+    preview.commands.forEach(c => { if (c.axis !== 'n') return;   // §12: the fold's own mapping along the line's direction, as one matrix
+      const f = c.action === 'TRANSLATE' || c.newScale == null ? 1 : c.newScale, g = f - 1, t = c.action === 'TRANSLATE' ? c.delta || 0 : -g * c.low + (c.translateDelta || 0), [nx, ny] = c.n; next.set(c.featureId, { m4: [1 + g * nx * nx, g * nx * ny, 0, t * nx, g * nx * ny, 1 + g * ny * ny, 0, t * ny, 0, 0, 1, 0, 0, 0, 0, 1] }); });
+    preview.commands.forEach(c => { const b = box[c.featureId]; if (!b || (c.axis !== 'x' && c.axis !== 'y')) return; const k = c.axis === 'x' ? 0 : 1, T = next.get(c.featureId) || { f: [1, 1], d: [0, 0] };
+      if (c.action === 'TRANSLATE') T.d[k] += c.delta || 0; else { const f = c.newScale != null ? c.newScale : 1, mn = b[2 * k] * T.f[k] + T.d[k]; T.d[k] = f * T.d[k] + mn * (1 - f) + (c.translateDelta || 0); T.f[k] *= f; } next.set(c.featureId, T); });
+    preview.riders.forEach(r => next.set(r.featureId, { f: [1, 1], d: [r.dx || 0, r.dy || 0] }));
+  }
+  _gmLive.forEach((T, f) => { if (next.has(f)) return; const m = T.mesh; m.matrixAutoUpdate = true; m.scale.set(1, 1, 1); m.position.set(0, 0, m.position.z); m.updateMatrixWorld(true); });
+  next.forEach((T, f) => { const m = byFid[f]; if (!m) { next.delete(f); return; } T.mesh = m; if (T.m4) { m.matrixAutoUpdate = false; m.matrix.set(...T.m4); m.matrix.elements[14] = m.position.z; m.updateMatrixWorld(true); return; } m.matrixAutoUpdate = true; m.scale.set(T.f[0], T.f[1], 1); m.position.set(T.d[0], T.d[1], m.position.z); m.updateMatrixWorld(true); });
+  _gmLive = next;
+  if (window.A && A.requestRender) A.requestRender();
 }
 function gmTint(commands, riders, excludedFids, dagevu) {
   const g = window.Bonsai.group && window.Bonsai.group(); if (!g) return { t: 0, s: 0, x: 0, h: 0, r: 0 };
@@ -2667,6 +2697,7 @@ function gsgBegin(gl) {
   const GS = window.GridSpanGate; if (!GS || !window.swbGateInfo) return;
   const info = window.swbGateInfo();
   if (!info || info.system !== 'column-framed' || !info.base0) { console.log('§GRID-SPAN system=' + (info ? info.system : 'none') + ' skip — a wall-bearing grid has no beam span rule'); return; }
+  if (window.Bonsai.grid.source === 'wings') { console.log('§GRID-SPAN grid=wings skip — the span rule knows one lattice; on lines laid wing by wing it is not judged (SPEC_MOVE_GRID.md §13)'); return; }
   if (!window.Bonsai.grid._columnDerived) { console.log('§GRID-SPAN grid=authored skip — the span gate judges a COLUMN-derived grid only'); return; }
   const m = window.Bonsai.gridmove._map && window.Bonsai.gridmove._map[gl.id]; if (!m) return;
   const mi = gsgMaterial();
@@ -2790,13 +2821,7 @@ async function gsgAddOne() {
   await commitGridMove({ ops: built.ops });
 }
 function enterGridMove() {
-  // §GRID-SPAN-GATE: measured on a real Open (HospitalGarage) the authoring grid was still the default A–D×1–3 while the walker
-  // had measured a 17×29 column lattice. When the walker is column-framed and the grid is the UNTOUCHED default, lay the building's
-  // own lattice lines as the grid (a user/witness-authored grid is never replaced).
-  if (window.Bonsai.grid._isDefault && window.swbGridSpec) {
-    const spec = window.swbGridSpec();
-    if (spec) { window.Bonsai.grid.define(spec); console.log('§GRID-SPAN grid=column-derived xs=' + spec.xs.length + ' ys=' + spec.ys.length + ' (the walker\'s measured lattice; was the default A–D×1–3)'); }
-  }
+  window.Bonsai.grid.layOwn();   // §GRID-OWN: the file's own lines, else the columns' lines, in place of the untouched default
   if (!window.Bonsai.grid.active) { window.Bonsai.grid.show(true); bGrid.classList.add('on'); }
   GROUND.constant = -(window.Bonsai.grid.z || 0);   // §GRID-SPAN-GATE: the drag plane IS the grid's plane (0 for every authored grid — unchanged)
   gridMoving = true; _dragGrid = null; bGridMove.innerHTML = GM_CANCEL; controls.enabled = false; applyModeCursor();   // grab gridlines, not the camera
@@ -2809,6 +2834,8 @@ function exitGridMove() {
   GROUND.constant = 0;
   gridMoving = false; _dragGrid = null; bGridMove.innerHTML = GM_MOVE; controls.enabled = true; applyModeCursor();
   if (gmPreview) { scene.remove(gmPreview); gmPreview = null; } gmClearTints();
+  if (_gmLiveMs.length) { const s = _gmLiveMs.slice().sort((a, b) => a - b); console.log('§GRID-LIVE frames=' + s.length + ' median_ms=' + s[s.length >> 1].toFixed(1) + ' max_ms=' + s[s.length - 1].toFixed(1)); _gmLiveMs = []; }
+  gmLive(null);
   if (window.Bonsai.gridmove && window.Bonsai.gridmove.resetOverrides) window.Bonsai.gridmove.resetOverrides();   // §GREEN-EXCLUDE: end of session
   // §SCALE_CHECK_FIX (Finding 1): drop the per-drag attach-map/mesh/box caches — covers BOTH exit paths (Escape
   // cancel mid-drag, and commitGridMove()'s own success call into exitGridMove()) so the NEXT drag always
@@ -2833,7 +2860,7 @@ canvas.addEventListener('pointerdown', (e) => {
         // reflected exactly as commit() would see it (riders + overrides), not just this one mesh.
         try {
           const preview = window.Bonsai.gridmove.previewCommands(_dragGrid.id, _dragGrid.delta);
-          const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
+          gmLive(preview); const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
           setStat(gmStatText(_dragGrid, r2, preview));
         } catch (err) { }
       } else {
@@ -2853,15 +2880,10 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!raycaster.ray.intersectPlane(GROUND, hit)) return;
   const gl = nearestGridline(hit.x, hit.y);
   if (gl) {
-    // §GRIDSCOPE (GRID_SMART_ELEMENT_SCOPE.md): orthoAt = the hit's coordinate on the OTHER axis from the
-    // gripped line (hit.y for an x-axis line grip) — "where along the line's length did the user grab it,"
-    // fed to beginDragSession() so elementData() can scope governance to near that point, not the whole
-    // building. Already had this data on hand (`hit`); only NEW work is passing it through.
-    const orthoAt = gl.axis === 'x' ? hit.y : hit.x;
-    _dragGrid = { ...gl, downAt: gl.axis === 'x' ? hit.x : hit.y }; gmPreviewLine(gl.axis, gl.coord); setStat('drag grid ' + gl.id + ' (' + gl.axis + ')');
+    _dragGrid = { ...gl, downAt: hit.x * gl.n[0] + hit.y * gl.n[1] }; gmPreviewLine(gl.id); setStat('drag grid ' + window.Bonsai.grid.nameOf(gl.id) + ' · ' + gl.id + ' (' + gl.axis + ')');
     // §SCALE_CHECK_FIX (Finding 1): gridline-grab = the drag session boundary — cache the attach-map engine +
     // mesh/box maps ONCE here so every pointermove frame below reuses them instead of rebuilding from scratch.
-    if (window.Bonsai.gridmove && window.Bonsai.gridmove.beginDragSession) window.Bonsai.gridmove.beginDragSession(gl.axis, orthoAt);
+    if (window.Bonsai.gridmove && window.Bonsai.gridmove.beginDragSession) window.Bonsai.gridmove.beginDragSession();
     try { gsgBegin(gl); } catch (err) { console.error('§GRID-SPAN begin failed ' + (err && err.message)); }   // §GRID-SPAN-GATE
   }
 });
@@ -2875,19 +2897,21 @@ canvas.addEventListener('pointermove', (e) => {
   if (!raycaster.ray.intersectPlane(GROUND, hit)) return;
   if (!_dragGrid) {                                            // HOVER: highlight the grabbable gridline so it's discoverable
     const gl = nearestGridline(hit.x, hit.y);
-    if (gl) gmPreviewLine(gl.axis, gl.coord); else if (gmPreview) { scene.remove(gmPreview); gmPreview = null; if (window.A && A.requestRender) A.requestRender(); }
+    if (gl) gmPreviewLine(gl.id); else if (gmPreview) { scene.remove(gmPreview); gmPreview = null; if (window.A && A.requestRender) A.requestRender(); }
     return;
   }
-  const cur = _dragGrid.axis === 'x' ? hit.x : hit.y;
+  const cur = hit.x * _dragGrid.n[0] + hit.y * _dragGrid.n[1], _live0 = performance.now();
   _dragGrid.delta = cur - _dragGrid.downAt;
-  gmPreviewLine(_dragGrid.axis, _dragGrid.coord + _dragGrid.delta);
+  gmPreviewLine(_dragGrid.id, _dragGrid.delta);
   // PREVIEW which walls move/stretch — previewCommands() applies §STRETCH-RIDE (openings ride, never their own
   // raw command) AND §GREEN-EXCLUDE (opt-out) BEFORE tinting, so this can never disagree with commit() below
   // (both call the SAME bonsai_gridmove.js pipeline).
-  let lbl = _dragGrid.id + ' Δ' + (_dragGrid.delta >= 0 ? '+' : '') + _dragGrid.delta.toFixed(2) + 'm';
+  let lbl = window.Bonsai.grid.nameOf(_dragGrid.id) + ' Δ' + (_dragGrid.delta >= 0 ? '+' : '') + _dragGrid.delta.toFixed(2) + 'm';
   try { const preview = window.Bonsai.gridmove.previewCommands(_dragGrid.id, _dragGrid.delta);
+    gmLive(preview);
     const r2 = gmTint(preview.commands, preview.riders, preview.excluded, preview);
     setStat(gmStatText(_dragGrid, r2, preview));
+    _gmLiveMs.push(performance.now() - _live0);   // the whole step: what follows, where, its colour
     if (preview.dimLabel) lbl += ' · ' + preview.dimLabel;   // §DAGEVU: the engine's measured readout (wall w→w', held/ride/REFUSED) — the SAME string the status line carries
   } catch (err) { }
   if (typeof dimLabelShow === 'function') dimLabelShow(lbl, hit);   // §V7
@@ -2896,7 +2920,7 @@ canvas.addEventListener('pointermove', (e) => {
 // §DAGEVU: ONE status-line composer for the pointermove frame AND the mid-drag ctrl+click recompute (both print
 // the engine's dimLabel verbatim — never a second math path, per §V7's own rule).
 function gmStatText(dg, r2, preview) {
-  return 'grid ' + dg.id + ' Δ' + dg.delta.toFixed(2) + ' — ' + r2.t + ' move, ' + r2.s + ' stretch' +
+  return 'grid ' + window.Bonsai.grid.nameOf(dg.id) + ' Δ' + dg.delta.toFixed(2) + ' — ' + r2.t + ' move, ' + r2.s + ' stretch' +
     (r2.x ? ', ' + r2.x + ' excluded(green)' : '') + (r2.h ? ', ' + r2.h + ' held' : '') +
     (r2.r ? ', ' + r2.r + ' REFUSED(red)' : '') + (preview.dimLabel ? ' · ' + preview.dimLabel : '');
 }
@@ -2909,6 +2933,7 @@ function _erSpanState() {
   const GS = window.GridSpanGate, info = window.swbGateInfo && window.swbGateInfo();
   if (!GS) return { refused: 'the span check did not load' };
   if (!info || info.system !== 'column-framed' || !info.base0) return { refused: 'no column frame: this grid has no walked girders to judge' };
+  if (window.Bonsai.grid.source === 'wings') return { refused: 'lines laid wing by wing: the span rule knows one lattice and is not judged here yet' };
   if (!window.Bonsai.grid._columnDerived) return { refused: 'an authored grid: spans are judged on a column-derived grid only' };
   const mi = gsgMaterial();
   if (!mi.material) return { refused: 'the material could not be read from the building, and is not guessed' };
@@ -2923,7 +2948,7 @@ let _erModsP = null;
 function _ensureEditReport() {
   if (window.EditReport && window.EditReportPanel) return Promise.resolve(true);
   const one = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src + ' did not load')); document.head.appendChild(s); });
-  if (!_erModsP) _erModsP = one('edit_report.js?v=bbe67c1b').then(() => one('edit_report_panel.js?v=4567afaa')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
+  if (!_erModsP) _erModsP = one('edit_report.js?v=bbe67c1b').then(() => one('edit_report_panel.js?v=a7dde750')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
   return _erModsP;
 }
 // §20.2.10 the real-shape check loads with the report, on the first committed grid move (never at open): edit_shapes.js, then clash_narrow.js + the vendored BVH. Resolves true/false, never throws.
@@ -2932,6 +2957,19 @@ function _ensureEditShapes() {
   if (!_erShapeP) _erShapeP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_shapes.js?v=f999d5fb'; s.onload = res; s.onerror = () => res(); document.head.appendChild(s); })
     .then(() => window.EditShapes ? window.EditShapes.load() : (window.__editShapesLoadError = 'edit_shapes.js did not load', false)).catch(() => false);
   return _erShapeP;
+}
+// SPEC_MOVE_GRID §9: which rooms the edit closed. After the report is on the screen (the walker takes 0.1 to 1.7 s), on a copy; shown only while that report still speaks for the model.
+let _erRoomsP = null;
+function _erRooms(before, after) {
+  if (!_erRoomsP) _erRoomsP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_rooms.js?v=581bcdee'; s.onload = res; s.onerror = () => { _erRoomsP = null; res(); }; document.head.appendChild(s); });
+  const mine = _erLast;
+  return _erRoomsP.then(() => new Promise(r => setTimeout(r, 300))).then(() => {
+    if (!mine || mine !== _erLast || mine.stale || mine.tok !== _erTok()) { console.log('§EDIT_ROOMS dropped: the model has changed since'); return; }
+    const t0 = performance.now(), drawn = {}; _activeOps().forEach(o => { const c = o.op_type === 'GEOM_WALL' ? 'IfcWall' : o.op_type === 'GEOM_INSERT' && o.parameters && /^Ifc(Wall|Door)/.test(o.parameters.ifc_class || '') ? o.parameters.ifc_class : null; if (c) drawn[o.id] = c; });
+    const R = window.EditRooms ? window.EditRooms.compare({ SQL: window.SQL, bytes: window.__dwBuf, before, after, guidOf: window.__arcGuidByFid, drawn, walker: window.RoomWalker }) : { state: 'NOT_JUDGED', reason: 'edit_rooms.js did not load' };
+    mine.report.rooms = R; console.log('§EDIT_ROOMS ' + JSON.stringify(R) + ' ms=' + Math.round(performance.now() - t0));
+    if (window.EditReportPanel) window.EditReportPanel.rooms(R);
+  }).catch(e => console.warn('§EDIT_ROOMS FAIL ' + (e && e.message || e)));
 }
 window.__ensureEditShapes = _ensureEditShapes;
 window.__ensureEditReport = _ensureEditReport;   // edit_cli reads EditReport.gateVerdict after a report
@@ -2961,6 +2999,8 @@ async function _erEmit(e) {
     if (window.__editReportKeepBoxes) window.__editReportBoxes = { before: e.gateBefore, after, moved };
     console.log('§EDIT_REPORT ' + JSON.stringify(report));
     if (window.EditReportPanel) window.EditReportPanel.show(report);
+    _erRooms(e.gateBefore, after);
+    { const S = window.dwStale(); console.log('§DW-STALE after edit ' + JSON.stringify(S)); if (S.length && window.EditReportPanel) window.EditReportPanel.stale(S, () => window.discWalkStale()); if (S.length && window.Bonsai.outliner) window.Bonsai.outliner.refresh(); }
     const pm = performance.memory;
     console.log('§EDIT_REPORT_COST ms=' + (performance.now() - t0).toFixed(1) + ' moved=' + moved.length + ' elements=' + Object.keys(after).length + ' heapMB=' + (pm ? (pm.usedJSHeapSize / 1048576).toFixed(0) : '?') + ' verts=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.verts : 0) + ' shape_ms=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_ms : 0) + ' shape_pairs=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_pairs : 0) + ' bvh_heap_mb=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.bvh_heap_mb : 0) + ' shapes=' + shapes.state);
   } catch (err) { console.warn('§EDIT_REPORT FAIL ' + (err && err.message || err) + ' — the edit stands, no report'); }
@@ -2981,7 +3021,7 @@ async function commitGridMove(extra) {
   const _erSpanBefore = _erSpanState();                        // §EDIT-REPORT: the span tally before the op enters the fold
   window.__lastGateDetail = null;                              // §EDIT-REPORT: _runGate can return before judging; never report the last edit's result
   try {
-    const res = await window.Bonsai.gridmove.commit(id, delta, extra);
+    const res = await window.Bonsai.gridmove.commit(id, delta, extra); gmLive(null);   // the fold has written what was shown
     // §STRETCH-1 (W-SDG-GATE): gate the STRETCH like a move — RED (a stretched wall now clashing, or a door fallen
     // out of its host) / ORANGE (clearance). The changed set = the engine's recompose commands' featureIds
     // PLUS §STRETCH-RIDE riders (RESUME_CASCADE_INTO_STRETCH.md §STRETCH-RIDE — Witness: W-STRETCH-RIDE): a rider's
@@ -2990,7 +3030,7 @@ async function commitGridMove(extra) {
     const gateMsg = _runGate(_gateBefore, (res.commands || []).map(c => c.featureId).filter(f => f != null)
       .concat((res.riders || []).map(r => r.featureId)), _latticeGateOpts(delta));
     window.__lastGate = gateMsg;
-    setStat('grid ' + id + ' moved ' + delta.toFixed(2) + '  recomposed=' + res.commands.length +
+    setStat('grid ' + window.Bonsai.grid.nameOf(id) + ' moved ' + delta.toFixed(2) + '  recomposed=' + res.commands.length +
       (res.riders && res.riders.length ? ('  §STRETCH-RIDE riders=' + res.riders.length) : '') +
       '  verify=' + res.verify + (gateMsg ? '  ' + gateMsg : ''));
     audioCue('commit'); exitGridMove(); syncHistory();
@@ -3012,23 +3052,24 @@ function _shiftRows(axis, th) {
 let _bayAddP = null;
 function _ensureBayAdd() {
   if (window.BayAdd) return Promise.resolve(true);
-  if (!_bayAddP) _bayAddP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bay_add.js?v=15afe07f'; s.onload = () => { console.log('§BLOCK-SHIFT bay_add.js loaded on first use'); res(true); }; s.onerror = () => { _bayAddP = null; rej(new Error('bay_add.js did not load')); }; document.head.appendChild(s); });
+  if (!_bayAddP) _bayAddP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'bay_add.js?v=8791a411'; s.onload = () => { console.log('§BLOCK-SHIFT bay_add.js loaded on first use'); res(true); }; s.onerror = () => { _bayAddP = null; rej(new Error('bay_add.js did not load')); }; document.head.appendChild(s); });
   return _bayAddP;
 }
 window.__gridShift = async (id, delta) => {
   try { await _ensureBayAdd(); } catch (e) { setStat('FAIL ' + e.message); return null; }
   const GM = window.Bonsai.gridmove, G = window.Bonsai.grid, t0 = performance.now(); GM.gridLines(); const m = GM._map[id];
   if (!m) { setStat('FAIL no grid line ' + id); return null; }
+  if (m.axis === 'n') { setStat('FAIL ' + G.nameOf(id) + (G.source === 'wings' ? ' is a line of one wing' : ' runs at a slant') + ': shifting everything beyond it is not built, drag it with Move Grid'); return null; }
   if (Math.abs(delta || 0) < 0.05) { console.log('§EDIT_REPORT NO-OP delta=' + (delta || 0).toFixed(3) + ' — nothing committed, nothing judged'); return null; }
   const info = window.swbGateInfo && window.swbGateInfo(), th = (info && info.theta) || 0, c0 = (info && info.centroid) || { x: 0, y: 0 }, world = m.axis === 'x' ? G.xs : G.ys;
   const lines = world.map(w => (m.axis === 'x' ? window.swToFrame(w, c0.y, th)[0] : window.swToFrame(c0.x, w, th)[1]));   // the same world-to-lattice projection as the walker (_frameDatum)
-  const rows = _shiftRows(m.axis, th), cx = await window.Bonsai.copyCtx(), GK = window.GridKinematics;
+  const rows = _shiftRows(m.axis, th), cx = await window.Bonsai.copyCtx(), GK = window.GridCarry;
   const P = window.BayAdd.shift(rows, { axis: m.axis, index: m.index, lines, delta, theta: th, follow: GM._STRUCTURAL_CLASSES.concat(['IfcMember', 'IfcCovering', 'IfcBuildingElementProxy']), edgeTol: GK.EDGE_TOL }, cx.cascade, cx.ops);
   if (!P.ok) { console.log('§BLOCK-SHIFT refused grid=' + id + ' reason=' + P.why); setStat('FAIL ' + P.why); return null; }
   const travel = window.__blockShiftBreak ? 1.1 : 1;   // falsifier (W-BLOCK-SHIFT SHIFT_BREAK=1): the elements travel a different distance from the lines
   if (travel !== 1) { P.ops.forEach(o => { if (o.op_type === 'GEOM_MOVE') { o.params.dx *= travel; o.params.dy *= travel; } }); P.commands.forEach(c => { c.dx *= travel; c.dy *= travel; }); }
   const gridIds = world.map((_, i) => 'g' + m.axis + i).slice(m.index);
-  const ops = gridIds.map((g, i) => ({ op_type: 'GEOM_GRID_MOVE', params: { gridId: g, delta, commands: i === 0 ? P.commands : [], induced: 'block-shift' } })).concat(P.ops);   // the hinges ride the first line's op: one gesture, one order
+  const ops = gridIds.map((g, i) => ({ op_type: 'GEOM_GRID_MOVE', params: Object.assign({ gridId: g, delta, commands: i === 0 ? P.commands : [], induced: 'block-shift' }, G.source === 'stated' ? { grid: 'stated', label: (m.axis === 'x' ? G.xlabels : G.ylabels)[m.index + i] } : {}) })).concat(P.ops);   // the hinges ride the first line's op: one gesture, one order
   setStat('recomposing…');
   const gateBefore = _gateBoxes(), spanBefore = _erSpanState(); window.__lastGateDetail = null;
   try {
@@ -3036,7 +3077,7 @@ window.__gridShift = async (id, delta) => {
     const byCls = {}; P.left.forEach(l => { byCls[l.cls] = (byCls[l.cls] || 0) + 1; }); const stCls = {}, clsOf = {}; rows.forEach(q => { clsOf[q.id] = q.cls; }); P.stretched.forEach(f => { stCls[clsOf[f]] = (stCls[clsOf[f]] || 0) + 1; });
     const change = { kind: 'block-shift', grid: id, through: gridIds[gridIds.length - 1], lines: gridIds.length, delta: +delta.toFixed(6), moved: P.moved.length, stretched: P.stretched.length, stretched_by_class: stCls, riders: P.riders.length, stayed: P.stayed, left: { count: P.left.length, by_class: byCls }, verify: r.verify };
     console.log('§BLOCK-SHIFT grid=' + id + ' through=' + change.through + ' lines=' + gridIds.length + ' delta=' + delta + ' band=' + P.band.toFixed(3) + ' moved=' + P.moved.length + ' stretched=' + P.stretched.length + ' riders=' + P.riders.length + ' stayed=' + P.stayed + ' left=' + P.left.length + ' ' + JSON.stringify(byCls) + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean') + ' ms=' + (performance.now() - t0).toFixed(0));
-    setStat('grid ' + id + ' and ' + (gridIds.length - 1) + ' after it moved ' + delta.toFixed(2) + '  moved=' + P.moved.length + ' stretched=' + P.stretched.length + '  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : ''));
+    setStat('grid ' + window.Bonsai.grid.nameOf(id) + ' and ' + (gridIds.length - 1) + ' after it moved ' + delta.toFixed(2) + '  moved=' + P.moved.length + ' stretched=' + P.stretched.length + '  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : ''));
     syncHistory();
     await _erEmit({ id, delta, res: { commands: changed.map(f => ({ featureId: f })), riders: P.riders.map(f => ({ featureId: f })), verify: r.verify }, gateBefore, spanBefore, change, plainTol: true });
     return change;
@@ -3205,7 +3246,7 @@ window.__armRoomMove = function (spaceGuid) {
   if (roomMoving) exitRoomMove();                                 // grabbing a new room cancels any prior arm
   if (!window.__dwBuf || !window.SQL) { console.warn('§ROOMMOVE-UI no building open — cannot grab a room'); setStat('room move: open a building first'); return; }
   let db, session;
-  try { db = new window.SQL.Database(new Uint8Array(window.__dwBuf)); }
+  try { db = _dwNowDb(); }
   catch (e) { console.warn('§ROOMMOVE-UI db open failed ' + (e && e.message)); return; }
   try { session = window.Bonsai.roommove.beginRoomDragSession(spaceGuid, { db: db }); }
   finally { db.close(); }                                          // §ROOMMOVE-UI: transient re-open, mirrors disc_walker.js's own __dwBuf re-open idiom
@@ -4317,7 +4358,7 @@ async function commitRotate(drot) {
 // (group non-uniform scale = a future leg). Reversible (undo) + composes (net factor multiplies) like move/rotate.
 // §3 (SPEC_LEVELS_JOINS.md §3) + §9e.c (SPEC_DESIGNER_PARITY.md §9e.c — Witness: W-SCALE-DRAWN-KEY): the ONE refusal of a stretch on a drawn wall / slab /
 // roof, reached by the gizmo's commit AND by the S key (which before answered "cubes only on a single catalog component" and never named the reason)
-function _drawnIds(ids) { const ops = window.Bonsai.oplog._geomOps(); return ids.filter(f => { const o = ops.find(x => x.id === f); return o && (o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF'); }); }
+function _drawnIds(ids) { const ops = window.Bonsai.oplog._geomOps(); return ids.filter(f => { const o = ops.find(x => x.id === f); return o && (o.op_type === 'GEOM_WALL' || o.op_type === 'GEOM_SLAB' || o.op_type === 'GEOM_ROOF' || o.op_type === 'GEOM_COLUMN' || o.op_type === 'GEOM_BEAM' || o.op_type === 'GEOM_STAIR'); }); }
 function _refuseScaleDrawn(drawn, via) {
   console.log('§SCALE-REFUSE reason=drawn-element ids=' + drawn.join(',') + ' via=' + via + ' — a drawn element changes by its dimensions (h= / t= in the dimension field), not by a stretch (nothing committed)');
   setStat('scale refused: a drawn element changes by its dimensions (h= / t= in the field)'); toast('⛔ a drawn wall, slab or roof changes by its dimensions (h= / t=), not by a stretch', 'error');
@@ -4482,7 +4523,7 @@ async function doViewerDbExport() {   // §D43: the Viewer's own database from t
   setStat('Viewer database: building the IFC, then extracting it…');
   try {
     const r = await window.Bonsai.exportViewerDb();
-    if (r) { setStat('Viewer database exported  elements=' + r.elements + '  ' + r.bytes.length + ' bytes (downloaded) — open it in the Viewer'); audioCue('export'); }
+    if (r) { setStat('Viewer database exported  elements=' + r.elements + '  ' + r.bytes.length + ' bytes (downloaded) — open it in the Viewer' + (r.storeySay || '')); audioCue('export'); }
     else setStat('Viewer database: nothing exported (see the log)');
   } catch (err) { setStat('FAIL ' + (err && err.message || err)); console.warn('§VIEWERDB fail ' + err); }
 }
@@ -4491,7 +4532,7 @@ async function doIfcExport() {
   setStat('exporting IFC…');
   try {
     const r = await window.Bonsai.ifc.exportModel({ name: 'bonsai_model.ifc' });
-    setStat('IFC exported  ' + (r.walls ? 'walls=' + r.walls + '  ' : '') + 'openings=' + r.openings + '  ' + r.bytes.length + ' bytes (downloaded)');   /* r.walls counts extruded walls only: a converted house holds 13 as inserts and it read walls=0 (§L39) */ audioCue('export');
+    setStat('IFC exported  ' + (r.walls ? 'walls=' + r.walls + '  ' : '') + 'openings=' + r.openings + '  ' + r.bytes.length + ' bytes (downloaded)' + (r.storeySay || ''));   /* r.walls counts extruded walls only: a converted house holds 13 as inserts and it read walls=0 (§L39) */ audioCue('export');
   } catch (err) { setStat('FAIL ' + (err && err.message || err)); console.warn('§IFC export fail ' + err); }
 }
 // (§Q3 RESUME_MODELLER_POLISH2.md — Witness: W-E2E-BCF) One real .bcfzip: current camera as the BCF
@@ -4621,7 +4662,7 @@ function isInsert(id) { const o = window.Bonsai.oplog._geomOps().find(o => o.id 
 // parent-mutating shoulders (GEOM_SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT) — included alongside
 // GEOM_FILLET for the SAME reason GEOM_FILLET already is (defensive completeness for a pick-by-id lookup).
 const SOLID_OPS = new Set(['GEOM_EXTRUDE', 'GEOM_EXTRUDE_POLY', 'GEOM_SWEEP', 'GEOM_FILLET', 'GEOM_LOFT',
-  'GEOM_REVOLVE', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE', 'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF']);
+  'GEOM_REVOLVE', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE', 'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT', 'GEOM_WALL', 'GEOM_SLAB', 'GEOM_ROOF', 'GEOM_COLUMN', 'GEOM_BEAM', 'GEOM_STAIR']);
 function isSolid(id) { const o = window.Bonsai.oplog._geomOps().find(o => o.id === id); return !!o && SOLID_OPS.has(o.op_type); }
 function lodTargetId() { return (selectedId != null && isInsert(selectedId)) ? selectedId : lastInsertId; }
 function paintLod() {
@@ -5024,7 +5065,7 @@ async function doUndo() {
   const MH = window.ModellerHistory;
   if (MH && MH.undo) {
     if (MH.undo() === false) { const r0 = await window.Bonsai.oplog.undo(); if (r0.undone != null) { if (selectedId === r0.undone) highlight(null); audioCue('clear'); setStat('undo #' + r0.undone); _redrawAllDiscWalks(); syncHistory(); } return; }   // §L35 the history tree is per session: after a reload it is empty, the restored op-log still undoes
-    const r = await (MH.pending() || Promise.resolve({}));
+    const r = await (MH.pending() || window.Bonsai.oplog.undo());   // §ONE-UNDO: the step back over "Opened …" flips nothing, so the key takes back the last edit kept in the log
     if (r.undone != null) { if (selectedId === r.undone) highlight(null); audioCue('clear'); setStat('undo #' + r.undone); }
     _redrawAllDiscWalks();   // §WALK-GESTURE-DRAW: the fold rebuilt the group — restore (or hide) the walk layer
     syncHistory();
@@ -5036,7 +5077,7 @@ async function doRedo() {
   const MH = window.ModellerHistory;
   if (MH && MH.redo) {
     if (MH.redo() === false) { const r0 = await window.Bonsai.oplog.redo(); if (r0.redone != null) { audioCue('tick'); setStat('redo #' + r0.redone); _redrawAllDiscWalks(); syncHistory(); } return; }   // §L35 as undo
-    const r = await (MH.pending() || Promise.resolve({}));
+    const r = await (MH.pending() || window.Bonsai.oplog.redo());
     if (r.redone != null) { audioCue('tick'); setStat('redo #' + r.redone); }
     _redrawAllDiscWalks();   // §WALK-GESTURE-DRAW
     syncHistory();
@@ -5289,6 +5330,33 @@ async function _dwLod400Only(disc, w) {
   if (!kept.length) { w.refused = true; w.reason = 'no LOD400 mesh for any of ' + nRef + ' placement(s) — refused, never a box (§WALK-LOD400-ONLY)'; }
   return w;
 }
+// SPEC_MOVE_GRID §10: the building as it stands after the edits (model_now.js), a copy the caller closes. No edit in the log = the file as opened, byte for byte.
+let _nowWas = { buf: null, box: {} };
+function _logRows() { const O = window.Bonsai.oplog; return O._rowsGet ? O._rowsGet().all.filter(r => !r.undone).map(r => ({ id: r.id, op_type: r.op.op_type, gid: r.gid, parameters: r.op.parameters })) : []; }
+function _dwNowDb() {
+  const db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), O = window.Bonsai.oplog, G = window.__arcGuidByFid;
+  if (!window.ModelNow || !G || !O || !O._rowsGet) return db;
+  const all = O._rowsGet().all, seed = r => /^(arc|str)seed-/.test(r.gid || ''), gone = all.filter(r => r.undone && seed(r) && G[r.id] != null).map(r => G[r.id]);
+  if (!gone.length && !all.some(r => !r.undone && !seed(r) && !window.ModelNow.discOf(r.gid) && r.op.op_type !== 'GEOM_CUT')) return db;
+  const t0 = performance.now(), was = {}, now = {}; if (_nowWas.buf !== window.__dwBuf) _nowWas = { buf: window.__dwBuf, box: {} };
+  all.forEach(r => { const g = G[r.id], P = r.op.parameters; if (r.undone || g == null || r.op.op_type !== 'GEOM_INSERT' || P.anchorOnly) return; const m = window.Bonsai.meshFor(r.id); if (!m) return;
+    let b = _nowWas.box[r.id]; if (!b) { let f; try { f = window.Bonsai.library.foldInsert({ id: r.id, op_type: 'GEOM_INSERT', parameters: P }, null, null); } catch (e) { return; } const p = f.positions; b = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { const v = p[i + k]; if (v < b[2 * k]) b[2 * k] = v; if (v > b[2 * k + 1]) b[2 * k + 1] = v; } _nowWas.box[r.id] = b; }
+    m.geometry.computeBoundingBox(); const q = m.geometry.boundingBox; was[g] = b; now[g] = [q.min.x, q.max.x, q.min.y, q.max.y, q.min.z, q.max.z]; });
+  const st = window.ModelNow.apply(db, was, now, gone); console.log('§MODEL-NOW held=' + Object.keys(was).length + ' ' + JSON.stringify(st) + ' ms=' + Math.round(performance.now() - t0));
+  return db;
+}
+// §10.4 the services whose walk is older than an edit of the building, and the one button that walks them again (one history step)
+window.dwStale = function () { try { return window.ModelNow ? window.ModelNow.stale(_logRows()) : []; } catch (e) { console.warn('§DW-STALE ' + (e && e.message)); return []; } };
+window.discWalkStale = async function () {
+  const L = window.dwStale().map(s => s.disc), ctx = { building: window.__dwName }, MH = window.ModellerHistory, out = []; if (!L.length || (MH && MH.inWalk && MH.inWalk())) return out;
+  await _awaitArcSeed('Walk again'); setStat('Walking again: ' + L.join(', ') + '…'); if (MH && MH.beginWalk) MH.beginWalk('again ' + L.join(', '));
+  try { for (const d of L) { const r = await _discWalkOne(d, ctx, {}); _dwRevealRelease(d, 'walk-end'); out.push({ disc: d, placed: r && r.placed || 0, refused: !!(r && r.refused), reason: r && r.reason }); } }
+  finally { if (MH && MH.endWalk) { MH.endWalk(); syncHistory(); } L.forEach(d => { if (window.__dwChains[d] && window.__dwChains[d].length) _dwStampRouteSig(d); }); }
+  const no = out.filter(r => r.refused); setStat('Walked again: ' + out.filter(r => !r.refused).map(r => r.disc + ' ' + r.placed).join(', ') + (no.length ? ' · left as they were: ' + no.map(r => r.disc + ' (' + r.reason + ')').join(', ') : '') + ' · one Ctrl+Z puts the walk before back');
+  console.log('§DW-STALE walked again ' + JSON.stringify(out) + ' still=' + JSON.stringify(window.dwStale())); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
+  return out;
+};
 async function _discWalkOne(disc, ctx, opts) {   // §D66.1 every caller: the reveals are armed when the walk ends, refused or not
   try { return await _discWalkOneBody(disc, ctx, opts); } finally { _dwArmReveals(disc); }
 }
@@ -5324,7 +5392,7 @@ async function _discWalkOneBody(disc, ctx, opts) {
     var _patDiscs = (window.DiscWalker && window.DiscWalker.patternDiscs) ? window.DiscWalker.patternDiscs() : ['PLB'];
     if (_patDiscs.indexOf(disc) >= 0) { try { await _rwReadyOnce(); } catch (e) { /* routePattern refuses cleanly if this never resolves */ } }
     if (!window.__dwBuf) { setStat(disc + ' — open a building first'); console.log('§DISC-WALK ' + disc + ' no-building (open a resident first)'); return { refused: true, reason: 'no building open', placed: 0 }; }
-    var bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));   // read-only re-open of the open building
+    var bdb = _dwNowDb(), _partial = false;   // §10.1 a copy of the open building as it stands now
     // §ANCHOR-BLIND (W-E2E-VOID-ANCHOR): the disc-walkers must see the PRE-ANCHOR substrate — a void-anchor
     // transform row is ride plumbing for the ARC seed ONLY, never a wall a walk may route along/count.
     try { bdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); var _abn = bdb.getRowsModified(); if (_abn) console.log('§ANCHOR blind: ' + _abn + ' anchor transform(s) hidden from disc-walk substrate'); } catch (e) { }
@@ -5368,7 +5436,7 @@ async function _discWalkOneBody(disc, ctx, opts) {
       if (_uf) {
         var _runs = (w.chainSegs && w.chainSegs.length) || 0;
         console.log(_uf.stats.line.replace('§DW-UNFINISHED ', '§DW-UNFINISHED disc=' + disc + ' ') + ' runs_not_drawn=' + _runs);
-        w.placements = _uf.keep; w.chainSegs = []; w.chains = []; w.placed = _uf.keep.filter(function (p) { return !p.provisional; }).length; w.provisional = _uf.keep.length - w.placed;
+        _partial = true; w.placements = _uf.keep; w.chainSegs = []; w.chains = []; w.placed = _uf.keep.filter(function (p) { return !p.provisional; }).length; w.provisional = _uf.keep.length - w.placed;
         if (!_uf.keep.length) { setStat(disc + ' — nothing to fill: every scheduled room already holds one'); return { refused: true, reason: 'every scheduled room already holds one', placed: 0 }; }
       }
     }
@@ -5398,7 +5466,11 @@ async function _discWalkOneBody(disc, ctx, opts) {
     console.log('§DISC-WALK ' + disc + ' placed=' + w.placed + ' provisional=' + (w.provisional || 0) + ' storeys=' + w.storeys + ' chains=' + (w.chains ? w.chains.length : 0) + ' chainSegs=' + nSeg + ' gated=' + gatedN + ' clash=' + clashN + ' (DiscWalker/' + ((window.DiscWalker.loadedFile && window.DiscWalker.loadedFile()) || 'rules') + ')');
     try { await _dwYieldPass(disc, 'before'); } catch (e) { console.warn('§DW-YIELD ' + (e && e.message)); }   // §D72 this walk's fixtures clear what other discs already drew
     // Tack placements into the signed op-log as GEOM_INSERT — undoable + enterprise-foldable (W-DW-OPLOG)
-    await _commitDiscWalk(disc, w.placements);
+    // §10.3 the walk before this one goes as this one comes, in the same step; a partial fill replaces nothing
+    var _O = window.Bonsai.oplog, _off = [], _W = !_partial && window.ModelNow ? window.ModelNow.walked(_logRows())[disc] : null; if (_W) { _off = _W.rows; _O._setUndone(_off, 1); }
+    var _put = await _commitDiscWalk(disc, w.placements);
+    if (_off.length && !_put) { _O._setUndone(_off, 0); await _O.scrubTo(_O.length); console.warn('§DW-REPLACE ' + disc + ' nothing was committed: the walk before stays'); _off = []; }
+    if (_off.length) { _O._treeOwned = _O._treeOwned || new Set(); _off.forEach(function (id) { _O._treeOwned.add(id); }); if (_O.__mhistWalkOff) _O.__mhistWalkOff(_off); console.log('§DW-REPLACE disc=' + disc + ' superseded=' + _off.length + ' committed=' + _put); }
     if (w.drawn) await _commitDrawnMains(disc, w.drawn); else if (window.__dwDrawn) delete window.__dwDrawn[disc];   // §DRAWN-WALK: the sheet-drawn runs, as line ops
     _dwRevealRelease(disc, 'commit-done');
     // ROUTER LIVE (§ROUTER-NNCHAIN): real nn-chain network → render ALL as 3D lines, fold a bounded sample to op-log
@@ -5422,7 +5494,7 @@ async function _discWalkOneBody(disc, ctx, opts) {
     var asmN = 0;
     try {
       if (window.DiscWalker.assemble) {
-        var abdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
+        var abdb = _dwNowDb();
         try { abdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); } catch (e) { }   // §ANCHOR-BLIND — see disc-walk note
         var _bomNet = nSeg && w.chainSegs[0] && w.chainSegs[0].mode === 'bom-tree';   // §D66 the walk's own BOM-tree network carries the joint mini-BOMs; any other network: assemble reads routeChains, as before
         var asm = _bomNet ? window.DiscWalker.assemble(disc, abdb, { network: w.chainSegs }) : window.DiscWalker.assemble(disc, abdb);
@@ -6568,7 +6640,7 @@ async function _reRouteMovedWalks() {
     var d = discs[i];
     var pl = _dwOplogPlacements(d); if (!pl || !pl.length) continue;   // walk undone / nothing committed → leave
     var sig = _dwSig(pl); if (sig === window.__dwRouteSig[d]) continue;
-    var bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
+    var bdb = _dwNowDb();
     try { bdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); } catch (e) { }   // §ANCHOR-BLIND, as the walk
     var r, asm = null, bomNet = false;
     try {
@@ -6761,7 +6833,7 @@ window.seedTrunk = async function (disc) {
   var fixtures = (window.__dwWalks && window.__dwWalks[disc]) || [];
   if (!fixtures.length) { alert('Walk ' + disc + ' first — there are no placed fixtures to route a trunk through.'); return; }
   if (!window.__dwBuf) { alert('Open a building first.'); return; }
-  var bdb = new window.SQL.Database(new Uint8Array(window.__dwBuf));
+  var bdb = _dwNowDb();
   try { bdb.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); } catch (e) { }   // §ANCHOR-BLIND — trunk grid derives from REAL walls only, see disc-walk note
   try {
     var seedInfo = window.DiscWalker.defaultSeed(bdb);
@@ -6920,12 +6992,14 @@ function _registerDiscRoster() {
         // (DiscWalker.disciplines() never returns it) — onWalk below special-cases it.
         // §WALKALL-MEP-ONLY: the row walks the SERVICES only; STR/roof keep their own rows below.
         var absentMep = absent.filter(function (d) { return d !== 'STR' && d !== 'roof'; });
+        var _stale = {}; window.dwStale().forEach(function (s) { _stale[s.disc] = s; });   // §10.4
         var allNode = { id: 'dw-all', label: '▶▶ Walk ALL Services', kind: 'disc', disc: '__ALL__', sub: absentMep.length + ' services not extracted · x-ray reveal' };
         // §ROOF-PREFAB (red1 2026-09-26): the tiled roof is prefab ARC/STR the user reshapes along its axis like any other
         // element (grid drag — W-E2E-GRIDMOVE-ROOF); walkers FILL IN services. So no roof walk row (it could only ever say
         // "already present" or refuse — §ROOF-PATTERN). The engine keeps that verdict; only the Outliner button goes.
         var rosterNode = { id: 'dw-root', label: 'Not extracted — walk from ' + rf, kind: 'group', children: [allNode].concat(absent.filter(function (d) { return d !== 'roof'; }).map(function (d) {
           var L = (window.__dwWalks && window.__dwWalks[d]) || [], pv = L.filter(function (p) { return p.provisional; }).length, n = L.length - pv;   // §11
+          if (_stale[d]) return { id: 'dw-' + d, label: d, kind: 'disc', disc: d, sub: _stale[d].n + ' placed · OUT OF DATE, the building moved since ▶ walk again' };
           return { id: 'dw-' + d, label: d, kind: 'disc', disc: d, sub: L.length ? (n + ' placed' + (pv ? ' · ' + pv + ' provisional' : '') + ' ▶') : '▶ walk' };
         })) };
         return roots.concat(heldNode ? [rosterNode, heldNode] : [rosterNode]);

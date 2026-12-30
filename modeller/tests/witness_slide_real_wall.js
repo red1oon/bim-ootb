@@ -64,7 +64,7 @@ var ItemDrag = require(path.join(ROOT, 'bonsai_itemdrag.js'));
 var DE = require(path.join(ROOT, 'dagevu_engine.js'));
 var SdgGate = require(path.join(ROOT, 'sdg_gate.js'));
 var SdgCascade = require(path.join(ROOT, 'sdg_cascade.js'));
-var GK = require(path.join(ROOT, 'grid_kinematics.js'));
+var GK = require(path.join(ROOT, 'grid_carry.js'));   // the guards' owner (SPEC_MOVE_GRID.md §14.3)
 var kernelLoaded = false;
 try { require(path.join(ROOT, 'bonsai_kernel.js')); kernelLoaded = !!(global.window.Bonsai && global.window.Bonsai._insertCutBox); } catch (e) { kernelLoaded = false; }
 require(path.join(ROOT, 'kernel_ops.js'));

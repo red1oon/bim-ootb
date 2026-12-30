@@ -137,6 +137,9 @@ async function generate() {   // the dictionary-derived entries only; scripts/co
       'erp_cli JSON {document,before,after,ops,opSummary,related,facts,engine,actions} or {refused,reason}', [{ path: 'after.docStatus', type: 'string' }]));
   }
   console.log('§ERP_DOOR_VERBS generated=' + out.length + ' [' + out.map(o => o.verb + ':' + o.harm).join(', ') + '] kinds_in_dictionary=' + kinds.length + ' source=erp/ad_seed.db+erp/actor_verbs.json');
+  // §ONE-PATH: which of these an AI is offered, and under what name; the door's harm class and actors decide what happens when it calls (writes and posts are held as claims)
+  const MCP = { 'erp.find': 'erp_find', 'erp.actions': 'erp_actions', 'erp.read': 'erp_read', 'erp.list': 'erp_list', 'erp.prepare': 'erp_prepare', 'erp.complete': 'erp_complete' };
+  out.forEach(e => { if (MCP[e.verb]) e.mcp_name = MCP[e.verb]; });
   return out;
 }
 module.exports = { generate };

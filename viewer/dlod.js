@@ -59,7 +59,6 @@ function setupDLOD(A) {
     _totalBMSlots = 0;
     _totalIMInstances = 0;
 
-    var _m4 = new THREE.Matrix4();
     var _pos = new THREE.Vector3();
 
     A.scene.traverse(function(obj) {
@@ -72,17 +71,19 @@ function setupDLOD(A) {
         for (var i = 0; i < meta.length; i++) {
           var m = meta[i];
           try {
-            obj.getMatrixAt(m.instanceIndex, _m4);
-            _pos.setFromMatrixPosition(_m4);
+            // §INSTANCE_ORIGINAL: refs are (re)built at the first tick after an enable, which can be while Find (or anyone)
+            // holds this instance zero-scaled: the saved original stays, and position is read from it.
+            var orig = A.keepInstanceMatrix(obj, m, m.instanceIndex);
+            _pos.setFromMatrixPosition(orig || _zeroScale);
+            m._placed = !!orig;   // hidden and never saved: position unknown, this culler leaves it alone
             m._wx = _pos.x;
             m._wy = _pos.y;
             m._wz = _pos.z;
             var bx = m.bx || 0.3, by = m.by || 0.3, bz = m.bz || 0.3;
             m._radius = Math.sqrt(bx * bx + by * by + bz * bz) * 0.5;
-            m._origMatrix = new THREE.Matrix4().copy(_m4);
           } catch(e) {
             m._wx = 0; m._wy = 0; m._wz = 0; m._radius = 5.0;
-            m._origMatrix = null;
+            m._placed = false;
           }
         }
         _instancedMeshes.push({ obj: obj, meta: meta });
@@ -208,7 +209,7 @@ function setupDLOD(A) {
         if (hiddenDiscs && hiddenDiscs.size > 0 &&
             hiddenDiscs.has(m.disc)) { skipCount++; continue; }
         if (A._dlodPaused && m._dlodHid) { skipCount++; continue; }
-        if (!m._origMatrix) { skipCount++; continue; }
+        if (!m._origMatrix || !m._placed) { skipCount++; continue; }
 
         _sphere.center.set(m._wx, m._wy, m._wz);
         _sphere.radius = m._radius;
@@ -218,6 +219,7 @@ function setupDLOD(A) {
         // global (zero-scale), not per-camera.
         if (!_frustum.intersectsSphere(_sphere) && (!vfCam || !_frustumVF.intersectsSphere(_sphere))) {
           if (!m._dlodHid) {
+            A.keepInstanceMatrix(obj, m, m.instanceIndex);   // moved since the refs were built: restore it where it is now
             obj.setMatrixAt(m.instanceIndex, _zeroScale);
             m._dlodHid = true;
             changed = true;

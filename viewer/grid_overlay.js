@@ -1644,7 +1644,7 @@ function setupGridOverlay(APP) {
   // GONE. There is now ONE undo path: the universal timeline (universal_history.js,
   // #universal-hist-btns) which spans the whole signed kernel_ops log AND all panels, opened via
   // the pill or Ctrl+Z. GRID_MOVE replay flows through it (KernelOps.undoOp/redoOp +
-  // GridDrag.applyReplayedMove). Hard no-ops kept so existing call sites stay valid
+  // A.replayGridMove). Hard no-ops kept so existing call sites stay valid
   // (showUndoRedo() at grid-activate, hideUndoRedo() at grid-exit).
   function showUndoRedo() { /* retired — the universal timeline owns undo/redo */ }
   function hideUndoRedo() { var d = document.getElementById('undo-redo-btns'); if (d) d.remove(); }
@@ -1844,76 +1844,6 @@ function setupGridOverlay(APP) {
     A.markDirty();
   };
 
-  // ── §3 3D Grid Planes ────────────────────────────────────────────
-  // Implementing 2D_029 §3.1–§3.2 — Witness: W-2D29
-  var gridPlanes3DGroup = null;
-
-  function createGridPlane3D(axis, ifcPos, env, rules) {
-    var p3d = (rules && rules.plane_3d) || {};
-    var opacity = p3d.plane_opacity || 0.12;
-    var colorX  = p3d.plane_color_x || '#ff4444';
-    var colorY  = p3d.plane_color_y || '#4444ff';
-    var color = axis === 'X' ? colorX : colorY;
-
-    var height = env.zMax - env.zMin;
-    var width  = axis === 'X' ? (env.yMax - env.yMin) : (env.xMax - env.xMin);
-
-    var geo = new THREE.PlaneGeometry(width, height);
-    var mat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(color),
-      transparent: true,
-      opacity: opacity,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    var mesh = new THREE.Mesh(geo, mat);
-
-    var midZ = (env.zMin + env.zMax) / 2;
-    if (axis === 'X') {
-      var p = A.ifc2three(ifcPos, (env.yMin + env.yMax) / 2, midZ);
-      mesh.position.set(p.x, p.y, p.z);
-      mesh.rotation.y = Math.PI / 2;
-    } else {
-      var p = A.ifc2three((env.xMin + env.xMax) / 2, ifcPos, midZ);
-      mesh.position.set(p.x, p.y, p.z);
-    }
-
-    mesh.userData = { gridAxis: axis, gridPos: ifcPos, isGridPlane: true };
-    mesh.renderOrder = -1;
-    return mesh;
-  }
-
-  function renderGridPlanesIn3D(grids, env, rules) {
-    removeGridPlanes3D();
-    var group = new THREE.Group();
-    group.name = 'gridPlanes3D';
-    var count = 0;
-    grids.xLines.forEach(function (line) {
-      group.add(createGridPlane3D('X', line.position, env, rules));
-      count++;
-    });
-    grids.yLines.forEach(function (line) {
-      group.add(createGridPlane3D('Y', line.position, env, rules));
-      count++;
-    });
-    A.scene.add(group);
-    gridPlanes3DGroup = group;
-    A.markDirty();
-    log('§GRID_3D_PLANES count=' + count + ' mode=adjust');
-    return group;
-  }
-
-  function removeGridPlanes3D() {
-    if (gridPlanes3DGroup) {
-      gridPlanes3DGroup.traverse(function (c) {
-        if (c.geometry) c.geometry.dispose();
-        if (c.material) c.material.dispose();
-      });
-      A.scene.remove(gridPlanes3DGroup);
-      gridPlanes3DGroup = null;
-    }
-  }
-
   // ── §6 Storey Band Visibility Filter ────────────────────────────
   // Implementing 2D_029 §6.1 — Witness: W-2D29
   function applyStoreyBandVisibility(bandMin, bandMax) {
@@ -1966,8 +1896,8 @@ function setupGridOverlay(APP) {
     log('§GRID_3D_BAND_VIS cleared');
   }
 
-  // ── State accessor for GridDrag ──────────────────────────────────
-  // Exposes closure variables as a live-read object so grid_drag.js
+  // ── State accessor for GridScissors ──────────────────────────────
+  // Exposes closure variables as a live-read object so grid_scissors.js
   // can access scene state without coupling to internals.
   A._gridOverlayState = {
     get active()      { return active; },
@@ -1983,17 +1913,120 @@ function setupGridOverlay(APP) {
     buildDimChains:   function(grids, env) { buildDimChains(grids, env); },
     LINE_OVERSHOOT_MIN:   LINE_OVERSHOOT_MIN,
     LINE_OVERSHOOT_RATIO: LINE_OVERSHOOT_RATIO,
-    renderGridPlanesIn3D:      renderGridPlanesIn3D,
-    removeGridPlanes3D:        removeGridPlanes3D,
     applyStoreyBandVisibility: applyStoreyBandVisibility,
     clearStoreyBandVisibility: clearStoreyBandVisibility
   };
 
-  // Wire GridDrag if available
-  if (typeof GridDrag !== 'undefined' && GridDrag.init) {
-    GridDrag.init(A, A._gridOverlayState);
-    log('§GRID_INIT GridDrag wired');
+  // ── A grid move saved by an earlier version (SPEC_MOVE_GRID §11, W-GRID-SAVED-MOVES) ──
+  // Nothing here makes such a move any more; the timeline still steps one back and forth.
+
+  /** Move what draws the cascaded elements (visual sync with DB): a slot of a batch, an instance, or an object of its own (a mesh, and the plan's footprint of it).
+   *  An instance hidden by zero scale keeps its true matrix in _origMatrix (helpers.js, dlod.js, ghostglass.js): that one moves too.
+   *  direction: +1 = apply (forward), -1 = revert (undo) */
+  function moveSceneMeshes(moves, direction) {
+    if (!A.scene) return;
+    // Build guid→delta map in IFC coords
+    var deltas = {};
+    for (var i = 0; i < moves.length; i++) {
+      var m = moves[i];
+      deltas[m.guid] = {
+        dx: (m.newX - m.oldX) * direction,
+        dy: (m.newY - m.oldY) * direction
+      };
+    }
+    // ifc2three: dx_ifc → dx_three, dy_ifc → -dz_three
+    var drawn = {}, m4 = new THREE.Matrix4();
+    var moveSlots = function(obj, meta, slotOf) {
+      var hit = false;
+      meta.forEach(function(e, i) {
+        var d = deltas[e.guid];
+        if (!d) return;
+        if (e._origMatrix) { e._origMatrix.elements[12] += d.dx; e._origMatrix.elements[14] -= d.dy; }
+        obj.getMatrixAt(slotOf(e, i), m4);
+        m4.elements[12] += d.dx; m4.elements[14] -= d.dy;
+        obj.setMatrixAt(slotOf(e, i), m4);
+        drawn[e.guid] = hit = true;
+      });
+      if (hit) { obj.boundingBox = null; obj.boundingSphere = null; if (obj.instanceMatrix) obj.instanceMatrix.needsUpdate = true; }   // culling and picking measure it again
+    };
+    A.scene.traverse(function(obj) {
+      if (obj.isBatchedMesh) { moveSlots(obj, (A._batchMeta && A._batchMeta[obj.id]) || [], function(e) { return e.slotId; }); return; }
+      if (obj.isInstancedMesh) { moveSlots(obj, (A._instanceMeta && A._instanceMeta[obj.id]) || [], function(e, i) { return i; }); return; }
+      var d = (obj.isMesh || obj.isLine) && obj.userData && deltas[obj.userData.guid];
+      if (!d) return;
+      obj.position.x += d.dx;
+      obj.position.z -= d.dy;
+      if (!obj.matrixAutoUpdate) obj.updateMatrix();
+      drawn[obj.userData.guid] = true;
+    });
+    log('§GRID_REPLAY_SCENE drawn_moved=' + Object.keys(drawn).length + ' elements=' + Object.keys(deltas).length +
+        ' direction=' + (direction > 0 ? 'forward' : 'revert'));
   }
+
+  /** Shift a grid line + its bubbles by an IFC delta along its axis */
+  function shiftLine(label, axis, delta) {
+    var entry = lineMeshes[label];
+    if (!entry) return;
+
+    var dx = 0, dz = 0;
+    if (axis === 'X') { dx = delta; } else { dz = -delta; }
+
+    // Update line geometry
+    var posAttr = entry.line.geometry.getAttribute('position');
+    var arr = posAttr.array;
+    arr[0] += dx; arr[2] += dz;
+    arr[3] += dx; arr[5] += dz;
+    posAttr.needsUpdate = true;
+
+    entry.v0.x += dx; entry.v0.z += dz;
+    entry.v1.x += dx; entry.v1.z += dz;
+    entry.line.userData.gridPos += delta;
+
+    // Shift bubbles
+    if (gridGroup) {
+      gridGroup.traverse(function(obj) {
+        if (obj.isSprite && obj.userData.gridLabel === label) {
+          obj.position.x += dx;
+          obj.position.z += dz;
+        }
+      });
+    }
+  }
+
+  /** One step of the timeline over a saved GRID_MOVE: the elements first (plans open or not), then the line and its figures when the plans are open.
+   *  cascade: [{guid, oldX, oldY, newX, newY}] from the op; direction: +1 = redo, -1 = undo. */
+  A.replayGridMove = function(axis, label, targetPos, cascade, direction) {
+    cascade = cascade || [];
+    cascade.forEach(function(cm) {
+      try {
+        DictSave.update(A.db, 'element_transforms', { center_x: direction > 0 ? cm.newX : cm.oldX, center_y: direction > 0 ? cm.newY : cm.oldY }, { guid: cm.guid });
+      } catch (e) { log('§REPLAY_PERSIST_ERR guid=' + cm.guid + ' ' + e.message); }
+    });
+    if (cascade.length) moveSceneMeshes(cascade, direction);
+    var lines = active && gridData && (axis === 'X' ? gridData.xLines : axis === 'Y' ? gridData.yLines : null);
+    var line = lines && lines.find(function(l) { return l.label === label; });
+    if (line) {
+      var delta = targetPos - line.position;
+      shiftLine(label, axis, delta);
+      if (line.rawPosition !== undefined) line.rawPosition += delta;   // the figures of an inferred grid are read from it
+      line.position = targetPos;
+      buildPanel(gridData);
+      if (gridGroup && envCache) { removeDimChains(); buildDimChains(gridData, envCache); }
+      if (window.CostPanel) CostPanel.refresh(A, gridData);
+    }
+    A.markDirty();
+    log('§GRID_REPLAY label=' + label + ' axis=' + axis + ' direction=' + direction + ' elements=' + cascade.length + ' line=' + (line ? targetPos.toFixed(3) : 'plans closed or no such line'));
+  };
+
+  // The grid rules, shared with the line finder and the scissors; Settings edits (json_grid_rules) apply.
+  var rulesUrl = 'grid_rules.json?v=0966a8b4';
+  (typeof window.loadJsonWithOverrides === 'function' ? window.loadJsonWithOverrides(rulesUrl, 'json_grid_rules') : fetch(rulesUrl).then(function(resp) {
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp.json();
+  })).then(function(json) {
+    window._gridRules = json;
+    log('§GRID_RULES loaded — shared to window._gridRules');
+  }).catch(function(e) { log('§GRID_RULES WARN: could not load grid_rules.json — ' + e.message); });
 
   // Clamp bubble sizes on every camera change (zoom/pan in ortho views)
   A.controls.addEventListener('change', clampBubbleScales);

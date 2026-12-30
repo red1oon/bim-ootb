@@ -74,12 +74,13 @@ async function runE2E(NAME, body, opts) {
     assert(n, c, x) { if (c) { pass++; console.log('  ✅ ' + n + (x ? '  ' + x : '')); } else { fail++; console.log('  ❌ ' + n + (x ? '  ' + x : '')); } },
     async shot(label) { try { await pg.screenshot({ path: path.join(SHOTS, NAME + '-' + label + '.png') }); } catch (e) {} },
     async open(key, oo) {
-      oo = oo || {};   // §GUIDE-POC additive: {panelOpen:true} = caller already clicked #b-open; {noFit:true} = leave the camera as Open left it
+      oo = oo || {}; const m0 = slog.length;   // §GUIDE-POC additive: {panelOpen:true} = caller already clicked #b-open; {noFit:true} = leave the camera as Open left it
       if (!oo.panelOpen) await pg.click('#b-open'); await sleep(200);
       if (oo.rowText) await pg.evaluate(txt => { const r = Array.from(document.querySelectorAll('#m-open-panel .mo-row')).find(x => new RegExp(txt).test(x.textContent)); if (r) r.click(); }, oo.rowText);   // §S9 additive: a chooser row WITHOUT a data-key (the 'FROM IFC' rows)
       else await pg.click('#m-open-panel .mo-row[data-key="' + key + '"]');
       await pg.waitForFunction(() => !!window.__dwBuf, { timeout: 30000 }).catch(() => {});
       await sleep(2200);
+      for (let i = 0; i < 600 && !slog.slice(m0).some(l => /§STR-HELD building=/.test(l)); i++) await sleep(100);   // §STR-HELD: the file's structure is a second seed group; a witness that counts rows starts after it (the shapes may come over the network: up to a minute)
       if (!oo.noFit) { const fit = await pg.$('#b-fit'); if (fit) { await fit.click(); await sleep(600); } }
       await pg.evaluate(() => {
         window.__e2e = {
@@ -454,6 +455,8 @@ async function runE2E(NAME, body, opts) {
   // that runs more than one must pass `opts.noExit` and own the exit itself (see smoke_arc_only.js):
   // runE2E then RESOLVES with {name, pass, fail} instead. Single-run callers are byte-unchanged.
   if (opts.noExit) return { name: NAME, pass: pass, fail: fail };
+  // the one verdict line of a single-run witness, for `code-facts run` and the change gate (JASAD Y1, Y3): without it the gate reads NO-VERDICT. No assert made = nothing judged = INCONCLUSIVE, never PASS.
+  console.log('§WITNESS_E2E ' + NAME + ' pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : pass ? 'PASS' : 'INCONCLUSIVE'));
   process.exit(fail ? 1 : 0);
 }
 
