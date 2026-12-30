@@ -17,7 +17,7 @@
     "onLanguage:javascript",
     "onView:codeFactsRunShip"
   ],
-  "codeFactsGenerated": {"what":"contributes.walkthroughs and walkthrough/*.md","by":"node devtools/vscode/gen_walkthrough.js --write","page":"docs/JASADQuickStart.md","page_sha256":"4376479ac3f4","page_commit":"0ae11f565bd8669b606f5535e96ed3cbbce5f697"},
+  "codeFactsGenerated": {"what":"contributes.walkthroughs and walkthrough/*.md","by":"node devtools/vscode/gen_walkthrough.js --write","page":"docs/JASADQuickStart.md","page_sha256":"2a13adf17dda","page_commit":"ede267b7d7d07fabf5d3e8caf9dd2809887b2915"},
   "contributes": {
     "commands": [
       {
@@ -77,6 +77,10 @@
         "title": "Code Facts: Who touches this table (every reading and writing place)"
       },
       {
+        "command": "codeFacts.about",
+        "title": "Code Facts: What do we already have about… (ask before writing)"
+      },
+      {
         "command": "codeFacts.outlineHere",
         "title": "Code Facts: Outline of the function under the cursor (its steps in order, what each touches)"
       },
@@ -105,6 +109,10 @@
         "title": "Code Facts: What did my change break? (each line that reads a field nothing sets now, each SQL statement SQLite refuses now, in the Problems list)"
       },
       {
+        "command": "codeFacts.review",
+        "title": "Code Facts: Review my branch (new writers, saves, statements, fields, tags, witnesses and numbers, in the Problems list; a few minutes)"
+      },
+      {
         "command": "codeFacts.unreadHere",
         "title": "Code Facts: Fields this file sets that no app code reads"
       },
@@ -119,6 +127,10 @@
       {
         "command": "codeFacts.insertPattern",
         "title": "Code Facts: Insert a read / write of a table… (copied from how this app already does it)"
+      },
+      {
+        "command": "codeFacts.findPort",
+        "title": "Code Facts: Find the port of a Java class… (where MInvoice, or MInvoice.completeIt, is here)"
       },
       {
         "command": "codeFacts.dictBuild",
@@ -139,6 +151,11 @@
           "default": "on",
           "description": "JASAD letter I: completions from the Code Dictionary and, on save, what CI would say (code-facts advise). hints-off = no grey hints; off = none."
         },
+        "codeFacts.adDatabase": {
+          "type": "string",
+          "default": "",
+          "description": "JASAD letter V: the Application Dictionary file the SQL hover, completion and F12 ask (a saved tenant). Empty = the app's own (erp/ad_seed.db as the app loads it)."
+        },
         "codeFacts.adviseRules": {
           "type": "array",
           "items": { "type": "string" },
@@ -149,6 +166,11 @@
           "type": "string",
           "default": "",
           "description": "Path to the bim-compiler checkout, whose prompts/ and docs/ are also searched for \u00a7TAGs. Empty = a sibling folder ../bim-compiler next to bim-ootb."
+        },
+        "bimDevtools.legacyRoot": {
+          "type": "string",
+          "default": "",
+          "description": "Path to an iDempiere source checkout. When set, a citation such as MInvoice.java:1234 in a comment is a link to that Java line. Empty = no links."
         },
         "bimDevtools.extraLogDirs": {
           "type": "array",

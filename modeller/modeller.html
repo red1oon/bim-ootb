@@ -238,7 +238,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=ac1eaef9" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=fc86e333" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -296,7 +296,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="model_now.js?v=f2d9e928" onerror="console.warn('§MODEL-NOW LOAD_FAIL model_now.js')"></script>
 <script src="bonsai_gridmove.js?v=f5ff1875" onerror="console.warn('§GRIDMOVE LOAD_FAIL bonsai_gridmove.js')"></script>
 <!-- Bonsai-faithful Outliner (the richer Find): Blender-style feature tree over the signed op-log. -->
-<script src="bonsai_outliner.js?v=69ce8364" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
+<script src="bonsai_outliner.js?v=3f44e7e5" onerror="console.warn('§OUTLINER LOAD_FAIL bonsai_outliner.js')"></script>
 <!-- BOM Tree composition facet (the ARC BOM editor): Open any extracted.db → seed an editable BOM tree; re-parent = signed op. -->
 <script src="bom_tree.js?v=1a2e7fb0" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree.js')"></script>
 <script src="bom_tree_outliner.js?v=1469245d" onerror="console.warn('§BOMTREE LOAD_FAIL bom_tree_outliner.js')"></script>
@@ -1175,7 +1175,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=8cc7f40c'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=c03aa648'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1502,7 +1502,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=b689b994'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=8aa6e3c5'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge
@@ -2948,16 +2948,21 @@ let _erModsP = null;
 function _ensureEditReport() {
   if (window.EditReport && window.EditReportPanel) return Promise.resolve(true);
   const one = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(src + ' did not load')); document.head.appendChild(s); });
-  if (!_erModsP) _erModsP = one('edit_report.js?v=bbe67c1b').then(() => one('edit_report_panel.js?v=a7dde750')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
+  if (!_erModsP) _erModsP = one('edit_report.js?v=d10f64ce').then(() => one('edit_report_panel.js?v=3cb2e83d')).then(() => { console.log('§EDIT_REPORT modules loaded on first use'); return true; }).catch(e => { _erModsP = null; throw e; });
   return _erModsP;
 }
 // §20.2.10 the real-shape check loads with the report, on the first committed grid move (never at open): edit_shapes.js, then clash_narrow.js + the vendored BVH. Resolves true/false, never throws.
-let _erShapeP = null;
+let _erShapeP = null, _erShapeSrcP = null;
+function _ensureEditShapesSrc() {   // the file alone (it also reads an element's name for a report, SPEC_STAIRS.md §3b); its shape modules load below
+  if (!_erShapeSrcP) _erShapeSrcP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_shapes.js?v=1495ce61'; s.onload = res; s.onerror = () => res(); document.head.appendChild(s); });
+  return _erShapeSrcP;
+}
 function _ensureEditShapes() {
-  if (!_erShapeP) _erShapeP = new Promise((res) => { const s = document.createElement('script'); s.src = 'edit_shapes.js?v=f999d5fb'; s.onload = res; s.onerror = () => res(); document.head.appendChild(s); })
+  if (!_erShapeP) _erShapeP = _ensureEditShapesSrc()
     .then(() => window.EditShapes ? window.EditShapes.load() : (window.__editShapesLoadError = 'edit_shapes.js did not load', false)).catch(() => false);
   return _erShapeP;
 }
+window.__ensureElementNames = _ensureEditShapesSrc;
 // SPEC_MOVE_GRID §9: which rooms the edit closed. After the report is on the screen (the walker takes 0.1 to 1.7 s), on a copy; shown only while that report still speaks for the model.
 let _erRoomsP = null;
 function _erRooms(before, after) {
@@ -3005,6 +3010,20 @@ async function _erEmit(e) {
     console.log('§EDIT_REPORT_COST ms=' + (performance.now() - t0).toFixed(1) + ' moved=' + moved.length + ' elements=' + Object.keys(after).length + ' heapMB=' + (pm ? (pm.usedJSHeapSize / 1048576).toFixed(0) : '?') + ' verts=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.verts : 0) + ' shape_ms=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_ms : 0) + ' shape_pairs=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.shape_pairs : 0) + ' bvh_heap_mb=' + (clashPairs.length && window.__editShapesCost ? window.__editShapesCost.bvh_heap_mb : 0) + ' shapes=' + shapes.state);
   } catch (err) { console.warn('§EDIT_REPORT FAIL ' + (err && err.message || err) + ' — the edit stands, no report'); }
 }
+// SPEC_STAIRS.md §3b (Witness: W-STAIR-REPORT): a drawn element that was placed and flagged (a stair) puts its flags in the same panel. The words are its owner's; the record is
+// EditReport.placed. Dropped if the model changed while the two files loaded. Resolves the record, or null.
+window.__placedReport = async function (inp) {
+  const tok = _erTok();
+  try {
+    await _ensureEditReport();
+    const report = window.EditReport.placed(inp);
+    if (tok !== _erTok()) { console.log('§PLACED_REPORT dropped: the model has changed since'); return null; }
+    _erLast = { tok, moved: [], report }; window.__lastEditReport = report;
+    console.log('§PLACED_REPORT ' + JSON.stringify(report));
+    window.EditReportPanel.placed(report);
+    return report;
+  } catch (err) { console.warn('§PLACED_REPORT FAIL ' + (err && err.message || err) + ' — the edit stands, no report'); return null; }
+};
 // The numbers belong to one state of the model: undo, redo or a scrub makes the panel stale, so it goes rather than lie.
 window.addEventListener('bonsai:oplog', () => { if (_erLast && !_erLast.stale && _erLast.tok !== _erTok()) { _erLast.stale = true; if (window.EditReportPanel) window.EditReportPanel.hide(); console.log('§EDIT_REPORT stale tok=' + _erTok() + ' panel hidden'); } });
 // test hook (W-EDIT-REPORT): recount the current model the report's own way, on the last edit's moved list
