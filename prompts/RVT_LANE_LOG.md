@@ -1441,3 +1441,18 @@ Live reader (`rvt-ifc-19`, rows `y0`): 8 of 8 read and boarded, 31,337 of 32,899
 Per model the two differ only on R23_05 (411 against 412) and R23_08 (597 against 600).
 **Correction:** I wrote above that R23_08's 300 beams off are "the same class as the 38 lost on the 19". Not so: they are
 off on the live reader too, which holds patch 0006, so the pin move did not lose them. Their cause is not read.
+
+### §RVT-FILM-LAW-CARD (owner 2026-12-30): the reference frames credited, and United States law on reverse engineering
+Owner: "Prior art/credits must bear so and state US Law on reverse engineering." The lane's practice is decision 6
+(rule 5 of `RVT_LANE.md`): we read the file a licensed user saved; no Autodesk program is disassembled; no Autodesk SDK.
+The card's text, each citation checked the same day against the statute text (Cornell LII, the House code) and the
+Copyright Office's fair-use summaries of the two cases:
+- Copyright protects expression, not an idea, system or method of operation: 17 U.S.C. § 102(b).
+- Studying a product to make an independent program work with it is fair use: Sega v. Accolade, 977 F.2d 1510
+  (9th Cir. 1992); Sony v. Connectix, 203 F.3d 596 (9th Cir. 2000).
+- Congress wrote an interoperability exemption into the DMCA: 17 U.S.C. § 1201(f).
+- Reverse engineering is not an improper means under trade-secret law: 18 U.S.C. § 1839(6)(B).
+- Footer: "A statement of how we work, not legal advice." A licence agreement can still bind its licensee by contract;
+  that question is the licensed user's own, as decision 6 says.
+Credits: the reference pictures and export files are made by Autodesk Revit 2025 and 2026 on a licensed seat, shown for
+comparison; Autodesk and Revit are registered trademarks of Autodesk, Inc.; the project is independent of Autodesk.
