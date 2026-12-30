@@ -31,7 +31,10 @@
  *   Q3 OFFLINE  — a FRESH browser on the same profile, the network cut (W-DXF-AIRGAP: origin, outside host, OCI blocked; checked): the palette is still
  *                 there; an empty model; a wall rectangle with the palette type = Σ layers thick; the palette door goes into a wall (its mesh from the store),
  *                 the hole open; no failed request for an app file.
- * Usage: node modeller/tests/witness_palette.js   (PART=extract (default) | page; CORE=<dir> loads ifc_extract_core.js + ifc_open_db.js from another tree: the RED run)
+ * PART=library (headless browser, SPEC_PALETTE_LIBRARY.md §2a; no building is ever opened; a visitor's first page):
+ *   Q6a the Palette button lists the shipped library, doors open, wall types closed until their heading is clicked · Q6b a wall is drawn, a click on a library door's row and a click on the wall put it in, one gesture, the hole open ·
+ *   Q6c OFFLINE, a new browser on the same profile: listed again, a door goes in · Q6d no failed request for an app file, no page error. RED on main: Q6a (an empty Palette).
+ * Usage: node modeller/tests/witness_palette.js   (PART=extract (default) | page | library; CORE=<dir> loads ifc_extract_core.js + ifc_open_db.js from another tree: the RED run)
  */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -404,10 +407,45 @@ async function partPage() {
   if (r) say('  online part: ' + r.pass + ' PASS / ' + r.fail + ' FAIL');
 }
 
+async function partLibrary() {
+  const http = require('http'), puppeteer = require(path.join(os.homedir(), 'bim-compiler', 'node_modules', 'puppeteer')), SITE = process.env.SITE ? path.resolve(process.env.SITE) : ROOT;
+  const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.db': 'application/octet-stream', '.sql': 'text/plain' };
+  const srv = http.createServer((q, s2) => { fs.readFile(path.join(SITE, decodeURIComponent(q.url.split('?')[0])), (e, b) => { if (e) { s2.writeHead(404); s2.end(); return; } s2.writeHead(200, { 'Content-Type': MIME[path.extname(q.url.split('?')[0])] || 'application/octet-stream' }); s2.end(b); }); });
+  const socks = new Set(); srv.on('connection', k => { socks.add(k); k.on('close', () => socks.delete(k)); }); await new Promise(z => srv.listen(0, '127.0.0.1', z));
+  const U = 'http://127.0.0.1:' + srv.address().port + '/modeller/modeller.html', UDD = fs.mkdtempSync(path.join(os.tmpdir(), 'wpal-'));
+  let slog, errs, bad; const visit = async extra => {
+    const br = await puppeteer.launch({ headless: 'new', userDataDir: UDD, protocolTimeout: 240000, args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'].concat(extra || []) }), pg = await br.newPage(); await pg.setViewport({ width: 1280, height: 860 }); slog = []; errs = []; bad = [];
+    pg.on('console', m => { const x = m.text(); if (/^§/.test(x)) slog.push(x); }); pg.on('pageerror', e => errs.push(String(e).slice(0, 160))); pg.on('requestfailed', q => { const u = q.url(); if (u.startsWith(U.slice(0, U.indexOf('/modeller')))) bad.push(u.split('?')[0].slice(-60)); });
+    await pg.goto(U, { waitUntil: 'load', timeout: 120000 }); await pg.waitForFunction('window.__sceneReady===true && !!window.Bonsai', { timeout: 120000 }); await pageHelpers(pg); return { br, pg };
+  };
+  const doorInWall = async (pg, y) => {   // a wall 8 m along x drawn by the kernel's own row, then the row of a Hospital door, then the wall: real clicks
+    await pg.evaluate(async y => { await window.Bonsai.wallGeom(); await window.Bonsai.oplog.commitGesture([{ op_type: 'GEOM_WALL', params: { axis: { line: [[0, y], [8, y]] }, thickness: 0.2, height: 3, base: { z: 0 }, ifc_class: 'IfcWall' } }]); window.__wp.plan(4, y, 14); }, y); await settle(pg, slog, 0, 30000);
+    const D = await pg.evaluate(() => { const e = window.DesignerPalette.library('IfcDoorType').find(x => x.source.model === 'Hospital' && /0915 x 2134mm_Wood/.test(x.name)); return e && { key: e.key, name: e.name, op: e.params.opening }; }); if (!D) return { ok: false, why: 'no Hospital door listed' };
+    const sel = '#palette-panel .pal-row[data-key="' + D.key + '"]'; await pg.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center' }), sel); await sleep(150); let m = slog.length; await pg.click(sel); await waitLine(slog, /^§PALETTE placing armed/, m, 10000);
+    const n0 = await pg.evaluate(() => window.__wp.len()); m = slog.length; await pageClick(pg, 4, y, 1.2); const dl = await waitLine(slog, /^§PALETTE-DOOR commit |^§PALETTE-REFUSE /, m, 30000); if (dl && / commit /.test(dl)) await settle(pg, slog, m);
+    const rows = await pg.evaluate(n => window.__wp.rows(n), n0), cut = rows.find(x => x.op_type === 'GEOM_CUT'), ins = rows.find(x => x.op_type === 'GEOM_INSERT'), h = cut && [0, 1, 2].map(i => (cut.p.void.c1[i] + cut.p.void.c2[i]) / 2), solid = h ? await pg.evaluate((f, q) => window.__wp.solidAt(f, q[0], q[1], q[2]), cut.p.parent, h) : null, drawn = ins ? await pg.evaluate(f => !!window.__wp.mesh(f), ins.id) : false;
+    return { ok: rows.length === (y ? 3 : 4) /* the second of a type writes no type row */ && new Set(rows.map(x => x.gid)).size === 1 && solid === false && drawn && Math.abs(cut.p.void.c1[2]) < 2e-3, why: '"' + D.name + '" ' + (dl || '(no line)').slice(0, 130) + ' rows=' + rows.map(x => x.op_type) + ' holeSolid=' + solid + ' drawn=' + drawn };
+  };
+  const panel = async pg => { const m = slog.length; await pg.click('#b-palette'); await waitLine(slog, /^§PALETTE panel open/, m, 60000); return pg.evaluate(() => { const v = s => [...document.querySelectorAll(s)].filter(r => r.checkVisibility ? r.checkVisibility() : r.offsetParent).length; return { shown: v('#pal-list .pal-row[data-cls="IfcDoorType"]'), walls: v('#pal-list .pal-row[data-cls="IfcWallType"]'), all: document.querySelectorAll('#pal-list .pal-row').length, notice: !!document.querySelector('#pal-list .pal-notice'), opened: window.__dwName || null }; }); };
+  let { br, pg } = await visit(); await pg.evaluate(async () => { await navigator.serviceWorker.ready; for (let i = 0; i < 240 && !navigator.serviceWorker.controller; i++) await new Promise(z => setTimeout(z, 500)); });
+  const a = await panel(pg); let w = 0; if (a.all) { await pg.evaluate(() => [...document.querySelectorAll('#pal-list summary')].find(s => /^Wall types/.test(s.textContent)).scrollIntoView({ block: 'center' })); const S = await pg.evaluateHandle(() => [...document.querySelectorAll('#pal-list summary')].find(s => /^Wall types/.test(s.textContent))); await S.asElement().click(); await sleep(200); w = await pg.evaluate(() => [...document.querySelectorAll('#pal-list .pal-row[data-cls="IfcWallType"]')].filter(r => r.checkVisibility()).length); }
+  const want = fs.existsSync(path.join(SITE, 'modeller', 'library', 'palette_library.json')) ? JSON.parse(fs.readFileSync(path.join(SITE, 'modeller', 'library', 'palette_library.json'), 'utf8')).entries : [], nD = want.filter(e => e.cls === 'IfcDoorType').length, nW = want.filter(e => e.cls === 'IfcWallType').length;
+  check('Q6a', 'a new page, nothing opened: the Palette lists the shipped library, doors in sight, wall types at a click on their heading', nD > 0 && a.shown === nD && a.walls === 0 && w === nW && a.all === want.length && a.notice && !a.opened, JSON.stringify(a) + ' wall types after the click=' + w + ' file: doors=' + nD + ' walls=' + nW + ' all=' + want.length);
+  if (a.all) {
+    const d = await doorInWall(pg, 0); check('Q6b', 'a library door by its row and a click on a wall: one gesture, the hole open, its foot on the floor', d.ok, d.why); check('Q6d', 'online: no failed request for an app file, no page error', !bad.length && !errs.length, JSON.stringify(bad.slice(0, 3)) + JSON.stringify(errs.slice(0, 2)));
+    await br.close(); await new Promise(z => { srv.close(z); socks.forEach(k => k.destroy()); });
+    ({ br, pg } = await visit(['--proxy-server=http://127.0.0.1:9', '--proxy-bypass-list=<-loopback>'])); const cut = await pg.evaluate(async () => { try { await fetch(location.origin + '/__none_' + Date.now(), { cache: 'no-store' }); return false; } catch (e) { return true; } }); 
+    const o = await panel(pg); check('Q6c', 'OFFLINE, a new browser: the library is listed again', cut ? o.shown === nD && o.all === want.length : null, JSON.stringify(o) + ' network cut=' + cut); if (o.all) { const d2 = await doorInWall(pg, 20); /* the first visit's wall is still in the browser's own log */ check('Q6c2', 'OFFLINE: a library door goes into a second wall', d2.ok, d2.why); }
+    check('Q6d2', 'OFFLINE: no page error', !errs.length, JSON.stringify(errs.slice(0, 2)));
+  }
+  await br.close(); srv.close(); socks.forEach(k => k.destroy()); fs.rmSync(UDD, { recursive: true, force: true });
+}
+
 (async () => {
   say(`§W-PALETTE PART=${PART} core=${path.relative(ROOT, CORE) || '.'}`);
   if (PART === 'extract') { await partExtract(); say('\n== residents'); await residentsAll(); }
   else if (PART === 'page') await partPage();
+  else if (PART === 'library') await partLibrary();
   else { say('unknown PART'); process.exit(2); }
   say(`\n§W-PALETTE PART=${PART} PASS=${pass} FAIL=${fail} INCONCLUSIVE=${inconc} ${fail ? 'FAIL' : inconc && !pass ? 'INCONCLUSIVE' : 'PASS'}`);
   process.exit(fail ? 1 : 0);

@@ -1212,7 +1212,7 @@ const bWall = document.getElementById('b-wall');
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=c03aa648'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=7e46af90'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1261,8 +1261,15 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=fbdeb88d'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=b32a1c11'; s.onload = () => { window.DesignerPalette.libSrc = 'library/palette_library.json?v=3a9a06d4'; res(window.DesignerPalette); }; s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
+};
+// §HOST_HOLE (SPEC_PALETTE_LIBRARY.md §2a A): the opening read from the hole in a wall's own mesh, loaded when a model's types are added
+let _holeP = null;
+window.Bonsai.holeLib = function () {
+  if (window.HostHole) return Promise.resolve(window.HostHole);
+  if (!_holeP) _holeP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'host_hole.js?v=a6180599'; s.onload = () => res(window.HostHole); s.onerror = () => { _holeP = null; rej(new Error('host_hole.js did not load')); }; document.head.appendChild(s); });
+  return _holeP;
 };
 // §REVIT_LENS (prompts/SPEC_REVIT_LENS.md §4a — Witness: W-REVIT-LENS): the ribbon is revit_lens.js, loaded with its table at the first switch-on (BROWSER_BOOT_WEIGHT rule 4).
 const bRibbon = document.getElementById('b-ribbon');
@@ -1272,7 +1279,7 @@ const _ribbonLib = () => {
   if (!_ribP) _ribP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'revit_lens.js?v=b0f46423'; s.onload = () => res(window.RevitLens); s.onerror = () => { _ribP = null; rej(new Error('revit_lens.js did not load')); }; document.head.appendChild(s); });
   return _ribP;
 };
-bRibbon.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bRibbon, src: 'revit_lens.json?v=50f7c48e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bRibbon.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bRibbon, src: 'revit_lens.json?v=5a4f3323' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);

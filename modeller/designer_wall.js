@@ -151,7 +151,7 @@
       if (wall) u.h.style.display = (T && T.height > 0) || (E && E.params.height > 0) || (u.top && u.top.value) ? 'none' : '';   // §LEVEL: a wall up to a level takes no h
     },
     // §PALETTE: the palette's entries of the class being drawn that this model has not used yet (a used one is a model type above), and one entry by its option value
-    _palTypes() { const P = window.DesignerPalette; if (!P || !window.DesignerParam) return []; const c = this._typeCls(); return c ? P.cached(c).filter(e => P.modelTypeOf(e.key) == null) : []; },
+    _palTypes() { const P = window.DesignerPalette; if (!P || !window.DesignerParam) return []; const c = this._typeCls(); return c ? P.cached(c).concat(P.library ? P.library(c) : []).filter(e => P.modelTypeOf(e.key) == null) : []; },
     _palEntry(v) { return v && String(v).indexOf('pal:') === 0 && window.DesignerPalette ? window.DesignerPalette.get(String(v).slice(4)) : null; },
     // the Palette panel's "draw with this type": its tool on (the page), that type chosen (the model's own type row once it has been used)
     async usePaletteType(key) {

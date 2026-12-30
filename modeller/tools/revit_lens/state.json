@@ -38,7 +38,7 @@
   },
   "architecture/build/door": {
    "state": "partly",
-   "does": "From the Palette: a door type of a model you have opened, placed in a wall with its hole. No ready-made library of doors.",
+   "does": "From the Palette: a door of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole. It cannot be turned to open the other way yet.",
    "ours": {
     "button": "b-palette",
     "panel": "palette-panel"
@@ -47,7 +47,7 @@
   },
   "architecture/build/window": {
    "state": "partly",
-   "does": "From the Palette: a window type of a model you have opened, placed in a wall with its hole. No ready-made library of windows.",
+   "does": "From the Palette: a window of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole.",
    "ours": {
     "button": "b-palette",
     "panel": "palette-panel"
@@ -56,7 +56,7 @@
   },
   "architecture/build/component/place-a-component": {
    "state": "partly",
-   "does": "From the Palette: furniture and fixtures of a model you have opened, set on a floor. Not on a wall or a ceiling.",
+   "does": "From the Palette: furniture of the library that comes with the Modeller, or of a model you have opened, set on a floor. Not on a wall or a ceiling.",
    "ours": {
     "button": "b-palette",
     "panel": "palette-panel"

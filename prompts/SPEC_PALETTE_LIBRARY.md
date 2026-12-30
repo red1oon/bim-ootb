@@ -4,7 +4,7 @@
 SCOPE: the Modeller's Palette grows from "the types of the model you opened" (SPEC_DESIGNER_PARITY §5, built #3976/#3977) into
 (1) a SHIPPED library pre-harvested from admitted source models, (2) types the USER brings in from free online libraries
 (NBS, BIMobject, BIM&CO, manufacturers) under their own account and licence, (3) a fitness badge and a data sheet per entry,
-and (4) more kinds of parts than walls, doors and windows. SPEC ONLY: nothing here is built. Every phase names its witness;
+and (4) more kinds of parts than walls, doors and windows. The state of each phase is in its own RESULT line. Every phase names its witness;
 numbers come from app state, never pixels. Read the log after every run (Log Mandate).
 Parent: BIMCompiler prompts/MODELLER_MASTER.md §PALETTE-LIBRARY (owner decisions + measurements, 2026-12-13).
 Builds on: SPEC_DESIGNER_PARITY.md §5 (store keyed by content hash, entry = type params + mesh + source, GEOM_TYPE on first use).
@@ -92,6 +92,35 @@ offline" holds after the first Palette open; the guide says so.
 **Witness W-PALETTE-LIBRARY:** (a) the harvest is reproducible: two runs give the same file sha; (b) every entry has §2.4 provenance and passes §2.3,
 the left-out list printed with reasons; (c) a fresh profile, Palette open → the library group shows N entries = the file's; (d) offline after one open:
 the library is there with the network cut; (e) one library wall type drawn + one library door placed, with the source named on the GEOM_TYPE row.
+
+### §2a L1 REFINED 2026-12-30, before the build (owner, verbatim: *"But why isn't our library organised to give doors when we go so many embedded models to draw from??"*)
+**Sources:** Duplex, SampleHouse and Hospital (the owner's yes is given for all). Terminal states no types (§0.4b): it gives nothing until its type section exists, and the harvest says so.
+**A. The opening is READ from the wall's own mesh, not taken from the frame box.** Hospital says which wall each door stands in (`rel_fills_host`, 665 rows) and gives no opening box: 57 types were
+refused `entry-no-opening`. Its wall meshes were exported with the holes in them, so the hole is measured (`modeller/host_hole.js`), in the wall's own direction (Hospital's walls are turned against the page).
+*Measured 2026-12-30:*
+| | occurrences | read | against the authored opening | against the size in the type's name |
+|---|---|---|---|---|
+| Duplex (its walls as the file baked them, not our own cut) | 38 | 36 (the other two walls are not in the scene) | 36 of 36 equal, 0.0000 m | 36 of 36 equal |
+| SampleHouse | 7 | 7 | 2 of 2 equal | 7 of 7 equal |
+| Hospital | 571 | 426 in 60 ms | none stated | 418 within 5 mm; the other 8 are 0.930 for a name of 0.915: the hole IS wider |
+The frame box of §3, measured beside it: 5 to 16 cm too wide on doors (it holds the trim). It stays the method for a product file, which has no wall. A reading that is not one clean rectangle through the wall is
+refused by name (`no-hole`, `hole-not-a-rectangle`, `hole-larger-than-part`, `hole-smaller-than-part`): Hospital's window bands and glass-wall doors stay out of v1. The entry says `opening.method: 'host-hole'`; it is
+a measurement, so it is not yellow. It serves "Add this model's types" on any model too, not only the harvest: one reader. The type's occurrence is the first upright one whose hole has the commonest size.
+**B. The shipped entries are read beside the user's store, not copied into it** (changes §2.5). `ready()` reads the store and the library file; `cached()` stays the user's own entries, `library()` is the shipped ones,
+`get(key)` finds either. An entry the user added himself hides the shipped one of the same key. *Why:* an entry replaced on a claim (§0) is then gone for every user at the next update, with no copy left in a store.
+A part once placed keeps its mesh in the model's own log, so it draws without the library.
+**C. The file:** `modeller/library/palette_library.json`, written by `modeller/tools/harvest_library.js` (node, `node_page.js`, the page's own `addModelTypes()`), meshes as base64 of the store's arrays. Not in the
+precache: fetched at the first opening of the Palette or a drawing tool, then kept by the service worker. Without a network before that: the user's own entries only, said in the log.
+**D. In the panel:** "Your types" (when there are any), then "Library", each kind a heading that opens and closes with its count; doors and windows open. The notice of §2.4 stands under it.
+**E. The height kept is the one above the part's own FLOOR** (`storey_elevation`), not above the foot of its wall; the foot where the model states no level. *Found by L4 before the first run was green:* a Hospital door copied
+from the upper floor of a wall two storeys high stood 6.000 m up, and Duplex's `0864 x 2032mm` 0.488 m up: that one was in "Add this model's types" already.
+**F. One entry per shape** (the harvest only): a file writes a type for each way a door faces. The same part turned round is one entry, its mirror image is kept as "(other hand)"; 129 entries became 102 with (G).
+What stays apart under one name differs in its frame's depth: the row says the wall it comes from ("from a 0.183 m wall"). **G. Made for one project, left out** (§0's rule, reviewed by name): three nurse stations (23 to 25 m long), the entry desk, the donor wall, the water wall.
+**Witness W-HOST-HOLE** (`modeller/tests/witness_host_hole.js`, node): H1 Duplex against its authored boxes, on the baked walls · H2 the sizes the names state (Duplex, SampleHouse, Hospital) · H3 the refusals each on a
+made wall (no hole, L-shaped hole, hole larger than the part) and a wall turned 33.7 degrees read true. **Witness W-PALETTE-LIBRARY** (`modeller/tests/witness_palette_library.js`, node): L1 two harvests give one sha = the shipped file's ·
+L2 every entry has its provenance and is usable; the left-out list with reasons · L3 an EMPTY page with an empty store lists the file's N entries, doors among them (RED on main: 0) · L4 EVERY shipped door and window goes into a drawn wall in one
+gesture, and the wall's loss of volume = the opening x its thickness, a door's foot on the floor · L5 a Hospital door into a wall at 90 degrees · L6 its own copy hides the shipped one; undo, save, reopen without the library · L7 the IFC file names the type.
+The click, and offline after one opening: `witness_palette.js` PART=library (page).
 
 ## §3 L2 — bring your own from free libraries (the user's account, the user's browser)
 
