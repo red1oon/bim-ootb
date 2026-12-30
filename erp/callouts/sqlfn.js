@@ -467,6 +467,12 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     return Number(round(pdiv(bd, unit), 0).multiply(unit).toString());
   };
   var FIRSTOF = { year: 'IYYY IY I SYYYY YYYY YEAR SYEAR YYY YY Y', quarter: 'Q', month: 'MONTH MON MM RM', week: 'IW W', day: 'DDD DD J', sunweek: 'DAY DY D', hour: 'HH HH12 HH24', minute: 'MI' };
+  // to_char(datetime, pattern): PostgreSQL's own, for the date patterns a legacy view uses (YYYY MM DD HH24 MI SS, "text" in quotes); another pattern letter is refused by name, never printed as if it were text
+  F.to_char = function (dt, fmt) {
+    if (dt == null || fmt == null) return null;
+    var d = new Date(tsv(dt).getTime()), two = function (n) { return (n < 10 ? '0' : '') + n; }, P = { YYYY: String(d.getUTCFullYear()).padStart(4, '0'), MM: two(d.getUTCMonth() + 1), DD: two(d.getUTCDate()), HH24: two(d.getUTCHours()), MI: two(d.getUTCMinutes()), SS: two(d.getUTCSeconds()) };
+    return String(fmt).replace(/"([^"]*)"|YYYY|HH24|MM|DD|MI|SS|[A-Za-z]+/g, function (k, text) { if (text != null) return text; if (!(k in P)) throw new Error('to_char pattern "' + k + '" is not ported'); return P[k]; });
+  };
   // firstOf(datetime, format) — date_trunc(part) cast to date; DAY/DY/D = the week starting SUNDAY (offset -1 on the ISO Monday); the IN lists are case-sensitive (lower case = unit not recognized); NULL format -> NULL
   F.firstof = function (dt, fmt) {
     if (dt == null || fmt == null) return null;
@@ -588,7 +594,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
 
   // SQLite binds a UDF by (name, nArg) and sql.js takes nArg from fn.length — each wrapper declares the PL/pgSQL arity
   var ARITY = { bompricestd: [2], bompricelist: [2], bompricelimit: [2], currencyrate: [6], currencyround: [3], currencyconvert: [7],
-    currencybase: [5], invoiceopen: [2], invoicediscount: [3], paymenttermdiscount: [5], paymenttermduedate: [2], paymenttermduedays: [3], invoicewriteoff: [1], nvl: [2], get_sysconfig: [4], nextbusinessday: [2], getdate: [0], statement_timestamp: [0], trunc: [1, 2], to_timestamp: [2], add_months: [2], adddays: [2], subtractdays: [2], daysbetween: [2], charat: [2], firstof: [2], round: [2],
+    currencybase: [5], invoiceopen: [2], invoicediscount: [3], paymenttermdiscount: [5], paymenttermduedate: [2], paymenttermduedays: [3], invoicewriteoff: [1], nvl: [2], get_sysconfig: [4], nextbusinessday: [2], getdate: [0], statement_timestamp: [0], trunc: [1, 2], to_timestamp: [2], add_months: [2], adddays: [2], subtractdays: [2], daysbetween: [2], charat: [2], firstof: [2], to_char: [2], round: [2],
     bomqtyonhand: [3], bomqtyonhandforreservation: [3], bomqtyordered: [3], bomqtyreserved: [3], bomqtyavailable: [3],
     paymentavailable: [1], invoiceopentodate: [3], acctbalance: [3], documentno: [1], instr: [2, 3, 4], generate_uuid: [0, 1],
     invoicepaid: [3], invoicepaidtodate: [4], paymentallocated: [2], currencyconvertpayment: [2, 3, 4], prodqtyordered: [2], prodqtyreserved: [2], bpartnerremitlocation: [1],
