@@ -17,7 +17,7 @@
     "onLanguage:javascript",
     "onView:codeFactsRunShip"
   ],
-  "codeFactsGenerated": {"what":"contributes.walkthroughs and walkthrough/*.md","by":"node devtools/vscode/gen_walkthrough.js --write","page":"docs/JASADQuickStart.md","page_sha256":"2a13adf17dda","page_commit":""},
+  "codeFactsGenerated": {"what":"contributes.walkthroughs and walkthrough/*.md","by":"node devtools/vscode/gen_walkthrough.js --write","page":"docs/JASADQuickStart.md","page_sha256":"2a13adf17dda","page_commit":"ede267b7d7d07fabf5d3e8caf9dd2809887b2915"},
   "contributes": {
     "commands": [
       {
