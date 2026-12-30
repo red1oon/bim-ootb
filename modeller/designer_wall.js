@@ -634,18 +634,18 @@
       o.stairSay = 'at=' + R.P.at.map(q => q.toFixed(4)) + ' dir=' + R.P.dir.map(q => q.toFixed(6)) + ' rise=' + R.P.height.toFixed(4) + ' risers=' + S.n + ' riser=' + S.riser.toFixed(6) + ' treads=' + (S.n - 1) + ' going=' + S.going + ' run=' + S.run.toFixed(4) + ' width=' + S.width + ' waist=' + R.P.waist + ' volume=' + S.volume.toFixed(6) + ' from-table=[' + R.P.defaults + '] top=level ' + JSON.stringify(R.top.name);
       // decision 3 (SPEC_STAIRS.md §3a — Witness: W-STAIR-HOLE): the opening in every floor above that lies over the flight, in the stair's own gesture
       const F0 = this._stairFit(null, S, true), over = F0 ? F0.over : [], cuts = over.filter(q => q.cuttable), H = cuts.length ? window.StairGeom.hole(R.P, []) : null;
-      if (H) o.after = (sid) => cuts.map(q => ({ op_type: 'GEOM_CUT', params: { parent: q.fid, stair: sid, void: Object.assign({}, H, { c1: H.c1.concat(q.z[0]), c2: H.c2.concat(q.z[1]), through: 'host', k: 2 }), provenance: 'stair-opening' } }));
+      if (H) o.after = (sid) => cuts.map(q => ({ op_type: 'GEOM_CUT', params: Object.assign({ parent: q.fid, stair: sid, void: Object.assign({}, H, { c1: H.c1.concat(q.z[0]), c2: H.c2.concat(q.z[1]), through: 'host', k: 2 }), provenance: 'stair-opening' }, q.word !== 'floor' ? { host_kind: q.word } : {}) }));
       const r = await this._commitDrawn('GEOM_STAIR', R.row, 'line', o);
       if (r && r.ok) {
-        r.holes = cuts.map(q => q.fid);
-        if (over.length) console.log('§STAIR-HOLE stair=' + r.ids[0] + ' floors-over-it=' + over.length + ' cut=[' + r.holes + '] not-cut=[' + over.filter(q => !q.cuttable).map(q => q.fid) + ']' + (H ? ' plan=[' + H.c1.concat(H.c2).map(q => q.toFixed(4)) + '] yaw=' + (H.yaw || 0).toFixed(6) : ''));
+        r.holes = cuts.map(q => q.fid); const inWords = cuts.map(q => q.word + ' ' + this._elName(q.fid));
+        if (over.length) console.log('§STAIR-HOLE stair=' + r.ids[0] + ' floors-over-it=' + over.filter(q => q.word === 'floor').length + ' ceilings-over-it=' + over.filter(q => q.word !== 'floor').length + ' cut=[' + r.holes + '] not-cut=[' + over.filter(q => !q.cuttable).map(q => q.fid) + ']' + (H ? ' plan=[' + H.c1.concat(H.c2).map(q => q.toFixed(4)) + '] yaw=' + (H.yaw || 0).toFixed(6) : ''));
         r.fit = this._stairFit(r.ids[0], S);
-        if (r.holes.length && !r.fit.said.length) this._say('placed a stair #' + r.ids[0] + ', the opening for it cut in floor ' + r.holes.map(f => this._elName(f)).join(', ') + ' (Ctrl+Z undoes both)');
+        if (r.holes.length && !r.fit.said.length) this._say('placed a stair #' + r.ids[0] + ', the opening for it cut in ' + inWords.join(', ') + ' (Ctrl+Z undoes both)');
         // §3b (Witness: W-STAIR-REPORT): the flags and the floors opened go to the "What this edit did" panel, which stays until the model changes
         if (window.__placedReport && (r.fit.flags.length || r.holes.length)) r.report = window.__placedReport({ kind: 'stair', fid: r.ids[0],
           what: 'Stair #' + r.ids[0] + ' placed: ' + S.n + ' risers of ' + Math.round(S.riser * 1000) + ' mm, run ' + S.run.toFixed(2) + ' m, ' + R.base.name + ' to ' + R.top.name,
-          flags: r.fit.flags, done: r.holes.map(f => ({ id: 'opening', fid: f, label: 'Opening cut in floor ' + this._elName(f) })),
-          judged: 'Judged against ' + r.fit.walls + ' wall' + (r.fit.walls === 1 ? '' : 's') + ', ' + r.fit.floorsBelow + ' floor' + (r.fit.floorsBelow === 1 ? '' : 's') + ' of its level and ' + r.fit.floorsAbove + ' of the level above, as they stand on screen.',
+          flags: r.fit.flags, done: cuts.map((q, i) => ({ id: 'opening', fid: q.fid, label: 'Opening cut in ' + inWords[i] })),
+          judged: 'Judged against ' + r.fit.walls + ' wall' + (r.fit.walls === 1 ? '' : 's') + ', ' + r.fit.floorsBelow + ' floor' + (r.fit.floorsBelow === 1 ? '' : 's') + ' of its level and ' + r.fit.floorsAbove + ' of the level above' + (r.fit.ceilings ? ', ' + r.fit.ceilings + ' ceiling' + (r.fit.ceilings === 1 ? '' : 's') + ' between them' : '') + ', as they stand on screen.',
           notChecked: window.StairGeom.NOT_CHECKED });
       }
       return r;
@@ -656,7 +656,7 @@
       const t0 = performance.now(), ops = O._geomOps().slice(0, O.cursor), drawn = new Map(ops.map(o => [o.id, o])), cls = B.itemdrag ? B.itemdrag._buildInsertMaps().classByFid : {}, v = new this.ctx.THREE.Vector3(), parts = [];
       for (const m of g.children) {
         const f = m.userData && m.userData.featureId; if (!m.isMesh || f == null || f === fid || !m.visible || m.userData.anchor) continue;
-        const o = drawn.get(f), c = String(cls[f] || ''), kind = (o && o.op_type === 'GEOM_WALL') || /^IfcWall/.test(c) ? 'wall' : (o && o.op_type === 'GEOM_SLAB' && (o.parameters.kind === 'floor' || o.parameters.kind === 'flatroof')) || /^IfcSlab/.test(c) ? 'floor' : null;
+        const o = drawn.get(f), c = String(cls[f] || ''), kind = (o && o.op_type === 'GEOM_WALL') || /^IfcWall/.test(c) ? 'wall' : (o && o.op_type === 'GEOM_SLAB' && (o.parameters.kind === 'floor' || o.parameters.kind === 'flatroof')) || /^IfcSlab/.test(c) ? 'floor' : (o && o.op_type === 'GEOM_SLAB' && o.parameters.kind === 'ceiling') || /^IfcCovering/.test(c) ? 'ceiling' : null;   // §3c
         const pa = kind && m.geometry && m.geometry.attributes.position; if (!pa) continue;
         m.updateMatrixWorld(true); const pos = new Float64Array(pa.count * 3);
         for (let i = 0; i < pa.count; i++) { v.fromBufferAttribute(pa, i).applyMatrix4(m.matrixWorld); pos[3 * i] = v.x; pos[3 * i + 1] = v.y; pos[3 * i + 2] = v.z; }
@@ -664,7 +664,7 @@
       }
       const F = window.StairGeom.fit(S, parts), fo = {}; F.over.forEach(q => { fo[q.fid] = drawn.get(q.fid); q.cuttable = !!(fo[q.fid] && B.canCut(fo[q.fid])); }); if (quiet) return F;
       const flags = window.StairGeom.flags(F, f => this._elName(f)), said = flags.map(q => q.label);   // §3b: the words are stair_geom.js's, the names _elName's
-      console.log('§STAIR-FIT fid=' + fid + ' through-wall=[' + F.through + '] foot-off-floor=' + F.footOff + ' top-off-floor=' + F.topOff + ' floor-above-over-it=' + F.covered + ' judged walls=' + F.walls + ' floors-below=' + F.floorsBelow + ' floors-above=' + F.floorsAbove + ' ms=' + Math.round(performance.now() - t0) + (said.length ? ' FLAGGED (the stair stands as placed)' : ' fits'));
+      console.log('§STAIR-FIT fid=' + fid + ' through-wall=[' + F.through + '] foot-off-floor=' + F.footOff + ' top-off-floor=' + F.topOff + ' floor-above-over-it=' + F.covered + ' judged walls=' + F.walls + ' floors-below=' + F.floorsBelow + ' floors-above=' + F.floorsAbove + ' ceilings=' + F.ceilings + ' ms=' + Math.round(performance.now() - t0) + (said.length ? ' FLAGGED (the stair stands as placed)' : ' fits'));
       if (said.length) { const msg = 'stair #' + fid + ' is placed, but ' + said.join('; '); this._say(msg + ' (Ctrl+Z undoes it)'); if (window.toast) window.toast('⚠ ' + msg, 'warn'); }
       F.said = said; F.flags = flags; return F;
     },
