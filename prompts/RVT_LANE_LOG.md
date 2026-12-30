@@ -1560,3 +1560,76 @@ their own line; storey binding (`src/ifc/mod.rs:3992` reads this source name), q
 before and after; a refused beam's trimmed box is then counted as a box (about 9 more: a truer label).
 Open: the other 84 off beams (S05 3, S08 16, S12 51, R23_09 14) have another cause; why the 9 refuse; upstream's own
 proof model for the trim is not on this machine. The fix looks like an upstream one too: held (rule 13).
+
+### §RVT-ANNOT-DECODE (roadmap C11 / C12): what a view's annotation records give when decoded: measure, and SPEC (not built)
+By a builder; the lead read back its `§AD*` lines (private `runs/annotation_decode/`, `NOTE.txt`, `analyze.log`). Two
+models, the public S08 and the private structure model; EVERY record of the classes below, not a sample (2.6 s and
+13.5 s through the record index). Revit's own class per ElementId (the facts tables) names the population.
+**Answer: every one of the 65,757 annotation records Revit lists decodes whole with the generic decoder the probe
+already uses**, with the owner view, position, content and anchors in named fields. No new decoder: a field map a class.
+| kind (S08 / structure) | records | owner view found | anchors found and in the file | content | drawable from saved graphics alone |
+|---|---|---|---|---|---|
+| text note | 1,513 / 4,192 | 100 % | none (leaders on some) | the string, as RTF | no |
+| tag | 1,374 / 1,282 | 100 % | 1,374 of 1,374 / 1,296 of 1,296 | the parameter its label reads; shown text NOT stored | no |
+| room and area tag | 618 / none | 100 % | 618 of 618, all rooms | label parameter | no |
+| linear dimension on a view | 1,285 / 15,123 | 100 % | 3,452 of 3,452 / 31,374 of 31,461 | value a segment; overrides | no |
+| radial, angular, spot | 49 / 480 | all | all | value | no |
+| detail line, arc, ellipse, spline | 4,159 / 30,866 | 100 % | not anchored | style id | YES |
+| filled region | 60 / 1,797 | 100 % | not anchored | type, fill pattern | YES |
+| annotation symbol | 371 / 817 | 100 % | no host | own parameter values | through its TYPE's graphics |
+- Text notes, tags, dimensions and symbols hold an empty saved-graphics record on every one: they must be redrawn from
+  their fields. Lines, arcs and regions carry drawable curves: the box computed from them equals Revit's box within
+  0.3 mm on 36,882 of 36,882 (RED, the next one's box: 280).
+- Storage names differ from Revit's (`CurveElem` = detail and model lines; `LinearDimString` = a linear dimension;
+  an annotation symbol is a `FamilyInstance`; a sheet is `DBViewDrafting`). 288 of S08's records refuse unless the
+  decoder is given the file's extensible-storage catalog; with it none refuse.
+- **Admission rule found:** the index also holds annotation records Revit does NOT list (479 and 1,153): each has an
+  unplaced-owner or family id set, and none of the 65,757 listed ones has. Those are skipped.
+- Controls: a drawn family instance decodes with Revit's level and type (4 of 4). "The anchor id exists" is WEAK (ids
+  are dense: shifted by one, 83 % still exist), so anchors were judged by value: a tag's target has the tag's category
+  on 1,175 of 1,179 and 1,296 of 1,296 (RED 816 / 116); a dimension's reference point lies on its anchor's Revit box on
+  4,335 of 4,335 and 30,095 of 30,741 (RED 1,677 / 17,965); a linear dimension's stored value equals the distance of
+  its own points on 3,119 of 3,119 and 17,017 of 17,017.
+**SPEC of the rows (the 2D engine's lane draws them; this lane hands rows):** common columns element, kind, view,
+type, source; coordinates as stored (model feet, in the owner view's plane). A tag: head, leader, one child row a
+target, the label's parameter ids from its type; its text is COMPUTED from the target's parameter, YELLOW when the
+target or the value is missing (no stored text to fall back on: an empty tag marked yellow, never the type's sample
+text). A dimension: its line, child rows of references and of segments (value, override, prefix, suffix); YELLOW
+when an anchor is missing: drawn from the stored points and value. A text note: origin, direction, width, the text,
+leaders; never yellow. A detail curve or filled region: its shape straight from saved graphics, style, fill. An
+annotation symbol: its matrix, its type's curves at the view's scale.
+Not measured: a tag's computed text against what Revit shows (the real open step for tags); paper-to-view scale
+against a second source; what style, pattern, arrowhead and font ids look like drawn; hidden-in-view, crop and draw
+order; revision clouds, keynotes, callouts, wires; any model but these two; no row was written, no engine fed.
+
+### ▶ CLOSE 2026-12-30 (first session back on Ubuntu): read this, then `RVT_LANE.md` §5 and §6
+Owner at the close: "Wrap up to resume new session once present tasks ends." All tasks ended; nothing is left running.
+**What this session left, by branch (each pushed at the close; find its pull request by the branch name):**
+| repo, branch | holds | state |
+|---|---|---|
+| bim-ootb `prompts/rvt-back-on-ubuntu` | this log from §RVT-UBUNTU-REBASE on; `RVT_LANE.md` as the take-over roadmap, rule 18 | prompts only |
+| bim-ootb `feat/rvt-affirm-compact` | the licensed-user box as a statement and four lines (§RVT-AFFIRM-COMPACT) | W-RVT-AFFIRM 14 / 0, three breaks exit 1, `§IMPACT_GATE … need=7 pass=7 verdict=PASS`; CI's fast checks 24 of 25 |
+| bim-compiler `film/revit-gap-map` | the film's spec and builder; `FILM_NARRATION.md`: this film is the bar to mimic | scripts only; the film is never pushed |
+- The one CI step not green on the box's branch (the Code Facts walkthrough) compares the add-on's walkthrough with
+  bim-compiler's guide page at its newest commit; the walkthrough on `main` was made from an older one. The box's diff
+  touches neither. Not confirmed on a clean `main` here; the JASAD lane owns both sides.
+- Not run for the box: the three Modeller witnesses that need a private `.rvt`, the vault and the no-network tools
+  (INCONCLUSIVE, inputs not given), and the 1 GB one. Their only tie to the change is the text hash they read from
+  the module; `witness_rvt_prop_edit` (PASS) and `witness_rvt_cache` (4 judged, 0 fail, 2 need the big file) read it too.
+**The film** "Outside Revit: the gap map and our advantage" (the owner's title): `~/Videos/_drafts/Revit_Gap_Map_EN_draft2_2026-12-30.mp4`
+and `_phone` (2:33). Owner on draft 1: "Film is so well done and gives right picture of roadmap. Note this as the bar
+par excellence to mimic." Open with him: two tighter wordings of the law card (bim-compiler `prompts/FILM_REVIT_GAP_MAP.md`, COVER).
+The film says plainly that five large curved roof pieces and the tower's outer shape are refused on the architecture
+model: that is roadmap A4, and the film's strongest reason to do it next after the pin move.
+**Three measures came back from builders with a SPEC each, none built:** §RVT-IMPORT-SYMBOL (the site drawing decodes;
+three stops), §RVT-BEAM-COLUMN-CUT (376 held-out beams; one list entry), §RVT-ANNOT-DECODE (every annotation record decodes;
+the rows). All three reader changes are cut on the NEW pin, so the next session starts at §6 item 2 (the pin move, step 3),
+then item 1 (rule RI: read the facts' scope per category first).
+**On this machine (private):** run folders `runs/back_on_ubuntu/` (re-baseline, referees, census, the Revit-itself
+measure: `NOTE.txt`), `runs/import_symbol/`, `runs/beams_r23/`, `runs/annotation_decode/`, `runs/film_gap_map/`,
+`runs/affirm_compact/`. Rows `u7` (bench) and `y0` (live) of all 19 and of the 8 held-out samples are in `board_twin/`.
+`/data/rvt_windows_unpacked/` (2 GB: referee IFCs, facts tables) is still in use by A1; `/data/rvt_stick_only_2026-12-30/`
+is the only second copy of two old stick folders. 37 GB of remakeable outputs were pruned (list:
+`~/restore_partition_logs/rvt_runs_pruned_2026-12-30.tsv`); 186 alias links of old trial scripts now dangle.
+Held for the owner's word, unchanged: everything to upstream (the label correction, the design-option finding, the
+22-box change, and now the beam list entry and the import drawing).

@@ -103,8 +103,8 @@ as shown in early rvt film"*.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC; the five service models not re-measured.
 - **Write-back:** set_param, move, retype, delete through ONE apply path (instrument 0.4.0); a walk written into a
   copy and found on reopen. Every result line says `revit=not_opened` unless a visit's verdict is cited.
-- **The drawing set does not come over:** 68 % of a file's rows are annotation kept per view. Views, sheets and their
-  placements are listed by upstream's `rvt-views`; what is drawn inside a view is not decoded (§RVT-TAKEOVER-MAP).
+- **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
+  Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
 - **The instrument release** is behind the reader (patches 0012 to 0019 not in it): the owner's call.
 - **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). Held for the owner's word
   ("triple sure"): the label correction, the design-option finding, the 22-box change; three older drafts.
@@ -129,10 +129,10 @@ The 2D engine has ONE owner, the Modeller 2D lane (bim-compiler `prompts/MODELLE
 sheets and PDF (`modeller/dxf2bim/std2d*.js`, `sheet_compose.js`), plans from the model with grid, dimensions and marks,
 judged against the author's own sheet (W-2D-ROSETTA). This lane READS and hands over rows; it builds no drawing engine.
 10. Views, sheets, placements, templates as rows (its N1, N2): `rvt-views` lists them; the tab has no view call yet.
-11. Anchored annotation (tags, dimensions) as rows that keep their ElementId: the 2D engine redraws them; an anchor
-    not found shows Revit's stored value in YELLOW. First a measure: upstream decodes them as untyped field lists.
-12. Free 2D on a view (detail lines, filled regions, text: its N3 half (b)); second source: the issued DXF set, read
-    by the drawings-in lane. Schedules are table views: to the ERP side.
+11. Annotation as rows (§RVT-ANNOT-DECODE: all 65,757 records of two models decode whole; anchors proven by value).
+    Next: the field map a class and the rows; a tag's text is computed, YELLOW when its target or value is missing.
+12. Free 2D (detail lines, arcs, filled regions) draws straight from saved graphics; second source: the issued DXF set,
+    read by the drawings-in lane. Schedules are table views: to the ERP side.
 13. When A is in, tell that lane: it judges the `.rvt` route again (it failed 6 of 13 on 2026-12-24).
 **D. Data and structure the model carries** (each a measure first; Revit-only data rides the overlay, §RVT-RICH-DATA)
 14. The Modeller's Viewer-database export loses the grid table, the unit and 169 names (branch
@@ -210,7 +210,7 @@ drop the file's own points on a tiny arc (§RVT-CYL-ROUND rule B).
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
-| §RVT-BEAM-COLUMN-CUT | 300 beams off on a held-out sample: a trimmed box the saved-shape pass never replaces; 96 % come right in the control |
+| §RVT-ANNOT-DECODE · §RVT-BEAM-COLUMN-CUT | every annotation record decodes; row spec · 300 held-out beams: a trimmed box never replaced, spec |
 
 **Sections of the full archive, by name (outcome in a few words; the section holds the measure):**
 | section | outcome |
