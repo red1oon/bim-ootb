@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>DAGeVu Modeller — alternative authoring viewer</title>
+<link rel="manifest" href="manifest.webmanifest">
 <!-- DAGeVu — the alternative authoring viewer surface (renamed from "Bonsai" to avoid brand clash; the
      internal window.Bonsai API + bonsai_*.js filenames are unchanged for now). Does NOT load viewer.html /
      does NOT touch the production viewer. prompts/BONSAI_KERNEL_RESEARCH.md Item 2 leg 1:
@@ -330,7 +331,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=a2840291" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=de555f14" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -342,6 +343,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      (viewer/i18n), translating by exact English text (dictionary page) incl. panels built later; flag button #header-flag-btn. -->
 <script>window.__TRL_INPLACE = true; window.__TRL_DICT_PAGE = true;</script>
 <script src="../viewer/locale_loader.js?v=aa9e070a"></script>
+<script src="../common/sw_backfill.js?v=48804f3a"></script>
 <script src="edit_delta_ui.js?v=72465ffc" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
 <!-- §S9 (TM_4D5D_VARIANCE_LANE §S9): "ERP ▸ Project Order" for the selected parts. Lazy: the Viewer-side ERP owners load only when the button is clicked. -->
 <script src="proj_order_ui.js?v=dc566b4f" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
@@ -404,6 +406,8 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 </script>
 <!-- Modeller's OWN service worker (its own app folder now — trilogy viewer/·erp/·modeller/; mirrors erp/sw.js). -->
 <script>
+window._installPrompt = null;   // kept for "Install it as an app" (first_step.js, common/sw_backfill.js)
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window._installPrompt = e; });
 if ('serviceWorker' in navigator) {
   // §MODELLER of bim-compiler prompts/GLASSBOWL_SWUPDATE.md (Witness: W-MODELLER-SW-UPDATE), a port of the Viewer's three parts (viewer.html §SWUPDATE_TOAST, §SW_UPDATE_CHECK,
   // §BUILD_VERSION). The worker takes a new version by itself (skipWaiting, clients.claim), but this page said nothing: an open tab kept its old code, and the first load after a
@@ -7188,13 +7192,13 @@ window.__ensureDiscWalker = async function () {
     { key: 'SampleHouse-IFC', label: 'SampleHouse · ARC.ifc', file: 'SampleHouse_ARC.ifc' },
     { key: 'Duplex-IFC',      label: 'Duplex · ARC.ifc',      file: 'Duplex_ARC.ifc' }
   ];
-  let panel = null, fileInp = null;
+  let panel = null, fileInp = null; const _opened = [];
   function ensureOutlinerOpen() {
     try { localStorage.setItem('dagevu_modeller_ol_open', '1'); } catch (e) {}
     document.body.classList.remove('ol-collapsed');
   }
   function pick(res) {
-    console.log('§MODELLER-OPEN chooser pick resident=' + res.key);
+    console.log('§MODELLER-OPEN chooser pick resident=' + res.key); if (!_opened.includes(res)) _opened.push(res);
     SW._openResident(res); ensureOutlinerOpen(); close();
   }
   // Fetch an ARC-only .ifc from the IFC/ folder and route it through the SAME openIfcFile() a
@@ -7220,6 +7224,7 @@ window.__ensureDiscWalker = async function () {
         var f = fileInp.files && fileInp.files[0];
         if (f) {
           console.log('§MODELLER-OPEN chooser pick local=' + f.name);
+          window.dispatchEvent(new CustomEvent('modeller:file-picked'));
           if (/\.rvt$/i.test(f.name) && _rvtOn) { _openRvt(f); }   // §RVT-ROUNDTRIP-TOUR T-G3: the Viewer's reader, then the SAME openIfcFile
           else if (/\.ifc$/i.test(f.name)) { SW._openIfcFile(f); } else { SW._openStrDb(f); }
           ensureOutlinerOpen();
@@ -7271,6 +7276,11 @@ window.__ensureDiscWalker = async function () {
     });
   }
   function close() { if (panel) panel.style.display = 'none'; bOpen.classList.remove('on'); }
+  window.Bonsai.openDoor = { resident: key => pick(residents.filter(r => r.key === key)[0]), local: pickLocal };   // the first-step card's two doors (SPEC_FIRST_STEP.md §2)
+  // §GUARANTEE (common/sw_backfill.js): what must be on the device beside the app's files: both databases of each sample building opened in this tab; their patches go to the worker
+  window.OFFLINE_DATA = async () => { const urls = _opened.flatMap(r => SW._dbUrls(r)), missing = []; for (const u of urls) if (!await SW._idbGetDb(u)) missing.push(u.split('/').pop());
+    const extra = performance.getEntriesByType('resource').map(e => e.name.split('?')[0]).filter(u => /\/modeller\/patches\/.*\.sql$/.test(u));
+    return { label: 'this building', files: urls.length, missing, extra: [...new Set(extra)] }; };
   bOpen.onclick = function (e) {
     e.stopPropagation();
     if (!panel) build();
@@ -7409,6 +7419,16 @@ window.__dwOcclusionProbe = function (disc) {
 };
 setStat('ready — supported=' + (window.Bonsai ? window.Bonsai.isSupported() : '?'));
 window.__sceneReady = true;
+// §FIRST_STEP (prompts/SPEC_FIRST_STEP.md — Witness: W-FIRST-STEP): first_step.js is loaded by ?start=, by the person's first own change (once on a device), or from Help
+let _firstP = null;
+window.Bonsai.firstStep = () => { if (window.FirstStep) return Promise.resolve(window.FirstStep); if (!_firstP) _firstP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'first_step.js?v=65ab8ee1'; s.onload = () => res(window.FirstStep); s.onerror = () => { _firstP = null; rej(new Error('first_step.js did not load')); }; document.head.appendChild(s); }); return _firstP; };
+(async () => {
+  const O = window.Bonsai.oplog, t0 = Date.now(); while (!window.__restoreDone && Date.now() - t0 < 60000) await new Promise(r => setTimeout(r, 30));
+  if (qs.get('start') === 'duplex') window.Bonsai.firstStep().then(F => F.start()).catch(e => setStat(e.message));
+  let offered = null; try { offered = localStorage.getItem('mod_keep_offered'); } catch (e) { offered = '1'; } if (offered) return;
+  const own = () => { try { return O.db.exec("SELECT count(*) FROM kernel_ops WHERE gid LIKE 'gesture-grp-%' OR gid LIKE 'geom-grp-%'")[0].values[0][0]; } catch (e) { return 0; } }, seen = { [O._KEY]: own() };
+  window.addEventListener('bonsai:oplog', function f() { const n = own(), k = O._KEY; if (!(k in seen)) { seen[k] = n; return; } if (n > seen[k]) { window.removeEventListener('bonsai:oplog', f); window.Bonsai.firstStep().then(F => F.offerKeep()).catch(e => console.warn('§FIRST-STEP ' + e.message)); } });
+})();
 console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai.isSupported() : '?'));
 // §FILESTORE-OPEN (prompts/BIMDOC_OPEN_FILE_STORE.md §3): a BIM Document's "Open in Modeller" arrives as ?open=store:<sha256>&name=<file>.
 // The store loads ONLY then; the bytes go to the SAME calls the Open panel and the DXF chooser make (no new open route).
@@ -7519,6 +7539,8 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
         const s = b.querySelector('span');
         all.push({ seq: SHORTCUTS[b.id] || '', name: s ? s.textContent.trim() : (b.title || b.id), icon: _icon(ic), hkey: b.id, action: () => b.click() });
       });
+      [['<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', 'Start again: the three choices', F => F.card('help')], ['<path d="M12 15V3"/><path d="m7 10 5 5 5-5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>', 'Keep it on this computer', F => F.keepCard()]]
+        .reverse().forEach(r => all.unshift({ seq: '', name: r[1], icon: _svg(r[0]), hkey: 'first:' + r[1], action: () => window.Bonsai.firstStep().then(r[2]) }));
       KEY_ROWS.forEach(k => all.push({ seq: k[2], name: k[1], icon: _svg(k[0]), hkey: 'key:' + k[1] }));
       const gIc = _icon(document.querySelector('#b-guide .ic'));
       // a guide paragraph is put on the page only while its section is open or a search is typed (it is searched then): folded, a

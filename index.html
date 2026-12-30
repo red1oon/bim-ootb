@@ -464,7 +464,7 @@ function launchModeller(){
   if(isMobile()){ sfxPress(); L('§BONSAI-LAUNCH blocked mobile → desktop-only note'); toast(_lt('landing_mobile_note','BIM authoring (DAGeVu) is a desktop experience — open it on a larger screen.')); return; }
   // lazy-mount: occt bytes are warm; the worker spins inside modeller.html on demand.
   sfxPress(); L('§BONSAI-LAUNCH → modeller/modeller.html (occt bytes warm, worker spins there)');
-  location.href='modeller/modeller.html';
+  location.href='modeller/';   // the short address: a house on the screen for a newcomer, their own work for the rest (prompts/SPEC_FIRST_STEP.md)
 }
 function toast(html){
   var t=document.getElementById('m-toast');

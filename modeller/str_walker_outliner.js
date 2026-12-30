@@ -1251,7 +1251,8 @@
     },
     onClear: onClear,
     _openStrDb: openStrDb, _openIfcFile: openIfcFile, _category: category,
-    _openResident: openResident, _openBuffer: _openBuffer, _residents: RESIDENTS, _modellerBase: _modellerBase, _fetchGeoDb: _fetchGeoDb,
+    _openResident: openResident, _openBuffer: _openBuffer, _residents: RESIDENTS, _modellerBase: _modellerBase, _fetchGeoDb: _fetchGeoDb, _idbGetDb: _idbGetDb,
+    _dbUrls: function (res) { return [_modellerBase() + res.db + (res.v ? '?v=' + res.v : '')].concat(res.geoDb ? [(res.geoBase || _modellerBase()) + res.geoDb + ((res.geoV || res.v) ? '?v=' + (res.geoV || res.v) : '')] : []); },   // where a resident's two databases are kept (window.OFFLINE_DATA)
     _reinitStrWalkWithGeo: _reinitStrWalkWithGeo,   // §ROW7-TRUE-CENTRE — witness hook (W-ROW7-TRUE-CENTRE browser leg)
     _composeGhosts: composeGhostsFromAggregates     // W-E2E-VOID-ANCHOR G6 same-run control (read-only use on a copy)
   };
