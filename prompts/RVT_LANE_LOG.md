@@ -1435,3 +1435,9 @@ until Revit parity is achieved."* The private half is the USB.
   in the product, the add-in PARKED (the export helper of the trips is the judge's tool, never shipped).
 - **State goes to git only** (this file, the log); the memory there is a copy. **Parity = rule 10:** no stand-in
   box, and every element not right has a named cause that is not the reader's.
+
+### §RVT-REF-BOARD (b), the LIVE reader on the same 8, and a correction
+Live reader (`rvt-ifc-19`, rows `y0`): 8 of 8 read and boarded, 31,337 of 32,899 right (95.3 %); the bench reader 31,341.
+Per model the two differ only on R23_05 (411 against 412) and R23_08 (597 against 600).
+**Correction:** I wrote above that R23_08's 300 beams off are "the same class as the 38 lost on the 19". Not so: they are
+off on the live reader too, which holds patch 0006, so the pin move did not lose them. Their cause is not read.

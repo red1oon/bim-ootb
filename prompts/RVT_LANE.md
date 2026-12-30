@@ -96,7 +96,7 @@ as shown in early rvt film"*.
 - **On the bench, not live:** seven changes on upstream `1778255e` (reader `rvt-ifc-h6`, private `h6_whole.diff`).
 - **Score against Revit 2026.1's own export, 19 models, 56,088 elements:** live 50,099 right; bench 50,130 (lost 38
   beams, won 69); real stand-in boxes 252. Re-made on Ubuntu, equal to the Windows tally (§RVT-UBUNTU-REBASE).
-- **Held out:** 8 Revit-2023 samples, bench reader: 31,341 of 32,899 right (95.3 %); 300 beams off on one.
+- **Held out:** 8 Revit-2023 samples: live 31,337, bench 31,341 of 32,899 right (95.3 %); 300 beams off on one, on both.
 - **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
   export 53,765; on 2,016 of 2,411 curved parts ours is nearer Revit's own solid than its export is.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC; the five service models not re-measured.
@@ -115,7 +115,7 @@ Each item: spec in the log → run → log read → the board or its own witness
 1. Rule RI, "right by Revit itself" (§RVT-JUDGE-REVIT-ITSELF): first read, per category, which solids Revit's stated
    volume counts (light fixtures 1,800); then the rule with its three controls. Worth about 2,000 curved parts.
 2. Move the pin, step 3 (§RVT-PIN-1778255E): cut the seven changes as patch files, wasm, witnesses. Makes the bench live.
-3. Beams: the 38 lost and the 300 off on a held-out sample are one fault (upstream's 0006 with its two checks).
+3. Beams: the 38 lost by the pin move (upstream's 0006 with its two checks); the 300 off on a held-out sample (live too).
 4. Boxes: the pointed-side pair (§RVT-BOX-TRIMSIDE, 26), then the 17 reasons not looked at (137); Jebel's (§RVT-BOXES-LEFT).
 5. The seven private models against their Revit-2025 referee (§RVT-REF-BOARD (a)).
 6. The face grid (after 2; §RVT-REV-GRID: a shared round edge's points set once); real bodies not right (§RVT-LOST-28).
