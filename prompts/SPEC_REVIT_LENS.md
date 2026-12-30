@@ -5,7 +5,7 @@
 SCOPE: a "Revit lens" in the Modeller (bim-ootb modeller/*): Revit's parts, tabs, panels and command NAMES in Revit's order, drawn in our own
 style; what the Modeller does not have is shown grey. The lens is drawn FROM one table, and that table is the parity count "X of N".
 LANE: the Modeller's (index: bim-compiler prompts/MODELLER_MASTER.md). NOT the rvt lane: file read / write parity is theirs and does not move this.
-Read the log after every run (Log Mandate). Spec only: NOTHING is built yet. "resume lens" = read this file, §0 then §6.
+Read the log after every run (Log Mandate). Spec only: NOTHING is built yet. Part of "resume Modeller" (owner 2026-12-30: one keyword): read §0 then §6.
 ```
 
 ## §0 The owner's words (2026-12-30), and what was settled that day
