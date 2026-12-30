@@ -393,7 +393,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       AD_Process_ID: p.ad_process_id, value: p.value, name: p.name,
       classname: p.classname || '', isReport: p.isreport === 'Y',
       jasperReport: p.jasperreport, ad_reportview_id: p.ad_reportview_id,
-      showHelp: p.showhelp || '', description: p.description || '', help: p.help || '',
+      showHelp: p.showhelp || '', executionType: p.executiontype || '', description: p.description || '', help: p.help || '',
       paras: paras.map(function (r) {
         return {
           name: r.name, columnName: r.columnname, mandatory: r.ismandatory === 'Y',

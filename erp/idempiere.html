@@ -351,7 +351,7 @@
   .idmp-procform .procmsg { margin-bottom:12px; } .idmp-procform .procmsg p { margin:0 0 8px; }
   .idmp-procpane .sub { color:#777; font-size:11.5px; margin-bottom:12px; }
   .idmp-procform .fld { display:grid; grid-template-columns:180px 1fr; gap:8px; align-items:center; margin:5px 0; }
-  .idmp-procform .fld label { font-size:12px; color:#444; text-align:right; }
+  .idmp-procform .fld label { font-size:12px; color:#444; text-align:right; } .idmp-procform .fld label.procchk { text-align:left; }
   .idmp-procform .fld.mand label::after { content:' *'; color:#c0392b; }
   .idmp-procform input, .idmp-procform select { font-size:12.5px; padding:4px 7px;
     border:1px solid var(--idmp-border); border-radius:5px; background:#fff; color:var(--idmp-text); }
@@ -686,7 +686,7 @@
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
-<script src="ad_process.js?v=74810cdf"></script>
+<script src="ad_process.js?v=ac9b6f76"></script><script src="ad_process_options.js?v=3108f75c"></script>
 <script src="ad_find.js?v=3926552f"></script>
 <script src="ad_recent.js?v=ab413e04"></script><script src="ad_userdef.js?v=911da2cf"></script><script src="ad_form_layout.js?v=8d58b280"></script><script src="desktop_frame.js?v=594e4134"></script><script src="desktop_user.js?v=8774437d"></script>
 <script src="ad_toolbar.js?v=1b8b95a4"></script>
@@ -5957,6 +5957,38 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var d = new Date(), p = function (n, w) { return String(n).padStart(w || 2, '0'); };
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '.' + p(d.getMilliseconds(), 3);
   }
+  // _procInstanceWriter — new MPInstance + ProcessParameterPanel.saveParameters for the form on screen; every run writes one, a saved parameter set is one with a name
+  function _procInstanceWriter(proc, pane) {
+    var A = window.AdProcess;
+    function readForm() {   // the editors' values + display text (ProcessParameterPanel.saveParameters: Info = editor.getDisplay())
+      var params = {}, info = {};
+      proc.paras.forEach(function (pp) {
+        var inp = pane.querySelector('[data-proc-param="' + pp.columnName + '"]'); if (!inp || inp.value === '') return;
+        params[pp.columnName] = inp.value;
+        info[pp.columnName] = inp.tagName === 'SELECT' && inp.selectedIndex >= 0 ? inp.options[inp.selectedIndex].text : inp.value;
+      });
+      return { params: params, info: info };
+    }
+    function paraOps(instRef, f) {
+      return A.paramsToParas(proc, f.params, f.info).map(function (r) {
+        var fields = {}; for (var k in r) fields[k] = r[k]; fields.ad_pinstance_id = instRef;
+        return _procCrud('create', 'ad_pinstance_para', { fields: fields });
+      });
+    }
+    function newInstanceOps(nm, more) {   // new MPInstance(ctx, AD_Process_ID, Table_ID, Record_ID) + setName + saveParameters (:872-893)
+      var ts = _procNowTs(), rec = _procRecord && _procRecord.recordId != null ? Number(_procRecord.recordId) : 0;
+      var head = _procCrud('create', 'ad_pinstance', { fields: Object.assign({ ad_process_id: Number(proc.AD_Process_ID), ad_user_id: (window.APP || {}).actor, record_id: rec, name: nm, isprocessing: 'N', result: 0, created: ts, updated: ts }, more || {}) });
+      return [head].concat(paraOps({ __opRef: 0 }, readForm()));
+    }
+    function commit(ops, what, cb) {
+      if (!window.__crud || typeof window.__crud.applyOpGroup !== 'function') { console.log('§UDP2-SAVED ' + what + ' NOT persisted (no signed op-log)'); if (cb) cb(null); return; }
+      window.__crud.applyOpGroup(ops, function (cr) {
+        console.log('§UDP2-SAVED ' + what + ' proc=' + proc.AD_Process_ID + ' ops=' + ops.length + ' committed=' + !!(cr && cr.committed) + (cr && cr.committed ? '' : ' reason=' + (cr && cr.reason)));
+        if (cb) cb(cr && cr.committed && cr.ids && cr.ids.length ? cr.ids : null);
+      });
+    }
+    return { readForm: readForm, paraOps: paraOps, newInstanceOps: newInstanceOps, commit: commit, record: function (more, cb) { commit(newInstanceOps(null, more), 'run (Last Run entry)', function (ids) { cb(ids ? -Number(ids[0]) : null); }); } };
+  }
   function _procSavedRow(proc, pane) {
     var A = window.AdProcess, App = window.APP || {}, user = App.actor, client = App.clientId;
     var msgOf = function (v, en) { var r = _sqlRows("SELECT msgtext FROM ad_message WHERE value='" + v + "'")[0]; return (r && r.msgtext) || en; };
@@ -5982,33 +6014,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         enable(); if (cb) cb();
       });
     }
-    function readForm() {   // the editors' values + display text (ProcessParameterPanel.saveParameters: Info = editor.getDisplay())
-      var params = {}, info = {};
-      proc.paras.forEach(function (pp) {
-        var inp = pane.querySelector('[data-proc-param="' + pp.columnName + '"]'); if (!inp || inp.value === '') return;
-        params[pp.columnName] = inp.value;
-        info[pp.columnName] = inp.tagName === 'SELECT' && inp.selectedIndex >= 0 ? inp.options[inp.selectedIndex].text : inp.value;
-      });
-      return { params: params, info: info };
-    }
-    function paraOps(instRef, f) {
-      return A.paramsToParas(proc, f.params, f.info).map(function (r) {
-        var fields = {}; for (var k in r) fields[k] = r[k]; fields.ad_pinstance_id = instRef;
-        return _procCrud('create', 'ad_pinstance_para', { fields: fields });
-      });
-    }
-    function newInstanceOps(nm) {   // new MPInstance(ctx, AD_Process_ID, Table_ID, Record_ID) + setName + saveParameters (:872-893)
-      var ts = _procNowTs(), rec = _procRecord && _procRecord.recordId != null ? Number(_procRecord.recordId) : 0;
-      var head = _procCrud('create', 'ad_pinstance', { fields: { ad_process_id: Number(proc.AD_Process_ID), ad_user_id: user, record_id: rec, name: nm, isprocessing: 'N', result: 0, created: ts, updated: ts } });
-      return [head].concat(paraOps({ __opRef: 0 }, readForm()));
-    }
-    function commit(ops, what, cb) {
-      if (!window.__crud || typeof window.__crud.applyOpGroup !== 'function') { console.log('§UDP2-SAVED ' + what + ' NOT persisted (no signed op-log)'); if (cb) cb(); return; }
-      window.__crud.applyOpGroup(ops, function (cr) {
-        console.log('§UDP2-SAVED ' + what + ' proc=' + proc.AD_Process_ID + ' ops=' + ops.length + ' committed=' + !!(cr && cr.committed) + (cr && cr.committed ? '' : ' reason=' + (cr && cr.reason)));
-        if (cb) cb();
-      });
-    }
+    var W = _procInstanceWriter(proc, pane), readForm = W.readForm, paraOps = W.paraOps, newInstanceOps = W.newInstanceOps, commit = W.commit;
     name.addEventListener('input', function () {
       var e = entry(); enable(); if (!e) return;
       var v = A.parasToParams(proc, paras.filter(function (p) { return String(p.ad_pinstance_id) === String(e.id); }));   // loadParameters :741-832
@@ -6035,7 +6041,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       commit(ops, 'delete name="' + e.name + '"', function () { querySaved(function () { name.value = ''; enable(); }); });
     });
     querySaved();
-    return { recordRun: function (cb) { commit(newInstanceOps(null), 'run (Last Run entry)', cb); } };
   }
   function _procCrud(verb, table, o) {   // the crud_core.buildOp shapes (create / update / delete), actor + tenant as sessionActor() reads them
     var App = window.APP || {}, op = { key: table, table: table, verb: verb, op_uuid: null };
@@ -6052,6 +6057,14 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       var at = to; if (ok.test(n.tagName)) { at = to.appendChild(document.createElement(n.tagName)); var c = (n.style && n.style.color) || (n.tagName === 'FONT' && n.getAttribute('color')); if (c) at.style.color = c; } copy(n, at);
     }); })(new DOMParser().parseFromString(String(html), 'text/html').body, out);
     return out;
+  }
+  function _procOptHost(proc) {   // what ad_process_options.js needs of this page
+    var App = window.APP || {};
+    return { userId: App.actor, clientId: App.clientId, rows: _sqlRows, msg: _msgL, op: _procCrud, save: _saveModel, config: function (n) { return (_sysConfig(n, App.clientId) || {}).v; },
+      element: function (c, en) { return (_sqlRows("SELECT name AS n FROM ad_element WHERE columnname='" + c + "'")[0] || {}).n || en; },
+      attach: function (t, id, files) { return _attLoad().then(function (AT) { return AT ? AT.save(_attHost(), { tableId: t, recordId: id }, null, files.map(function (f) { return { name: f.name, data: f.data, size: f.data.length }; }), '') : null; }); },
+      commit: function (ops, cb) { if (!window.__crud || !window.__crud.applyOpGroup) { cb(false); return; } window.__crud.applyOpGroup(ops, function (cr) { cb(!!(cr && cr.committed)); }); },
+      show: function (r) { renderProcResult(proc, { dispatched: true, ok: r.ok, message: r.message, ad_process_id: proc.AD_Process_ID, classname: proc.classname, name: proc.name }); } };
   }
   function renderProcParamForm(proc) {
     var pane = el('div', 'idmp-procpane idmp-procform');
@@ -6124,7 +6137,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       dynamicDisplay(false);
     });
     dynamicDisplay(true);
-    var saved = proc.paras.length ? _procSavedRow(proc, pane) : { recordRun: function (cb) { cb(); } };   // bottomLayout :473 the row only with parameters
+    var H = _procOptHost(proc), job = AdProcessOptions.jobRow(H, proc, pane), instance = _procInstanceWriter(proc, pane);
+    if (proc.paras.length) _procSavedRow(proc, pane);   // bottomLayout :473 the row only with parameters
     var err = el('div', 'err');
     var actions = el('div', 'actions');
     var run = el('button', 'run', _findMsg('OK', 'OK')); run.setAttribute('data-proc-run', '1');
@@ -6145,8 +6159,9 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         return;
       }
       console.log('§PROC_PARAM_VALIDATE proc=' + proc.AD_Process_ID + ' ok required=[' + v.required.join(',') + '] supplied=[' + v.supplied.join(',') + ']');
-      var recId = _procRecord ? _procRecord.recordId : undefined;
-      saved.recordRun(function () { runProcess(proc, params, recId); });   // the run's AD_PInstance (unnamed) is written first, as legacy does
+      var recId = _procRecord ? _procRecord.recordId : undefined, extra = _procExtra, noType = job.missing(); if (noType) { err.textContent = noType; console.log('§PROC_JOB no notification type → REJECTED (no dispatch)'); return; }
+      if (job.isJob()) { _procExtra = null; AdProcessOptions.runJob(H, proc, job.type(), instance.record, function (done) { runProcess(proc, params, recId, { extra: extra, done: done }); }); return; }
+      instance.record(null, function () { runProcess(proc, params, recId); });   // the run's AD_PInstance (unnamed) is written first, as legacy does
     });
     cancel.addEventListener('click', function () {
       if (_procRecord) { _closeProcDialog(false); return; }   // dialog Cancel: back to the window, nothing else touched
@@ -6157,21 +6172,21 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     pane.appendChild(actions); pane.appendChild(err);
     _showProcPane(pane);
   }
-  function runProcess(proc, params, recordId) {
-    _needBundles(_processTriggers(proc.AD_Process_ID), function () { _runProcessGuarded(proc, params, recordId); });
+  function runProcess(proc, params, recordId, job) {   // job = { extra, done(res) }: a background job, whose result goes to done and not on the screen
+    _needBundles(_processTriggers(proc.AD_Process_ID), function () { _runProcessGuarded(proc, params, recordId, job); });
   }
-  function _runProcessGuarded(proc, params, recordId) {
+  function _runProcessGuarded(proc, params, recordId, job) {
     // FS-16 (§FS2n): hydrate the signed sidecar FIRST — a handler that reads the tip (ImportBPartner over the rows the File
     //   Loader committed) must not run against a not-yet-hydrated sidecar (kernelDb() is null before hydration → base only).
     var C = window.__crud;
-    if (C && typeof C.withSidecar === 'function' && typeof C.kernelDb === 'function' && !C.kernelDb()) { C.withSidecar(function () { _runProcessNow(proc, params, recordId); }); return; }
-    _runProcessNow(proc, params, recordId);
+    if (C && typeof C.withSidecar === 'function' && typeof C.kernelDb === 'function' && !C.kernelDb()) { C.withSidecar(function () { _runProcessNow(proc, params, recordId, job); }); return; }
+    _runProcessNow(proc, params, recordId, job);
   }
-  function _runProcessNow(proc, params, recordId) {
-    var b = _b3(window.__idmpDb);
+  function _runProcessNow(proc, params, recordId, job) {
+    var b = _b3(window.__idmpDb), extra = job ? job.extra : _procExtra, show = job ? job.done : function (res) { renderProcResult(proc, res); };
     var info = { AD_Process_ID: proc.AD_Process_ID, params: params };
     if (recordId != null) info.Record_ID = recordId;          // §GENPO-LIVE — record-scoped processes (getRecord_ID)
-    if (_procExtra) { info.AD_InfoWindow_ID = _procExtra.AD_InfoWindow_ID; info.AD_PInstance_ID = _procExtra.AD_PInstance_ID; _procExtra = null; }   // launched from an Info Window (_runButtonInfoWindow)
+    if (extra) { info.AD_InfoWindow_ID = extra.AD_InfoWindow_ID; info.AD_PInstance_ID = extra.AD_PInstance_ID; } if (!job) _procExtra = null;   // launched from an Info Window (_runButtonInfoWindow)
     var res = window.AdProcess.dispatch(b, info, _procCtx());
     // FS-16 (§FS2n): a process whose doIt WRITES (ImportBPartner) returns its rows as one CRUD op group; iDempiere commits
     //   inside doIt, so the host commits it now — ONE signed group (FKs by {__opRef}, resolved at commit).
@@ -6187,13 +6202,13 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // §PROC-ASYNC (bim-ootb prompts/CAPEX_DASHBOARD.md §5.70): a process that handed the host its asynchronous rest (pi.then) is shown only when that rest is done, with ITS message - as legacy's
     //   dialog shows doIt's return; its ops are committed as one group, the same way as the process's own. A witness can switch the wait off (window.__procNoThen) to prove the card depends on it.
     var then = res && res.ok && res.result && typeof res.result.then === 'function' && !window.__procNoThen ? res.result.then : null;
-    if (!then) { renderProcResult(proc, res); return; }
-    status('Running ' + proc.name + '...');
+    if (!then) { show(res); return; }
+    if (!job) status('Running ' + proc.name + '...');
     Promise.resolve().then(then).then(function (r) { return r || { ok: false, summary: 'no result' }; }, function (e) { return { ok: false, summary: (e && e.message) || String(e) }; }).then(function (r) {
       var ops = r.commitOps || [], done = function () {
         res.ok = !!r.ok; res.message = r.summary != null ? String(r.summary) : res.message; if (!r.ok) res.reason = 'process-error';
         console.log('§PROC-ASYNC proc=' + res.ad_process_id + ' ok=' + (res.ok ? 'Y' : 'N') + ' ops=' + ops.length + ' message=' + JSON.stringify(res.message));
-        renderProcResult(proc, res); status('Ready');
+        show(res); if (!job) status('Ready');
       };
       if (ops.length && window.__crud && typeof window.__crud.applyOpGroup === 'function') window.__crud.applyOpGroup(ops, function (cr) { console.log('§PROC-COMMIT proc=' + res.ad_process_id + ' ops=' + ops.length + ' committed=' + !!(cr && cr.committed) + ' (async rest)'); done(); });
       else done();

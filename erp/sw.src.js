@@ -182,6 +182,7 @@ const PRECACHE_ASSETS = [
   '../common/talk/talk_core.js',
   'howto_talk.js',
   'nl_port.js',
+  'ad_process_options.js',   // the process dialog's Run as Job (window.AdProcessOptions), W-LF-RUNASJOB
   'ad_process.js',    // B-5/C-5 — process dispatch spine (window.AdProcess), W-PROC / W-AD-PROC-LIVE
   // 'ad_table_map.js' — REMOVED from the precache 2026-09-04 (E-14, prompts/AGENT_QUEUE.md §HYGIENE-E14).
   // It is the PB bridge module a caller hands to ADData.useBridge(map); the bridge is default OFF
