@@ -1,0 +1,35 @@
+{
+ "what": "The order of the tabs, and the panels and buttons of the Architecture tab, read off one picture of Autodesk's Revit 2024 help. drop = the entries of a drop-down, from the help's text (help_2024.json).",
+ "page": "https://help.autodesk.com/cloudhelp/2024/ENU/Revit-GetStarted/files/GUID-7793667D-5657-4382-9BEC-F7CB6AC8F53E.htm",
+ "picture": "GUID-453F6BD3-DC8C-4142-9996-F7BCEB6CEB46.png",
+ "picture_sha256": "57ad9b95493d6e2a9025b7b1f7bacc72a53cd431f77a73419f28efe1458cbabc",
+ "tabs": ["Architecture", "Structure", "Steel", "Precast", "Systems", "Insert", "Annotate", "Analyze", "Massing & Site", "Collaborate", "View", "Manage", "Add-Ins", "Modify"],
+ "tab_alias": {"Architect": "Architecture"},
+ "faces": {"Architecture": [
+  {"panel": "Select", "items": [{"name": "Modify", "icon": "mouse-pointer-2", "big": true}]},
+  {"panel": "Build", "items": [{"name": "Wall", "icon": "brick-wall", "big": true, "drop": ["Wall: Architectural", "Wall: Structural", "Wall: Sweep", "Wall: Reveal"]}, {"name": "Door", "icon": "door-open", "big": true}, {"name": "Window", "icon": "app-window"},
+   {"name": "Component", "icon": "armchair", "drop": ["Place a Component", "Model In-Place"]}, {"name": "Column", "icon": "columns-3", "drop": ["Structural Column", "Column: Architectural"]},
+   {"name": "Roof", "icon": "house", "drop": ["Roof by Footprint", "Roof by Extrusion", "Roof: Soffit", "Roof: Fascia", "Roof: Gutter"]}, {"name": "Ceiling", "icon": "panel-top"}, {"name": "Floor", "icon": "layers", "drop": ["Floor: Architectural", "Floor: Structural", "Floor: Slab Edge"]},
+   {"name": "Curtain System", "icon": "panels-top-left"}, {"name": "Curtain Grid", "icon": "grid-3x3"}, {"name": "Mullion", "icon": "separator-vertical"}]},
+  {"panel": "Circulation", "items": [{"name": "Railing", "icon": "fence", "drop": ["Sketch Path", "Place on Stair/Ramp"]}, {"name": "Ramp", "icon": "triangle-right"}, {"name": "Stair", "icon": "trending-up"}]},
+  {"panel": "Model", "items": [{"name": "Model Text", "icon": "type"}, {"name": "Model Line", "icon": "spline"}, {"name": "Model Group", "icon": "group", "drop": ["Place Model Group", "Create Group", "Load as Group into Open Projects"]}]},
+  {"panel": "Room & Area", "items": [{"name": "Room", "icon": "scan"}, {"name": "Room Separator", "icon": "separator-horizontal"}, {"name": "Tag Room", "icon": "tag", "drop": ["Tag Room"]}, {"name": "Area", "icon": "map", "drop": ["Area Plan", "Area"]}, {"name": "Area Boundary", "icon": "square-dashed"}, {"name": "Tag Area", "icon": "tag", "drop": ["Tag Area"]}]},
+  {"panel": "Opening", "items": [{"name": "By Face", "icon": "square-dashed-mouse-pointer", "big": true}, {"name": "Shaft", "icon": "arrow-down-to-line", "big": true}, {"name": "Wall", "icon": "frame"}, {"name": "Vertical", "icon": "move-vertical"}, {"name": "Dormer", "icon": "tent-tree"}]},
+  {"panel": "Datum", "items": [{"name": "Level", "icon": "chevrons-up"}, {"name": "Grid", "icon": "hash"}]},
+  {"panel": "Work Plane", "items": [{"name": "Set", "icon": "square-dashed-bottom", "big": true}, {"name": "Show", "icon": "eye"}, {"name": "Ref Plane", "icon": "pen-line"}, {"name": "Viewer", "icon": "monitor"}]}
+ ]},
+ "alias_what": "The help names one command two ways: its place as the text states it → the row it is. null = the text names a drop-down as a whole.",
+ "alias": {
+  "architecture/build//wall": null,
+  "architecture/build//floor": null,
+  "architecture/circulation//railing": null,
+  "architecture/build//place-a-component": "architecture/build/component/place-a-component",
+  "architecture/build/component/component": "architecture/build/component/place-a-component",
+  "architecture/opening//dormer-opening": "architecture/opening//dormer",
+  "architecture/opening//wall-opening": "architecture/opening//wall",
+  "architecture/room-and-area/area/area-boundary-line": "architecture/room-and-area//area-boundary",
+  "architecture/room-and-area/room/room-separation-line": "architecture/room-and-area//room-separator",
+  "architecture/work-plane//reference-plane": "architecture/work-plane//ref-plane",
+  "architecture/work-plane/set/pick-a-plane": "architecture/work-plane//set"
+ }
+}

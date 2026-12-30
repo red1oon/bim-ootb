@@ -176,6 +176,7 @@
   <button id="b-save" disabled title="Save — clash-check + auto-heal, then write a physical-DB snapshot (blocks on residual RED)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg><span>Save</span></button>
   <button id="b-worldhist" title="World History: cross-page timeline (Viewer, iDempiere, Gravity, Modeller)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="12" r="6.5"/><circle cx="14.5" cy="12" r="6.5"/></svg><span>History</span></button>
   <button id="header-flag-btn" title="Language" onclick="window._TRL_LOADER &amp;&amp; window._TRL_LOADER.openFlagPicker()" style="font-size:16px;min-width:34px">🌐</button>
+  <button id="b-ribbon" title="Ribbon layout: the tools along the top, by tab and panel; what is not there yet is grey"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/></svg><span>Ribbon</span></button>
   <button id="b-guide" title="Modeller User Guide — how to Open, walk, edit & export"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span>Guide</span></button>
   <button id="b-del" disabled title="Delete selected (Del)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5H9l-7 7 7 7h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Z"/><path d="m18 9-6 6"/><path d="m12 9 6 6"/></svg><span>Delete</span></button>
   <button id="b-clear" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg><span>Clear</span></button>
@@ -273,7 +274,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_dym.js?v=ca3018d5" onerror="console.warn('§HELP LOAD_FAIL help_dym.js')"></script>
 <script src="../common/help/help_grammar.js?v=1f6eeb69" onerror="console.warn('§HELP LOAD_FAIL help_grammar.js')"></script>
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
-<script src="../common/help/help_panel.js?v=ff314743" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
+<script src="../common/help/help_panel.js?v=b0f40b46" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
 <script src="modeller_history.js?v=a24d6224" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
@@ -1250,7 +1251,7 @@ const bSchedule = document.getElementById('b-schedule');
 let _schP = null;
 window.Bonsai.scheduleLib = function () {
   if (window.SchedulePanel && window.SchedulePanel.ctx) return Promise.resolve(window.SchedulePanel);
-  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=df644dfa'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
+  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=179d772c'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
   return _schP;
 };
 if (bSchedule) bSchedule.onclick = () => window.Bonsai.scheduleLib().then(S => S.toggle()).catch(e => setStat('Schedule did not load: ' + e.message));
@@ -1263,6 +1264,15 @@ window.Bonsai.paletteLib = function () {
   if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=fbdeb88d'; s.onload = () => res(window.DesignerPalette); s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
+// §REVIT_LENS (prompts/SPEC_REVIT_LENS.md §4a — Witness: W-REVIT-LENS): the ribbon is revit_lens.js, loaded with its table at the first switch-on (BROWSER_BOOT_WEIGHT rule 4).
+const bRibbon = document.getElementById('b-ribbon');
+let _ribP = null;
+const _ribbonLib = () => {
+  if (window.RevitLens) return Promise.resolve(window.RevitLens);
+  if (!_ribP) _ribP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'revit_lens.js?v=b0f46423'; s.onload = () => res(window.RevitLens); s.onerror = () => { _ribP = null; rej(new Error('revit_lens.js did not load')); }; document.head.appendChild(s); });
+  return _ribP;
+};
+bRibbon.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bRibbon, src: 'revit_lens.json?v=50f7c48e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -5189,6 +5199,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 bClear.disabled = bSketch.disabled = document.getElementById('b-lodup').disabled = document.getElementById('b-export').disabled = bGrid.disabled = bRoute.disabled = bFillet.disabled = bGridMove.disabled = bInsert.disabled = bSave.disabled = bItemDrag.disabled = false;
+if (/[?&]lens=revit(&|$)/.test(location.search) || (() => { try { return localStorage.getItem('dagevu_modeller_ribbon') === '1'; } catch (e) { return false; } })()) bRibbon.onclick();   // §REVIT_LENS: remembered on this machine
 window.Bonsai.outliner.mount();   // Blender-style Outliner (the richer Find) over the signed op-log — loads defaults (Walls/Openings)
 // Routes category for the Outliner: GEOM_SWEEP runs (MEP). Registered (not hardcoded) via the addCategory seam.
 // NOTE: the modeller's Outliner is an AUTHORING tree only — it deliberately carries NO 4D/5D info; that is the
@@ -7428,12 +7439,13 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
     // L-PATH layout: stack UP the right edge from the ⋯, then turn the corner and flow LEFT along the top.
     const layoutRail = () => {
       const btns = [...bar.querySelectorAll('button')].filter(b => b.style.display !== 'none');
-      const S = 36, G = 4, M = 16, startBottom = 112;                 // above the ⋯ trigger
-      const upRoom = window.innerHeight - M - 40 - startBottom;
+      const S = 36, G = 4, M = 16, startBottom = 112, top = M + (+document.body.dataset.top || 0);   // above the ⋯ trigger; under the ribbon when it is on (§REVIT_LENS)
+      const upRoom = window.innerHeight - top - 40 - startBottom;
       const colN = Math.max(1, Math.floor(upRoom / (S + G)) + 1);     // how many fit up the right edge
+      const perRow = Math.max(4, Math.floor((window.innerWidth - M - (S + G) - 252) / (S + G)));   // the top row wraps before it runs under the Outliner
       btns.forEach((b, i) => {
         if (i < colN) { b.style.right = M + 'px'; b.style.bottom = (startBottom + i * (S + G)) + 'px'; b.style.top = 'auto'; b.style.left = 'auto'; }
-        else { const k = i - colN; b.style.top = M + 'px'; b.style.right = (M + (k + 1) * (S + G)) + 'px'; b.style.bottom = 'auto'; b.style.left = 'auto'; }
+        else { const n = i - colN, k = n % perRow; b.style.top = (top + Math.floor(n / perRow) * (S + G)) + 'px'; b.style.right = (M + (k + 1) * (S + G)) + 'px'; b.style.bottom = 'auto'; b.style.left = 'auto'; }
         b.style.transitionDelay = (pOpen ? i * 26 : (btns.length - i) * 14) + 'ms';   // roll OUT forward, roll IN reverse
       });
     };
@@ -7494,7 +7506,7 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
       ['<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M14 4v6h6"/>', 'Arm scale cubes (in Move)', 'S']
     ];
     function _helpEntries() {
-      const all = [];
+      const all = [], notes = [];
       bar.querySelectorAll('button').forEach(b => {
         const ic = b.querySelector('.ic'); if (!ic || b.style.display === 'none' || b.id === 'm-help') return;   // skip hidden tools + self
         const s = b.querySelector('span');
@@ -7508,9 +7520,9 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
         const hk = 'guide:' + sec[0], shown = !!_hpState.open[hk] || !!_hpState.filter;
         const e = { seq: '', name: sec[0], icon: gIc, hkey: hk, howto: shown ? { text: sec[1] } : null };
         e.action = () => { _hpState.open[hk] = !(e._childDiv && e._childDiv.style.display !== 'none'); if (_api) _api.rerender(); };   // a click on a guide row opens / closes it
-        all.push(e);
+        notes.push(e);
       });
-      return all;
+      return _via === 'guide' ? notes.concat(all) : all.concat(notes);   // the Guide pill: the guide, its short notes, then the toolbar
     }
     const _strip = (show, why) => {
       ['bonsai-outliner', 'ol-show'].forEach(id => { const el = document.getElementById(id); if (el) el.style.visibility = show ? '' : 'hidden'; });
@@ -7518,12 +7530,14 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
     };
     let _via = null, _api = null;
     const _lit = on => { help.classList.toggle('on', on && _via !== 'guide'); const g = document.getElementById('b-guide'); if (g) g.classList.toggle('on', on && _via === 'guide'); };
-    const _guideOpen = () => { _hpState.filter = ''; (window.__modellerGuideSections || []).forEach(sec => { _hpState.open['guide:' + sec[0]] = true; }); };
+    const _guideOpen = () => { _hpState.filter = ''; _hpState.open.book = true; (window.__modellerGuideSections || []).forEach(sec => { _hpState.open['guide:' + sec[0]] = true; }); };
     const _helpCfg = {
       // §19.4: the search runs through the ONE query core over this locale's index (built by modeller/tools/help_records.js; lazy, first typed query)
       index: { url: () => 'help/index/' + ((window._TRL_LOADER && window._TRL_LOADER.detectLocale) ? window._TRL_LOADER.detectLocale() : 'en_MY') + '.json' },
       // §19.6 step 6b: `#<GlobalId prefix>` over the open building's elements_meta (OpenBuildingDb, the one reader); select + frame through Bonsai.selectByGuid
       doc: { query: async (sql, params) => { const db = window.OpenBuildingDb ? await window.OpenBuildingDb.get() : null; if (!db) return []; try { const r = db.exec(sql, params || []); return r.length ? r[0].values : []; } catch (e) { return []; } }, select: g => window.Bonsai.selectByGuid(g) },
+      // §14.5.4 the Modeller User Guide itself (help/guide.json, generated by modeller/tools/build_guide.js): the panel's first row, fetched when the panel is first opened
+      book: { url: 'help/guide.json', name: () => document.getElementById('b-guide').title, icon: _icon(document.querySelector('#b-guide .ic')) },
       id: 'cmd-palette', state: _hpState, icon: _svg, entries: _helpEntries, noAutoFocus: true,   // ? / O / E / D stay keys while it is open (as the old overlay)
       isMobile: ('ontouchstart' in window || navigator.maxTouchPoints > 0) && window.screen.width < 1024,   // the Viewer's rule (viewer/config.js _isMobile)
       place: () => ({ left: 0, top: 0, width: OL_W - 2, height: window.innerHeight - 2 }),   // − its 1 px border each side (help_panel.js)
@@ -7541,7 +7555,7 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
         if (!isOpen) { _via = via; if (via === 'guide') _guideOpen(); }
         _api = window.HelpPanel.toggle(_helpCfg);
       }
-      if (_api && via === 'guide') { const r = document.querySelector('#cmd-palette .cmd-howto-text'); if (r && r.parentElement.previousElementSibling) r.parentElement.previousElementSibling.scrollIntoView({ block: 'start' }); }
+      if (_api && via === 'guide') document.getElementById('cmd-list').scrollTop = 0;   // the guide is the first row
       console.log('§MODELLER help open=' + !!document.getElementById('cmd-palette') + ' via=' + via);
     }
     window.__modellerHelp = { toggle: helpToggle };
