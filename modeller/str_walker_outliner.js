@@ -780,7 +780,7 @@
       console.log(TAG + ' §SITE-LINES-OPEN ' + key + ' lines=' + r.lines + ' verts=' + r.verts + ' groups=' + r.groups);
     };
     if (window.SiteLines) { use(); return; }
-    var s = document.createElement('script'); s.src = '../viewer/site_lines.js?v=b3b377e7'; s.onload = use; s.onerror = function () { console.warn(TAG + ' §SITE-LINES-OPEN FAIL site_lines.js did not load: the site drawing is not shown'); }; document.head.appendChild(s);
+    var s = document.createElement('script'); s.src = '../viewer/site_lines.js?v=f9e1b240'; s.onload = use; s.onerror = function () { console.warn(TAG + ' §SITE-LINES-OPEN FAIL site_lines.js did not load: the site drawing is not shown'); }; document.head.appendChild(s);
   }
 
   // §RVT-FILE-SERVICES: a raw file's own pipes, ducts and electrical, seen beside the model (file_services.js, loaded only here). Before the open settles, so the first view frames them too.

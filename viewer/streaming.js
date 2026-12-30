@@ -2711,7 +2711,7 @@ function setupStreaming(A) {
         var _hasCurves = false; try { _hasCurves = !!(A.db && A.db.exec("SELECT 1 FROM sqlite_master WHERE name='element_curves'").length); } catch (eEC) { _hasCurves = false; }
         if (_hasCurves) {
           if (window.SiteLines) window.SiteLines.install(A, THREE);
-          else { var _sl = document.createElement('script'); _sl.src = 'site_lines.js?v=b3b377e7'; _sl.onload = function () { window.SiteLines.install(A, THREE); }; _sl.onerror = function () { console.warn('§SITE_LINES_FAIL load'); }; document.head.appendChild(_sl); }
+          else { var _sl = document.createElement('script'); _sl.src = 'site_lines.js?v=f9e1b240'; _sl.onload = function () { window.SiteLines.install(A, THREE); }; _sl.onerror = function () { console.warn('§SITE_LINES_FAIL load'); }; document.head.appendChild(_sl); }
         }
         // §HSF-7: record "building opened" ONCE per building (the first time its geometry finishes)
         // so a fresh session's timeline is non-empty even before any tap. Read-only milestone.

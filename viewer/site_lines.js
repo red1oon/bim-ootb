@@ -20,6 +20,8 @@
   function rows(A) {
     try { var r = A.db.exec('SELECT guid, rgb, lines, xyz FROM element_curves'); return r.length ? r[0].values : []; } catch (e) { return []; }   // no table: the model has no such lines
   }
+  // a drawing's black is ink on paper: on a dark canvas a near-black line is shown light, as CAD programs do. The stated colour is kept in userData.rgb
+  function onCanvas(hex, bg) { var l = function (h) { return (.299 * (h >> 16 & 255) + .587 * (h >> 8 & 255) + .114 * (h & 255)) / 255; }; return bg && bg.isColor && l(bg.getHex()) < .25 && l(hex) < .25 ? 0xc8ccd4 : hex; }
   function draw(A, T) {
     if (A._siteLines) { A.scene.remove(A._siteLines); A._siteLines.children.forEach(function (c) { c.geometry.dispose(); c.material.dispose(); }); A._siteLines = null; }
     var list = rows(A), g = new T.Group(), lines = 0, ends = 0; g.name = 'site_lines';
@@ -27,8 +29,8 @@
       var b = r[3], xyz = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), c = String(r[1]).split(','), pos = pieces(xyz, A.ifc2three);
       if (!pos.length) return;
       var geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3));
-      var ls = new T.LineSegments(geo, new T.LineBasicMaterial({ color: (+c[0] << 16) | (+c[1] << 8) | +c[2] }));
-      ls.userData = { guid: r[0], siteLines: true }; ls.raycast = function () {}; ls.matrixAutoUpdate = false; g.add(ls);
+      var ls = new T.LineSegments(geo, new T.LineBasicMaterial({ color: onCanvas((+c[0] << 16) | (+c[1] << 8) | +c[2], A.scene.background) }));
+      ls.userData = { guid: r[0], siteLines: true, rgb: String(r[1]) }; ls.raycast = function () {}; ls.matrixAutoUpdate = false; g.add(ls);
       lines += +r[2]; ends += pos.length / 3;
     });
     if (g.children.length) { A.scene.add(g); A._siteLines = g; if (A.markDirty) A.markDirty(); }

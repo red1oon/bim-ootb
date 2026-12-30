@@ -2136,30 +2136,29 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 - **Witness W-SITE-LINES-OPEN** (`modeller/tests/witness_site_lines_open.js`): SO1 every end by hand sum and colour; SO2 the same file 500 km away keeps the lines beside a body; SO3 a file without them: every table equal; SO4 the real page, open, next building, Clear. RED: the route without the reader.
 - **Result, same day: PASS, all four and the red.** Not done: a Viewer database or IFC exported FROM the Modeller does not carry the lines yet (with the grid table's loss, roadmap D 14).
 
-## §RVT-FILM-HARD-SHAPES — PLAN 2026-12-30, for the owner to read before anything is built (his four messages: §RVT-FILM-INSIDE-OUT)
-**Owner, 2026-12-30, after the first form of this plan, verbatim:** *"can we do those left out before the film to get a clean slate?"* and *"Your film is to boast more of the Ribbon and Revit parity, where all the Jebel difficult shapes are solved."*
-**Then, the same evening, verbatim:** *"u need not go thru the Ribbon features .. just in the course of showing off the parts"*. So no tour of the ribbon: it stands on top from the first frame and is USED where a part is shown.
-**And, verbatim:** *"But maintain the Revit parity upbeat by talking abit of the zero learning curve"*. So the VOICE carries it, upbeat, a line or two, while the picture stays on the parts: over beat 1 (you know this ribbon already: same tabs, same places, nothing to learn first) and over beat 7 (the hand goes where it always went).
-**One idea:** the Jebel model's hard shapes, solved, standing under the ribbon as they stand in Revit. The parts lead; the ribbon is how the hand gets to them. Form: "The Gap Map" (bim-compiler `scripts/film_revit_gap_map`), about two and a half minutes.
-| beat | on screen | the figure, read from the take or the gate |
+## §RVT-FILM-HARD-SHAPES — THE FILM BRIEF, 2026-12-31 (for a fresh session; it replaces the plans of 2026-12-30)
+**The owner, in his order, verbatim:** *"Your film is to boast more of the Ribbon and Revit parity, where all the Jebel difficult shapes are solved."* · *"u need not go thru the Ribbon features .. just in the course of showing off the parts"* ·
+*"But maintain the Revit parity upbeat by talking abit of the zero learning curve"* · *"You got old UI.. toggle should replace menu either not both"* · *"And you should get the ground roads etc.. pause to check"* ·
+*"Your film should highlight the ribbon menu been used to eliminate learning curve and focus on further modelling potential to each discipline part, edit, showing costs, then undo."* ·
+*"Film need not be too exhaustive, a quick show of competency as a Revit alternative, without teaching as Modeller session does that"*.
+**One idea:** open Jebel, and work on it as in Revit. Short: about 75 to 90 seconds. No lesson, no list of features.
+| beat | on screen | said, upbeat |
 |---|---|---|
-| 1 open | the ribbon already on; Jebel opened from it | the file's size and time |
-| 2 the whole building | architecture, structure, and its pipes, ducts and electrical | parts drawn, of parts in the file |
-| 3 the great roof | before: a grey box; now; close along its edge | 74 m, 989,967 triangles, 51 mm off Revit's body at most |
-| 4 its edge, the tower, the enclosure | each: before, now, close | 5.7 mm · 6.9 mm · 5.8 mm |
-| 5 the solar cables | close, on the roof | 43 m, 14.9 mm |
-| 6 the site | empty ground, then kerbs, bays and planting | 13,439 lines, 611 hatched patches |
-| 7 a small change | one part changed with a tool on the ribbon, the difference in material and labour | read from the take |
-| 8 Revit beside ours | the swipe on Revit's own frames, captioned as Revit's | the outline agrees on 100 % of the building's pixels; the black lines, the site's ink |
-| 9 the parity board | elements right against Revit's own export, 19 models | the gate's own total, on the day |
-| 10 HAVE / PART / NOT YET | the drawing set, whatever the gate still holds back | counts, not words |
-| 11 thanks | the two BIM engineers, and rvt-rs by name | |
-- **A boast is a measured line:** every figure from the take or the gate, and beat 10 stays. The voice says "zero learning curve" of the tools the film uses, each a working command in the place a Revit user looks for it; one tab is compared so far, so no line says "the whole ribbon".
-- **Limits of the ribbon's own spec** (`prompts/SPEC_REVIT_LENS.md` §0, §8.1): no Autodesk artwork, logo or product name in the page; naming the layout after Revit in public waits for the legal check. In the film the word Revit is on our captions, as in the earlier films.
-- **The Modeller course** stays a plain how-to (the owner, through that session): the parity is argued here, not there.
-- **Which tool from the ribbon opens each part** (find, section, hide, measure) is chosen from the commands that work today; a grey one is never pressed.
-- **Measure before building:** beat 7 on this building (`edit_delta_ui.js`, never run on it); the black-line pass is the Viewer's (`common/model_edges.js`), so beat 8 is the Viewer's canvas unless the Modeller gets it.
-- **Before it leaves this machine:** outside views only, the reference caption, no file names; he sees it first and decides.
+| 1 | the ribbon ALONE on top (no round tools), Jebel whole, ON ITS GROUND: roads, bays, planting | "If you know Revit, you already know where everything is." |
+| 2 | the hard shapes, one glide: the great roof, its edge, the tower, the cables on the roof | one figure for all: 50,272 of 56,092 parts right against Revit's own export |
+| 3 to 6 | one part a discipline: structure, architecture, pipe, duct. Each the same short rhythm: take it, change it from the ribbon, the cost shows, undo | "Same place, same habit. Zero learning curve." |
+| 7 | ours beside Revit's own picture, the swipe | the outline agrees on 100 % of the building's pixels (three frames) |
+| 8 | one card: what is not there yet; then the thanks: the two BIM engineers, rvt-rs | |
+**Check BEFORE any take (each has failed once, or was never run):**
+1. **The new bar:** the app from `origin/main` at `3fcf3ee6c` (#4460) or later, where the ribbon replaces the tools. The snapshot `film_jebel/oo` of 2026-12-31 00:05 is OLD: make it again. The left panel stays folded, unless the Modeller lane's "Project Browser" is in by then (ask it).
+2. **The ground is in the ARCHITECTURE file only.** A picture of the structure file has none; that is what the owner saw. Its line in the log: `§SITE-LINES-OPEN Architecture lines=153381`. Look at the first frame of beat 1 before going on.
+   57 % of its strokes are stored black and were lost on the Modeller's dark canvas; they are shown light there since 2026-12-31 (`site_lines.js`, SL6). For the swipe on white paper paint them from `userData.rgb` again.
+3. **Edit, cost, undo on a wall and on a column or beam** (`edit_delta_ui.js`: a move, a stretch or a turn of an opened part shows its difference in material and hours; an opening cut or a new wall does not). Never run on this building.
+4. **A pipe and a duct cannot be edited today:** they are seen only (§RVT-FILE-SERVICES, his rule of 2026-12-26 "MEP unchanged"). ⛔ BLOCKED on his word: may a click take hold of ONE service part, so that it can be moved or stretched, priced and undone? Without it beats 5 and 6 show them, and the edits stay with structure and architecture.
+**Prepared:** work folder `~/.cache/rvt_bridge/runs/film_jebel` (private; `NOTE.txt`): `rvt/` the seven outputs of the shipped reader and `before_` of the morning of 30 December; `paths.js` the camera of every shot, one place; `look.js` stills of the paths; `gpu.sh` one job at a time on the card.
+Builder to copy: bim-compiler branch `film/jebel-under-the-ribbon`, tree `/tmp/wt-bc-film-jebel` (from `scripts/film_revit_gap_map`; `take_common.js` is the recorder). Opening the architecture file takes 1 to 3 minutes; the waits are cut and the last card says so.
+**The cast, by today's gate:** great roof 74 m, 989,967 triangles, 51 mm at most · its edge 76 m, 5.7 mm · tower 40 m, 6.9 mm · enclosure 45 m, 5.8 mm · solar cables 43 m, 14.9 mm · the site's 13,439 lines and 611 hatched patches.
+**Limits:** every figure from the take or the gate; one ribbon tab is compared so far, so no line says "the whole ribbon"; no Autodesk artwork or logo in the page (`SPEC_REVIT_LENS.md` §0, §8.1); outside views only, the reference caption, no file names on screen; he sees it first and decides.
 
 ### ▶ CLOSE 2026-12-30 (fifth session of the day): read this, then `RVT_LANE.md` §5 and §6
 - **The red CI, three causes.** (1) The three pushes: `internal/APP_SURFACE.md` is a line-number index and `viewer/` had moved under it: `node scripts/gen_app_surface.js`. (2) Hidden behind it, since CI stops at the first red step: the new table
@@ -2168,7 +2167,9 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 - **Canvas with hatches and grey, three frames:** outline 100 %; black lines 94.5 %, ours that are Revit's 78.0 % (frame 180, our shaded side is darker: 61.5 %); site ink 95.8 % covered, 93.2 % of ours on it.
 - **In the Modeller (each file opened alone):** architecture 1,589 parts and 153,381 site strokes; structure 4,022 parts; the three service files drew nothing: §RVT-FILE-SERVICES.
 - **The two boxes left on the great roof: one look, no patch.** Cables: three faults at once (an incomplete trim perimeter, a needle triangle, a Hermite face outside the repair). Loudspeaker: an edge refinement that lands on the other branch.
-- **Next:** the film, once he has read the plan above. Side tree `/tmp/wt-rvt-sitelines` was for the Modeller part only.
+- **Before a push, found by running CI's steps here first:** four slips of this lane (an undeclared name for the lint, an owner line blanked by a list written in a partial tree, a comma in a `PROVES:` line, the index). Never run `gen_manifest --write` in a sparse tree.
+- **Red tests that are red on main too** (compared one by one, same verdict): the list is in the pull request.
+- **Next:** §RVT-FILM-HARD-SHAPES, in a fresh session.
 
 ## §RVT-HOLDER-COLOUR — MEASURE and SPEC 2026-12-30 (patch 0031: 285 parts of the private architecture model had a colour in Revit and none in ours)
 **The rule is exact on that model:** a part with no material of its own is in the CATEGORY material of what holds it. 218 mullions and panes of glazed roofs are "Default Roof", 17 doors of curtain walls "Default Wall", 23 parts of stairs "Default Stairs". No exception among them.
