@@ -2149,6 +2149,7 @@ and the stars are the shapes that came over as a box or not at all: the great ro
 | 3 to 6 | one part a discipline: structure, architecture, pipe, duct. Each the same short rhythm: take it, change it from the ribbon, the cost shows, undo | "Same place, same habit. Zero learning curve." |
 | 7 | ours beside Revit's own picture, the swipe | the outline agrees on 100 % of the building's pixels (three frames) |
 | 8 | one card: what is not there yet; then the thanks: the two BIM engineers, rvt-rs | |
+**Credits (owner, 2026-12-31):** *"our project need not credit internally but the usual upstream and 2 BIM guys"*. So: rvt-rs, and Adithya S (India) and Syafiee MR (Malaysia). No lane, session or tool of ours is named.
 **Check BEFORE any take (each has failed once, or was never run):**
 1. **The new bar:** the app from `origin/main` at `3fcf3ee6c` (#4460) or later, where the ribbon replaces the tools. The copy in `film_jebel/oo` was made again after that; make it once more from what is live on the day. The left panel stays folded, unless the Modeller lane's "Project Browser" is in by then (ask it).
 2. **The ground is in the ARCHITECTURE file only.** A picture of the structure file has none; that is what the owner saw. Its line in the log: `§SITE-LINES-OPEN Architecture lines=153381`. Look at the first frame of beat 1 before going on.
