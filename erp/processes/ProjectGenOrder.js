@@ -39,7 +39,6 @@
       if (!nz(this.m_C_Project_ID)) throw new Error('C_Project_ID == 0');                                                          // :65-66
       var fromProject = getProject(trx, this.m_C_Project_ID);                                                                      // :68
       var order = MO().MOrder_fromProject(trx, fromProject, true, 'WI');                                                           // :72 new MOrder(fromProject, true, DocSubTypeSO_OnCredit)
-      MO().MOrder_beforeSaveNew(trx, order, this.getCtx());
       if (!order.save()) throw new Error('Could not create Order');                                                                // :73-74
       var count = 0, lines = [], saved = [];
       if (String(fromProject.projectcategory) === 'S')                                                                             // :80-84 PROJECTCATEGORY_ServiceChargeProject: thrown AFTER the order was saved; the Trx is rolled back

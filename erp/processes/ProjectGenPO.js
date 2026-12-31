@@ -70,7 +70,6 @@
         }
         order.set('ad_client_id', projectLine.ad_client_id).set('ad_org_id', orgId);                                                // :164 setClientOrg
         MO().MOrder_setBPartner(trx, order, bp);                                                                                    // :165 setBPartner(bp)
-        MO().MOrder_beforeSaveNew(trx, order, this.getCtx());
         MO().saveEx(order);                                                                                                         // :166 saveEx
         if (this.m_ConsolidateDocument) this.m_pos.push(order);                                                                     // :168-169 optionally save for consolidation
       }
