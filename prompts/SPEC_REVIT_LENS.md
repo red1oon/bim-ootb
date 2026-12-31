@@ -261,4 +261,4 @@ Walk places fixtures there and no duct or pipe run · the eye beside a group hid
 | 8 | No elevation view, and no section where you draw it | View ▸ Elevation, Section | heights of windows and doors are hard to check |
 | 9 | A duct or pipe cannot be drawn | Systems ▸ Duct, Pipe, Conduit, Cable Tray | moving a bathroom or kitchen leaves its pipes behind |
 | 10 | A face cannot be given another finish | Modify ▸ Paint, Split Face | a change of finish means changing the whole element's type |
-Outside this ranking (one person), and worth knowing: a team shares only newly placed parts and moves; drawn walls, floors, roofs and deletes do not reach the others (Collaborate).
+Outside this ranking (one person), and worth knowing: a team shares only newly placed parts, plain solids and moves; drawn walls, floors, roofs and deletes do not reach the others (Collaborate).

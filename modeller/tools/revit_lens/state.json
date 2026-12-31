@@ -1434,7 +1434,7 @@
   },
   "collaborate/manage-collaboration/collaborate": {
    "state": "partly",
-   "does": "A team shares newly placed parts and moves. Walls, floors, roofs, deletes and other edits stay on your own machine.",
+   "does": "A team shares newly placed parts, plain solids and moves. Walls, floors, roofs, deletes and most other edits stay on your own machine.",
    "ours": {
     "button": "b-teams"
    },
@@ -1490,7 +1490,7 @@
   },
   "collaborate/synchronize/reload-latest": {
    "state": "partly",
-   "does": "Visit brings in the others' newly placed parts and moves. Their other edits do not arrive.",
+   "does": "Visit brings in the others' newly placed parts, plain solids and moves. Their other edits do not arrive.",
    "ours": {
     "button": "team-visit",
     "needs": "Join a team first."
@@ -1499,7 +1499,7 @@
   },
   "collaborate/synchronize/reload-latest-in-the": {
    "state": "partly",
-   "does": "Visit brings in the others' newly placed parts and moves. Their other edits do not arrive.",
+   "does": "Visit brings in the others' newly placed parts, plain solids and moves. Their other edits do not arrive.",
    "ours": {
     "button": "team-visit",
     "needs": "Join a team first."
@@ -1516,7 +1516,7 @@
   },
   "collaborate/synchronize/synchronize-with-central": {
    "state": "partly",
-   "does": "Visit sends and brings newly placed parts and moves only.",
+   "does": "Visit sends and brings newly placed parts, plain solids and moves only.",
    "ours": {
     "button": "team-visit",
     "needs": "Join a team first."
@@ -1533,7 +1533,7 @@
   },
   "collaborate/synchronize/synchronize-with-central/synchronize": {
    "state": "partly",
-   "does": "Visit sends and brings newly placed parts and moves only.",
+   "does": "Visit sends and brings newly placed parts, plain solids and moves only.",
    "ours": {
     "button": "team-visit",
     "needs": "Join a team first."
@@ -1546,7 +1546,7 @@
   },
   "collaborate/synchronize/synchronize-with-central/synchronize-now": {
    "state": "partly",
-   "does": "Visit sends and brings newly placed parts and moves only.",
+   "does": "Visit sends and brings newly placed parts, plain solids and moves only.",
    "ours": {
     "button": "team-visit",
     "needs": "Join a team first."
