@@ -2489,3 +2489,11 @@ No page, no wasm, no table, no version number changed. Rust unit tests 10 / 0.
 | MIXED: a Mark, the walls and the other moves together (8 doors both held by a moving wall and asked apart), a wrong GlobalId, a retype, a delete | 2024 | 24 / 23 / 1 `global_id_mismatch` | `a8d1860b63432a55` | 238.4 -> 48.8 (two writes of moves, then the retype and the delete) | RED-a PASS |
 **A fault of the control, found by the mixed set and corrected:** the first RED-b writer refused any write holding two asked elements, so it also refused a single wall whose doors were asked apart: 5 lines differed, each with the control's own
 refusal text. It now refuses only the group's write; the run above is with the corrected control (walls24 ran with the earlier one, where no asked element is held by another: the same refusals there).
+**Every verdict PASS, the six sets** (mixed24's RED-b on the re-run: 23 moves written alone, the same file). One refused part among good ones: the good ones written, the refused one named, the lines the same (hvac25, hvac26, mixed24).
+**Page (W-RVT-PIPE-SAVEBACK, the HVAC sample of 2025, five straight ducts and a flexible one in ONE save): PASS, 5 checks, `revit=not_opened`.** 5 written in one write, the flexible one refused by name,
+ends off the vector by at most 3.55e-15 ft, 0 of 2,678 other elements read otherwise. The times of this run were on a busy machine.
+**Time:** 9 to 18 s a part before; now one open, one trace, one write for the group (12 to 25 s on these samples, whatever the number of parts, measured up to 14 a write).
+**The existing move witnesses** (W-RVT-PIPE-MOVE, W-RVT-HOST-MOVE) hand the instrument one change file already, so they get the one write with no edit. **Not run with it**, the byte comparison standing for them.
+**Not run:** pipes on the 2026 plumbing sample (ducts 2026 run); W-RVT-HANDBACK-UI, -DOOR-MARK, -WALK-SAVEBACK (their edits are not moves, or are walls and doors as above); `code-facts check --ci`.
+**Not judged:** what Revit shows (`revit=not_opened`); a change file of thousands of parts (the trace takes the ids on the command line, which Windows caps; a refused trace falls back to part by part).
+**RELEASE:** the instrument on this branch may go into a release as it is; no version number was changed here.
