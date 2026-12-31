@@ -52,7 +52,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 4. **Could our proof have failed?** Old and new run on the same inputs, by value, on data that CAN show the harm (count those cases; 0 proves nothing), two reasons at once included, with a red control.
 5. **Has someone who did not hear our reasoning read the change against every sentence of the text?**
 6. **Is it worth the maintainer's hour?** If unsure, no.
-**The case:** #568, sent and closed by us the same day with thanks. "Refusal codes unchanged" was untrue for grouped walls; our like-for-like run was on a file without one. By this list it fails 1, 2, 3 and 4. **Next to be judged by it:** the beam fix 0022 for rvt-rs (1 and 2 look like yes: 288 of 300 beams right on a public sample; 4 and 5 are to be done).
+**The case:** #568, sent and closed by us the same day with thanks. "Refusal codes unchanged" was untrue for grouped walls; our like-for-like run was on a file without one. By this list it fails 1, 2, 3 and 4. After we closed it, a second look found four more faults of the same kind in it (a railing would have been called "other walls"; energy spaces called rooms; two guessed types). The repair is local and unproven: RvtIO-help `b54469c`, not to be sent. **Next to be judged by it:** the beam fix 0022 for rvt-rs (1 and 2 look like yes: 288 of 300 beams right on a public sample; 4 and 5 are to be done).
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
