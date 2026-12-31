@@ -6,6 +6,8 @@
 [![Status: Alpha](https://img.shields.io/badge/Status-Alpha-red.svg)]()
 ### One building, one database, one signed log: from drawings to accounts, in a browser tab.
 
+## ▶ [Watch: Revit reverse-engineered, clean-room. No Revit, no Autodesk code.](https://youtu.be/TNi3ZzSen3Q)
+
 > **Alpha software.** Not for production use. MIT, except the GPL-2.0 parts ported from iDempiere.
 
 BIM OOTB is a suite of browser apps that share one kernel. A building is opened (IFC, Revit, 2D drawings),
