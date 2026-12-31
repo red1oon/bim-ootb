@@ -109,7 +109,7 @@ as shown in early rvt film"*.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
 - **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.3, 2026-12-31, the live reader; its release: the last CLOSE of the log.
-  A live reader change gets a release the same day.
+  A live reader change gets a release the same day. The moves of one save go in ONE write on `main` (§RVT-ONE-WRITE); no release carries it yet.
 - **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). **Nothing new is sent for now: ours matures first
   (owner 2026-12-30: "We delay to let mature").** Candidates when he says so: 0033, 0027, 0028, 0031; the older held texts after them.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
@@ -209,7 +209,7 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
-| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -RVTIO-0110 · -DOOR-MARK | what goes back · Revit days' tasks · walls, pipes, ducts move · pin · door Mark |
+| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -RVTIO-0110 · -DOOR-MARK · -ONE-WRITE | gap · queue · walls · pipes · pin · Mark · one write |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |

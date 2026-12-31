@@ -2450,3 +2450,42 @@ The line "rvt-rs does not read it" (§RVT-RVTIO-0110) is WRONG: that sweep read 
 - **Witnesses that name the changed files, run:** W-RVT-CAPABILITY PASS 12 / 0 · W-RVT-FEEDBACK PASS 18 / 0 · W-RVT-AFFIRM PASS 14 / 0 · W-RVT-CACHE-KEY PASS · W-RVT-HANDBACK-UI PASS **only with a longer browser timeout**:
   as committed it failed twice this day with `Waiting failed`, because its Save back took 326.7 s on a loaded machine and puppeteer gives up at 180 s. A temporary copy with `protocolTimeout: 900000` passed (not committed).
   Small and open: give that witness the longer timeout. Not run: the pipe save-back and pin-move witnesses; `code-facts check --ci`.
+
+## §RVT-ONE-WRITE — SPEC 2026-12-31, step 0 measured before any code (§RVT-FASTER-TESTS item 1: many moved parts, one write)
+**Issue:** `/v1/apply` opens, traces and rewrites the whole file for EVERY moved part, so a person who saves ten pipes waits ten times, and so do the witnesses.
+**Step 0: one save of three moved ducts, the public HVAC sample of 2025 (22 MB), followed from the page to the bytes (private `runs/many/`, every child of the instrument timed by a shim).**
+- Page: `RvtParams.saveBack` -> `RvtDelta.build` (one `move` a part, the moves of one element summed) -> ONE `POST /v1/apply` with the change file and the .rvt bytes.
+- Instrument (`apply.rs`), once an apply: the SHA-256, the release, the workshared gate, the reader's IFC of the source (the GlobalId check): about 2.7 s.
+- Then for each part: the reader opens and decodes the whole file (`geom::open`, about 1.8 s), RvtIO traces the channels of that owner (2.6 s), `rvtmove` rewrites the file and verifies it (4.7 s), into a new file that the next part reads. 30.1 s for three.
+- **The same nine records given to `rvtmove` once, on the source: the same file as the three writes, byte for byte, in either order, in 4.9 s.** With one part's records left out: another file.
+- **Do two moves touch the same record?** A record belongs to one element (partition, channel, owner), and a move edits its own element's records (and, for a wall, those of what it holds).
+  Two parts that share a FITTING: the second's three records planned after the first had moved are the bytes planned from the source. So a part reads nothing of its neighbour that its move changes.
+  Two moves of ONE element (the same id twice, or a wall and, apart from it, a door it holds) DO share records: part by part the second reads what the first wrote; in one write RvtIO refuses (`edited twice`).
+  From the page the first cannot happen (moves of an element are summed); the second can.
+**The mechanism (the smallest change):** the move ops are walked in their order against ONE opened file. Each is checked and planned exactly as today and joins the group. An op whose element, or anything it holds,
+is already in the group closes it first: the group is written, the file is opened again, and the op is planned on the written file. A group is written by one channel trace of all its owners and one `rvtmove`.
+If that one write does not succeed, whatever the reason, the group's parts are done one by one as today, so each gets today's answer. A group of one is today's path. `retype`, `delete`, `insert`, `set_param`: unchanged.
+The trace's cap is a total over the owners asked: raised so a long list cannot cut a part's records off it.
+**Judged (W-RVT-ONE-WRITE, `viewer/tests/witness_rvt_one_write.py`; the judge of bytes is the instrument of before the change, the same change file):**
+- OW1 the written file is the same, byte for byte; OW2 every result line is the same (status, reason, written records, what moved with it, what it is joined to);
+- OW3 one write was made (or one more for each element asked twice), read from the instrument's log; the time of both from the same run.
+- Sets: the 13 pipes and ducts and the 15 ducts of W-RVT-PIPE-MOVE (the latter holds one refused part) on saves of 2025 and 2026; the nine walls with their openings and the 14 door / window / column moves on 2024; one mixed set; parts that share a fitting.
+- Two parts that share records: a wall and, apart from it, its own door; one element twice.
+- **Controls that can fail:** RED one part left out of the batch: the bytes must differ; RED the one write made to fail (a writer that refuses any spec of more than one element): the same file and the same lines still, one by one.
+**Page:** W-RVT-PIPE-SAVEBACK with several straight ducts and the flexible one in one save: each line says written or not, the file read back. `revit=not_opened`.
+**Not decided by it:** what Revit shows; a second reader on these files (the bytes are the ones the earlier witnesses judged).
+
+### §RVT-ONE-WRITE — RESULT 2026-12-31: many moved parts go into the copy in one write; the file is the one part by part gave, byte for byte
+**Built:** `tools/rvt-vault/src/apply.rs` only (the planner `geom.rs` is unchanged): `plan_op` and `write_plans` (a list of plans, one trace, one `rvtmove`) split out of `geom_op`; `write_group` for the moves.
+No page, no wasm, no table, no version number changed. Rust unit tests 10 / 0.
+**W-RVT-ONE-WRITE, the instrument of before the change against the changed one, the same change file (public samples; private `runs/many/`, logs `ow_<set>.log`):**
+| set (public sample) | save | moves asked / written / refused by name | part by part = one write (SHA-256) | seconds, part by part -> one write | controls |
+|---|---|---|---|---|---|
+| nine walls with their openings | 2024 | 9 / 9 / 0 | `b9f1ec5d37aa5351` | 83.7 -> 12.7 | RED-a, RED-b PASS |
+| door, window and column moves | 2024 | 14 / 14 / 0 | `87b94e25452933f8` | 129.6 -> 12.6 | RED-a PASS |
+| ducts (HVAC) | 2025 | 15 / 14 / 1 `near_origin` | `a50d09b28f59c369` | 125.9 -> 12.0 | RED-a, RED-b PASS |
+| ducts (HVAC) | 2026 | 15 / 14 / 1 `near_origin` | `f0816cb1ab487f39` | 135.6 -> 13.2 | RED-a PASS |
+| pipes and ducts (plumbing) | 2025 | 13 / 13 / 0 | `133eb6458c9d9779` | 238.8 -> 24.9 | RED-a PASS |
+| MIXED: a Mark, the walls and the other moves together (8 doors both held by a moving wall and asked apart), a wrong GlobalId, a retype, a delete | 2024 | 24 / 23 / 1 `global_id_mismatch` | `a8d1860b63432a55` | 238.4 -> 48.8 (two writes of moves, then the retype and the delete) | RED-a PASS |
+**A fault of the control, found by the mixed set and corrected:** the first RED-b writer refused any write holding two asked elements, so it also refused a single wall whose doors were asked apart: 5 lines differed, each with the control's own
+refusal text. It now refuses only the group's write; the run above is with the corrected control (walls24 ran with the earlier one, where no asked element is held by another: the same refusals there).
