@@ -109,9 +109,14 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const planned0 = kv(gen, 'plannedAmt');
 
   // P5 — launch (real click on the link; it opens a new page)
+  // a page another tab covers is hidden and never repaints: say it at each stage, or the hang comes minutes later under another name
+  await pg.evaluate(() => { window.__alive = 0; const f = () => { window.__alive++; requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  const alive = async (w) => { const a = await pg.evaluate(() => window.__alive); await t.sleep(1000); const b = await pg.evaluate(() => [window.__alive, document.visibilityState]); console.log('  §PAGE-ALIVE ' + w + ' frames_in_1s=' + (b[0] - a) + ' ' + b[1] + ' pages=' + (await pg.browser().pages()).map(x => x.url().replace(/^.*bim-ootb/, '').slice(0, 40)).join(' , ')); return b[1] === 'visible' && b[0] > a; };
+  await alive('before the link');
   const br = pg.browser(); const created = new Promise(res => br.once('targetcreated', res));
   await pg.click('#s9-open'); const tgt = await Promise.race([created, t.sleep(15000).then(() => null)]);
-  const opened = tgt ? tgt.url() : null; if (tgt) { try { const pp = await tgt.page(); if (pp) await pp.close(); } catch (e) { } }
+  const opened = tgt ? tgt.url() : null; if (tgt) { try { const pp = await tgt.page(); if (pp) await pp.close(); } catch (e) { console.log('  §PAGE-ALIVE the opened tab did not close: ' + e.message); } }
+  await alive('the opened tab closed');
   const expUrl = origin + '/erp/idempiere.html?client=garden&window=130&record=' + projId;
   // P5b — the ERP page itself (auto-login) lands on the record
   const cdp = await br.target().createCDPSession(); const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank', newWindow: true, width: 1100, height: 700 });
@@ -123,6 +128,7 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   V('P5 LAUNCH', opened && opened.replace(/#.*$/, '') === expUrl && landed && landed.indexOf('record=' + projId + ' ') >= 0 ? 'PASS' : (opened ? 'FAIL' : 'INCONCLUSIVE'), 'clickedLink=' + opened + ' expected=' + expUrl + ' ERP:' + dl.slice(0, 3).join(' | ').slice(0, 260));
   try { await ep.close(); } catch (e) { }
 
+  await alive('the ERP window closed'); if (process.env.S9_PROBE) return;
   // P4 — the Viewer
   // Spec: BETA_LANE.md "M5, the hang at the first press": the Modeller's page stops drawing while the Viewer is judged. Its frames are counted, so a freeze that did not take is seen.
   const mcdp = await pg.createCDPSession();
@@ -164,7 +170,11 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
     'buildingKey viewer=' + vkey + ' modeller=' + mkey + ' | viewer ' + vpush.slice(0, 200) + ' | modellerPlanned=' + planned0 + ' viewerPlanned=' + vplanned + ' lines=+' + vlines + ' link=' + JSON.stringify(vlink) + ' viewerCost="' + vcost.slice(0, 120) + '" opfsStore=' + JSON.stringify(vstate));
 
   // P6 — edit one wall of the PO (select only A, scale its longest axis by the real cube)
+  // the same the other way round: the Viewer's page stands still while the Modeller works (frames drawn before and after are printed: the cause is read, not guessed)
+  const vcdp = await vp.createCDPSession(), rate = async () => { const f0 = await pg.evaluate(() => window.__p4f); await t.sleep(3000); return (await pg.evaluate(() => window.__p4f)) - f0; };
   await pg.bringToFront().catch(() => { });
+  const fr0 = await rate(); await vcdp.send('Page.setWebLifecycleState', { state: 'frozen' }); const fr1 = await rate();
+  console.log('  §P6-VIEWER-FROZEN modeller_frames_in_3s viewer_awake=' + fr0 + ' viewer_still=' + fr1);
   await t.flySettle(); await pg.evaluate(() => window.Bonsai.select(null)); await t.sleep(400);
   await pick(fidA, false); await t.flySettle(); await t.sleep(500);
   const guidA = await pg.evaluate(f => window.__arcGuidByFid[f], fidA);
@@ -243,6 +253,7 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const inv = invGap.compareTo(BigDecimal.of('0.005')) <= 0;           // PO + VO == a fresh fold of the edited part, to the cent: the VO is rounded to a cent, so the gap is at most half a cent
   await shot('s9-6-option-b', [await rectOf('#s9-panel')], 12);
   const voLine = await pg.evaluate(() => (document.getElementById('s9-vos') || {}).textContent || null);
+  await vcdp.send('Page.setWebLifecycleState', { state: 'active' });
   const vstate2 = await vp.evaluate(async (b) => { const st = await window.ProjOrderState.openStore(window.APP._SQL, () => { throw new Error('no store'); }); const s = window.ProjOrderState.readState(st.db, b, [], { ProjControl: window.ProjControl }); return { src: st.src, vos: s.vos.length, committed: s.committed.is, vo0: s.vos[0] && s.vos[0].total, st0: s.vos[0] && window.ProjOrderState.voStatusLabel(s.vos[0].status), rows: window.ProjOrderState.countProjects(st.db, b) }; }, await pg.evaluate(() => window.ProjOrderState.projectKey(window.__dwName))).catch(e => ({ err: String(e).slice(0, 80) }));
   V('P10 OPTION-B', vo && BigDecimal.of(kv(vo, 'grandTotal')).compareTo(BigDecimal.of(expVO)) === 0 && Number(expVO) > 0 && inv && /vos=1/.test(st6) && /Drafted/.test(voLine || '') && vstate2.vos === 1 && vstate2.committed === true && vstate2.st0 === 'Drafted' ? 'PASS' : (vo ? 'FAIL' : 'INCONCLUSIVE'),
     vo.slice(0, 200) + ' independent(fresh fold of edited - order line)=' + freshEdited + '-' + poNow + '=' + expVO + ' | INVARIANT PO(' + poNow + ') + VO(' + kv(vo, 'grandTotal') + ') == fresh fold (' + freshEdited + '): ' + inv + ' | panel "' + (voLine || '').slice(0, 90) + '" | viewer reads ' + JSON.stringify(vstate2));
