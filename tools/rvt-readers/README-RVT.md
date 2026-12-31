@@ -23,7 +23,7 @@ they are about 96 MB at the pins, with their history; we keep no fork). It check
 | Library | Language | Licence | Pinned at | What we use it for |
 |---|---|---|---|---|
 | **rvt-rs** (Griffin Long) | Rust | Apache-2.0 | `1778255ea91b` (v0.31.0 + 95 commits) | READ: in the browser tab (compiled to WebAssembly, `viewer/lib/rvt-0.29.0/`) and in the local instrument |
-| **RvtIO** (mahach666) | C# / .NET | MIT | `14db78c024f4` | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
+| **RvtIO** (mahach666) | C# / .NET | MIT | `6494e1514f85` (0.11.0) | WRITE: the only engine that writes a `.rvt`; also our second, independent reader |
 | **NwcIO** (IOExtend / mahach666) | C# / .NET | MIT | `421d248c1b3a` | Navisworks `.nwc` / `.nwd` (`tools/nwd2db/`) |
 
 (Our builds of rvt-rs carry twenty small patches: see "Patched reader" below.) Credit all of them wherever their work is shown: guide, film, page.

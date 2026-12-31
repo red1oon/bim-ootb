@@ -2,7 +2,7 @@
 // ⚠ DO NOT REMOVE — rvtclone (bim-ootb prompts/RVT_LANE.md §RVT-CREATE-COPY P1). Read the log after EVERY run; exit 0 is not evidence.
 // ISSUE: the film's chapter-2 ending needs a NEW element in a COPY of a .rvt (owner decision 14). RvtIO adds elements itself (its warning
 //   elements: Writing/WallOpeningWarnings.cs Stage + PartitionStreamEditor.Apply(additions)), but only internally. This tool does the same
-//   steps for a CLONE of an existing instance, using RvtIO's own internal pieces as they are at the pin 14db78c (no fork, no patch, no
+//   steps for a CLONE of an existing instance, using RvtIO's own internal pieces as they are at the pin 6494e15 (no fork, no patch, no
 //   reflection): RvtIO grants internals to an assembly named "RvtIO.RootProbe" (src/RvtIO/RvtIO.csproj:30), which is this tool's name.
 // Steps (each checked, any doubt = refuse, nothing written): (1) the template's three project records (block 0, channels 101/102/103) found by
 //   RvtIO's framing walker in exactly ONE partition; (2) new id = the element table's id counter + 1 (must also exceed the last row and every

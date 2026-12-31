@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); SRC=$HERE/src; mkdir -p "$SRC"
 MIRROR=${RVT_READERS_MIRROR:-$HOME/.cache/rvt_bridge/src}
 # plain functions, no associative arrays: macOS ships bash 3.2, which has none (the v0.4.0 release build stopped there)
 url_of() { case "$1" in rvt-rs) echo https://github.com/DrunkOnJava/rvt-rs.git;; RvtIO) echo https://github.com/mahach666/RvtIO.git;; NwcIO) echo https://github.com/IOExtend/NwcIO.git;; esac; }
-pin_of() { case "$1" in rvt-rs) echo 1778255ea91bceffb3405e862195b1f26b11435e;; RvtIO) echo 14db78c024f45a62e5e6e41e7cf9b592e586948d;; NwcIO) echo 421d248c1b3a3079d2a93604f07df0b0c8ee5155;; esac; }
+pin_of() { case "$1" in rvt-rs) echo 1778255ea91bceffb3405e862195b1f26b11435e;; RvtIO) echo 6494e1514f85109bcccd5bd1e25cc54e75284790;; NwcIO) echo 421d248c1b3a3079d2a93604f07df0b0c8ee5155;; esac; }
 lic_of() { case "$1" in rvt-rs) echo Apache-2.0;; RvtIO|NwcIO) echo MIT;; esac; }
 ok=0; bad=0
 for n in ${@:-rvt-rs RvtIO NwcIO}; do
