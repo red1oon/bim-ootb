@@ -66,7 +66,8 @@ function read(root) {
       for (const b of h.inline) { const js = src.slice(b.start, b.end);
         if (/importmap/i.test(b.type)) { try { Object.values(JSON.parse(js).imports || {}).forEach(v => add(f, find(f, v), at(b.start), 'page')); } catch (e) { unparsed.push(f + ' (import map)'); } }
         else if (!b.type || /javascript|module/i.test(b.type)) code(f, src, js, b.start); } }
-    for (const f of all.some(x => x.startsWith(app + '/')) ? G().listFiles(root, app) : []) { sources++; const src = fs.readFileSync(path.join(root, f), 'utf8'); code(f, src, src, 0); }
+    const mine = all.filter(x => x.startsWith(app + '/'));   // a new file not yet added to git too
+    for (const f of mine.length ? G().listFiles(root, app, mine) : []) { sources++; const src = fs.readFileSync(path.join(root, f), 'utf8'); code(f, src, src, 0); }
   }
   const takes = [...by.values()].sort((a, b) => FOLDERS.indexOf(a.app) - FOLDERS.indexOf(b.app) || (a.file < b.file ? -1 : 1));
   takes.forEach(t => t.places.sort((a, b) => (a.how === 'manifest') - (b.how === 'manifest') || (a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line)));   // the code or the page that takes it first, the manifest's line last

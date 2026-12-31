@@ -57,11 +57,11 @@ function writerRows(c) {
     return row(p.file, s.line, 'writes ' + p.table + (p.declared ? ', declared in ' : ', not on its line in ') + p.app + '/questions.json' + (was.has(p.table + '|' + p.file) ? ' (it wrote it at the base too)' : ''), p.declared ? 'OK' : 'DECLARE', p.declared ? '' : 'code-facts advise ' + p.file + ' --fix, and say in the PR why the new writer is needed'); });
   return rows.concat(K.noFile.filter(app => c.access.some(a => a.file.startsWith(app + '/') && a.mode !== 'R' && named(a) && !was.has(a.table + '|' + a.file))).map(app => row('', 0, 'not judged: ' + app + '/ has no questions.json, so nothing says which file may write a table there', 'LOOK', 'node scripts/gen_code_dict.js --app ' + app + ' --declare')));
 }
-/** §SOC S1: a file one app takes from another: undeclared, or declared and first taken at a place this branch changed. */
+/** §SOC S1: a file one app takes from another since this branch (every place that takes it is a line the branch changed). One that was there before is the witness's to judge, not this branch's. */
 function crossRows(c) {
   const X = require(at('scripts', 'lib', 'cross_app.js'));
-  return X.judge(c.root).pairs.map(t => ({ t, p: t.places.find(p => c.isChanged(p)) || t.places[0] })).filter(({ t }) => !t.declared || t.places.every(p => c.isChanged(p))).map(({ t, p }) =>
-    row(p.file, p.line, t.app + '/ takes ' + t.file + ' from ' + t.from + '/, ' + (t.declared ? 'declared in ' : 'not on a line of ') + t.app + '/questions.json', t.declared ? 'LOOK' : 'DECLARE', t.declared ? 'common/ is the better home' : 'put it in common/, or add {"question":"' + X.questionOf(t.file) + '"} to ' + t.app + '/questions.json and say in the PR why'));
+  return X.judge(c.root).pairs.filter(t => t.places.every(p => c.isChanged(p))).map(t =>
+    row(t.places[0].file, t.places[0].line, t.app + '/ takes ' + t.file + ' from ' + t.from + '/, ' + (t.declared ? 'declared in ' : 'not on a line of ') + t.app + '/questions.json', t.declared ? 'LOOK' : 'DECLARE', t.declared ? 'common/ is the better home' : 'put it in common/, or add {"question":"' + X.questionOf(t.file) + '"} to ' + t.app + '/questions.json and say in the PR why'));
 }
 function saveRows(c) {
   const engine = a => /^DictSave\./.test(a.handle), save = a => a.mode === 'W' && (engine(a) || G.isHandRowSave(a)), key = a => [a.file.split('/')[0], engine(a) ? 'engine' : 'hand', a.sql].join('|');

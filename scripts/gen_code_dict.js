@@ -162,9 +162,10 @@ function askSqlite(db, roots, stmt, fill) {
 }
 
 // ── JS side: find the SQL units and their enclosing function ──────────────────────────────────────────────────────
-function listFiles(root, app) {
-  let files;
-  try { files = cp.execFileSync('git', ['-C', root, 'ls-files', app], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); }
+/** An app's own source files. given: the files to choose from (default: the tracked ones). */
+function listFiles(root, app, given) {
+  let files = given || null;
+  if (!files) try { files = cp.execFileSync('git', ['-C', root, 'ls-files', app], { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean); }
   catch (e) { files = null; }
   if (!files || !files.length) {                                       // not a git tree (a witness's planted copy): walk the folder
     files = []; const walk = d => { for (const n of fs.readdirSync(path.join(root, d))) { const rel = d + '/' + n, st = fs.statSync(path.join(root, rel)); if (st.isDirectory()) walk(rel); else files.push(rel); } };
