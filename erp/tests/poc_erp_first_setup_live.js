@@ -10,10 +10,13 @@
 //   INCONCLUSIVE, never VERIFIED).
 // §-log first — READ tests/poc_erp_first_setup_live.log (verdicts) and tests/poc_erp_first_setup_live.page.log
 //   (every console line the page printed) before any conclusion. Exit code is not evidence.
+// LIVE_URL ('1' = the public site) drives the released ERP instead of this tree (bim-compiler prompts/BETA_LANE.md §LIVE-CHECKS): says the version (§LIVE_VERSION)
+//   and prints one line per check-sheet row E1..E7 from its own steps. The two source markers below are still read from this tree (the live files are minified). Unset: as before.
 // Run:  node tests/poc_erp_first_setup_live.js        (cwd = bim-ootb/erp; serves the REPO ROOT so ../common resolves)
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const http = require('http'), fs = require('fs'), path = require('path');
+const { liveBase, liveVersion } = require('../../witness_kit/live'), LIVE = liveBase();
 
 const REPO = path.join(__dirname, '..', '..');
 const LOGF = path.join(__dirname, 'poc_erp_first_setup_live.log');
@@ -96,7 +99,8 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
 
 (async () => {
   await new Promise(r => server.listen(0, r));
-  const base = 'http://localhost:' + server.address().port + '/erp';
+  const base = LIVE ? LIVE + 'erp' : 'http://localhost:' + server.address().port + '/erp';
+  const site = LIVE ? await liveVersion(LIVE, 'erp') : null; if (site) say(site.line);
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });   // software rendering ONLY
   const page = await require('./pin_tree.js')(browser.newPage({ viewport: { width: 1400, height: 900 } }));
   page.on('console', m => PAGELOG.push(m.text()));
@@ -809,6 +813,14 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   const ok = !drift.length && !missing.length;
   say(ok ? '🟢 W-ERP-FIRST-SETUP PASS — every step matches the spec\'s pinned verdict (' + cnt.V + ' verified, ' + cnt.G + ' named gaps)'
          : '🔴 W-ERP-FIRST-SETUP DRIFT — ' + (drift.length + missing.length) + ' step(s) differ from the spec; read the lines above');
+  if (site) {   // the sheet's rows, each from the steps that do it; a step not run or not judged is never a pass
+    const ROWS = { E1: ['S02'], E2: ['S03', 'S05', 'S06', 'S07'], E3: ['S10', 'S11', 'S11b'], E4: ['S16', 'S19', 'S21'], E5: ['S22'], E6: ['S23', 'S24'], E7: ['S26'] };
+    for (const row of Object.keys(ROWS)) {
+      const got = ROWS[row].map(id => { const r = RES.filter(x => x.id === id).pop(); return [id, r ? r.verdict : 'I']; });
+      const v = got.some(g => g[1] === 'G') ? 'FAIL' : got.some(g => g[1] === 'I') || !site.ok ? 'INCONCLUSIVE' : 'PASS';
+      say('§BETA_' + row + ' verdict=' + v + ' steps=' + got.map(g => g[0] + ':' + { V: 'VERIFIED', G: 'GAP', I: 'INCONCLUSIVE' }[g[1]]).join(',') + ' site=live cache=' + site.cache + ' commit=' + site.sha);
+    }
+  }
   fs.writeFileSync(LOGF, OUT.join('\n') + '\n'); fs.writeFileSync(PAGELOGF, PAGELOG.join('\n') + '\n');
   await browser.close(); server.close();
   process.exit(ok ? 0 : 1);

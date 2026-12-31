@@ -11,9 +11,11 @@
 //   T6 a different company already on the backup's id REJECTS the restore
 // PROVES: erp/erp_persist_ui.js the backup carries the companies and says so when it cannot
 // PROVES: erp/idempiere.html the resident company rows are written back by the one persist
+// LIVE_URL ('1' = the public site) judges the released ERP (row E7; bim-compiler prompts/BETA_LANE.md §LIVE-CHECKS) and says its version. Unset: this tree, as before.
 // Run: node erp/tests/witness_backup_tenant.js
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const { liveBase, liveVersion } = require('../../witness_kit/live'), LIVE = liveBase();
 let chromium;
 try { chromium = require(__dirname + '/../../tests/node_modules/playwright').chromium; }
 catch (e) { chromium = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright').chromium; }
@@ -31,7 +33,8 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
 
 (async () => {
   await new Promise(r => server.listen(0, r));
-  const ORIGIN = 'http://localhost:' + server.address().port, ERP = ORIGIN + '/erp/idempiere.html';
+  const SITE = LIVE || 'http://localhost:' + server.address().port + '/', ORIGIN = new URL(SITE).origin, ERP = SITE + 'erp/idempiere.html';
+  const ver = LIVE ? await liveVersion(LIVE, 'erp') : null; if (ver) console.log(ver.line);
   const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'w-bkp-'));
   const br = await chromium.launch(process.env.PUPPETEER_EXECUTABLE_PATH ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH } : {});
   const errs = [];
@@ -108,7 +111,7 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
   ck('T2', !!j.tenants && !missing.length, 'tables in file=' + Object.keys(inFile).length + ' rows in file=' + Object.values(inFile).reduce((a, b) => a + b, 0) + ' tables that differ=' + missing.length + ' ' + JSON.stringify(missing.slice(0, 6)) + ' bp=' + JSON.stringify(bpBefore));
 
   // ── a new device (all site data cleared) ──
-  await pg.goto(ORIGIN + '/erp/manifest.json');
+  await pg.goto(SITE + 'erp/manifest.json');
   const cdp = await A.ctx.newCDPSession(pg); await cdp.send('Storage.clearDataForOrigin', { origin: ORIGIN, storageTypes: 'all' }); await w(pg, 1500);
   await boot(pg); const wiped = await tenants(pg);
   console.log('§W-BKP-WIPED tenants=' + JSON.stringify(wiped));
@@ -145,6 +148,6 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
   ck('T6', /REJECTED/.test(saidC) && JSON.stringify(cRows) === '["OtherCo"]', 'panel="' + saidC + '" companies=' + JSON.stringify(cRows));
 
   ck('ERR', !errs.length, 'pageerrors=' + JSON.stringify(errs.slice(0, 4)));
-  console.log('§W-ERP-BACKUP-TENANT pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : 'PASS'));
+  console.log('§W-ERP-BACKUP-TENANT pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : ver && !ver.ok ? 'INCONCLUSIVE' : 'PASS') + (ver ? ' site=live cache=' + ver.cache + ' commit=' + ver.sha : ''));
   await br.close(); server.close(); fs.rmSync(OUT, { recursive: true, force: true }); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('§W-ERP-BACKUP-TENANT verdict=FAIL threw ' + e.stack); process.exit(1); });

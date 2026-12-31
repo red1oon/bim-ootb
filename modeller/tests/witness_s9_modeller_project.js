@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { runE2E } = require('./e2e_harness');
+const { sayVerdict } = require('../../witness_kit/live');
 const ROOT = path.join(__dirname, '..', '..');
 const LIVE = 'https://red1oon.github.io/bim-ootb';
 const BigDecimal = require(path.join(ROOT, 'erp', 'bigdecimal.js'));
@@ -221,8 +222,9 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const vstate2 = await vp.evaluate(async (b) => { const st = await window.ProjOrderState.openStore(window.APP._SQL, () => { throw new Error('no store'); }); const s = window.ProjOrderState.readState(st.db, b, [], { ProjControl: window.ProjControl }); return { src: st.src, vos: s.vos.length, committed: s.committed.is, vo0: s.vos[0] && s.vos[0].total, st0: s.vos[0] && window.ProjOrderState.voStatusLabel(s.vos[0].status), rows: window.ProjOrderState.countProjects(st.db, b) }; }, await pg.evaluate(() => window.ProjOrderState.projectKey(window.__dwName))).catch(e => ({ err: String(e).slice(0, 80) }));
   V('P10 OPTION-B', vo && BigDecimal.of(kv(vo, 'grandTotal')).compareTo(BigDecimal.of(expVO)) === 0 && Number(expVO) > 0 && inv && /vos=1/.test(st6) && /Drafted/.test(voLine || '') && vstate2.vos === 1 && vstate2.committed === true && vstate2.st0 === 'Drafted' ? 'PASS' : (vo ? 'FAIL' : 'INCONCLUSIVE'),
     vo.slice(0, 200) + ' independent(fresh fold of edited - order line)=' + freshEdited + '-' + poNow + '=' + expVO + ' | INVARIANT PO(' + poNow + ') + VO(' + kv(vo, 'grandTotal') + ') == fresh fold (' + freshEdited + '): ' + inv + ' | panel "' + (voLine || '').slice(0, 90) + '" | viewer reads ' + JSON.stringify(vstate2));
-}, { width: 1200, height: 850, dpr: 2, url: process.env.S9_LOCAL ? undefined : LIVE + '/modeller/modeller.html', noExit: true }).then(r => {
+}, { width: 1200, height: 850, dpr: 2, url: process.env.S9_LOCAL ? undefined : LIVE + '/modeller/modeller.html', noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v === s).length;
   console.log('§S9_MODELLER SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE (harness ' + JSON.stringify(r) + ')');
+  await sayVerdict('BETA_M5', 'modeller', process.env.S9_LOCAL ? '' : LIVE + '/modeller/modeller.html', { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
   process.exit(c('FAIL') || c('INCONCLUSIVE') || r.fail ? 1 : 0);
 });

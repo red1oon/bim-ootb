@@ -11,6 +11,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { runE2E } = require('./e2e_harness');
+const { sayVerdict } = require('../../witness_kit/live');
 const URL = process.env.S9_LOCAL ? undefined : (process.env.E2E_URL || 'https://red1oon.github.io/bim-ootb/modeller/modeller.html');
 const OUT = process.env.OUT || path.join(__dirname, 'first_steps_mep_shots'); fs.mkdirSync(OUT, { recursive: true });
 const verdict = [];
@@ -135,8 +136,9 @@ runE2E('W-FIRST-STEPS-MEP', async (t) => {
   await t.flySettle(); await pg.click('#b-fit'); await t.sleep(1800);
   await shotRect('mep8-redo-walk', [await svcRect()], 70);
   V(8, 'REDO-WALK', s8.fixtures === s1.fixtures && s8.runs === s1.runs && s8.tubes === s1.tubes && s8.cursor >= s1.cursor - 0 ? 'PASS' : 'FAIL', 'fixtures=' + s8.fixtures + ' (walk gave ' + s1.fixtures + ') runs=' + s8.runs + ' (walk gave ' + s1.runs + ') tubes=' + s8.tubes + ' cursor ' + s7.cursor + '->' + s8.cursor + ' (after-walk cursor ' + s1.cursor + ') activeRows ' + s7.activeRows + '->' + s8.activeRows + ' (after-walk ' + s1.activeRows + ')');
-}, { width: 1200, height: 850, dpr: 2, url: URL, noExit: true }).then(r => {
+}, { width: 1200, height: 850, dpr: 2, url: URL, noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v === s).length;
   console.log('§FIRST_STEPS_MEP SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE (harness ' + JSON.stringify(r) + ')');
+  await sayVerdict('BETA_M6', 'modeller', URL, { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
   process.exit(c('FAIL') || r.fail ? 1 : 0);
 });

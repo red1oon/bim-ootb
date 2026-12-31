@@ -4,11 +4,14 @@
 // PROVES: viewer/find_ask.js, viewer/main.js
 // ISSUES: F1 a new answer card lands below the visible list · F2 "Loading Find…" stays on the status line after Find is open · F3 a long exit name
 //   is cut off at the card's right edge. F1-keep: the scroll fix must not move a list the user scrolled when nothing was answered.
+// LIVE_URL ('1' = the public site) judges the released viewer at the address the front door's Terminal tile opens (bim-compiler prompts/BETA_LANE.md §LIVE-CHECKS):
+//   it says the version (§LIVE_VERSION) and adds the check-sheet rows V2 (a total), V3 (a clash count), V4 (a route with length and doors), with a red control. Unset: as before.
 // Env: GPU=real|sw · BLD_DIR (default ~/bim-ootb/buildings; Terminal_extracted.db + its _geo/_library files are served from there) · ROOT · LOG · LOAD_MS
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
 const puppeteer = require('/home/red1/bim-compiler/node_modules/puppeteer');
 const { serveBuilding } = require('../../witness_kit/serve');
+const { liveBase, liveVersion, tileUrl } = require('../../witness_kit/live');
 
 const ROOT = path.resolve(process.env.ROOT || path.join(__dirname, '..', '..'));
 const BLD_DIR = process.env.BLD_DIR || path.join(os.homedir(), 'bim-ootb', 'buildings');
@@ -22,12 +25,14 @@ const claim = (id, ok, text) => { const v = ok === null ? 'INCONCLUSIVE' : ok ? 
 
 (async () => {
   // The live Terminal opens split (_meta.db + _geo.db beside _extracted.db; scene.js §DB_SPLIT_DETECT). Those two are not in the repo: link them beside the served name for the run.
-  const links = [];
-  for (const n of ['Terminal_extracted.db', 'Terminal_meta.db', 'Terminal_geo.db']) {
+  const links = [], base = liveBase();
+  let site = '', versioned = true, srv = null, url = '';
+  if (base) { const v = await liveVersion(base, 'viewer'); log(v.line); site = ' site=live cache=' + v.cache + ' commit=' + v.sha; versioned = v.ok; url = await tileUrl(base, 'Terminal'); }
+  else for (const n of ['Terminal_extracted.db', 'Terminal_meta.db', 'Terminal_geo.db']) {
     const to = path.join(ROOT, 'buildings', n);
     if (!fs.existsSync(to)) { fs.symlinkSync(path.join(BLD_DIR, n), to); links.push(to); }
   }
-  const srv = await serveBuilding(path.join(BLD_DIR, 'Terminal_extracted.db'), { root: ROOT, log });
+  if (!base) { srv = await serveBuilding(path.join(BLD_DIR, 'Terminal_extracted.db'), { root: ROOT, log }); url = srv.page('viewer/viewer.html', 'ghost=1'); }
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'askcard-'));
   // GPU=real (default): the machine's card through EGL, headless — Terminal does not finish streaming in software GL in useful time. GPU=sw where there is no card.
   const real = (process.env.GPU || 'real') === 'real';
@@ -39,7 +44,7 @@ const claim = (id, ok, text) => { const v = ok === null ? 'INCONCLUSIVE' : ok ? 
     const page = await browser.newPage(); await page.setViewport({ width: 1600, height: 700 });
     page.on('console', m => raw('[con] ' + m.text())); page.on('pageerror', e => raw('[pageerror] ' + e.message));
     log('§ASKCARD_ENV root=' + ROOT + ' viewport=1600x700 log=' + LOG);
-    await page.goto(srv.page('viewer/viewer.html', 'ghost=1'), { waitUntil: 'domcontentloaded', timeout: 120000 });
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => { const A = window.APP; return A && A.db && A.activeBuilding && A.buildingsRendered && A.buildingsRendered.has(A.activeBuilding) && !A.streaming; }, { timeout: LOAD_MS, polling: 1000 });
     // F2 — record every text the status line takes, then press F as the user does
     await page.evaluate(() => { const s = window.APP.status; window.__st = []; new MutationObserver(() => window.__st.push(s.textContent)).observe(s, { childList: true, characterData: true, subtree: true }); });
@@ -77,6 +82,17 @@ const claim = (id, ok, text) => { const v = ok === null ? 'INCONCLUSIVE' : ok ? 
       const r = await run(typed, want); seen.push(r);
       claim('F1', r.visible >= Math.min(r.h, r.listH) - 1, 'typed="' + typed + '" id=' + r.id + ' card=' + r.cards + ' cardH=' + r.h + ' visibleH=' + r.visible + ' listScrollTop=' + r.scrollTop + ' listH=' + r.listH + ' listContent=' + r.listContent);
     }
+    if (base) {   // the sheet's rows: each card must answer with its figure, not only appear
+      const got = await page.evaluate(() => window.APP.askAnswers.map(a => ({ id: a.id, verdict: a.verdict, value: a.value, summary: a.summary })));
+      const ok = (a) => !!a && a.verdict === 'OK' && !!a.value;
+      const ROWS = [['V2', 'cost_total', (a) => ok(a) && a.value.total > 0], ['V3', 'clash_pair', (a) => ok(a) && Number.isInteger(a.value.meshClashes !== undefined ? a.value.meshClashes : a.value.bboxOverlaps)],
+        ['V4', 'exit_path', (a) => ok(a) && a.value.walkM > 0 && Number.isInteger(a.value.doors)]];
+      for (const [row, id, has] of ROWS) {
+        const a = got.filter(x => x.id === id).pop();
+        claim('ROW_' + row, !!a && has(a), 'id=' + id + ' verdict=' + (a ? a.verdict : 'no-card') + ' summary=' + JSON.stringify(a ? a.summary : ''));
+        claim('ROW_' + row + '_RED', !has(a ? Object.assign({}, a, { value: {} }) : a), 'a card with no figure is refused');
+      }
+    }
     // F1-keep — the user scrolls back to the top; a new suggestion list redraws the cards; the scroll must stay
     const over = await page.evaluate(() => { const l = document.getElementById('find-ask-answers'); l.scrollTop = 0; return l.scrollHeight - l.clientHeight; });
     await page.evaluate(() => { const el = document.getElementById('find-name'); el.value = 'count'; el.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -100,10 +116,10 @@ const claim = (id, ok, text) => { const v = ok === null ? 'INCONCLUSIVE' : ok ? 
     claim('RUN', false, 'threw: ' + (e && e.message));
   } finally {
     links.forEach(f => fs.unlinkSync(f));
-    await browser.close(); await srv.close(); fs.rmSync(profile, { recursive: true, force: true });
+    await browser.close(); if (srv) await srv.close(); fs.rmSync(profile, { recursive: true, force: true });
     const fail = verdicts.filter(v => v === 'FAIL').length, inc = verdicts.filter(v => v === 'INCONCLUSIVE').length, pass = verdicts.length - fail - inc;
-    const v = fail ? 'FAIL' : (inc || !pass) ? 'INCONCLUSIVE' : 'PASS';
-    log('§WITNESS_ASK_CARDS verdict=' + v + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc);
+    const v = fail ? 'FAIL' : (inc || !pass || !versioned) ? 'INCONCLUSIVE' : 'PASS';
+    log('§WITNESS_ASK_CARDS verdict=' + v + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + site);
     process.exitCode = fail ? 1 : v === 'PASS' ? 0 : 2;
   }
 })();

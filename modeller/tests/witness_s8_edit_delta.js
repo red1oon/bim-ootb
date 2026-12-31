@@ -19,6 +19,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { runE2E } = require('./e2e_harness');
+const { sayVerdict } = require('../../witness_kit/live');
 const ROOT = path.join(__dirname, '..', '..');
 const URL = process.env.S8_LOCAL ? undefined : (process.env.E2E_URL || 'https://red1oon.github.io/bim-ootb/modeller/modeller.html');
 const OUT = process.env.OUT || path.join(__dirname, 's8_shots'); fs.mkdirSync(OUT, { recursive: true });
@@ -165,8 +166,9 @@ runE2E('W-S8-EDIT-DELTA', async (t) => {
   if (pt2) { await pg.mouse.move(pt2[0] + 3, pt2[1] + 3); await pg.mouse.move(pt2[0], pt2[1]); await t.sleep(1500); }
   const mvLine = s8lines().slice(n2).filter(l => kv(l, 'guid') === guid).pop();
   V('D7 MOVE', !(l2 && l2.op_type === 'GEOM_MOVE' && a2.len === b2.len + 1) ? 'INCONCLUSIVE' : (mvLine && kv(mvLine, 'costDelta') === '0' ? 'PASS' : 'FAIL'), 'lastOp=' + (l2 && l2.op_type) + ' costDelta=' + (mvLine ? kv(mvLine, 'costDelta') : 'no line'));
-}, { width: 1200, height: 850, dpr: 2, url: URL, noExit: true }).then(r => {
+}, { width: 1200, height: 850, dpr: 2, url: URL, noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v === s).length;
   console.log('§S8_EDIT_DELTA SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE (harness ' + JSON.stringify(r) + ')');
+  await sayVerdict('BETA_M4', 'modeller', URL, { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
   process.exit(c('FAIL') || c('INCONCLUSIVE') || r.fail ? 1 : 0);
 });
