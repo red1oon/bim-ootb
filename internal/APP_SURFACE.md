@@ -9,10 +9,10 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4557 |
-| distinct fields | 2109 |
+| files scanned | 4560 |
+| distinct fields | 2108 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
-| read but never written (phantom) | 133 |
+| read but never written (phantom) | 132 |
 | — of those, read from production code | 104 |
 | — of those, with an untied write: NOT proven dead (R11) | 0 |
 
@@ -125,7 +125,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.clientName` | `erp/overlay/pills.js:27` | **yes** |
 | `APP.closeSunglass` | `viewer/main.js:375` | **yes** |
 | `APP.currentBuilding` | `viewer/cpe_room_title.js:296` | **yes** |
-| `APP.forEach` | `modeller/tests/witness_first_steps_mep.js:48` | no |
 | `APP.hear` | `viewer/tests/probe_nl_layers.js:50` | no |
 | `APP.kernelOps` | `viewer/tm_lifecycle_api.js:736` | **yes** |
 | `APP.key` | `pdf/pictures.js:266` | **yes** |
@@ -1773,7 +1772,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.focusElement` | `viewer/nf_panel_search.js:895` *(as `A.`)* | 1 | 52 |
 | `APP.focusedGuids` | `viewer/nf_panel_search.js:956` *(as `A.`)* | 3 | 10 |
 | `APP.foldRail` | `viewer/panels.js:2583` *(as `A.`)* | 1 | 3 |
-| `APP.forEach` | — *phantom* | 0 | 1 |
 | `APP.freezePerfBuild` | `viewer/cpe_freeze_perf.js:71` *(as `A.`)* | 1 | 4 |
 | `APP.freezePerfCompositeOntoCanvas` | `viewer/cpe_freeze_perf.js:136` *(as `A.`)* | 1 | 3 |
 | `APP.friendlyName` | `viewer/nf_panel_search.js:869` *(as `A.`)* | 1 | 24 |
@@ -1857,7 +1855,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.ledgerTickerCompositeOntoCanvas` | `viewer/cpe_ledger_ticker.js:241` *(as `A.`)* | 1 | 5 |
 | `APP.ledgerTickerDispose` | `viewer/cpe_ledger_ticker.js:285` *(as `A.`)* | 1 | 5 |
 | `APP.ledgerTickerRowText` | `viewer/cpe_ledger_ticker.js:263` *(as `A.`)* | 1 | 4 |
-| `APP.length` | — *phantom* | 0 | 10 |
+| `APP.length` | — *phantom* | 0 | 8 |
 | `APP.libDb` | `viewer/city.js:717` *(as `A.`)* | 14 | 97 |
 | `APP.lightTheme` | `viewer/tools.js:668` *(as `A.`)* | 2 | 22 |
 | `APP.linearBeatBuild` | `viewer/cpe_linear_beat.js:47` *(as `A.`)* | 1 | 8 |
