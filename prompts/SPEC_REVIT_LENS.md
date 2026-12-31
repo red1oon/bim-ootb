@@ -291,3 +291,13 @@ Nothing said stays "not stated": an unmarked drawn wall is not written as "no". 
 **In the IFC:** `LoadBearing` (IfcBoolean) in Pset_WallCommon, Pset_SlabCommon or Pset_ColumnCommon, the standard's names; the person's value, else the file's own; nothing when neither says.
 One owner: `modeller/structural_mark.js` (what the value is, the tick, what the export writes).
 **Witness W-STRUCTURAL-MARK** (`modeller/tests/witness_structural_mark.js`): drawn and ticked by real clicks; the exported file read again by our own extractor; undo; a reload; the opened Duplex `.ifc`, whose walls state it. Red control `STRUCTURAL_MARK_BREAK=1`.
+
+### §10.3 An opening of a typed size, where you want it
+**Issue:** the Opening button cut two fifths of the wall out of its middle, whatever was wanted.
+**A person** selects a wall and presses Opening: four boxes stand beside the sizes, Width, Height, From the end, Above its foot, holding what the button used to cut. The hole is drawn as an outline on the wall as the numbers change (red when it does
+not fit), and an orange line starts at the end it is measured from: the one with the lower x, or the lower y for a wall that runs along y. Enter cuts it: one row, one Ctrl+Z. Escape leaves. 0 above the foot makes a passage.
+**Refused, in a sentence, with nothing written:** past an end of the wall, higher than the wall, over another opening, a door or a window; an opened building's wall that stands at an angle.
+**The row** is the existing `GEOM_CUT {parent, void}`. Whether it fits is judged where a door's hole is (`bonsai_itemdrag.js planInsertWithOpening`), curved walls with it; a drawn wall at an angle takes the turned box the kernel already cuts for those.
+What is no wall is cut in its middle as before.
+**Witness W-WALL-OPENING** (`modeller/tests/witness_wall_opening.js`): drawn walls straight, at an angle and curved, and a wall of the opened Duplex: the hole is measured with rays through the wall and as the IfcOpeningElement of the exported file; the refusals; undo.
+Red control `WALL_OPENING_BREAK=1`: the typed place is thrown away.

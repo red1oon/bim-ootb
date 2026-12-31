@@ -61,7 +61,7 @@ runE2E('W-E2E-SEL-TINT-REFOLD', async (t) => {
   t.assert('T1 SELECT-TINT (primary emissive 2b5a8c on select)', p0.inSel && p0.emissive === '2b5a8c', 'emissive=' + p0.emissive + ' inSel=' + p0.inSel);
 
   const before = await t.oplog();
-  await t.clickSel('#b-cut'); await t.sleep(900);
+  await t.cutOpening(); await t.sleep(900);
   // §NET-AUDIT RACE (2026-09-26): bCut.onclick awaits the commit, THEN runs highlight(null). The op row lands before
   // that, so a fixed 900 ms re-clicked while #stat still read 'cutting…' and the cut's own deselect wiped the new
   // selection (T2/T3/T4 red since ≤2026-09-25, selN=0). Wait for the handler to finish: #stat leaves 'cutting…'.

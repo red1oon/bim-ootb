@@ -168,7 +168,7 @@
   <button id="b-props" data-group="view" class="on" title="Properties: show or hide the panel of the selected element"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span>Properties</span></button>
   <button id="b-extrude" data-group="build" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
   <button id="b-constrain" data-group="build" data-ctx="1" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
-  <button id="b-cut" data-group="change" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
+  <button id="b-cut" data-group="change" disabled title="Opening: cut a hole in the selected wall, of a width, a height and at a place you type"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
   <button id="b-insopen" data-group="change" disabled title="Copy into wall — place a copy of the selected door/window into a wall you click, cutting its own opening (one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="9" y="9" width="6" height="11"/><path d="M12 2v4"/></svg><span>Copy into wall</span></button>
   <button id="b-route" data-group="fill" disabled title="Sweep a profile along a route (MEP run)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Route</span></button>
   <button id="b-run" data-group="fill" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg><span>Sweep Run</span></button>
@@ -2447,6 +2447,11 @@ function pickInstance(im, i) {
 
 // Cut an opening into the SELECTED wall: derive a window void from the wall bbox (full through the
 // thinnest axis, centred 40% on the other two), commit as a GEOM_CUT child of the selected feature.
+let _openingP = null;
+window.Bonsai.openingLib = function () {
+  if (!_openingP) _openingP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'wall_opening.js?v=00000000'; s.onload = () => res(window.WallOpening); s.onerror = () => { _openingP = null; rej(new Error('wall_opening.js did not load')); }; document.head.appendChild(s); });
+  return _openingP;
+};
 bCut.onclick = async () => {
   if (selectedId == null || !selectedMesh) { setStat('select a wall first'); return; }
   // §CUT-ON-ARC: a seeded ARC wall is a baked GEOM_INSERT — cutting it promotes it to a real B-rep solid,
@@ -2461,6 +2466,10 @@ bCut.onclick = async () => {
     setStat('cut needs a box-shaped or layered wall — this element is rotated or non-box (not yet supported)');
     toast('⛔ cut needs a box-shaped or layered wall (rotated / non-box element not yet supported)', 'error'); return;
   }
+  // §OPENING (prompts/SPEC_REVIT_LENS.md §10.3): a wall takes a typed size and place; what is no wall is cut in its middle, as before
+  try { const [WO] = await Promise.all([window.Bonsai.openingLib(), window.Bonsai.wallGeom()]);
+    if (selectedId != null && WO.open({ row: document.getElementById('dim-row'), btn: bCut, scene, THREE, metres: _metres, setStat, toast, audioCue, dimLabelShow, dimLabelHide, done: () => { highlight(null); syncHistory(); } }, selectedId)) return;
+  } catch (e) { setStat('The opening tool did not load: ' + e.message); console.warn('§OPENING ' + e.message); return; }
   selectedMesh.geometry.computeBoundingBox();
   const bb = selectedMesh.geometry.boundingBox, mn = bb.min, mx = bb.max;
   const ext = [mx.x - mn.x, mx.y - mn.y, mx.z - mn.z];

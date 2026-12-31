@@ -138,7 +138,7 @@ runE2E('W-E2E-CUT-LAYERS', async (t) => {
   await t.shot('02-selected');
 
   const before = await t.oplog(); const pix0 = await t.pixsum(); const tw0 = await tris(t, target.fid);
-  await t.clickSel('#b-cut'); await t.sleep(900);
+  await t.cutOpening(); await t.sleep(900);
   const after = await t.oplog(); const last = await t.lastOp(); const pix1 = await t.pixsum(); const tw1 = await tris(t, target.fid);
   const chain = await t.verifyChain();
   await t.shot('03-cut');

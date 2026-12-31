@@ -251,12 +251,13 @@
   },
   "architecture/opening/wall": {
    "state": "partly",
-   "does": "Cuts an opening in the middle of the selected wall; you do not draw its size.",
+   "does": "Cuts an opening of a typed width, height and place in the selected wall, straight or curved. You type its size, you do not draw it. Not in an opened building's wall that stands at an angle.",
    "ours": {
     "button": "b-cut",
+    "stay": true,
     "needs": "Select a wall first."
    },
-   "witness": "modeller/tests/witness_e2e_cut.js"
+   "witness": "modeller/tests/witness_wall_opening.js"
   },
   "architecture/opening/vertical": {
    "state": "none",
@@ -664,12 +665,13 @@
   },
   "structure/opening/wall-opening": {
    "state": "partly",
-   "does": "Cuts an opening in the middle of the selected wall; you do not draw its size.",
+   "does": "Cuts an opening of a typed width, height and place in the selected wall, straight or curved. You type its size, you do not draw it. Not in an opened building's wall that stands at an angle.",
    "ours": {
     "button": "b-cut",
+    "stay": true,
     "needs": "Select a wall first."
    },
-   "witness": "modeller/tests/witness_e2e_cut.js"
+   "witness": "modeller/tests/witness_wall_opening.js"
   },
   "structure/reinforcement/area": {
    "state": "none",

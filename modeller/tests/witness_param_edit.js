@@ -285,7 +285,7 @@ runE2E('W-PARAM-EDIT', async (t) => {
   { // thickness-fixed-cut: wall B cut with the Cut tool (a fixed box, no through), then t=0.3
     const okB = await selectAt(B, gx + 4.5, gy + 7, 3);
     const mark = t.slog.length, n0 = await pg.evaluate(() => window.__pe.len());
-    await t.clickSel('#b-cut'); await waitLine(/§OPLOG commit rowId=\d+ op=GEOM_CUT/, mark, 30000); await t.foldSettled(mark, 60000);
+    await t.cutOpening(); await waitLine(/§OPLOG commit rowId=\d+ op=GEOM_CUT/, mark, 30000); await t.foldSettled(mark, 60000);
     const added = await pg.evaluate(n => window.__pe.rows(n), n0);
     console.log('§PE P5 wall B selected=' + okB + ' cut rows=' + JSON.stringify(added.map(o => [o.op_type, o.p && o.p.void && o.p.void.through || null])));
     await refuse('thickness-fixed-cut', B, [gx + 1.5, gy + 7, 3], 't=0.3');

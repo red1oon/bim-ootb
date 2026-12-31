@@ -63,7 +63,7 @@ runE2E('W-E2E-CUT-MOVE', async (t) => {
   });
   await t.clickSel('#b-fit'); await t.sleep(500);
   // the REAL bCut: real click selects the wall, the toolbar's own Cut derives the void from the wall's bbox
-  await t.clickOn(wallId); await t.sleep(200); await t.clickSel('#b-cut'); await t.sleep(1500);
+  await t.clickOn(wallId); await t.sleep(200); await t.cutOpening(); await t.sleep(1500);
   const cut = await t.pg.evaluate(() => { const c = window.Bonsai.oplog._geomOps().find(o => o.op_type === 'GEOM_CUT'); return c ? { id: c.id, parent: c.parent, void: c.parameters.void } : null; });
   const ids = await t.pg.evaluate(async (host) => {
     const O = window.Bonsai.oplog;
