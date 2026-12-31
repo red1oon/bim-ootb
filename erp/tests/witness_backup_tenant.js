@@ -11,9 +11,11 @@
 //   T6 a different company already on the backup's id REJECTS the restore
 // PROVES: erp/erp_persist_ui.js the backup carries the companies and says so when it cannot
 // PROVES: erp/idempiere.html the resident company rows are written back by the one persist
+// LIVE_URL ('1' = the public site) judges the released ERP (row E7; bim-compiler prompts/BETA_LANE.md §LIVE-CHECKS) and says its version. Unset: this tree, as before.
 // Run: node erp/tests/witness_backup_tenant.js
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const { liveBase, liveVersion } = require('../../witness_kit/live'), LIVE = liveBase();
 let chromium;
 try { chromium = require(__dirname + '/../../tests/node_modules/playwright').chromium; }
 catch (e) { chromium = require(os.homedir() + '/bim-ootb/tests/node_modules/playwright').chromium; }
@@ -31,20 +33,24 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
 
 (async () => {
   await new Promise(r => server.listen(0, r));
-  const ORIGIN = 'http://localhost:' + server.address().port, ERP = ORIGIN + '/erp/idempiere.html';
+  const SITE = LIVE || 'http://localhost:' + server.address().port + '/', ORIGIN = new URL(SITE).origin, ERP = SITE + 'erp/idempiere.html';
+  const ver = LIVE ? await liveVersion(LIVE, 'erp') : null; if (ver) console.log(ver.line);
   const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'w-bkp-'));
   const br = await chromium.launch(process.env.PUPPETEER_EXECUTABLE_PATH ? { executablePath: process.env.PUPPETEER_EXECUTABLE_PATH } : {});
-  const errs = [];
+  const errs = []; let started = false;   // started = the page's own §PLUGIN-BOOT line since the last navigation (one device at a time)
   const device = async () => {
     const ctx = await br.newContext({ viewport: { width: 1600, height: 700 }, acceptDownloads: true, serviceWorkers: 'block' });
     const pg = await ctx.newPage(); const d = { ctx, pg, dialogs: [] };
     pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
     pg.on('dialog', x => { d.dialogs.push(x.message()); x.accept(); });
-    pg.on('console', m => { if (/^§(INTEG-WIRE-B|BKP|OPLOG-REPLACE|GENESIS-RESIDENT-LIVE install)/.test(m.text())) console.log('  page| ' + m.text().slice(0, 300)); });
+    pg.on('console', m => { if (/^§PLUGIN-BOOT/.test(m.text())) started = true; if (/^§(INTEG-WIRE-B|BKP|OPLOG-REPLACE|GENESIS-RESIDENT-LIVE install)/.test(m.text())) console.log('  page| ' + m.text().slice(0, 300)); });
     return d;
   };
   const w = (pg, ms) => pg.waitForTimeout(ms);
-  const boot = async pg => { await pg.goto(ERP); await pg.waitForSelector('#idmp-login-clients .nm', { timeout: 180000 }); await w(pg, 1200); };
+  // The page is judged only when its start is over: the core plugin BIM Document stages one document type and its access rows in EVERY company at each start (plugins/bim_document.mjs),
+  // after the sign-in list shows. Counted before that, a slow site read "2 tables differ" (live, 2026-12-31) and a fast one read "equal".
+  const settled = async () => { for (let i = 0; i < 600 && !started; i++) await new Promise(r => setTimeout(r, 100)); if (!started) throw new Error('the page never said §PLUGIN-BOOT: its start is not over, nothing can be compared'); };
+  const boot = async pg => { started = false; await pg.goto(ERP); await pg.waitForSelector('#idmp-login-clients .nm', { timeout: 180000 }); await settled(); await w(pg, 1500); };
   const tenants = pg => pg.$$eval('#idmp-login-clients .nm', e => e.map(x => x.textContent.trim()));
   // per table: rows in all, rows of companies >= 17, and a hash of those company rows (order-free)
   const census = pg => pg.evaluate(() => {
@@ -56,7 +62,7 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
       const r = db.exec('SELECT * FROM "' + t + '" WHERE AD_Client_ID>=17'); if (!r.length) return;
       o.own = r[0].values.length;
       const s = r[0].values.map(v => JSON.stringify(v.map(x => x instanceof Uint8Array ? Array.from(x) : x))).sort().join('\n');
-      let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; o.sig = String(h);
+      let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; o.sig = String(h); o.cols = r[0].columns; o.rows = s.split('\n');
     });
     return out;
   });
@@ -97,6 +103,7 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
   await pg.click('#idmp-gpop .gs-row[data-menu-id="' + bid + '"] .gs-new'); await w(pg, 1500);
   await pg.fill('#idmp-inline-mount input[data-col="value"]', 'W-001'); await pg.fill('#idmp-inline-mount input[data-col="name"]', 'W-Acme');
   await pg.click('#idmp-toolbar [data-tb="save"]'); await w(pg, 3000);
+  await boot(pg);   // started once more with the company in it, as the restored page will be: both sides then hold what a start adds to a company
   const bpBefore = await bps(pg), before = await census(pg);
   await panel(pg);
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('[data-erp-backup] .persist-btn >> nth=0')]);
@@ -108,7 +115,7 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
   ck('T2', !!j.tenants && !missing.length, 'tables in file=' + Object.keys(inFile).length + ' rows in file=' + Object.values(inFile).reduce((a, b) => a + b, 0) + ' tables that differ=' + missing.length + ' ' + JSON.stringify(missing.slice(0, 6)) + ' bp=' + JSON.stringify(bpBefore));
 
   // ── a new device (all site data cleared) ──
-  await pg.goto(ORIGIN + '/erp/manifest.json');
+  await pg.goto(SITE + 'erp/manifest.json');
   const cdp = await A.ctx.newCDPSession(pg); await cdp.send('Storage.clearDataForOrigin', { origin: ORIGIN, storageTypes: 'all' }); await w(pg, 1500);
   await boot(pg); const wiped = await tenants(pg);
   console.log('§W-BKP-WIPED tenants=' + JSON.stringify(wiped));
@@ -121,6 +128,10 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
   const said = await restoreFile(pg, file);
   await boot(pg); const listed = await tenants(pg), restored = await census(pg), bpAfter = await bps(pg);
   const differ = Object.keys(before).filter(t => before[t].own > 0 && (!restored[t] || restored[t].own !== before[t].own || restored[t].sig !== before[t].sig));
+  // a differing table says HOW: rows gone, rows new, and for the first pairs the columns whose value changed
+  differ.forEach(t => { const b = before[t], r = restored[t] || { own: 0, rows: [], cols: [] }, R = new Set(r.rows), B = new Set(b.rows), gone = b.rows.filter(x => !R.has(x)), fresh = (r.rows || []).filter(x => !B.has(x));
+    const pair = gone.slice(0, 3).map(g => { const v = JSON.parse(g), key = b.cols.findIndex(c => c.toLowerCase() === t.toLowerCase() + '_id'), m = key >= 0 && fresh.map(f => JSON.parse(f)).find(f => f[key] === v[key]); return m ? b.cols.map((c, i) => [c, v[i], m[r.cols.indexOf(c)]]).filter(x => x[1] !== x[2]) : 'no row with its id'; });
+    console.log('§W-BKP-DIFF table=' + t + ' own before=' + b.own + ' after=' + r.own + ' gone=' + gone.length + ' new=' + fresh.length + ' colsNew=' + JSON.stringify(r.cols.filter(c => !b.cols.includes(c))) + ' pairs=' + JSON.stringify(pair).slice(0, 700) + ' firstGone=' + String(gone[0]).slice(0, 260) + ' firstNew=' + String(fresh[0]).slice(0, 260)); });
   console.log('§W-BKP-PANEL "' + said + '"');
   ck('T4', !wiped.includes('FirstCo') && listed.includes('FirstCo') && ownRows > 0 && !differ.length && bpBefore.length === 1 && JSON.stringify(bpAfter) === JSON.stringify(bpBefore),
     'wiped=' + !wiped.includes('FirstCo') + ' listedAfter=' + listed.includes('FirstCo') + ' companyTables differ=' + differ.length + ' ' + JSON.stringify(differ.slice(0, 6)) + ' bp before=' + JSON.stringify(bpBefore) + ' after=' + JSON.stringify(bpAfter));
@@ -145,6 +156,6 @@ const ck = (id, ok, d) => { ok ? pass++ : fail++; console.log('§W-BKP-' + id + 
   ck('T6', /REJECTED/.test(saidC) && JSON.stringify(cRows) === '["OtherCo"]', 'panel="' + saidC + '" companies=' + JSON.stringify(cRows));
 
   ck('ERR', !errs.length, 'pageerrors=' + JSON.stringify(errs.slice(0, 4)));
-  console.log('§W-ERP-BACKUP-TENANT pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : 'PASS'));
+  console.log('§W-ERP-BACKUP-TENANT pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : ver && !ver.ok ? 'INCONCLUSIVE' : 'PASS') + (ver ? ' site=live cache=' + ver.cache + ' commit=' + ver.sha : ''));
   await br.close(); server.close(); fs.rmSync(OUT, { recursive: true, force: true }); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('§W-ERP-BACKUP-TENANT verdict=FAIL threw ' + e.stack); process.exit(1); });

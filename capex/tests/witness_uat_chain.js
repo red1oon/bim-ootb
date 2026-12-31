@@ -69,7 +69,9 @@ let PYF = null;
   else say('§UATCH CLI reference db: extractor not at ' + EXTRACTOR + ' (D\' not judged)');
   // ---- the page harness (the W-UAT-B0 / W-DXF-KEEP one) ----
   const srv = http.createServer((q, s) => { const p = decodeURIComponent(q.url.split('?')[0]); fs.readFile(path.join(ROOT, p), (e, b) => { if (e) { s.writeHead(404); s.end(); return; } s.writeHead(200, { 'Content-Type': MIME[path.extname(p)] || 'application/octet-stream' }); s.end(b); }); }); await new Promise(r => srv.listen(0, '127.0.0.1', r));
-  const BASE = 'http://127.0.0.1:' + srv.address().port, LAUNCH = () => puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const LIVE = require('../../witness_kit/live').liveBase();   // LIVE_URL ('1' = the public site): row T1 on the released apps (bim-compiler prompts/BETA_LANE.md §LIVE-CHECKS)
+  const site = LIVE ? await require('../../witness_kit/live').liveVersion(LIVE, 'modeller') : null; if (site) console.log(site.line);
+  const BASE = LIVE ? LIVE.replace(/\/$/, '') : 'http://127.0.0.1:' + srv.address().port, LAUNCH = () => puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const idle = async pg => { await pg.waitForFunction('window.DxfMetaEditor && window.DxfMetaEditor.state.sheets.length && !window.DxfMetaEditor.state.busy && window.DxfMetaEditor.state.verdict', { timeout: 120000 }); await sleep(600); };
   const head = pg => pg.evaluate(() => { const S = window.DxfMetaEditor.state, b = document.getElementById('dm-chip'), v = S.verdict || {};
     return { badge: b ? b.innerText.replace(/\s+/g, ' ').trim() : null, verdict: v.verdict, yellow: document.querySelectorAll('#dm-yellows [data-act="confirm"],#dm-yellows [data-act="dconfirm"],#dm-yellows [data-act="defkeep"]').length }; });
@@ -174,6 +176,7 @@ let PYF = null;
   br = await LAUNCH(); const vT = T.db ? await viewer(br, T.db, 'T') : {}, vP = P.db ? await viewer(br, P.db, 'P') : {}; await br.close(); srv.close();
   ck('V viewer: the tester\'s database opens to the same element count and the same total cost as the proven run\'s', !!(vT.done && vP.done && vT.cost && vP.cost) && /SHED \d+ elements/.test(vT.done) && vT.done.match(/SHED \d+ elements/)[0] === vP.done.match(/SHED \d+ elements/)[0] && vT.cost === vP.cost, { T: vT, P: vP });
   const v = fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE', vline = '§UATCH_VERDICT ' + v + ' judged=' + judged + ' fails=' + fails + (BREAK ? ' (BREAK: M, C, D and V must FAIL)' : '');
+  if (site) say('§BETA_T1 verdict=' + (v === 'PASS' && !site.ok ? 'INCONCLUSIVE' : v) + ' judged=' + judged + ' site=live cache=' + site.cache + ' commit=' + site.sha + ' (the chain; the checker page is UAT_CHECK_URL of witness_uat_check.js)');
   if (OUT) {   // §5.87: the run's outputs, laid out for capex/tools/uat_pack.js (the P side is the proven reference, the T side what a tester would hand the checker)
     const cpd = (a, b) => { fs.mkdirSync(b, { recursive: true }); fs.readdirSync(a).forEach(f => fs.copyFileSync(path.join(a, f), path.join(b, f))); };
     cpd(EXP, path.join(OUT, 'sheets')); cpd(path.join(REF, 'marked'), path.join(OUT, 'marked')); cpd(T_SAVED, path.join(OUT, 'tester', 'marked'));

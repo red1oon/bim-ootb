@@ -20,6 +20,8 @@
 //                       one new .ask-card whose text holds that answer's summary.
 // Verdict: INCONCLUSIVE (exit 2) when nothing was judged OK — never PASS on an empty population.
 //
+// LIVE_URL ('1' = the public site) judges the released viewer at the address the front door's tile for BLD opens (rows V5, V6; BETA_LANE.md §LIVE-CHECKS),
+// says the version (§LIVE_VERSION) and takes clash_rules.json from that site. Unset: as before.
 // Env: SAVE_XLSX (write the full workbook to this path, §J) · BLD (default Clinic) · BLD_DIR (default ~/bim-ootb/buildings) · ROOT · PORT · GPU=sw|real · LOAD_MS · LOG
 /* global SEQUENCE_RULES, LABOR_RATES, EQUIPMENT_ALLOCATION, EQUIPMENT_RATES, Buffer */
 'use strict';
@@ -27,6 +29,9 @@ const fs = require('fs'), path = require('path'), http = require('http'), os = r
 const puppeteer = require('/home/red1/bim-compiler/node_modules/puppeteer');
 const XLSX = require('/home/red1/bim-compiler/node_modules/xlsx');
 const { Witness } = require('../../witness_kit/contract');
+const { liveBase, liveVersion, tileUrl } = require('../../witness_kit/live');
+const LIVE = liveBase();
+let site = '', versioned = true;
 
 const ROOT = path.resolve(process.env.ROOT || path.join(__dirname, '..', '..'));
 const BLD = process.env.BLD || 'Clinic';
@@ -163,7 +168,8 @@ async function grammarProbe(rulePairs) {
   page.on('pageerror', e => logRaw('[pageerror] ' + e.message));
   let rows = [], verdictLine = 'INCONCLUSIVE';
   try {
-    const url = `http://127.0.0.1:${PORT}/viewer/viewer.html?db=/buildings/${BLD}_extracted.db`; log('§ASKW_NAV ' + url);
+    if (LIVE) { const v = await liveVersion(LIVE, 'viewer'); log(v.line); site = ' site=live cache=' + v.cache + ' commit=' + v.sha; versioned = v.ok; }
+    const url = LIVE ? await tileUrl(LIVE, BLD) : `http://127.0.0.1:${PORT}/viewer/viewer.html?db=/buildings/${BLD}_extracted.db`; log('§ASKW_NAV ' + url);
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.APP && window.APP.renderer && window.APP.db, { timeout: LOAD_MS });
     await page.waitForFunction(() => { const A = window.APP; return A.activeBuilding && A.buildingsRendered && A.buildingsRendered.has(A.activeBuilding) && !A.streaming; }, { timeout: LOAD_MS, polling: 1000 });
@@ -232,7 +238,8 @@ async function grammarProbe(rulePairs) {
       log(`§ASKW_ROW id=${a.id} verdict=${a.verdict} W1=${parity === null ? 'n/a' : parity ? 'PASS' : 'FAIL'} W2=${evidenceReal ? 'PASS' : 'FAIL'}(${engineTags.join(',') || '-'}) W3=${honest ? 'PASS' : 'FAIL'} W4=${saved ? 'PASS' : 'FAIL'} summary="${a.summary}"`);
       return { id: a.id, verdict: a.verdict, parity, evidenceReal, honest, saved, w5 };
     });
-    const rulePairs = JSON.parse(fs.readFileSync(path.join(ROOT, 'viewer', 'clash_rules.json'), 'utf8')).clash_rules.map(r => [r.source.discipline, r.target.discipline]);
+    const rulesText = LIVE ? await (await fetch(LIVE + 'viewer/clash_rules.json', { cache: 'no-store' })).text() : fs.readFileSync(path.join(ROOT, 'viewer', 'clash_rules.json'), 'utf8');
+    const rulePairs = JSON.parse(rulesText).clash_rules.map(r => [r.source.discipline, r.target.discipline]);
     const G = await page.evaluate(grammarProbe, rulePairs);
     G.w6.seen.forEach(x => log(`§ASKW_W6_INPUT "${x.t}" n=${x.n} top=${JSON.stringify(x.top)}`));
     const w6ok = G.w6.bad.length === 0 && G.w6.emptyDefaults && G.w6.junkEmpty && G.w6.costMep !== false;
@@ -281,8 +288,21 @@ async function grammarProbe(rulePairs) {
         .invariant('W8 film-parity (escape alternates)', rs => rs.every(r => r.w8))
         .redControl(rs => rs.map(r => r.verdict === 'OK' ? Object.assign({}, r, { parity: false }) : r))
         .run();
-      verdictLine = res.fail ? 'FAIL' : 'PASS';
+      verdictLine = res.fail ? 'FAIL' : versioned ? 'PASS' : 'INCONCLUSIVE';
       log(`§ASKW_VERDICT ${verdictLine} judgedOK=${judged}/${rows.length} pass=${res.pass} fail=${res.fail}`);
+      if (LIVE) {   // one line per check-sheet row, on building BLD: a row whose data this building does not hold, or whose sentence differs, is INCONCLUSIVE
+        const mep = await page.evaluate(async () => { const A = window.APP;
+          const sg = (await A.askSuggest('cost material MEP')).find(x => x.tpl === 'cost_total' && x.slots.disc === 'MEP' && x.slots.ctype === 'materials' && !x.slots.storey);
+          const x = sg ? await A.askRun(sg) : null; return x ? { verdict: x.verdict, total: x.value && x.value.total } : null; });
+        const of = (id) => rows.find(r => r.id === id) || {}, clash = (answers.find(a => a.id === 'clash_pair') || {}).value || {};
+        const state = (id, extra) => of(id).parity === false ? 'FAIL' : of(id).verdict === 'OK' && of(id).parity === true && versioned && extra !== false ? 'PASS' : 'INCONCLUSIVE';
+        log(`§BETA_V2 verdict=${of('cost_total').parity === false ? 'FAIL' : mep && mep.verdict === 'OK' && mep.total > 0 && versioned ? 'PASS' : 'INCONCLUSIVE'} building=${BLD} mepMaterials=${JSON.stringify(mep)} wholeBuildingCost=${of('cost_total').verdict}${site}`);
+        log(`§BETA_V3 verdict=${state('clash_pair', clash.discA === 'ARC' && clash.discB === 'MEP')} building=${BLD} pair=${clash.discA}/${clash.discB} answer=${of('clash_pair').verdict}${site}`);
+        log(`§BETA_V4 verdict=${state('exit_path')} building=${BLD} answer=${of('exit_path').verdict}${site}`);
+        log(`§BETA_V5 verdict=${state('schedule_4d')} building=${BLD} answer=${of('schedule_4d').verdict}${site}`);
+        const saved = rows.filter(r => r.saved).length;
+        log(`§BETA_V6 verdict=${saved < rows.length ? 'FAIL' : rows.length && versioned ? 'PASS' : 'INCONCLUSIVE'} building=${BLD} rowsInFile=${xrows.length} answers=${rows.length} saved=${saved} (workbook built and parsed; the button is not pressed)${site}`);
+      }
     }
   } catch (e) {
     log('§ASKW_VERDICT INCONCLUSIVE — harness error: ' + (e && e.stack || e)); process.exitCode = 2;
