@@ -66,14 +66,14 @@ function table() {
   for (const h of help.rows) { const k = key(h), to = alias[k]; if (to === null) continue; (src[to || k] = src[to || k] || []).push(h); }
   for (const tab of face.tabs) { const F = face.faces[tab], used = new Set(); let o = 0;
     const take = k => { used.add(k); const L = src[k] || []; return { stated: L.reduce((a, h) => a + h.n, 0), pages: [...new Set(L.flatMap(h => h.pages))].slice(0, 3) }; };
-    if (F) for (const P of F) for (const it of P.items) { const b = { tab, panel: P.panel, order: 0, big: !!it.big, icon: it.icon };
+    if (F) for (const P of F) for (const it of P.items) { const b = { tab, panel: P.panel, order: 0, big: !!it.big, icon: it.icon, size: it.size, mute: it.mute };
       if (!it.drop) { add(Object.assign(b, { drop: '', name: it.name, order: ++o }, take([tab, P.panel, '', it.name].map(slug).join('/')))); continue; }
       const pre = [tab, P.panel, it.name].map(slug).join('/') + '/', kids = it.drop.map(n => [n, pre + slug(n)]); Object.keys(src).filter(k => k.startsWith(pre) && !kids.some(q => q[1] === k)).forEach(k => err.push('the help places ' + k + ' in a drop-down whose face does not list it'));
-      kids.forEach(([n, k]) => add({ tab, panel: P.panel, drop: it.name, name: n, order: ++o, big: !!it.big, icon: it.icon, ...take(k) })); }
-    for (const k of Object.keys(src).filter(k => k.startsWith(slug(tab) + '/') && !used.has(k))) { const h = src[k][0]; if (F) { err.push('the help places ' + k + ' on a tab whose face does not show it'); continue; }
-      add(Object.assign({ tab, panel: h.panel, drop: h.drop, name: h.name, order: null, big: false }, take(k))); } }
-  for (const r of rows) { const s = st.rows[r.id]; r.state = s ? s.state : face.faces[r.tab] ? 'none' : 'unjudged'; r.does = s ? s.does : ''; if (s) for (const k of ['ours', 'witness', 'since']) if (s[k]) r[k] = s[k];
-    if (face.faces[r.tab] && !s) err.push('no state for ' + r.id); if ((r.state === 'have' || r.state === 'partly') && !(r.ours && r.witness)) err.push(r.id + ' is lit with no tool or no witness');
+      kids.forEach(([n, k]) => add({ tab, panel: P.panel, drop: it.name, name: n, order: ++o, big: !!it.big, icon: it.icon, size: it.size, mute: it.mute, ...take(k) })); }
+    for (const k of Object.keys(src).filter(k => k.startsWith(slug(tab) + '/') && !used.has(k))) { const h = src[k][0]; const away = (face.elsewhere || []).includes(k); if (F && !away) { err.push('the help places ' + k + ' on a tab whose face does not show it'); continue; }
+      add(Object.assign({ tab, panel: h.panel, drop: h.drop, name: h.name, order: null, big: false, away }, take(k))); } }
+  for (const r of rows) { const s = st.rows[r.id]; const away = r.away; delete r.away; r.state = s ? s.state : face.faces[r.tab] && !away ? 'none' : 'unjudged'; r.does = s ? s.does : ''; if (s) for (const k of ['ours', 'witness', 'since']) if (s[k]) r[k] = s[k];
+    if (face.faces[r.tab] && !s && !away) err.push('no state for ' + r.id); if ((r.state === 'have' || r.state === 'partly') && !(r.ours && r.witness)) err.push(r.id + ' is lit with no tool or no witness');
     if (r.witness && !fs.existsSync(path.join(__dirname, '..', '..', r.witness))) err.push(r.id + ': no such witness ' + r.witness); }
   for (const id of Object.keys(st.rows)) if (!by.has(id)) err.push('state.json holds ' + id + ', which is no command');
   const n = s => rows.filter(r => r.state === s).length, icons = read('lucide.json').icons, L = rows.filter(r => r.state !== 'unjudged');

@@ -33,7 +33,7 @@ function callFor(row, DictSave) {
 
 const sitesFile = root => path.join(root, 'common', 'tests', 'dict_save_sites.json');
 const relOf = (root, p) => path.relative(root, p).split(path.sep).join('/');
-const node = (root, args, done) => cp.execFile(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }, (err, so, se) => done(String(so || '') + String(se || ''), err ? (err.code == null ? 1 : err.code) : 0));
+const node = (root, args, done) => cp.execFile(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, env: Object.assign({}, process.env, { ELECTRON_RUN_AS_NODE: '1' }) }, (err, so, se) => done(String(so || '') + String(se || '') + (err && err.signal ? '\nstopped by ' + err.signal : ''), err ? (err.code == null ? 1 : err.code) : 0));
 const run = (root, args) => new Promise(res => node(root, args, (text, code) => res({ text, code })));
 
 /** Runs the freeze script (the ONE writer of the frozen rows) and says its own line. extra = ['--rev','HEAD','--stays',why] or []. */
@@ -82,7 +82,12 @@ async function prove(vscode, out, root, diag) {
   for (const f of p.fails) { if (!f.file) continue; const d = new vscode.Diagnostic(new vscode.Range(f.line - 1, 0, f.line - 1, 200), f.text.replace(/^FAIL /, ''), vscode.DiagnosticSeverity.Error); d.source = 'W-DICT-SAVE'; if (f.left) d.code = 'save-left'; (by.get(f.file) || by.set(f.file, []).get(f.file)).push(d); }
   for (const [f, ds] of by) diag.set(vscode.Uri.file(path.join(root, f)), ds);
   p.fails.forEach(f => out.appendLine('  ' + f.text));
-  const line = 'moved_proved=' + p.moved + ' text_same=' + p.same + ' verdict=' + (p.verdict || 'NO-VERDICT'); out.appendLine('§SAVE_PROVE ' + line);
+  if (!p.verdict) {   // it stopped before its verdict line: say where, never a bare NO-VERDICT
+    const tail = r.text.trim().split('\n').slice(-12); p.why = tail.slice().reverse().find(l => /Error|stopped by/.test(l)) || tail[tail.length - 1] || 'it printed nothing';
+    out.appendLine('§SAVE_PROVE stopped exit=' + r.code + ' why=' + p.why.trim()); tail.forEach(l => out.appendLine('  | ' + l.slice(0, 300)));
+    vscode.window.showErrorMessage('Code Facts: the save test stopped before its verdict: ' + p.why.trim().slice(0, 200)); return p;
+  }
+  const line = 'verdict=' + p.verdict + ' moved_proved=' + p.moved + ' text_same=' + p.same;   /* the verdict first: VS Code cuts a long message at its end */ out.appendLine('§SAVE_PROVE ' + line);
   if (p.verdict === 'PASS') vscode.window.showInformationMessage('Code Facts: ' + line); else vscode.window.showWarningMessage('Code Facts: ' + line + (by.size ? ' · see Problems' : ''));
   return p;
 }

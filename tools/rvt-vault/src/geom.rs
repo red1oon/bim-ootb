@@ -29,7 +29,10 @@ fn f64le(b: &[u8], p: usize) -> f64 { f64::from_le_bytes(b[p..p + 8].try_into().
 fn put_f64(b: &mut [u8], p: usize, v: f64) { b[p..p + 8].copy_from_slice(&v.to_le_bytes()); }
 
 /// `axis`: a wall's location line as the reader states it, start x y, end x y (feet).
-pub struct El { pub id: u64, pub class: String, pub type_id: Option<i64>, pub host: Option<i64>, pub axis: Option<[f64; 4]> }
+pub struct El { pub id: u64, pub class: String, pub type_id: Option<i64>, pub host: Option<i64>, pub axis: Option<[f64; 4]>, pub run: Option<Run> }
+/// §RVT-W8-PIPE-DUCT: what the reader states of a straight pipe or duct (feet): its two ends, their heights above the level, its larger outside size,
+/// the elements joined to it, and where its box stands (the partition's stem, the byte the box marker is counted from).
+pub struct Run { pub ends: [[f64; 3]; 2], pub above: [f64; 2], pub size: f64, pub joined: Vec<u64>, pub at: (String, usize) }
 /// One opened file: its inflated partitions (sorted the way rvt-dump's files sort: "Partitions_N.decomp"), its elements, the bbox marker.
 pub struct Doc {
     pub parts: Vec<(String, u32, Arc<rvt::compression::InflatedStream>)>,
@@ -50,6 +53,16 @@ fn decompress(name: &str, stored: &[u8]) -> Option<Vec<u8>> {
     }
     let chunks = c::inflate_all_chunks(data);
     if chunks.is_empty() { None } else { Some(chunks.concat()) }
+}
+
+fn run_of(e: &rvt::walker::DecodedElement, num: &dyn Fn(&str) -> Option<f64>) -> Option<Run> {
+    let (line, above) = match e.class.as_str() { "Pipe" => ("m_pipe_axis", "m_pipe_offset"), "Duct" => ("m_duct", "m_duct_offset"), _ => return None };
+    let end = |w: &str| Some([num(&format!("{line}_{w}_x"))?, num(&format!("{line}_{w}_y"))?, num(&format!("{line}_{w}_z"))?]);
+    let size = [num("m_curve_width"), num("m_curve_height"), num("m_pipe_record_outer_diameter")].into_iter().flatten().fold(0.0, f64::max);
+    let joined: BTreeSet<u64> = e.fields.iter().filter(|(k, _)| k.starts_with("m_connector_") && k.ends_with("_element"))
+        .filter_map(|(_, v)| match v { rvt::walker::InstanceField::ElementId { id, .. } => u64::try_from(*id).ok(), _ => None }).collect();
+    let at = (format!("{}.decomp", e.provenance.source_stream.as_deref()?.replace('/', "_")), e.byte_range.start);
+    Some(Run { ends: [end("start")?, end("end")?], above: [num(&format!("{above}_start"))?, num(&format!("{above}_end"))?], size, joined: joined.into_iter().collect(), at })
 }
 
 pub fn open(path: &Path, want_elemtable: bool) -> Result<Doc, String> {
@@ -90,7 +103,8 @@ pub fn open(path: &Path, want_elemtable: bool) -> Result<Doc, String> {
         let host = ps.iter().find(|p| p["parameter_id"].as_i64() == Some(HOST_PARAM)).and_then(|p| param_i64(&p["value"]));
         let num = |n: &str| e.fields.iter().find(|(k, _)| k == n).and_then(|(_, v)| match v { rvt::walker::InstanceField::Float { value, .. } => Some(*value), _ => None });
         let axis = match ["m_wall_axis_start_x", "m_wall_axis_start_y", "m_wall_axis_end_x", "m_wall_axis_end_y"].map(num) { [Some(a), Some(b), Some(c), Some(d)] => Some([a, b, c, d]), _ => None };
-        Some(El { id, class: e.class.clone(), type_id, host, axis })
+        let run = run_of(e, &num);
+        Some(El { id, class: e.class.clone(), type_id, host, axis, run })
     }).collect();
     let elemtable = if want_elemtable { rf.read_stream("Global/ElemTable").ok().and_then(|raw| decompress("Global/ElemTable", &raw)) } else { None };
     Ok(Doc { parts, els, mk, elemtable })
@@ -250,8 +264,80 @@ pub fn instance_origin_at(body: &[u8]) -> Option<usize> {
     })
 }
 
+/// A pipe's or duct's box: (part index, frame position, body size, box, the box's offset in the body). It stands in a framed record of the part's own, at no
+/// fixed place (956 to 1,484 bytes in, on the public samples): the reader found it, and the frame around that place is looked for here.
+fn run_box(doc: &Doc, eid: u64, run: &Run) -> Option<(usize, usize, usize, [f64; 6], usize)> {
+    let at = run.at.1 + 0x58;
+    let (pi, (_, _, b)) = doc.parts.iter().enumerate().find(|(_, (stem, _, _))| *stem == run.at.0)?;
+    let b = b.bytes();
+    let (_, p, s) = frames(b, eid).into_iter().find(|&(ch, p, s)| ch == 101 && p + 12 <= at && at + 48 <= p + 12 + s)?;
+    let mut bb = [0f64; 6];
+    for (k, x) in bb.iter_mut().enumerate() { *x = f64le(b, at + 8 * k); }
+    ((0..3).all(|k| bb[k].is_finite() && bb[k + 3].is_finite() && bb[k] <= bb[k + 3])).then_some((pi, p, s, bb, at - (p + 12)))
+}
+fn length(run: &Run) -> f64 { (0..3).map(|k| (run.ends[1][k] - run.ends[0][k]).powi(2)).sum::<f64>().sqrt() }
+/// The places of a straight pipe's or duct's own position in one record: {offset: axis}, and whether each own end was seen. Measured on twin parts
+/// of the public samples (prompts/RVT_LANE_LOG.md §RVT-W8-PIPE-DUCT): the points inside its own box (1 % of its size more: a round duct's box is of
+/// its facets), its own ends, the origin of a saved line (t0, t1, origin: t1 - t0 = its length, origin + t0 along it = an end), and its two heights above the level.
+pub fn run_points(body: &[u8], bb: &[f64; 6], run: &Run) -> (BTreeMap<usize, BTreeSet<usize>>, [bool; 2]) {
+    const SAME: f64 = 1e-6;
+    let mut out: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+    let mut seen = [false; 2];
+    let (slack, len) = (SAME + 0.01 * run.size, length(run));
+    let is = |p: [f64; 3], q: [f64; 3]| (0..3).all(|k| (p[k] - q[k]).abs() < SAME);
+    for o in 0..body.len().saturating_sub(15) {
+        let (a, b) = (f64le(body, o), f64le(body, o + 8));
+        let pair = |p: f64, q: f64| (a - p).abs() < TOL && (b - q).abs() < TOL && (a.abs() > 1e-3 || b.abs() > 1e-3);
+        if pair(run.above[0], run.above[1]) || pair(run.above[1], run.above[0]) { for k in 0..2 { out.entry(o + 8 * k).or_default().insert(2); } }
+        if o + 24 > body.len() { continue; }
+        let p = [a, b, f64le(body, o + 16)];
+        let mut own = is_point(p[0], p[1], p[2]) && (0..3).all(|k| p[k] >= bb[k] - slack && p[k] <= bb[k + 3] + slack);
+        for e in 0..2 { if is(p, run.ends[e]) { seen[e] = true; own = true; } }
+        if !own && o >= 16 && len > 0.0 {
+            let (t0, t1) = (f64le(body, o - 16), f64le(body, o - 8));
+            if (t1 - t0 - len).abs() < SAME && t0.abs() < 1e5 {
+                let to = |from: usize, sign: f64| -> [f64; 3] { std::array::from_fn(|k| p[k] + sign * t0 * (run.ends[1][k] - run.ends[0][k]) / len - run.ends[from][k]) };
+                own = is(to(0, 1.0), [0.0; 3]) || is(to(1, -1.0), [0.0; 3]);
+            }
+        }
+        if own { for k in 0..3 { out.entry(o + 8 * k).or_default().insert(k); } }
+    }
+    (out, seen)
+}
+/// Move ONE straight pipe or duct by d (feet). What it is joined to stays where it is; the answer names it.
+fn plan_run(doc: &Doc, eid: u64, run: &Run, d: [f64; 3]) -> Result<Plan, String> {
+    let Some((hp, hpos, hsize, bb, at)) = run_box(doc, eid, run) else { return Err("records_not_found".into()) };
+    let tr = records_of(doc, eid);
+    if tr.is_empty() { return Err("records_not_found".into()); }
+    let reach = length(run).max(1.0);
+    if (0..3).all(|k| bb[k] <= reach && bb[k + 3] >= -reach) { return Err("near_origin (so near the project's zero that a direction or a length in the record could pass for a point)".into()); }
+    let part = doc.parts[hp].1;
+    if tr.iter().any(|r| doc.parts[r.0].1 != part) { return Err("records_in_different_partitions".into()); }
+    let mut chain = doc.parts[hp].2.bytes()[hpos + 12..hpos + 12 + hsize].to_vec();
+    for k in 0..6 { put_f64(&mut chain, at + 8 * k, bb[k] + d[k % 3]); }
+    let mut edits = vec![Edit { partition: part, channel: Some(101), owner: eid, size: hsize, body: chain }];
+    let (mut ends, mut cnt, mut per) = ([false; 2], [0usize; 3], Vec::new());
+    for &(pi, p, s) in &tr {
+        let mut body = doc.parts[pi].2.bytes()[p + 16..p + 16 + s].to_vec();
+        let (pts, seen) = run_points(&body, &bb, run);
+        for e in 0..2 { ends[e] |= seen[e]; }
+        let bad = pts.values().filter(|ax| ax.iter().map(|a| d[*a].to_bits()).collect::<BTreeSet<_>>().len() > 1).count();
+        if bad > 0 { return Err(format!("ambiguous_offset: {bad} offsets claimed by two axes with different shifts")); }
+        for (&o, ax) in &pts { let a = *ax.iter().next().unwrap(); cnt[a] += 1; let v = f64le(&body, o); put_f64(&mut body, o, v + d[a]); }
+        per.push(pts.len());
+        edits.push(Edit { partition: part, channel: None, owner: eid, size: s, body });
+    }
+    if ends != [true; 2] { return Err("own_ends_not_found (the records do not hold the ends the reader states)".into()); }
+    let detail = json!({ "records": tr.len(), "offsets_per_record": per, "copies_xyz": cnt, "joined_to": run.joined, "d_ft": d });
+    Ok(Plan { edits, streams: vec![], detail, guesses: vec![103, 102] })
+}
+
 /// The element's header-box centre in feet (the move's sanity check against expect.location_m).
-pub fn centre_ft(doc: &Doc, eid: u64) -> Option<[f64; 3]> { header_of(doc, eid).map(|(_, _, _, b)| [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0]) }
+pub fn centre_ft(doc: &Doc, eid: u64) -> Option<[f64; 3]> {
+    let run = doc.els.iter().find(|e| e.id == eid).and_then(|e| e.run.as_ref());
+    let b = match run { Some(r) => run_box(doc, eid, r).map(|x| x.3), None => header_of(doc, eid).map(|x| x.3) };
+    b.map(|b| [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0])
+}
 
 /// §RVT-W6-WALL-WITH-OPENINGS (prompts/RVT_LANE_LOG.md): every element `eid` hosts, and what those host in turn, sorted. The reader's own host link.
 pub fn hosted_by(doc: &Doc, eid: u64) -> Vec<u64> {
@@ -282,6 +368,12 @@ pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
 }
 /// w_rvt_move_learn.py --tuples: ONE element by d (feet): every placement copy of every record of the owner + the header box cache.
 fn plan_one(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
+    match doc.els.iter().find(|e| e.id == eid).map(|e| (e.class.as_str(), &e.run)) {
+        Some(("Pipe" | "Duct", Some(run))) => return plan_run(doc, eid, run, d),
+        Some(("Pipe" | "Duct", None)) => return Err("ends_not_read".into()),
+        Some((c, _)) if c.starts_with("Flex") => return Err("flexible_not_measured (a flexible pipe or duct is a curve through many points; only straight ones are measured)".into()),   // it reaches the page as the same IFC class
+        _ => {}
+    }
     let Some((hp, hpos, hsize, bb)) = header_of(doc, eid) else { return Err("records_not_found".into()) };
     let tr = records_of(doc, eid);
     if tr.is_empty() { return Err("records_not_found".into()); }
@@ -446,7 +538,7 @@ mod tests {
     // hosted_by(): a wall's door and what the door hosts, once each; another wall's window is not in it; a loop of hosts ends
     #[test]
     fn hosted_rule() {
-        let el = |id: u64, host: Option<i64>| El { id, class: "Door".into(), type_id: None, host, axis: None };
+        let el = |id: u64, host: Option<i64>| El { id, class: "Door".into(), type_id: None, host, axis: None, run: None };
         let doc = Doc { parts: vec![], els: vec![el(1, None), el(2, Some(1)), el(3, Some(2)), el(4, Some(9)), el(9, None), el(20, Some(21)), el(21, Some(20))], mk: None, elemtable: None };
         assert_eq!(hosted_by(&doc, 1), vec![2, 3]);
         assert_eq!(hosted_by(&doc, 4), Vec::<u64>::new());
@@ -462,6 +554,23 @@ mod tests {
         let t = find_tuples(&body, &bb);
         assert!(t.contains(&(64, true)));
         assert_eq!(t.iter().filter(|(o, _)| *o != 64).count(), 0, "zero bytes taken for points: {t:?}");
+    }
+    // run_points(): a pipe slanted in plan: both ends (no box corner), the zero of its line off the pipe, its heights above the level; not a fitting's point past its
+    // end, not a direction, not the "radius, not-a-number, 0" that the family-instance rule took for an origin
+    #[test]
+    fn run_points_rule() {
+        let (a, b) = ([100.0, 50.0, 20.0], [103.0, 54.0, 20.0]);   // 5 ft long, direction (0.6, 0.8, 0)
+        let run = Run { ends: [a, b], above: [8.0, 8.5], size: 0.2, joined: vec![], at: (String::new(), 0) };
+        let bb = [99.92, 49.94, 19.9, 103.08, 54.06, 20.1];
+        let mut body = vec![0u8; 3];   // out of step with 8 on purpose
+        let v = [100.0, 50.0, 20.0, /*3*/ 103.0, 54.0, 20.0, /*6*/ 2.0, 7.0, 98.8, 48.4, 20.0, /*11*/ 0.6, 0.8, 0.0, /*14*/ 106.0, 58.0, 20.0, /*17*/ 0.1, f64::NAN, 0.0, /*20*/ 8.0, 8.5, /*22*/ 1.0, /*23*/ 8.0, 9.0];
+        for x in v { body.extend_from_slice(&x.to_le_bytes()); }
+        let (pts, seen) = run_points(&body, &bb, &run);
+        let got: Vec<(usize, usize)> = pts.iter().map(|(o, ax)| { assert_eq!(ax.len(), 1); ((o - 3) / 8, *ax.iter().next().unwrap()) }).collect();
+        assert_eq!(got, vec![(0, 0), (1, 1), (2, 2), (3, 0), (4, 1), (5, 2), (8, 0), (9, 1), (10, 2), (20, 2), (21, 2)]);
+        assert_eq!(seen, [true, true]);
+        let old: BTreeSet<usize> = find_tuples(&body, &[99.92, 49.94, 19.9, 103.08, 54.06, 20.1]).iter().map(|(o, _)| (o - 3) / 8).collect();
+        assert!(old.contains(&14), "a fitting's point past the pipe's end is what the older rule would have moved too");
     }
     // find_tuples(): (x, y, z) at the box centre is a copy with z; a lone x is not
     #[test]

@@ -14,7 +14,7 @@ Viewer ever asks for, and only for large Revit files.
   type the file already has) and a delete are planned by the instrument (with the same reader) and written by `rvtio/rvtmove`
   through RvtIO's public writer. Each edit comes back as written or refused, with the reason. A workshared or cloud-flagged
   model is never written for move / type / delete. Nor is a file from a Revit release
-  that kind of edit was not proven on (the table is `modeller/rvt_write_capability.json`): the answer names the releases it was. One thing can be added: a walked fixture, written as a copy of an existing
+  that kind of edit was not proven on (the table is `modeller/rvt_write_capability.json`): the answer names the releases it was. A straight pipe or duct moves alone (files of Revit 2025 and 2026): what it is joined to stays, and the answer names it. One thing can be added: a walked fixture, written as a copy of an existing
   fixture of the same family in your file (`rvtclone`, built from `rvtclone/`; `--rvtclone <path>`, or `RvtIO.RootProbe` beside
   RvtIO.Cli). A family your file does not hold is never invented (Revit creates the family; this adds an instance of it).
 - It never opens a file by itself and keeps nothing after it answers. Save back alone writes, into a private temporary
@@ -38,7 +38,7 @@ the instrument.
 **Build it yourself** (Rust 1.88 or newer): first `bash ../rvt-readers/patch_rvt_rs.sh` (makes the pinned reader plus our twenty small patches, see `../rvt-readers/README-RVT.md` "Patched reader"), then `cargo build --release` in this folder; the program is
 `target/release/rvt-vault`.
 
-**Save back uses RvtIO** (MIT, https://github.com/IOExtend/RvtIO, pinned commit `14db78c`). The release carries it
+**Save back uses RvtIO** (MIT, https://github.com/IOExtend/RvtIO, pinned commit `6494e15`, its release 0.11.0). The release carries it
 self-contained in `rvtio/` beside the program, and the instrument finds it there. It runs RvtIO with .NET's diagnostics
 channel and telemetry switched off, in a private temporary folder; the instrument itself listens on 127.0.0.1 only and
 connects nowhere. (Developers building from source: `--rvtio <path to RvtIO.Cli>`, or the lane's traced wrapper

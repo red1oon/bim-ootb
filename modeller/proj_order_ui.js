@@ -163,7 +163,7 @@
   // date not re-solved) · gate RED/ORANGE = SdgGate.evaluate(baseline AABBs, now, every edited part) — computed from the CURRENT state, so undo / revertRed / acceptOrange lower it.
   // ChangeLedger (viewer/change_ledger.js) is the pure composer; this block only reads the op-log + live boxes and shows its line. Click -> the S9 panel on ALL edited parts.
   var EDIT_T = { GEOM_MOVE: 1, GEOM_SCALE: 1, GEOM_ROTATE: 1, GEOM_GRID_MOVE: 1 }, _base = null, _lseq = 0, _lastLedger = null;
-  var LEDGER_CSS = 'position:fixed;z-index:9997;left:252px;bottom:92px;display:none;max-width:min(720px,calc(100vw - 270px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:rgba(10,10,30,0.9);color:#ffd166;font:11px/1.35 system-ui,sans-serif;padding:4px 9px;border-radius:5px;border:1px solid rgba(255,209,102,0.4)';
+  var LEDGER_CSS = 'position:fixed;z-index:41;left:252px;bottom:92px;display:none;max-width:min(720px,calc(100vw - 270px));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:rgba(10,10,30,0.9);color:#ffd166;font:11px/1.35 system-ui,sans-serif;padding:4px 9px;border-radius:5px;border:1px solid rgba(255,209,102,0.4)';
   function _activeEdits() { var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return []; return O._geomOps().slice(0, O.cursor).filter(function (o) { return EDIT_T[o.op_type]; }); }
   function _dwRows() {   // §S12: every op-log row a Walk generated (parameters._dw), undone ones included; the LIKE filter runs inside SQLite so a 35k-part resident is not JSON-parsed row by row
     var O = window.Bonsai && window.Bonsai.oplog; if (!O || !O.db) return [];

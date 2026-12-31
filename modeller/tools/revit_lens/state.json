@@ -1,6 +1,6 @@
 {
  "what": "Kept by hand: what the Modeller has for each command (prompts/SPEC_REVIT_LENS.md §3). A tool that is built or grows sets its row in the same pull request.",
- "judged": "2026-12-30",
+ "judged": "2026-12-31",
  "rows": {
   "architecture/select/modify": {
    "state": "partly",
@@ -293,6 +293,294 @@
   "architecture/work-plane/viewer": {
    "state": "none",
    "does": "Not built."
+  },
+  "modify/select/modify": {
+   "state": "partly",
+   "does": "Leaves the running tool; a click then selects. No filters for what may be selected.",
+   "ours": {
+    "leave": true
+   },
+   "witness": "modeller/tests/witness_revit_lens.js"
+  },
+  "modify/properties/type-properties": {
+   "state": "partly",
+   "does": "Changes the type of the selected element in one typed line, and every element of it follows. No dialog with all its values.",
+   "ours": {
+    "focus": "dim-type",
+    "sel": true,
+    "needs": "Select an element that has a type first."
+   },
+   "witness": "modeller/tests/witness_type_edit.js"
+  },
+  "modify/properties/properties": {
+   "state": "partly",
+   "does": "The sizes of the selected element stand in boxes to type in; its other values are listed in the panel, to read.",
+   "ours": {
+    "focus": "dim-size",
+    "sel": true,
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_modify_tab.js"
+  },
+  "modify/clipboard/paste/paste-from-clipboard": {
+   "state": "partly",
+   "does": "Pastes what was copied where you click. Floors, roofs and stairs you drew are not copied.",
+   "ours": {
+    "key": "Control+v",
+    "needs": "Copy an element first.",
+    "held": true
+   },
+   "witness": "modeller/tests/witness_clipboard_keys.js"
+  },
+  "modify/clipboard/paste/aligned": {
+   "state": "none",
+   "does": "Not built: a paste goes where you click."
+  },
+  "modify/clipboard/paste/aligned-to-current-view": {
+   "state": "none",
+   "does": "Not built: a paste goes where you click."
+  },
+  "modify/clipboard/cut-to-clipboard": {
+   "state": "none",
+   "does": "Not built: copy it, then delete it."
+  },
+  "modify/clipboard/copy-to-clipboard": {
+   "state": "partly",
+   "does": "Copies the selected elements; paste them with a click. Floors, roofs and stairs you drew are not copied.",
+   "ours": {
+    "key": "Control+c",
+    "sel": true,
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_clipboard_keys.js"
+  },
+  "modify/clipboard/match-type-properties": {
+   "state": "none",
+   "does": "Not built: no brush from one element to another; choose the type in the list at the selected element."
+  },
+  "modify/geometry/cope/apply-coping": {
+   "state": "none",
+   "does": "Not built: steel beams are not cut to fit each other."
+  },
+  "modify/geometry/cope/remove-coping": {
+   "state": "none",
+   "does": "Not built: steel beams are not cut to fit each other."
+  },
+  "modify/geometry/cut/cut-geometry": {
+   "state": "none",
+   "does": "Not built for a wall or a floor; only solids drawn by outline are cut."
+  },
+  "modify/geometry/cut/uncut-geometry": {
+   "state": "none",
+   "does": "Not built: undo takes a cut back."
+  },
+  "modify/geometry/join/join-geometry": {
+   "state": "none",
+   "does": "Not built: elements that meet keep their own solids."
+  },
+  "modify/geometry/join/unjoin-geometry": {
+   "state": "none",
+   "does": "Not built: there is no joined geometry to take apart."
+  },
+  "modify/geometry/join-unjoin-roof": {
+   "state": "none",
+   "does": "Not built: a roof does not extend to another."
+  },
+  "modify/geometry/beam-column-joins": {
+   "state": "none",
+   "does": "Not built: a beam ends at the column's centre."
+  },
+  "modify/geometry/wall-joins": {
+   "state": "none",
+   "does": "Not built: drawn walls close their corners by themselves; the kind of join is not chosen."
+  },
+  "modify/geometry/split-face": {
+   "state": "none",
+   "does": "Not built: a face is not divided."
+  },
+  "modify/geometry/paint/paint": {
+   "state": "none",
+   "does": "Not built: a face takes no material of its own."
+  },
+  "modify/geometry/paint/remove-paint": {
+   "state": "none",
+   "does": "Not built: a face takes no material of its own."
+  },
+  "modify/geometry/demolish": {
+   "state": "none",
+   "does": "Not built here: there are no phases in the Modeller; the schedule is the Viewer's."
+  },
+  "modify/modify/align": {
+   "state": "none",
+   "does": "Not built: move an element, it takes hold of the edges near it."
+  },
+  "modify/modify/move": {
+   "state": "have",
+   "does": "Click a start point, then an end point, or type the distance. Or pull a handle, or press the arrow keys.",
+   "ours": {
+    "button": "b-move",
+    "needs": "Select an element first.",
+    "stay": true
+   },
+   "witness": "modeller/tests/witness_modify_tab.js"
+  },
+  "modify/modify/offset": {
+   "state": "partly",
+   "does": "Moves or copies a straight drawn wall sideways by a typed distance.",
+   "ours": {
+    "focus": "dim-param",
+    "sel": true,
+    "needs": "Select an element first.",
+    "text": "o="
+   },
+   "witness": "modeller/tests/witness_edit_tools.js"
+  },
+  "modify/modify/copy": {
+   "state": "partly",
+   "does": "Copies the selected elements; a click puts the copy down. No typed distance, no row of copies.",
+   "ours": {
+    "key": "Control+c",
+    "sel": true,
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_clipboard_keys.js"
+  },
+  "modify/modify/mirror-pick-axis": {
+   "state": "none",
+   "does": "Not built: the axis is drawn by two clicks (Mirror - Draw Axis)."
+  },
+  "modify/modify/rotate": {
+   "state": "partly",
+   "does": "Type the angle, or pull the ring. Always about the middle of the selection.",
+   "ours": {
+    "key": "t",
+    "sel": true,
+    "needs": "Select an element first.",
+    "focus": "dim-rot"
+   },
+   "witness": "modeller/tests/witness_e2e_numrot.js"
+  },
+  "modify/modify/mirror-draw-axis": {
+   "state": "partly",
+   "does": "Mirrors drawn walls, floors and roofs about a line of two clicks.",
+   "ours": {
+    "key": "Shift+M",
+    "sel": true,
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_mirror.js"
+  },
+  "modify/modify/trim-extend-to-corner": {
+   "state": "partly",
+   "does": "Joins two selected drawn walls to a corner.",
+   "ours": {
+    "key": "j",
+    "sel": true,
+    "needs": "Select two drawn walls first."
+   },
+   "witness": "modeller/tests/witness_edit_tools.js"
+  },
+  "modify/modify/split-element": {
+   "state": "partly",
+   "does": "Splits a straight drawn wall where you click.",
+   "ours": {
+    "key": "Shift+S",
+    "sel": true,
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_split.js"
+  },
+  "modify/modify/array": {
+   "state": "none",
+   "does": "Not built: no row or ring of copies."
+  },
+  "modify/modify/trim-extend-single-element": {
+   "state": "none",
+   "does": "Not built: only two walls to one corner."
+  },
+  "modify/modify/trim-extend-multiple-elements": {
+   "state": "none",
+   "does": "Not built: only two walls to one corner."
+  },
+  "modify/modify/split-with-gap": {
+   "state": "none",
+   "does": "Not built: a split leaves no gap."
+  },
+  "modify/modify/scale": {
+   "state": "partly",
+   "does": "Pull a cube, or type an axis and a factor. A wall, a door or a window takes its new size in the boxes instead.",
+   "ours": {
+    "key": "s",
+    "sel": true,
+    "needs": "Select an element first.",
+    "focus": "dim-scale"
+   },
+   "witness": "modeller/tests/witness_e2e_numrot.js"
+  },
+  "modify/modify/pin": {
+   "state": "none",
+   "does": "Not built: an element cannot be held against a move."
+  },
+  "modify/modify/unpin": {
+   "state": "none",
+   "does": "Not built: nothing is pinned."
+  },
+  "modify/modify/delete": {
+   "state": "have",
+   "does": "Deletes the selected elements, with the doors in a deleted wall. Undo puts them back.",
+   "ours": {
+    "button": "b-del",
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_e2e_delete.js"
+  },
+  "modify/view/hide-in-view": {
+   "state": "none",
+   "does": "No command: the eye beside an element in the list hides it."
+  },
+  "modify/view/override-graphics-in-view": {
+   "state": "none",
+   "does": "Not built: an element keeps its colour in every view."
+  },
+  "modify/view/displace-elements": {
+   "state": "none",
+   "does": "Not built: no exploded view."
+  },
+  "modify/view/selection-box": {
+   "state": "none",
+   "does": "Not built: Section cuts the whole model, not a box round the selection."
+  },
+  "modify/view/linework": {
+   "state": "none",
+   "does": "Not built: single lines take no style."
+  },
+  "modify/measure/measure/measure-between-two-references": {
+   "state": "none",
+   "does": "Not built: a size shows on what you select or draw; no free measuring."
+  },
+  "modify/measure/measure/measure-along-an-element": {
+   "state": "none",
+   "does": "Not built: a size shows on what you select or draw; no free measuring."
+  },
+  "modify/measure/aligned-dimension": {
+   "state": "none",
+   "does": "Not built: no dimension that stays in the view."
+  },
+  "modify/create/create-group": {
+   "state": "none",
+   "does": "Not built: a selection is not kept as a group."
+  },
+  "modify/create/create-parts": {
+   "state": "none",
+   "does": "Not built: a wall's layers are not made into parts."
+  },
+  "modify/create/create-assembly": {
+   "state": "none",
+   "does": "Not built: a selection is not kept as an assembly."
+  },
+  "modify/create/create-similar": {
+   "state": "none",
+   "does": "Not built: pick the type in the Palette and place it again."
   }
  }
 }

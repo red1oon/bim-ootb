@@ -5,19 +5,28 @@
  "picture_sha256": "57ad9b95493d6e2a9025b7b1f7bacc72a53cd431f77a73419f28efe1458cbabc",
  "tabs": ["Architecture", "Structure", "Steel", "Precast", "Systems", "Insert", "Annotate", "Analyze", "Massing & Site", "Collaborate", "View", "Manage", "Add-Ins", "Modify"],
  "tab_alias": {"Architect": "Architecture"},
- "faces": {"Architecture": [
-  {"panel": "Select", "items": [{"name": "Modify", "icon": "mouse-pointer-2", "big": true}]},
-  {"panel": "Build", "items": [{"name": "Wall", "icon": "brick-wall", "big": true, "drop": ["Wall: Architectural", "Wall: Structural", "Wall: Sweep", "Wall: Reveal"]}, {"name": "Door", "icon": "door-open", "big": true}, {"name": "Window", "icon": "app-window"},
-   {"name": "Component", "icon": "armchair", "drop": ["Place a Component", "Model In-Place"]}, {"name": "Column", "icon": "columns-3", "drop": ["Structural Column", "Column: Architectural"]},
-   {"name": "Roof", "icon": "house", "drop": ["Roof by Footprint", "Roof by Extrusion", "Roof: Soffit", "Roof: Fascia", "Roof: Gutter"]}, {"name": "Ceiling", "icon": "panel-top"}, {"name": "Floor", "icon": "layers", "drop": ["Floor: Architectural", "Floor: Structural", "Floor: Slab Edge"]},
-   {"name": "Curtain System", "icon": "panels-top-left"}, {"name": "Curtain Grid", "icon": "grid-3x3"}, {"name": "Mullion", "icon": "separator-vertical"}]},
-  {"panel": "Circulation", "items": [{"name": "Railing", "icon": "fence", "drop": ["Sketch Path", "Place on Stair/Ramp"]}, {"name": "Ramp", "icon": "triangle-right"}, {"name": "Stair", "icon": "trending-up"}]},
-  {"panel": "Model", "items": [{"name": "Model Text", "icon": "type"}, {"name": "Model Line", "icon": "spline"}, {"name": "Model Group", "icon": "group", "drop": ["Place Model Group", "Create Group", "Load as Group into Open Projects"]}]},
-  {"panel": "Room & Area", "items": [{"name": "Room", "icon": "scan"}, {"name": "Room Separator", "icon": "separator-horizontal"}, {"name": "Tag Room", "icon": "tag", "drop": ["Tag Room"]}, {"name": "Area", "icon": "map", "drop": ["Area Plan", "Area"]}, {"name": "Area Boundary", "icon": "square-dashed"}, {"name": "Tag Area", "icon": "tag", "drop": ["Tag Area"]}]},
-  {"panel": "Opening", "items": [{"name": "By Face", "icon": "square-dashed-mouse-pointer", "big": true}, {"name": "Shaft", "icon": "arrow-down-to-line", "big": true}, {"name": "Wall", "icon": "frame"}, {"name": "Vertical", "icon": "move-vertical"}, {"name": "Dormer", "icon": "tent-tree"}]},
-  {"panel": "Datum", "items": [{"name": "Level", "icon": "chevrons-up"}, {"name": "Grid", "icon": "hash"}]},
-  {"panel": "Work Plane", "items": [{"name": "Set", "icon": "square-dashed-bottom", "big": true}, {"name": "Show", "icon": "eye"}, {"name": "Ref Plane", "icon": "pen-line"}, {"name": "Viewer", "icon": "monitor"}]}
- ]},
+ "faces": {
+  "Architecture": [
+   {"panel": "Select", "items": [{"name": "Modify", "icon": "mouse-pointer-2", "big": true}]},
+   {"panel": "Build", "items": [{"name": "Wall", "icon": "brick-wall", "big": true, "drop": ["Wall: Architectural", "Wall: Structural", "Wall: Sweep", "Wall: Reveal"]}, {"name": "Door", "icon": "door-open", "big": true}, {"name": "Window", "icon": "app-window"}, {"name": "Component", "icon": "armchair", "drop": ["Place a Component", "Model In-Place"]}, {"name": "Column", "icon": "columns-3", "drop": ["Structural Column", "Column: Architectural"]}, {"name": "Roof", "icon": "house", "drop": ["Roof by Footprint", "Roof by Extrusion", "Roof: Soffit", "Roof: Fascia", "Roof: Gutter"]}, {"name": "Ceiling", "icon": "panel-top"}, {"name": "Floor", "icon": "layers", "drop": ["Floor: Architectural", "Floor: Structural", "Floor: Slab Edge"]}, {"name": "Curtain System", "icon": "panels-top-left"}, {"name": "Curtain Grid", "icon": "grid-3x3"}, {"name": "Mullion", "icon": "separator-vertical"}]},
+   {"panel": "Circulation", "items": [{"name": "Railing", "icon": "fence", "drop": ["Sketch Path", "Place on Stair/Ramp"]}, {"name": "Ramp", "icon": "triangle-right"}, {"name": "Stair", "icon": "trending-up"}]},
+   {"panel": "Model", "items": [{"name": "Model Text", "icon": "type"}, {"name": "Model Line", "icon": "spline"}, {"name": "Model Group", "icon": "group", "drop": ["Place Model Group", "Create Group", "Load as Group into Open Projects"]}]},
+   {"panel": "Room & Area", "items": [{"name": "Room", "icon": "scan"}, {"name": "Room Separator", "icon": "separator-horizontal"}, {"name": "Tag Room", "icon": "tag", "drop": ["Tag Room"]}, {"name": "Area", "icon": "map", "drop": ["Area Plan", "Area"]}, {"name": "Area Boundary", "icon": "square-dashed"}, {"name": "Tag Area", "icon": "tag", "drop": ["Tag Area"]}]},
+   {"panel": "Opening", "items": [{"name": "By Face", "icon": "square-dashed-mouse-pointer", "big": true}, {"name": "Shaft", "icon": "arrow-down-to-line", "big": true}, {"name": "Wall", "icon": "frame"}, {"name": "Vertical", "icon": "move-vertical"}, {"name": "Dormer", "icon": "tent-tree"}]},
+   {"panel": "Datum", "items": [{"name": "Level", "icon": "chevrons-up"}, {"name": "Grid", "icon": "hash"}]},
+   {"panel": "Work Plane", "items": [{"name": "Set", "icon": "square-dashed-bottom", "big": true}, {"name": "Show", "icon": "eye"}, {"name": "Ref Plane", "icon": "pen-line"}, {"name": "Viewer", "icon": "monitor"}]}
+  ],
+  "Modify": [
+   {"panel": "Select", "items": [{"name": "Modify", "icon": "mouse-pointer-2", "big": true}]},
+   {"panel": "Properties", "items": [{"name": "Type Properties", "icon": "file-sliders", "mute": true, "size": "mid"}, {"name": "Properties", "icon": "sliders-horizontal", "mute": true, "size": "mid"}]},
+   {"panel": "Clipboard", "items": [{"name": "Paste", "icon": "clipboard-paste", "big": true, "drop": ["Paste from Clipboard", "Aligned", "Aligned to Current View"]}, {"name": "Cut to Clipboard", "icon": "scissors", "mute": true}, {"name": "Copy to Clipboard", "icon": "copy", "mute": true}, {"name": "Match Type Properties", "icon": "paintbrush-vertical", "mute": true}]},
+   {"panel": "Geometry", "items": [{"name": "Cope", "icon": "notepad-text-dashed", "drop": ["Apply Coping", "Remove Coping"]}, {"name": "Cut", "icon": "squares-subtract", "drop": ["Cut Geometry", "Uncut Geometry"]}, {"name": "Join", "icon": "squares-unite", "drop": ["Join Geometry", "Unjoin Geometry"]}, {"name": "Join/Unjoin Roof", "icon": "house", "mute": true}, {"name": "Beam/Column Joins", "icon": "columns-3", "mute": true}, {"name": "Wall Joins", "icon": "brick-wall", "mute": true}, {"name": "Split Face", "icon": "square-split-vertical", "mute": true}, {"name": "Paint", "icon": "paint-bucket", "drop": ["Paint", "Remove Paint"], "mute": true}, {"name": "Demolish", "icon": "hammer", "mute": true}]},
+   {"panel": "Modify", "items": [{"name": "Align", "icon": "align-start-vertical", "mute": true, "size": "mid"}, {"name": "Move", "icon": "move", "mute": true, "size": "mid"}, {"name": "Offset", "icon": "between-horizontal-start", "mute": true, "size": "mid"}, {"name": "Copy", "icon": "copy-plus", "mute": true, "size": "mid"}, {"name": "Mirror - Pick Axis", "icon": "flip-horizontal-2", "mute": true, "size": "mid"}, {"name": "Rotate", "icon": "rotate-cw", "mute": true, "size": "mid"}, {"name": "Mirror - Draw Axis", "icon": "flip-horizontal", "mute": true, "size": "mid"}, {"name": "Trim/Extend to Corner", "icon": "corner-down-right", "mute": true, "size": "mid"}, {"name": "Split Element", "icon": "scissors-line-dashed", "mute": true}, {"name": "Array", "icon": "layout-grid", "mute": true}, {"name": "Trim/Extend Single Element", "icon": "arrow-right-to-line", "mute": true}, {"name": "Split with Gap", "icon": "unfold-horizontal", "mute": true}, {"name": "Scale", "icon": "scaling", "mute": true}, {"name": "Trim/Extend Multiple Elements", "icon": "align-end-vertical", "mute": true}, {"name": "Unpin", "icon": "pin-off", "mute": true}, {"name": "Pin", "icon": "pin", "mute": true}, {"name": "Delete", "icon": "trash-2", "mute": true}]},
+   {"panel": "View", "items": [{"name": "Hide in View", "icon": "lightbulb", "mute": true}, {"name": "Override Graphics in View", "icon": "paintbrush", "mute": true}, {"name": "Displace Elements", "icon": "ungroup", "mute": true}, {"name": "Selection Box", "icon": "box-select", "mute": true}, {"name": "Linework", "icon": "pen-line", "mute": true}]},
+   {"panel": "Measure", "items": [{"name": "Measure", "icon": "ruler", "drop": ["Measure Between Two References", "Measure Along An Element"], "mute": true, "size": "mid"}, {"name": "Aligned Dimension", "icon": "ruler-dimension-line", "mute": true, "size": "mid"}]},
+   {"panel": "Create", "items": [{"name": "Create Group", "icon": "group", "mute": true, "size": "mid"}, {"name": "Create Parts", "icon": "layers", "mute": true, "size": "mid"}, {"name": "Create Assembly", "icon": "package", "mute": true, "size": "mid"}, {"name": "Create Similar", "icon": "copy-check", "mute": true, "size": "mid"}]}
+  ]
+ },
  "alias_what": "The help names one command two ways: its place as the text states it → the row it is. null = the text names a drop-down as a whole.",
  "alias": {
   "architecture/build//wall": null,
@@ -30,6 +39,15 @@
   "architecture/room-and-area/area/area-boundary-line": "architecture/room-and-area//area-boundary",
   "architecture/room-and-area/room/room-separation-line": "architecture/room-and-area//room-separator",
   "architecture/work-plane//reference-plane": "architecture/work-plane//ref-plane",
-  "architecture/work-plane/set/pick-a-plane": "architecture/work-plane//set"
- }
+  "architecture/work-plane/set/pick-a-plane": "architecture/work-plane//set",
+  "modify/selection//modify": "modify/select//modify",
+  "modify/geometry//cut": null,
+  "modify/edit-geometry//beam-column-joins": "modify/geometry//beam-column-joins",
+  "modify/geometry//paint": "modify/geometry/paint/paint",
+  "modify/geometry//remove-paint": "modify/geometry/paint/remove-paint",
+  "modify/clipboard/paste-from-clipboard/aligned-to-current-view": "modify/clipboard/paste/aligned-to-current-view"
+ },
+ "pictures": {"Modify": {"page": "https://help.autodesk.com/cloudhelp/2024/ENU/Revit-GetStarted/files/GUID-1CA04013-04CE-4F55-9B0C-68FD7E7FF80B.htm", "picture": "GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png", "sha256": "963d333661fd653596a8f663429867d6e65e878723fd5feeafe99988ae73a695", "what": "The grey part of Modify | Walls. mute = the picture shows the button without words (its name is the help text's, and stands on hover); size mid = two in a column, not three. Its green panels (Mode, Modify Wall) are contextual and counted apart."}},
+ "elsewhere_what": "Commands the help's text puts on the Modify tab and the tab's picture does not show: they belong to the family editor, a sketch or a steel part. Counted, not judged, not drawn.",
+ "elsewhere": ["modify/draw//ellipse", "modify/family-editor//load-into-project", "modify/host//select-host", "modify/properties//family-category-and-parameters", "modify/properties//family-types"]
 }
