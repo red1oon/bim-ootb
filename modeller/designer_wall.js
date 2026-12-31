@@ -262,7 +262,7 @@
     },
     // ── §LEVEL (prompts/SPEC_LEVELS_JOINS.md §1 — Witness: W-LEVELS) ──
     get LG() { return window.LevelGeom; },
-    _live() { const DP = window.DesignerParam; if (DP && DP.liveOps) return DP.liveOps(); const O = window.Bonsai.oplog, all = O._geomOps(); return O.cursor >= all.length ? all : all.slice(0, O.cursor); },
+    _live() { const DP = window.DesignerParam; if (DP && DP.liveOps) return DP.liveOps(); const O = window.Bonsai.oplog, all = O.db ? O._geomOps() : []; return O.cursor >= all.length ? all : all.slice(0, O.cursor); },
     // the opened model's storeys (level_geom.js modelStoreys, the one reader), read once per buffer; .list = every storey with a height
     _model() {
       const buf = window.__dwBuf, none = { list: [], byName: {}, of: {}, ambiguous: [] }; if (!buf || !window.SQL || !this.LG) return none;
