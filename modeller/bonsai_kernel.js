@@ -78,7 +78,7 @@
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
       const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=18d2b7e9', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=0c65240d', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });
@@ -147,7 +147,7 @@
     // §FLIP (prompts/SPEC_REVIT_LENS.md §10.4 — Witness: W-DOOR-FLIP): door_flip.js, before the first fold of a log with a door turned over, and at the first door selected
     _flP: null,
     flipLib() {
-      if (!this._flP) this._flP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('door_flip.js?v=00000000', _self).href; s.onload = () => res(window.DoorFlip); s.onerror = () => { this._flP = null; rej(new Error('load failed door_flip.js')); }; document.head.appendChild(s); });
+      if (!this._flP) this._flP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('door_flip.js?v=e29ce0ef', _self).href; s.onload = () => res(window.DoorFlip); s.onerror = () => { this._flP = null; rej(new Error('load failed door_flip.js')); }; document.head.appendChild(s); });
       return this._flP;
     },
     _needsFlip(ops) { return !window.DoorFlip && (ops || []).some(o => { if (!o || o.op_type !== 'GEOM_PARAM') return false; const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}); return P.path === 'flipHand' || P.path === 'flipSide'; }); },

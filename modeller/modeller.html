@@ -245,7 +245,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=cae026a0" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=fdee66f3" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -282,20 +282,20 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=b0f40b46" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=a24d6224" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=65b96ca9" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
-<script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
+<script src="open_building_db.js?v=16997048" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="tool_rail.js?v=4b76eb3c" onerror="console.warn('§TOOL_GROUPS LOAD_FAIL tool_rail.js')"></script>
-<script src="props_panel.js?v=1ba6b742" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
+<script src="props_panel.js?v=ebf5a022" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=b5b23746" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=6ab2bb9b" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
 <script src="viewer_db_export.js?v=912ab23b" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
-<script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
+<script src="dxf_import_ui.js?v=3e970791" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- The one rule of a grid move (grid_carry.js) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
@@ -339,7 +339,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
 <script src="str_walker_outliner.js?v=562bacfe" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
-<script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
+<script src="bonsai_library.js?v=ddf40700" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
      identity) over the one signed op-log; surfaces stay separate, only context crosses. Opt-in toggle. -->
 <script src="../viewer/connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
@@ -1236,7 +1236,7 @@ const bWall = document.getElementById('b-wall');
 // §MARK (prompts/SPEC_REVIT_LENS.md §10.2 — Witness: W-STRUCTURAL-MARK): "Load-bearing" is structural_mark.js, loaded at the first selection, drawing tool or export
 let _markP = null;
 window.Bonsai.markLib = function () {
-  if (!_markP) _markP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'structural_mark.js?v=00000000'; s.onload = res; s.onerror = () => { _markP = null; rej(new Error('structural_mark.js did not load')); }; document.head.appendChild(s); })
+  if (!_markP) _markP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'structural_mark.js?v=0ed2ac2e'; s.onload = res; s.onerror = () => { _markP = null; rej(new Error('structural_mark.js did not load')); }; document.head.appendChild(s); })
     .then(() => window.StructuralMark.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, syncHistory, refresh: () => _propsPanel() })).then(() => window.StructuralMark);
   return _markP;
 };
@@ -1248,7 +1248,7 @@ window.addEventListener('dagevu:select', () => { if (!_markP && selectedId != nu
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=bd8c90d2'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=90e36429'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
@@ -1272,7 +1272,7 @@ const bMeasure = document.getElementById('b-measure');
 let _measP = null;
 bMeasure.onclick = async () => {
   try {
-    if (!_measP) _measP = Promise.all([_wallTool(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'measure_tool.js?v=00000000'; s.onload = res; s.onerror = () => rej(new Error('measure_tool.js did not load')); document.head.appendChild(s); })]).then(([W]) => { if (!W.ctx) W.toggle(false, _drawCtx());
+    if (!_measP) _measP = Promise.all([_wallTool(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'measure_tool.js?v=edd48c0e'; s.onload = res; s.onerror = () => rej(new Error('measure_tool.js did not load')); document.head.appendChild(s); })]).then(([W]) => { if (!W.ctx) W.toggle(false, _drawCtx());
       window.MeasureTool.init(Object.assign({ row: document.getElementById('dim-row'), controls, pickAt }, _drawCtx(), { btn: bMeasure })); });
     await _measP;
   } catch (e) { _measP = null; setStat('The measure tool did not load: ' + e.message); return; }
@@ -1317,7 +1317,7 @@ window.Bonsai.paletteLib = function () {
 let _holeP = null;
 window.Bonsai.holeLib = function () {
   if (window.HostHole) return Promise.resolve(window.HostHole);
-  if (!_holeP) _holeP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'host_hole.js?v=bb390d60'; s.onload = () => res(window.HostHole); s.onerror = () => { _holeP = null; rej(new Error('host_hole.js did not load')); }; document.head.appendChild(s); });
+  if (!_holeP) _holeP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'host_hole.js?v=9907515d'; s.onload = () => res(window.HostHole); s.onerror = () => { _holeP = null; rej(new Error('host_hole.js did not load')); }; document.head.appendChild(s); });
   return _holeP;
 };
 // §REVIT_LENS (prompts/SPEC_REVIT_LENS.md §4a — Witness: W-REVIT-LENS): the ribbon is revit_lens.js, loaded with its table at the first switch-on (BROWSER_BOOT_WEIGHT rule 4).
@@ -1329,10 +1329,10 @@ let _ribP = null;
 const _ribbonLib = () => {
   if (window.RevitLens) return Promise.resolve(window.RevitLens);
   const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { _ribP = null; rej(new Error(src.split('?')[0] + ' did not load')); }; document.head.appendChild(s); });
-  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=67b68e35')]).then(() => window.RevitLens);
+  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=19c9f159')]).then(() => window.RevitLens);
   return _ribP;
 };
-bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=08885ef0' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=cbc5388e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -2467,7 +2467,7 @@ function pickInstance(im, i) {
 // thinnest axis, centred 40% on the other two), commit as a GEOM_CUT child of the selected feature.
 let _openingP = null;
 window.Bonsai.openingLib = function () {
-  if (!_openingP) _openingP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'wall_opening.js?v=00000000'; s.onload = () => res(window.WallOpening); s.onerror = () => { _openingP = null; rej(new Error('wall_opening.js did not load')); }; document.head.appendChild(s); });
+  if (!_openingP) _openingP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'wall_opening.js?v=ac4f587e'; s.onload = () => res(window.WallOpening); s.onerror = () => { _openingP = null; rej(new Error('wall_opening.js did not load')); }; document.head.appendChild(s); });
   return _openingP;
 };
 bCut.onclick = async () => {
