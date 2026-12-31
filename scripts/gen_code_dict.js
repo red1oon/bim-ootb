@@ -594,7 +594,9 @@ async function build(o) {
 function proofRows(root, parts) {
   const PM = require(path.join(__dirname, 'gen_proof_map.js')), MS = require(path.join(__dirname, 'lib', 'manifest_source.js'));
   const idx = PM.provesIndex(root), proofs = [], seen = new Set();
-  for (const [file, ws] of [...idx.proves].sort((a, b) => a[0] < b[0] ? -1 : 1)) for (const w of ws) { const k = w.witness + '|' + file; if (seen.has(k)) continue; seen.add(k); proofs.push({ witness: w.witness, file, rules: w.rules.join(' '), strength: 'PROVES' }); }
+  // one row per witness and file: a witness with two PROVES lines for one file keeps the words of both
+  const said = new Map(); for (const [file, ws] of idx.proves) for (const w of ws) { const k = w.witness + '|' + file; said.set(k, (said.get(k) ? said.get(k) + '; ' : '') + w.rules.join(' ')); }
+  for (const [file, ws] of [...idx.proves].sort((a, b) => a[0] < b[0] ? -1 : 1)) for (const w of ws) { const k = w.witness + '|' + file; if (seen.has(k)) continue; seen.add(k); proofs.push({ witness: w.witness, file, rules: said.get(k), strength: 'PROVES' }); }
   for (const p of parts) { const files = p.modules.map(m => m.file); if (!files.length) continue;
     for (const [file, ws] of MS.witnessesOf(root, p.app, files)) for (const w of ws) { const k = w + '|' + file; if (seen.has(k)) continue; seen.add(k); proofs.push({ witness: w, file, rules: '', strength: 'NAMES' }); } }
   let fast = new Set(); try { fast = new Set((JSON.parse(fs.readFileSync(path.join(root, 'tests', 'ci_fast_tier.json'), 'utf8')).witnesses || []).map(w => w.file)); } catch (e) { /* no tier file: every witness N */ }
