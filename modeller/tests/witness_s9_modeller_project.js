@@ -132,8 +132,8 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   await vp.evaluate(async () => { if (window.APP.loadNavigate) await window.APP.loadNavigate(); }); await t.sleep(800);   // the Find/Navigate bundle is lazy
   await vp.evaluate((g) => { window.APP.applyFindScope(g.join(',')); }, guids); await t.sleep(3500);
   await vp.evaluate(() => { const b = document.getElementById('find-erp-btn'); if (b) b.click(); });
-  const asked = await vp.waitForSelector('#find-erp-again-push', { visible: true, timeout: 60000 }).then(() => vp.$eval('#find-erp-again', e => e.textContent)).catch(() => '');   // the order was made in the Modeller, so the Viewer asks first; a person says yes
-  if (asked) await vp.click('#find-erp-again-push');
+  // the order was made in the Modeller, so the Viewer asks first; a person says yes. Asked and pressed in the page: this window stands behind another one, where a wait for a repaint or a mouse click never ends
+  let asked = ''; for (let i = 0; i < 90 && !asked && !vlog.some(l => /§PROJ_PUSH_PERSIST/.test(l)); i++) { await t.sleep(700); asked = await vp.evaluate(() => { const q = document.getElementById('find-erp-again'), b = document.getElementById('find-erp-again-push'); if (!q || !b) return ''; const w = q.textContent; b.click(); return w; }); }
   for (let i = 0; i < 120 && !vlog.some(l => /§PROJ_PUSH_(PERSIST|DEFER|DBERR)/.test(l)); i++) await t.sleep(700);
   console.log('  §P4-VIEWER-ASKED "' + asked + '"');
   console.log('  §P4-VIEWER-SAID ' + (vlog.filter(l => /§(PROJ_PUSH|ERP_PUSH|FIND_COST)/.test(l)).map(l => l.slice(0, 150)).join(' | ') || 'nothing about the order'));   // a push that was not seen is explained by what was said instead
