@@ -61,7 +61,7 @@ const server = http.createServer(async (q, r) => {
     pg.on('dialog', d => { console.log('  §T2_DIALOG ' + d.message().slice(0, 160)); d.accept(); });
     const meshes = () => pg.evaluate(() => (window.Bonsai && window.Bonsai.group() ? window.Bonsai.group().children.filter(o => o.isMesh).length : 0));
     const until = async (what, fn) => { const t0 = Date.now(); while (!(await fn())) { if (Date.now() - t0 > WAIT) throw new Error('waited too long for ' + what); await t.sleep(1000); } };
-    const count = (p, sql) => p.evaluate(s => Number((window.APP ? window.APP.db : window.__idmpDb).exec(s)[0].values[0][0]), sql);
+    const count = (p, sql) => p.evaluate(s => Number((window.__idmpDb || window.APP.db).exec(s)[0].values[0][0]), sql);
     const viewerDone = async (p) => until('the Viewer to say DONE', () => p.evaluate(() => /^DONE — /.test((window.APP && window.APP.status && window.APP.status.textContent) || '')).catch(() => false));
 
     // ───────── OLD release: save work ─────────
@@ -117,9 +117,12 @@ const server = http.createServer(async (q, r) => {
     await pg.click('#idmp-search'); await pg.keyboard.type('tenant setup', { delay: 20 }); await t.sleep(900);
     await pg.evaluate(() => Array.from(document.querySelectorAll('#idmp-gpop .gs-row')).find(x => x.querySelector('.nm').innerText.trim() === 'Initial Tenant Setup').querySelector('.nm').click());
     await pg.waitForSelector('[data-genesis-create]', { timeout: 60000 });
-    await pg.type('[data-genesis-name]', 'FirstCo'); await pg.type('[data-genesis-admin]', 'owner'); await pg.click('[data-genesis-create]');
+    // both boxes come filled (AcmeCo, jdoe): empty them first, or the company is born under a joined name and the row judges nothing
+    for (const [sel, v] of [['[data-genesis-name]', 'FirstCo'], ['[data-genesis-admin]', 'owner']]) { await pg.click(sel, { clickCount: 3 }); await pg.type(sel, v); if (await pg.$eval(sel, e => e.value) !== v) throw new Error('the company form did not take ' + v); }
+    await pg.click('[data-genesis-create]');
     await pg.waitForSelector('[data-genesis-enter]', { timeout: WAIT }); await t.sleep(3000);
     const erpBefore = await company();
+    if (!(erpBefore > 0)) throw new Error('the company was not created in the old release (accounts=' + erpBefore + '): nothing to look for after the update');
     console.log('§T2_SAVED app=erp company=FirstCo accounts=' + erpBefore);
 
     // ───────── the update ─────────

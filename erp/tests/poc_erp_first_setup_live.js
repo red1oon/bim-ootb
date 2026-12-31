@@ -70,7 +70,8 @@ async function q(page, sql) {
   return page.evaluate(s => { try { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; } catch (e) { return 'ERR ' + e.message; } }, sql);
 }
 async function one(page, sql) { const r = await q(page, sql); return Array.isArray(r) && r.length ? r[0][0] : r; }
-async function status(page) { return page.$eval('#idmp-status', e => e.innerText).catch(() => ''); }
+const { showAllRows } = require('./legacy_open.js');   // a window opens as legacy opens it (Find first / a New record / current rows only): what a user presses to reach all its rows
+async function status(page) { return page.$eval('#idmp-recinfo-link', e => e.textContent).catch(() => ''); }   // the record counter of the path row, BreadCrumb: "[ *3/18 ]"
 async function opts(page, col) {
   return page.$$eval('#idmp-inline-mount select[data-col="' + col + '"] option', o => o.map(x => ({ v: x.value, t: x.text }))).catch(() => []);
 }
@@ -90,7 +91,7 @@ async function fillBlur(page, col, val) {
   const loc = page.locator('#idmp-inline-mount input[data-col="' + col + '"]').first();
   await loc.fill(String(val)); await loc.blur().catch(() => {}); await page.waitForTimeout(250);
 }
-const recCount = (s) => { const m = /(\d+) records|Record \d+ of (\d+)/.exec(s || ''); return m ? Number(m[1] || m[2]) : (/0 records/.test(s) ? 0 : null); };
+const recCount = (s) => { const m = /\d+\/(\d+)/.exec(s || ''); return m ? Number(m[1]) : null; };
 const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => {
   const c = window.__crud; if (!c || !c.readTip) return res('no-crud');
   const f = () => { try { res(c.readTip(t, i)); } catch (e) { res('ERR ' + e.message); } };
@@ -195,7 +196,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   // ── S08 + S10 own org offered; create a customer ──────────────────────────────────────────────────────────────
   const HQ = CID ? await one(page, 'SELECT AD_Org_ID FROM AD_Org WHERE AD_Client_ID=' + CID + ' ORDER BY AD_Org_ID LIMIT 1') : null;
   async function createBP(kind, value, name) {
-    await openWin(page, base, ADMIN, 123);
+    await openWin(page, base, ADMIN, 123); await showAllRows(page);
     const before = recCount(await status(page));
     await clickNew(page);
     const orgs = await opts(page, 'ad_org_id');
@@ -206,8 +207,9 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await fillBlur(page, 'value', value); await fillBlur(page, 'name', name);
     await page.check('#idmp-inline-mount input[data-col="' + kind + '"]');
     const n0 = PAGELOG.length; await save(page);
+    const after = recCount(await status(page)); await showAllRows(page, { history: false });   // to the list, by its own button; no new query
     const gridIds = await page.$$eval('.idmp-grid tbody tr[data-ad-record]', e => e.map(x => x.getAttribute('data-ad-record')));
-    return { before, after: recCount(await status(page)), gridIds, own: !!own, orgN: orgs.length, grp: grp ? grp.t : null,
+    return { before, after, gridIds, own: !!own, orgN: orgs.length, grp: grp ? grp.t : null,
       val: last(n0, /§CRUD validate key=c_bpartner/), per: last(n0, /§CRUD-PERSIST key=c_bpartner/) };
   }
   try {
@@ -227,9 +229,9 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const seen = {};
     for (const [w, label] of [[146, 'PriceList'], [117, 'Calendar'], [139, 'Warehouse']]) {
       await page.goto(base + '/idempiere.html?login=' + ADMIN + '&window=' + w, { waitUntil: 'load' });
-      await page.waitForTimeout(1300); seen[label] = recCount(await status(page));
+      await page.waitForTimeout(1300); await showAllRows(page); seen[label] = recCount(await status(page));
     }
-    await openWin(page, base, ADMIN, 123); seen.BPartner = recCount(await status(page));
+    await openWin(page, base, ADMIN, 123); await showAllRows(page); seen.BPartner = recCount(await status(page));
     if (S11B) step('S11b', S11B.gridIds.length ? (!S11B.dup.length && S11B.gridIds.length === seen.BPartner && S11B.statusCount === seen.BPartner ? 'V' : 'G') : 'I',
       'right after a second New+Save, the list shows each record once (== what a reload shows)',
       'gridIds=[' + S11B.gridIds.join(',') + '] duplicates=[' + S11B.dup.join(',') + '] statusCount=' + S11B.statusCount + ' reloadCount=' + seen.BPartner);
@@ -405,7 +407,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     // iDempiere fact (spec §FS2j): MSetup's list is NOT a sales list (MPriceList.setInitialDefaults IsSOPriceList=N), so the
     // SO window's validated lookup (val rule 271) drops the #M_PriceList_ID default (GridTable.dataNew → validateValueNoDirect)
     // and the order has no price list. The user's step — as in iDempiere — is to tick "Sales Price list" on it once.
-    await openWin(page, base, ADMIN, 146);
+    await openWin(page, base, ADMIN, 146); await showAllRows(page);
     await page.evaluate((i) => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => Number(x.getAttribute('data-ad-record')) === i); if (tr) tr.click(); }, plN);
     await page.waitForTimeout(900);
     let n0 = PAGELOG.length;
@@ -543,7 +545,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
 
   // ── S23 posting preview on a seeded invoice ─────────────────────────────────────────────────────────────────
   try {
-    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=167', { waitUntil: 'load' }); await page.waitForTimeout(1500);
+    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=167', { waitUntil: 'load' }); await page.waitForTimeout(1500); await showAllRows(page);
     const n0 = PAGELOG.length;
     await page.evaluate(() => { if (window.IdmpPosting) window.IdmpPosting.preview(); }); await page.waitForTimeout(1500);
     const pv = last(n0, /§PREVIEW-LIVE/);
@@ -565,14 +567,24 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await page.waitForTimeout(2500);
     const disp = last(n0, /§AD-PROC-LIVE proc=310 /);
     const shown = await page.evaluate(() => {
-      const t = document.querySelector('.idmp-procresult table'); if (!t) return null;
-      const rows = [...t.querySelectorAll('tr')].filter(tr => tr.querySelector('td')).map(tr => [...tr.cells].map(c => c.textContent.trim()));
-      const num = s => Number(String(s).replace(/,/g, '')) || 0;
-      return { n: rows.length, dr: rows.reduce((a, r) => a + num(r[2]), 0), cr: rows.reduce((a, r) => a + num(r[3]), 0) };
+      const t = document.querySelector('#reportPanel table.rptbl'); if (!t) return null;   // the report opens in the report viewer; its columns are found by their headings
+      const head = [...t.rows[0].cells].map(c => c.textContent.trim()), D = head.indexOf('Acct Debit'), C = head.indexOf('Acct Credit'); if (D < 0 || C < 0) return null;
+      const rows = [...t.querySelectorAll('tr')].filter(tr => tr.querySelector('td')).map(tr => [...tr.cells].map(c => c.textContent.trim())), num = s => Number(String(s).replace(/,/g, '')) || 0;
+      return { n: rows.length, dr: rows.reduce((a, r) => a + num(r[D]), 0), cr: rows.reduce((a, r) => a + num(r[C]), 0) };
     });
-    const orc = await q(page, 'SELECT COUNT(DISTINCT Account_ID), ROUND(SUM(AmtAcctDr),2), ROUND(SUM(AmtAcctCr),2) FROM Fact_Acct WHERE AD_Client_ID=11 AND C_AcctSchema_ID=' + Number(asId));
-    const o = Array.isArray(orc) && orc.length ? { n: orc[0][0], dr: orc[0][1], cr: orc[0][2] } : null;
-    const match = shown && o && shown.n === o.n && Math.abs(shown.dr - o.dr) < 0.005 && Math.abs(shown.cr - o.cr) < 0.005;
+    // the ledger's own rows, account by account: the seeded ones AND the ones this run's own documents posted a moment ago (the op-log's rows). Per account: its facts before this month in one line,
+    // each fact of this month a line of its own; an account whose earlier balance is 0 and that did not move this month is dropped (TrialBalance.java doIt :284-290).
+    const o = await page.evaluate((as) => new Promise(res => { const c = window.__crud; c.withSidecar(sdb => {
+      const seed = window.__idmpDb.exec("SELECT Fact_Acct_ID, Account_ID, AmtAcctDr, AmtAcctCr, DateAcct, AD_Client_ID, C_AcctSchema_ID, PostingType FROM Fact_Acct"), K = ['fact_acct_id', 'account_id', 'amtacctdr', 'amtacctcr', 'dateacct', 'ad_client_id', 'c_acctschema_id', 'postingtype'], all = new Map();
+      (seed.length ? seed[0].values : []).forEach(v => all.set(String(v[0]), Object.fromEntries(K.map((k, i) => [k, v[i]]))));
+      const nSeed = all.size; (((sdb && c.core.listTip(sdb, 'fact_acct', 'fact_acct_id', [], null)) || {}).rows || []).forEach(r => all.set(String(r.fact_acct_id), r));
+      const d = new Date(), from = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-01', acc = {};
+      all.forEach(r => { if (Number(r.ad_client_id) !== 11 || Number(r.c_acctschema_id) !== as || String(r.postingtype) !== 'A') return;
+        const a = acc[r.account_id] = acc[r.account_id] || { od: 0, oc: 0, on: 0, dd: 0, dc: 0, dn: 0 }, x = Number(r.amtacctdr) || 0, y = Number(r.amtacctcr) || 0;
+        if (String(r.dateacct).slice(0, 10) < from) { a.od += x; a.oc += y; a.on++; } else { a.dd += x; a.dc += y; a.dn++; } });
+      const kept = Object.values(acc).filter(a => a.dn || Math.abs(a.od - a.oc) >= 0.005), R = v => Math.round(v * 100) / 100;
+      res({ n: kept.reduce((t, a) => t + (a.on ? 1 : 0) + a.dn, 0), dr: R(kept.reduce((t, a) => t + a.od + a.dd, 0)), cr: R(kept.reduce((t, a) => t + a.oc + a.dc, 0)), posted: all.size - nSeed }); }); }), Number(asId));
+    const match = shown && o && shown.n === o.n && Math.abs(shown.dr - o.dr) < 0.005 && Math.abs(shown.cr - o.cr) < 0.005 && Math.abs(shown.dr - shown.cr) < 0.005;
     step('S24', !disp ? 'I' : (match ? 'V' : 'G'), 'Trial Balance = this company\'s facts in the chosen accounting schema (TrialBalance.java:161,400)',
       open.slice(0, 60) + ' | ' + disp.slice(0, 90) + ' | shown=' + JSON.stringify(shown && { n: shown.n, dr: +shown.dr.toFixed(2), cr: +shown.cr.toFixed(2) }) +
       ' oracle(client=11,schema=' + asId + ')=' + JSON.stringify(o));
@@ -655,7 +667,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       if (qd) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') qd = false; else cur += ch; }
       else if (ch === '"') qd = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
     const WANT = CSV.map(l => { const f = csvSplit(l); return { value: f[0], contact: f[1], address1: f[2], city: f[3], region: f[4], postal: f[5] }; });
-    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500);
+    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500); await showAllRows(page);
     const st0 = await status(page), before = recCount(st0);
     let n0 = PAGELOG.length;
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(1500);
@@ -668,7 +680,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const preview = last(n0, /§IMPLOADER preview/);
     await page.click('[data-imp-save]'); await page.waitForTimeout(1800);
     const saved = last(n0, /§IMPLOADER saved/);
-    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500);
+    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500); await showAllRows(page);
     const after = recCount(await status(page));
     n0 = PAGELOG.length;
     const runImport = async () => {
@@ -726,7 +738,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await page.goto(base + '/manifest.json', { waitUntil: 'load' });
     const wiped = await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('glassbowl_kernel_ops'); q.onsuccess = () => r('ok'); q.onerror = () => r('err'); q.onblocked = () => r('blocked'); }));
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(2500);
-    const S1 = await sideState();
+    const S1 = await sideState();   // a sign-in writes rows of its own now (session, preferences), so an emptied browser is not at 0: none of MY work may be in it
     // NEGATIVE CONTROL — one op's parameters altered: restore must REJECT and adopt nothing.
     const bad = JSON.parse(snapTxt); const k = bad.ops.findIndex(o => o.op_type === 'CRUD_CREATE');
     if (k >= 0) { const prm = JSON.parse(bad.ops[k].parameters); prm.fields = Object.assign({}, prm.fields, { name: 'TAMPERED' }); bad.ops[k].parameters = JSON.stringify(prm); }
@@ -741,8 +753,8 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await page.waitForTimeout(800);                                             // let the restore's persist() land
     await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
     const S3 = await sideState();                                               // the restored books survive a reload
-    const ok = S3 && S3.ops === S0.ops && S3.tip === S0.tip && JSON.stringify(S3.bps) === JSON.stringify(S0.bps) && has && mounted === 1 && snap.ops.length === S0.ops && snap.tip === S0.tip && S0.ops > 0 && wiped === 'ok' && S1.ops === 0 &&
-      neg && neg.ok === false && S1b.ops === 0 && /tipMatch=true sigValid=true/.test(rLine) && !!restored && S2.ops === S0.ops && S2.tip === S0.tip &&
+    const ok = S3 && S3.ops === S0.ops && S3.tip === S0.tip && JSON.stringify(S3.bps) === JSON.stringify(S0.bps) && has && mounted === 1 && snap.ops.length === S0.ops && snap.tip === S0.tip && S0.ops > 0 && wiped === 'ok' && S1.tip !== S0.tip && S1.bps.length === 0 &&
+      neg && neg.ok === false && S1b.tip === S1.tip && S1b.bps.length === 0 && /tipMatch=true sigValid=true/.test(rLine) && !!restored && S2.ops === S0.ops && S2.tip === S0.tip &&
       JSON.stringify(S2.bps) === JSON.stringify(S0.bps) && S0.bps.length > 0;
     say('§S26-DETAIL before=' + JSON.stringify({ ops: S0.ops, tip: S0.tip && S0.tip.slice(0, 12), bps: S0.bps.length }) + ' file={ops:' + snap.ops.length + ',tip:' + String(snap.tip).slice(0, 12) + ',fp:' + snap.fp + '} wipe=' + wiped +
       ' afterWipe=' + S1.ops + ' tampered=' + JSON.stringify(neg) + ' afterTamper=' + S1b.ops + ' | ' + rLine.slice(0, 120) + ' | after=' + JSON.stringify({ ops: S2.ops, tip: S2.tip && S2.tip.slice(0, 12), bps: S2.bps.length }) + ' | afterReload=' + JSON.stringify(S3 && { ops: S3.ops, tip: S3.tip && S3.tip.slice(0, 12), bps: S3.bps.length }));
