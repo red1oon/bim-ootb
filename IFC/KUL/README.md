@@ -1,7 +1,7 @@
 # IFC/KUL/ — private large-project IFC benchmark stress-test set
 
 **Not a shipped resident.** Three raw `.ifc` files from an external private project
-(`KUL070-SWC-01-XX-3D-E-0001*`), staged here 2026-07-28 to stress-test the Modeller/Viewer's
+(`a private data centre, three files`), staged here 2026-07-28 to stress-test the Modeller/Viewer's
 IFC-open code path against real files far larger than anything the pipeline has been fitted or
 tested against. **Gitignored** (`.gitignore` `IFC/KUL/*` + `!IFC/KUL/README.md`) — the `.ifc`
 sources are multi-GB and never git/LFS; only this README is tracked.
@@ -28,5 +28,5 @@ part of the pipeline than element *count* does — see `prompts/IFC_LARGE_PRIVAT
 
 ## Regenerating these numbers
 ```
-../ifc_preflight_stats.sh "KUL070-SWC-01-XX-3D-E-0001 - CONTAINMENT.ifc"
+../ifc_preflight_stats.sh "<model> - CONTAINMENT.ifc"
 ```
