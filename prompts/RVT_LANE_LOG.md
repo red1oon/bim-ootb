@@ -2497,3 +2497,43 @@ ends off the vector by at most 3.55e-15 ft, 0 of 2,678 other elements read other
 **Not run:** pipes on the 2026 plumbing sample (ducts 2026 run); W-RVT-HANDBACK-UI, -DOOR-MARK, -WALK-SAVEBACK (their edits are not moves, or are walls and doors as above); `code-facts check --ci`.
 **Not judged:** what Revit shows (`revit=not_opened`); a change file of thousands of parts (the trace takes the ids on the command line, which Windows caps; a refused trace falls back to part by part).
 **RELEASE:** the instrument on this branch may go into a release as it is; no version number was changed here.
+
+## §RVT-W8-FITTINGS — SPEC 2026-12-31, step 0 a measure, written before it (queue item W8: a moved pipe or duct with its fittings; follows §RVT-W8-PIPE-DUCT)
+**Owner, verbatim:** *"I rather rvt gain complete parity before filming it"* (2026-12-31).
+**Issue:** a straight pipe's or duct's move goes back into the `.rvt` alone. Its fittings stay, so the joints stand open and the page tells the user to close them in Revit.
+**Step 0, a measure, no product change.** Public Autodesk HVAC and plumbing samples, saves of 2025 and 2026; private folder `runs/w8_fittings/`.
+- **0a, the connections:** what the reader states (`m_connector_N_element`) per class: who is joined to whom, one side or both; classes met at a pipe's or duct's ends (fittings, accessories, equipment, terminals, fixtures); what follows a part without a connector (insulation, lining);
+  per straight part the connected run it belongs to: its size, and what in it is not a pipe, a duct or a fitting. A part the reader lists no connector for, standing on an end of another part, is counted: it is a joint the reader does not report.
+- **0b, a fitting's own records, the twin method:** two fittings of one class, type, size, lie and level differ in place only. Their records of equal size are laid side by side; an 8-byte number that differs by exactly the vector between their boxes is a position, as Revit stored it.
+  Against it: the planner's family-instance rule (box corners and centre, points on them, the instance origin) and, where that fails, a rule on the fitting's own box and connector points. Per class: pairs, positions, caught, missed, shifted by the rule alone; each miss named by offset and record size.
+- **0c, the connector points:** where a joint's point is stored, in which record of which side, and whether both sides of one joint store the same point. It is also the judge of "the joint is closed" after a move.
+- **Controls that can fail:** the vector + 1 ft (must find about none); straight pipes and ducts of the same files by the own-line rule of §RVT-W8-PIPE-DUCT (must give about 0 missed again). A class with no twin pair prints INCONCLUSIVE.
+**What it decides (step 1):** which of (a) the pipe and its directly joined fittings, (b) the whole connected run, (c) not yet. A rule that leaves no open joint is the only one taken; where one would open, the move is refused by name.
+
+### §RVT-W8-FITTINGS — RESULT of step 0 and DECISION of step 1, 2026-12-31: (c), not yet. A moved pipe cannot take its fittings without a neighbour being STRETCHED, which no one writes (public samples; private `runs/w8_fittings/`)
+**0a, the connections (reader's own links; 2025 and 2026 alike).** Every end of every straight part has a listed neighbour standing on it (HVAC 2,106 of 2,106 ends, plumbing 6,464 of 6,464). No straight part is free.
+| | HVAC (1,053 ducts) | plumbing (3,051 pipes, 181 ducts) |
+|---|---|---|
+| connected runs; their sizes | 37; largest 102 | 3; 6,125, 187 and 91 |
+| straight parts in a run of only pipes, ducts and fittings | **0** | **0** |
+| what else the runs reach | terminals, equipment, flex ducts | fixtures, equipment, terminals, accessories |
+| straight parts whose direct fittings join nothing else (end caps) | 0 | 0 |
+| moves (6 ways x 0.25 ft a part) that close IF neighbours could be stretched; a model of the solve, not Revit's | 1,176 of 6,318 | 7,427 of 19,392 (2026: 7,401) |
+| of those, moves needing no stretch | 0 | 0 |
+| what stops the others | terminal 3,226, equipment 1,636, flex duct 280 | fixture 9,502, equipment 1,983, terminal 480 |
+**0b, a fitting's own records (twins: same class, type, level, box and joined ends; positions = numbers that differ by the vector between the boxes).**
+| class, save of 2025 (2026 the same but where given) | pairs | positions, records over 200 bytes | planner's rule: missed / alone | own-box rule: missed / alone | positions, chain record | control, vector + 1 ft: found |
+|---|---|---|---|---|---|---|
+| duct fitting, HVAC | 250 | 6,287 | 1,257 / 5 | **0** / 5 | 772, all in its box | 31 |
+| duct fitting, plumbing | 39 | 1,020 | 158 / 24 | **0** / 24 | 98 | 0 |
+| pipe fitting, plumbing | 250 | 6,346 (6,320) | 769 / 321 (740 / 317) | **0** / 326 (0 / 322) | 461 (457), 33 of them elsewhere | 66 |
+| pipe accessory, plumbing | 53 | 812 | 205 / 0 | **0** / 0 | 72 | 14 |
+- **Own-box rule:** the points inside its own box (slack 0.01 ft: a cap's lip stands 0.009 ft out), the joined ends, the origin of each rotation, and that origin again **with its height counted from the level** (x, y, z - elevation; the planner does not know this one). "Alone": every one differs between the twins by another amount (a twin turned or mirrored); none is a number the two share.
+- **The box** stands in the fitting's chain record at no fixed place (0x272 to 0x666 bytes in, and others), never with the marker the planner looks for: the planner's search finds a header for 0 of 3,924 fittings and accessories (HVAC and plumbing of 2025), so today it has no record of a fitting at all. The box is where the reader found it, as for a pipe.
+- **Not located, said:** 18 pipe fittings have a second block that starts with their id (the frame rule reads 557,060 bytes, likely a tag and no length) holding their points from offset 0x10, 0x28, 0x40, 0x58 on: in none of the records a writer addresses (the 33 above). Chain records of unequal size are not compared (pipe fittings 139 of 253, duct 67 of 253).
+**0c, the joint's point** is the straight part's end, stored on BOTH sides, in the fitting's records over 200 bytes: duct 265 of 265 (and 44 of 44), accessory 31 of 31, pipe fitting 766 of 778 (2026: 770); in the other 12 (8) the nearest stored point is off the pipe's end: 5 (5) by under 0.001 ft, 7 (3) by under 0.1 ft, cause not read. Every fitting's records name the pipe.
+**Controls:** vector + 1 ft finds 0 to 67 numbers against thousands: PASS. Straight parts by the own-line rule of §RVT-W8-PIPE-DUCT on these dumps: missed 0 (ducts 1,763 positions, 2 alone; pipes 2,353, 0 alone): PASS. **Not held out:** the own-box rule was widened twice after reading its misses on these same samples.
+**Not measured:** insulation and lining (Revit's own export of these samples holds no covering); flex ducts and pipes; terminals, equipment, fixtures; saves of 2024.
+**DECISION (step 1): (c).** (a) pipe + its direct fittings leaves the joint at each fitting's other side open, on every straight part measured. (b) the whole run would be written for NONE of 4,285 straight parts, since every run reaches a terminal, fixture or equipment: a writer with nothing to write and no witness that could say PASS. So step 2 is NOT built; no product code changed, and the regression files are as before because nothing that writes them was touched.
+**Stricter option, one line:** today's lone move stays as released and is not silent (the page says "the N it is joined to stay where they were: close the joints in Revit"); no move with fittings is offered until the joints close.
+**Next bounded job (§RVT-SAVE-BACK-GAP item 1 and the way into item 2): the LENGTH of a straight pipe or duct.** Spec, then a measure on twins that differ in length (which numbers follow the end, which the length), then the planner writes a stretch. Then "move": fittings carried by the own-box rule + the neighbours stretched, refused by name where the chain meets a terminal, fixture or equipment (the model above: 19 % of the HVAC sample's moves and 38 % of the plumbing sample's would close).
