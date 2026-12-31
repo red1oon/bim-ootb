@@ -140,10 +140,10 @@ async function impactVerb(args) {
       const r = IM.changed(Q, { root: S.ROOT, base: opt('--base') || 'origin/main', all: argv.includes('--all') });
       if (!r.ok) { process.stderr.write('code-facts impact --changed: ' + r.why + '\n'); return 1; }
       let concepts = ''; try { concepts = require(path.join(__dirname, 'concepts.js')).changedLine(Q, [...IM.changedLines(S.ROOT, r.base).keys()]); } catch (e) { /* no concept table, or no diff: said by nothing */ }   // JASAD U1
-      if (concepts) concepts += '\n';
+      if (concepts) concepts += '\n'; concepts = IM.leftOut(r) + concepts;   // §SOC S2: what was left out, by name, before the line
       if (argv.includes('--gate')) {   // JASAD Y1: it runs nothing; every PROVES witness of the change must have a recorded PASS on this state of the changed files
         const GT = require(path.join(__dirname, 'gate.js')), g = GT.gate({ root: S.ROOT, rows: r.rows, functions: r.functions, base: r.base });
-        if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: g.rows, stats: g.stats, line: GT.line(g.stats) }, null, 1) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0; }
+        if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: g.rows, stats: g.stats, line: GT.line(g.stats), left: r.left, wrappers: r.wrappers, dropped: r.dropped }, null, 1) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0; }
         if (g.rows.length) printTable(g.rows, ['Witness', 'State', 'Said']);
         const todo = g.rows.filter(x => x.Command); if (todo.length) process.stdout.write('run, then ask again:\n  node devtools/code-facts/code-facts.js run ' + todo.map(x => x.Witness).join(' ') + '\n');
         process.stdout.write(concepts + IM.changedLine(r.stats) + '\n' + GT.line(g.stats) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0;
@@ -151,8 +151,8 @@ async function impactVerb(args) {
       const RW = require(path.join(__dirname, 'run_witnesses.js')), json = argv.includes('--json'), all = argv.includes('--all'), COLS = ['Witness', 'Strength', 'Because', 'LastVerdict', 'NotRun'];   // R7: ranked and cut; --run runs the fast-tier ones
       const run = argv.includes('--run') ? await RW.run({ root: S.ROOT, rows: r.rows, all, onStart: json ? null : (w, i, n) => process.stdout.write('running ' + i + '/' + n + ' ' + w.Witness + '\n') }) : null;
       const code = !run || !r.functions.length ? 0 : run.stats.verdict === 'FAIL' ? 1 : run.stats.verdict === 'PASS' ? 0 : 2;
-      if (json) { process.stdout.write(JSON.stringify(Object.assign({ functions: r.functions, rows: r.rows, stats: r.stats }, run ? { run: { ran: run.ran, listed: run.listed, stats: run.stats, line: RW.line(run.stats) } } : {}), null, 1) + '\n'); return code; }
-      if (!r.functions.length) process.stdout.write('No named function of the Code Dictionary holds a changed line (against ' + r.base + '): nothing to list.\n');
+      if (json) { process.stdout.write(JSON.stringify(Object.assign({ functions: r.functions, rows: r.rows, stats: r.stats, left: r.left, wrappers: r.wrappers, dropped: r.dropped }, run ? { run: { ran: run.ran, listed: run.listed, stats: run.stats, line: RW.line(run.stats) } } : {}), null, 1) + '\n'); return code; }
+      if (!r.functions.length) process.stdout.write((r.stats.comments_only ? 'No code of a named function changed' : 'No named function of the Code Dictionary holds a changed line') + ' (against ' + r.base + '): nothing to list.\n');
       else {
         const k = RW.rank(S.ROOT, r.rows);
         process.stdout.write(r.functions.length + ' changed function(s): ' + r.functions.map(f => f.file + ' ' + f.Name).slice(0, 12).join(' · ') + (r.functions.length > 12 ? ' …' : '') + '\n');

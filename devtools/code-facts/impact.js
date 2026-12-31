@@ -99,36 +99,90 @@ function impact(Q, o) {
 }
 
 // ── A3: the witnesses a change should run (a list; it RUNS NOTHING: the gate running them is the owner's item G1) ─────────────────────────────────
-/** The changed lines of the working tree against a base, per file: Map(file -> [[a, b], …]) of NEW-side line ranges (git diff -U0). */
-function changedLines(root, base) {
+/** The commit a change is measured from. */
+function baseOf(root, base) {
   // from where the branch left the base, not the base's tip: what the base gained since is not this change (§CI-WASTE W1). No common commit found (a shallow clone): the base itself.
-  let from = base; try { from = cp.execFileSync('git', ['-C', root, 'merge-base', base, 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { /* kept: base */ }
+  try { return cp.execFileSync('git', ['-C', root, 'merge-base', base, 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { return base; }
+}
+/** The changed lines of the working tree against a base, per file: Map(file -> [[a, b], …]) of NEW-side line ranges (git diff -U0). A pure deletion is [a, a + 1] with `gone` set: it sits between the two. */
+function changedLines(root, base) {
+  const from = baseOf(root, base);
   const out = cp.execFileSync('git', ['-C', root, 'diff', '-U0', '--no-color', '--no-ext-diff', from, '--'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] });
   const by = new Map(); let file = null;
   for (const l of out.split('\n')) {
     let m;
     if ((m = /^\+\+\+ (?:b\/(.*)|\/dev\/null)$/.exec(l))) { file = m[1] || null; continue; }
     if (file && (m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(l))) { const a = +m[1], n = m[2] == null ? 1 : +m[2];
-      (by.get(file) || by.set(file, []).get(file)).push(n === 0 ? [a, a + 1] : [a, a + n - 1]); }   // a pure deletion sits between line a and a+1
+      (by.get(file) || by.set(file, []).get(file)).push(n === 0 ? Object.assign([a, a + 1], { gone: true }) : [a, a + n - 1]); }
   }
   return by;
 }
+// ── §SOC S2: a change is judged by what changed (bim-compiler prompts/JASAD_ROADMAP.md §SOC S2; witness: devtools/code-facts/tests/witness_judged_by_change.js) ──────────
+const TOOL = path.join(__dirname, '..', '..');
+/** One source as the parser reads it: its tokens (each with "does it start on a later line than the last one ended": a line break can end a statement) and its comments, each with the token it stands before. null: it does not parse. */
+function codeOf(src) {
+  const E = require(require(path.join(TOOL, 'witness_kit', 'paths.js')).nodeModule('espree')), text = src.replace(/^#!/, '//'); let ast = null;
+  for (const sourceType of ['script', 'module']) { try { ast = E.parse(text, { ecmaVersion: 'latest', sourceType, range: true, loc: true, comment: true, tokens: true }); break; } catch (e) { ast = null; } }
+  if (!ast) return null;
+  let at = 0; const T = ast.tokens;
+  return { tokens: T.map((t, i) => t.type + ' ' + (i && t.loc.start.line > T[i - 1].loc.end.line ? '\n' : '') + t.value), comments: ast.comments.map(c => { while (at < T.length && T[at].range[0] < c.range[0]) at++; return { at, text: c.value }; }) };
+}
+/** What the tools read out of a comment. MARK: a line that is an instruction to a tool, whatever changed in it. NAMES: things looked up by name
+ *  (a § tag, a witness, a legacy Java line, a prompts/ file): the change counts when a name came, went or moved. The plain words of a comment (`about` searches them) are neither. */
+const MARK = /\bPROVES:|@answers\b|\bKEEP:|\bLEGACY:|\bOURS:/;
+function namesIn(text) {
+  const own = (re, g) => [...text.matchAll(re)].map(m => m[g || 0]);
+  return own(require(path.join(TOOL, 'devtools', 'vscode', 'code-facts', 'lib', 'tag_index.js')).TAG_RE).concat(require(path.join(TOOL, 'scripts', 'lib', 'ports.js')).inComment(text).map(h => h.cls + '.java:' + h.from + '-' + h.to),
+    require(path.join(TOOL, 'witness_kit', 'proves.js')).namesIn(text).map(x => x.name), own(/\bprompts\/[\w.\/-]+?\.md\b/g));
+}
 /**
- * The union of the `proved by` rows of every named function whose lines the working tree changed.
- * @returns {{ok:boolean, why?:string, functions:object[], rows:object[], stats:object}}
+ * Does the change of one file touch nothing but comments and blank lines? Decided on the two parsed sources, never on the look of a line.
+ * @returns {{only:boolean, read?:string}} read = why a comments-only change is still judged: what a tool reads in a comment that changed
+ */
+function commentsOnly(before, after) {
+  const a = codeOf(before), b = codeOf(after); if (!a || !b) return { only: false };
+  if (a.tokens.length !== b.tokens.length || a.tokens.some((t, i) => t !== b.tokens[i])) return { only: false };
+  const left = (from, take) => { const n = new Map(); take.forEach(c => { const k = c.at + '|' + c.text; n.set(k, (n.get(k) || 0) + 1); }); return from.filter(c => { const k = c.at + '|' + c.text, m = n.get(k) || 0; if (m) n.set(k, m - 1); return !m; }); };
+  const was = left(a.comments, b.comments), now = left(b.comments, a.comments), mark = was.concat(now).map(c => MARK.exec(c.text)).find(Boolean); if (mark) return { only: true, read: mark[0] };
+  const names = cs => cs.flatMap(c => namesIn(c.text).map(n => c.at + '|' + n)).sort(), x = names(was), y = names(now), odd = x.find(n => !y.includes(n)) || y.find(n => !x.includes(n)) || (x.length !== y.length ? x.concat(y)[0] : null);
+  return odd ? { only: true, read: odd.slice(odd.indexOf('|') + 1) } : { only: true };
+}
+/**
+ * The functions a changed place belongs to: the innermost named function that holds it, and each one outside it for as long as no call to the inner one is known (its callers are unknown, so the
+ * wrapper's are asked). On the first or last line of an inner function the code around it may be what changed, so the function around it is asked too.
+ * @param {object[]} rs  the file's functions ({Name, Line, EndLine}) · ranges: changedLines' · called(f): does the call graph hold a call to f?
+ * @returns {{own:object[], wrappers:object[]}} own: judged · wrappers: they hold a changed line too, and are left to their inner functions
+ */
+function innermost(rs, ranges, called) {
+  const own = new Set(), size = f => f.EndLine - f.Line, hit = rs.filter(f => ranges.some(([a, b]) => a <= f.EndLine && f.Line <= b));
+  const place = (a, b, between) => { const chain = hit.filter(f => f.Line <= a && b <= f.EndLine).sort((x, y) => size(x) - size(y) || y.Line - x.Line);
+    for (const f of chain) { own.add(f); if (called(f) && (between || (f.Line < a && b < f.EndLine))) break; } };
+  for (const r of ranges) if (r.gone) place(r[0], r[1], true); else for (let l = r[0]; l <= r[1]; l++) place(l, l);
+  return { own: hit.filter(f => own.has(f)), wrappers: hit.filter(f => !own.has(f)) };
+}
+/**
+ * The union of the `proved by` rows of every named function whose lines the working tree changed (§SOC S2: innermost() says which; a file whose change is comments and blank lines only is left out, by name).
+ * o.lines: a Map as changedLines gives, judged as code changes in place of the tree's own diff (a witness asks "what if this line changed").
+ * left: [{file, only, read}] the comments-only files, read = kept all the same because a tool reads that · dropped: the witnesses only a wrapper function leads to.
+ * @returns {{ok:boolean, why?:string, functions:object[], rows:object[], stats:object, left:object[], wrappers:object[], dropped:object[]}}
  */
 function changed(Q, o) {
   const root = o.root, base = o.base || 'origin/main', verdict = o.verdict || lastVerdict;
-  let lines; try { lines = changedLines(root, base); } catch (e) { return { ok: false, why: 'git diff against ' + base + ' failed: ' + String(e.stderr || e.message).trim().split('\n')[0] }; }
+  let lines; try { lines = o.lines || changedLines(root, base); } catch (e) { return { ok: false, why: 'git diff against ' + base + ' failed: ' + String(e.stderr || e.message).trim().split('\n')[0] }; }
   // the dictionary must be of THIS tree: the same HEAD, and built after the last change of every changed file
   let head = '', made = '', gen = ''; try { head = cp.execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { /* no git */ }
   try { made = (new Q('CF_Meta', 'Name=?').setParameters('head').first() || {}).Value || ''; gen = (new Q('CF_Meta', 'Name=?').setParameters('generated').first() || {}).Value || ''; } catch (e) { /* not a dictionary */ }
   const newer = [...lines.keys()].filter(f => { try { return gen && fs.statSync(path.join(root, f)).mtimeMs > Date.parse(gen); } catch (e) { return false; } });
   if ((head && made && head !== made) || newer.length) return { ok: false, stale: true, why: 'stale, run dict: the dictionary was built at ' + (made || '?').slice(0, 9) + ' ' + gen + (newer.length ? '; changed after it: ' + newer.slice(0, 5).join(', ') + (newer.length > 5 ? ' …' : '') : '; this tree is at ' + head.slice(0, 9)) };
-  const fns = [];
+  const fns = [], wrappers = [], left = [], from = baseOf(root, base);
+  const known = file => { try { return new Q('CF_Module', 'Name=?').setParameters(file).count() > 0; } catch (e) { return false; } };
+  const called = file => f => { try { return new Q('CF_Call', 'TargetFile=? AND TargetFunction=? AND TargetLine=?').setParameters(file, f.Name, f.Line).count() > 0; } catch (e) { return false; } };   // a dictionary with no call table: every wrapper is asked, as before
   for (const [file, ranges] of lines) {
+    if (!known(file)) continue;
+    let was = null, now = null; if (!o.lines) try { was = cp.execFileSync('git', ['-C', root, 'show', from + ':' + file], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); now = fs.readFileSync(path.join(root, file), 'utf8'); } catch (e) { /* a new or a renamed file: judged */ }
+    const c = was != null && now != null ? commentsOnly(was, now) : { only: false }; if (c.only) { left.push({ file, only: !c.read, read: c.read || '' }); if (!c.read) continue; }
     let rs = []; try { rs = new Q('CF_Function', 'CF_Module.Name=?').addJoinClause('JOIN CF_Module ON CF_Module.CF_Module_ID=CF_Function.CF_Module_ID').setParameters(file).setSelectColumns('Name', 'Line', 'EndLine').setOrderBy('CF_Function.Line').list(); } catch (e) { rs = []; }
-    for (const f of rs) if (ranges.some(([a, b]) => a <= f.EndLine && f.Line <= b)) fns.push({ file, Name: f.Name, Line: f.Line, EndLine: f.EndLine });
+    const k = innermost(rs, ranges, called(file)), say = f => ({ file, Name: f.Name, Line: f.Line, EndLine: f.EndLine }); fns.push(...k.own.map(say)); wrappers.push(...k.wrappers.map(say));
   }
   const by = new Map();
   for (const f of fns) {
@@ -139,12 +193,26 @@ function changed(Q, o) {
       if (!had) by.set(p.Name, Object.assign({ Witness: p.Name, Strength: p.Certainty, Because: because, LastVerdict: p.LastVerdict, InFastTier: null, n: 1 }, to));
       else { if (p.Certainty === 'PROVES' && had.Strength !== 'PROVES') Object.assign(had, { Strength: 'PROVES', Because: because }, to); had.n++; } }
   }
+  // nothing a wrapper leads to disappears unsaid: the witnesses today's functions no longer ask for, each with the wrapper it came from
+  const dropped = new Map();
+  for (const f of wrappers) { const r = impact(Q, { file: f.file, fn: f.Name, line: f.Line, all: o.all, verdict: () => '' }); if (r.ok) for (const p of r.rows) if (p.Kind === 'proved by' && !by.has(p.Name)) { const d = dropped.get(p.Name); if (!d) dropped.set(p.Name, { Witness: p.Name, Strength: p.Certainty, Wrapper: f.file + ' ' + f.Name }); else if (p.Certainty === 'PROVES') d.Strength = 'PROVES'; } }
+  const gone = [...dropped.values()].sort((a, b) => (a.Strength === b.Strength ? (a.Witness < b.Witness ? -1 : 1) : a.Strength === 'PROVES' ? -1 : 1));
   const fast = new Map(); try { new Q('CF_Witness').setSelectColumns('Name', 'InFastTier').list().forEach(w => fast.set(w.Name, w.InFastTier)); } catch (e) { /* older dictionary */ }
   const rows = [...by.values()].map(w => ({ Witness: w.Witness, Strength: w.Strength, Because: w.Because + (w.n > 1 ? ' (+' + (w.n - 1) + ' more)' : ''), LastVerdict: w.LastVerdict, InFastTier: fast.get(w.Witness) || 'N', Target: w.Target, TargetLine: w.TargetLine }))
     .sort((a, b) => (a.Strength === b.Strength ? (a.Witness < b.Witness ? -1 : 1) : a.Strength === 'PROVES' ? -1 : 1));
-  const stats = { functions: fns.length, witnesses: rows.length, proves: rows.filter(r => r.Strength === 'PROVES').length, names: rows.filter(r => r.Strength === 'NAMES').length, never_run: rows.filter(r => r.LastVerdict === 'no run recorded').length };
-  return { ok: true, functions: fns, rows, stats, base };
+  const stats = { functions: fns.length, witnesses: rows.length, proves: rows.filter(r => r.Strength === 'PROVES').length, names: rows.filter(r => r.Strength === 'NAMES').length, never_run: rows.filter(r => r.LastVerdict === 'no run recorded').length,
+    comments_only: left.filter(x => x.only).length, wrappers: wrappers.length, dropped: gone.length, dropped_proves: gone.filter(d => d.Strength === 'PROVES').length };
+  return { ok: true, functions: fns, rows, stats, base, left, wrappers, dropped: gone };
 }
-const changedLine = s => `§IMPACT_CHANGED functions=${s.functions} witnesses=${s.witnesses} proves=${s.proves} names=${s.names} never_run=${s.never_run} verdict=LISTED`;
+const changedLine = s => `§IMPACT_CHANGED functions=${s.functions} witnesses=${s.witnesses} proves=${s.proves} names=${s.names} never_run=${s.never_run} comments_only=${s.comments_only || 0} wrappers_left_out=${s.wrappers || 0} only_through_a_wrapper=${s.dropped || 0} verdict=LISTED`;
+/** What was left out of a change's list, in words ('' = nothing): the comments-only files by name, the wrapper functions, and the witnesses only they lead to. */
+function leftOut(r) {
+  const l = [], some = (a, n) => a.slice(0, n).join(' · ') + (a.length > n ? ' · and ' + (a.length - n) + ' more (--json lists them)' : '');
+  const only = r.left.filter(x => x.only), read = r.left.filter(x => !x.only), P = r.dropped.filter(d => d.Strength === 'PROVES'), N = r.dropped.length - P.length;
+  if (only.length) l.push('left out, comments and blank lines only (the parsed code is the same): ' + only.map(x => x.file).join(' · '));
+  if (read.length) l.push('comments only, and still judged (a tool reads what changed): ' + read.map(x => x.file + ' (' + x.read + ')').join(' · '));
+  if (r.wrappers.length) l.push('left out, the function around the changed one: ' + some(r.wrappers.map(f => f.file + ' ' + f.Name), 6) + (r.dropped.length ? '; witnesses only it leads to: ' + (P.length ? 'PROVES ' + P.map(d => d.Witness).join(' · ') : '') + (P.length && N ? '; ' : '') + (N ? N + ' that only name a file' : '') : '; it leads to no further witness'));
+  return l.length ? l.join('\n') + '\n' : '';
+}
 
-module.exports = { impact, changed, changedLines, changedLine, levelOne, levelTwo, callers, provedBy, functionsNamed, lastVerdict, COLS, MANY };
+module.exports = { impact, changed, commentsOnly, innermost, leftOut, changedLines, changedLine, levelOne, levelTwo, callers, provedBy, functionsNamed, lastVerdict, COLS, MANY };
