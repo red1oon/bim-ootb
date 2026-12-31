@@ -320,3 +320,20 @@ beside the sizes, in metres to the millimetre. They stay until the next measure 
 **What a click takes:** a corner of the shape under it, else its edge, else the point itself; on a floor or the bare ground also what the drawing tools take there (a wall's corner or face, the grid), by their own code (`designer_wall.js _ground`, `wall_geom.js snapPlan`). The pink marker shows it before the click.
 **The Viewer's tool** (`viewer/measure.js`) was read first: it measures from one raw point of the picture to another, with no snap and no parts, in the Viewer's own axes, and writes into its history. What the two could share is one distance between two points, so nothing was moved to `common/`.
 **Witness W-MEASURE** (`modeller/tests/witness_measure.js`): real clicks a few pixels beside known corners; the numbers against the model's own; the log's length; Escape; the ribbon. Red control `MEASURE_BREAK=1`: nothing is snapped.
+
+### §10.6 State at the close of 2026-12-31 (the numbers of §9 are from before this batch)
+`build_revit_lens.js`: `commands=427 judged=420 have=17 partly=73 none=330 unjudged=7` (before: have=11 partly=78 none=331).
+| item | state | proof (last run) |
+|---|---|---|
+| §10.0 the 2D set in frame | done | W-ARRANGE PASS (A13: 83 % of the points in sight, was 43 %) |
+| §10.1 list and properties, each its switch | done | W-PANEL-SWITCH 13 rows PASS; red with its break |
+| §10.2 load-bearing | done | W-STRUCTURAL-MARK 15 rows PASS; red with its break |
+| §10.3 typed opening | done; an opened building's wall at an angle is refused | W-WALL-OPENING 13 rows PASS; red with its break |
+| §10.4 a door turned over | done, with the lacks named there. 20 of the 21 library doors look the same with their hinges swapped and state no swing, so Swap hinges refuses them | W-DOOR-FLIP 16 rows PASS; red with its break |
+| §10.5 measure | done | W-MEASURE 13 rows PASS; red with its break |
+
+**Run after the change:** W-REVIT-LENS PASS. **NOT run, the session was closed first:** the other existing witnesses of the changed functions (`code-facts impact --changed`: 25 that prove, 34 that name). First these:
+`witness_modify_tab` (its M2 was changed for the Properties switch) · `e2e_cut`, `e2e_cut_move`, `e2e_cut_layers`, `e2e_sel_tint_refold`, `param_edit` (they press the Opening button through the new `t.cutOpening()`) · `tool_groups` · the door and export ones (`palette`, `palette_library`, `family_flex_page`,
+`grid_export_page`, `route_ifc_export`, `ifc_valid`, `insert_opening`), because a door of an opened file that states its swing now leaves with a placement of its own.
+**Next, in order:** those runs · the `?v=` codes (`node scripts/gen_manifest.js --write modeller`; three new lazy files stand with `?v=00000000`, a fourth is in `bonsai_kernel.js`) · the swing of the library's doors, read from their source files by `harvest_library.js`, so that Swap hinges works on them and the plan knows them ·
+the View tab's face, where the Project Browser and Properties switches have their rows · Copy into wall and the Palette with a door that was turned over.
