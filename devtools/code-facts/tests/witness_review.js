@@ -29,7 +29,7 @@ const BASE = at({
   'viewer/b.js': L('function setupB(@) {', '  @.draw(); return @.count;', '}'),
   'viewer/t.js': L('function talk() {', "  console.log('" + tag('ZZR_OLD') + " n=1');", '}'),
   'viewer/tests/witness_zzr.js': L('// PROVES: viewer/t.js', "if (!/" + tag('ZZR_OLD') + "/.test('')) process.exitCode = 1;"),
-  'viewer/questions.json': questions(OWN), 'viewer/num.txt': 'N=5\n', [SITES]: J({ note: '', sites: [], new: [], stays: [] }), '.gitignore': 'devtools\ninternal/\n'
+  'erp/shared.js': 'var x = 1;\n', 'viewer/questions.json': questions(OWN), 'viewer/num.txt': 'N=5\n', [SITES]: J({ note: '', sites: [], new: [], stays: [] }), '.gitignore': 'devtools\ninternal/\n'
 });
 const put = files => { for (const [f, text] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(tree, f)), { recursive: true }); fs.writeFileSync(path.join(tree, f), text); } };
 const git = (dir, ...a) => cp.execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28 });
@@ -40,6 +40,7 @@ const file = (f, text) => files => Object.assign({}, files, { [f]: at(text) }), 
 const IN_W = "  db.run('UPDATE zzr_task SET cost = cost + 1');\n", IN_A = '  @.count = 1;\n', SAVE = "DictSave.insert(db, 'zzr_task', { guid: 'b' })", HAND = "INSERT INTO zzr_task (guid) VALUES (?)";
 const sites = o => file(SITES, J(Object.assign({ note: '', sites: [], new: [], stays: [] }, o)));
 
+const CROSS = L('function takeIt() {', "  load('../erp/shared.js');", '}');
 // each case: the change, and the rows it must give, no other: [kind, verdict, file, the text whose line is wanted, a text the row says]
 const CASES = [
   { name: 'nothing changed', edit: f => f, want: [] },
@@ -47,6 +48,8 @@ const CASES = [
   { name: 'a table is created, and declared', edit: all(edit('viewer/db.js', "area REAL)');\n", "area REAL)');\n  db.run('CREATE TABLE zzr_new (guid TEXT)');\n"), own({ zzr_new: ['viewer/db.js'] })), want: [['table', 'INFO', 'viewer/db.js', 'CREATE TABLE zzr_new', 'created, first written'], ['writer', 'OK', 'viewer/db.js', 'CREATE TABLE zzr_new', 'writes zzr_new, declared']] },
   { name: 'a table is created, on no contract line', edit: edit('viewer/db.js', "area REAL)');\n", "area REAL)');\n  db.run('CREATE TABLE zzr_new (guid TEXT)');\n"), want: [['table', 'DECLARE', 'viewer/db.js', 'CREATE TABLE zzr_new', 'no questions.json has'], ['writer', 'DECLARE', 'viewer/db.js', 'CREATE TABLE zzr_new', 'not on its line']] },
   { name: 'a file writes a table it is not declared for', edit: edit('viewer/w.js', IN_W, IN_W + "  db.run('UPDATE zzr_room SET area = area + 1');\n"), want: [['writer', 'DECLARE', 'viewer/w.js', 'UPDATE zzr_room', 'writes zzr_room, not on its line']] },
+  { name: 'a file of another app is taken, on no line', edit: file('viewer/x.js', CROSS), want: [['cross-app', 'DECLARE', 'viewer/x.js', '../erp/shared.js', 'put it in common/, or add {"question":"takes erp/shared.js"}']] },
+  { name: 'a file of another app is taken, and declared', edit: all(file('viewer/x.js', CROSS), files => Object.assign({}, files, { 'viewer/questions.json': files['viewer/questions.json'].replace(/\]\s*\}\s*$/, ',{"question":"takes erp/shared.js"}]}') })), want: [['cross-app', 'LOOK', 'viewer/x.js', '../erp/shared.js', 'common/ is the better home']] },
   { name: 'a hand-written row save', edit: edit('viewer/w.js', IN_W, IN_W + "  db.run('" + HAND + "', ['a']);\n"), want: [['save', 'MOVE', 'viewer/w.js', HAND, 'a hand-written row save']] },
   { name: 'a hand-written row save that stays, with its reason', edit: all(edit('viewer/w.js', IN_W, IN_W + "  db.run('" + HAND + "', ['a']);\n"), sites({ stays: [{ file: 'viewer/w.js', line: 3, fn: 'saveTask', table: 'zzr_task', sql: HAND, why: 'a planted reason' }] })), want: [['save', 'STAYS', 'viewer/w.js', HAND, 'a planted reason']] },
   { name: 'a save through the dictionary save, on no list', edit: edit('viewer/w.js', IN_W, IN_W + '  ' + SAVE + ';\n'), want: [['save', 'DECLARE', 'viewer/w.js', SAVE, 'no row in ' + SITES]] },
@@ -88,7 +91,7 @@ const byNames = (a, b) => { const fns = t => [...String(t || '').matchAll(/funct
 
   // (2) every change that can stand beside the others, at once: the sum against the parts
   const many = all(edit('viewer/w.js', IN_W, IN_W + "  db.run('UPDATE zzr_room SET area = area + 1');\n  db.run('" + HAND + "', ['a | b']);\n  " + SAVE + ";\n  db.exec('SELECT guid FROM ' + t + ' WHERE cost < 2 AND name = \"a|b\"');\n"), edit('viewer/a.js', IN_A, '  @.idle = 2;\n'), edit('viewer/t.js', tag('ZZR_OLD'), tag('ZZR_NEW')),
-    file('viewer/g.js', L('var ZzrThing = {};', "function mk(db) { db.run('CREATE TABLE zzr_new (guid TEXT)'); }", 'module.exports = ZzrThing;')), file('viewer/tests/witness_zz2.js', 'process.exitCode = 0;\n'), file('viewer/num.txt', 'N=7\n'), file('viewer/p.html', '<p></p>\n'))(Object.assign({}, BASE));
+    file('viewer/g.js', L('var ZzrThing = {};', "function mk(db) { db.run('CREATE TABLE zzr_new (guid TEXT)'); }", 'module.exports = ZzrThing;')), file('viewer/tests/witness_zz2.js', 'process.exitCode = 0;\n'), file('viewer/num.txt', 'N=7\n'), file('viewer/x.js', CROSS), file('viewer/p.html', '<p></p>\n'))(Object.assign({}, BASE));
   put(many); git(tree, 'add', '-A');
   const m = await RV.review({ root: tree, base: 'origin/main', refs: [], ratchets }), of = (r, k) => r.rows.filter(x => x.Kind === k);
   const fb = F.broken({ root: tree, base: 'origin/main' }).rows.map(x => x.File + ':' + x.Line).sort().join(' '), fr = of(m, 'field').filter(x => x.Verdict === 'BROKEN').map(x => x.File + ':' + x.Line).sort().join(' ');

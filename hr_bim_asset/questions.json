@@ -1,0 +1,16 @@
+{
+ "app": "hr_bim_asset",
+ "schema": 1,
+ "note": "Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). \"writes <table>\": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. \"takes <file>\": a file of another app this one loads; a new one fails scripts/tests/witness_cross_app.js, and common/ is its better home. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).",
+ "questions": [
+  {"question":"takes viewer/hba_dashboard.js"},
+  {"question":"takes viewer/hba_draggable.js"},
+  {"question":"takes viewer/hba_iot.js"},
+  {"question":"takes viewer/hba_leave.js"},
+  {"question":"takes viewer/hba_lens.js"},
+  {"question":"takes viewer/hba_mobile_stack.js"},
+  {"question":"takes viewer/hba_payslip.js"},
+  {"question":"takes viewer/hba_tenancy.js"},
+  {"question":"takes viewer/lib/chart.umd.min.js"}
+ ]
+}

@@ -279,6 +279,20 @@ jobs:
           if [ -n "$failed" ]; then echo "§TABLE_CONTRACT_CI verdict=FAIL failed=${failed# }"; exit 1; fi
           echo "§TABLE_CONTRACT_CI apps=4 verdict=PASS"
 
+      # W-CROSS-APP (bim-compiler prompts/JASAD_ROADMAP.md §SOC S1): an app uses common/, never another app; common/ uses no app. The files taken across today are lines
+      # {"question":"takes <file>"} of the same <app>/questions.json. A new one fails here and prints who takes it, the better home (common/) and the line to add; a line
+      # nothing uses any more is printed too. The count may only fall (ratchet cross_app_files). Exit 0 alone is not a pass.
+      - name: Files one app takes from another are declared (W-CROSS-APP)
+        run: |
+          set -u; mkdir -p logs; rc=0; t0=$(date +%s)
+          node scripts/tests/witness_cross_app.js < /dev/null > logs/ci_cross_app.log 2>&1 || rc=$?
+          grep -E 'UNDECLARED cross-app file|UNUSED cross-app line|  FAIL ' logs/ci_cross_app.log || true
+          v=$(grep -E '^§CROSS_APP ' logs/ci_cross_app.log | tail -1 || true)
+          echo "$v (exit=$rc seconds=$(( $(date +%s) - t0 )))"
+          if [ "$rc" -ne 0 ] || ! printf '%s' "$v" | grep -q 'verdict=PASS'; then
+            echo "::error::An app takes a file of another app that is not declared: move it to common/, or add the line printed above."; tail -5 logs/ci_cross_app.log; exit 1
+          fi
+
   manifest:
     runs-on: ubuntu-latest
     steps:
