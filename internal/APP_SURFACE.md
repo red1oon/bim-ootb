@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4557 |
+| files scanned | 4559 |
 | distinct fields | 2109 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
 | read but never written (phantom) | 133 |
@@ -1138,7 +1138,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._ruleTintMeshes` | `viewer/rule_checklist.js:529` *(as `A.`)* | 3 | 19 |
 | `APP._runSqlChunked` | `viewer/scene.js:2173` *(as `A.`)* | 1 | 6 |
 | `APP._rvtAffirm` | `viewer/rvt_open.js:158` *(as `A.`)* | 1 | 2 |
-| `APP._rvtInfo` | `viewer/scene.js:1760` *(as `A.`)* | 1 | 5 |
+| `APP._rvtInfo` | `viewer/scene.js:1760` *(as `A.`)* | 1 | 6 |
 | `APP._rvtOpenLoaded` | `viewer/scene.js:1701` *(as `A.`)* | 2 | 5 |
 | `APP._rvtRefuseOff` | `viewer/scene.js:1713` *(as `A.`)* | 1 | 3 |
 | `APP._rvtRefusedCache` | `viewer/streaming.js:508` *(as `A.`)* | 1 | 3 |
@@ -1610,8 +1610,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 3 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 5 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 3 |
-| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1127 |
-| `APP.dbQuery` | `viewer/helpers.js:126` *(as `A.`)* | 1 | 828 |
+| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1128 |
+| `APP.dbQuery` | `viewer/helpers.js:126` *(as `A.`)* | 1 | 829 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:140` *(as `A.`)* | 1 | 10 |
 | `APP.deleteImported` | `viewer/import.js:608` *(as `A.`)* | 1 | 4 |
 | `APP.describeClashPlace` | `viewer/go_there.js:445` *(as `A.`)* | 1 | 8 |
@@ -1931,7 +1931,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.openImported` | `viewer/import.js:548` *(as `A.`)* | 1 | 13 |
 | `APP.openMissionInbox` | `viewer/mission_inbox.js:43` *(as `A.`)* | 1 | 5 |
 | `APP.openMissionRow` | `viewer/mission_inbox.js:98` *(as `A.`)* | 1 | 2 |
-| `APP.openModelDb` | `viewer/scene.js:1782` *(as `A.`)* | 1 | 44 |
+| `APP.openModelDb` | `viewer/scene.js:1782` *(as `A.`)* | 1 | 46 |
 | `APP.openNlTalk` | `viewer/nlp.js:1053` *(as `A.`)* | 1 | 3 |
 | `APP.openShareSheet` | `viewer/import.js:619` *(as `A.`)* | 2 | 5 |
 | `APP.openSiteCamera` | `viewer/sitecam.js:73` *(as `A.`)* | 1 | 10 |
