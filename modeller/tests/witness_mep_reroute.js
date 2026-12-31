@@ -36,6 +36,7 @@ const server = http.createServer((q, r) => { let p = decodeURIComponent(q.url.sp
   await new Promise(r => server.listen(0, r)); const port = server.address().port;
   const br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const pg = await br.newPage(); await pg.setViewport({ width: 1200, height: 850 });
+  await pg.evaluateOnNewDocument(() => { window.__dwKeepPatternStubs = true; });   // §WALK-MAINS note (prompts/DISC_WALK_DRAWN_MAINS.md §9, §11): a user Walk draws no pattern run on a file with no plumbing. This witness tests the re-route of the engine's network, behind the witness-only switch.
   const logs = [], errs = []; pg.on('console', m => logs.push(m.text())); pg.on('pageerror', e => errs.push(String(e).slice(0, 200)));
   let pass = 0, fail = 0; const chk = (n, c, x) => { if (c) { pass++; console.log('  ✅ ' + n + '  ' + x); } else { fail++; console.log('  ❌ ' + n + '  ' + x); } };
   console.log('═══ W-MEP-REROUTE — move a generated PLB fixture, the network follows (Duplex) ═══');

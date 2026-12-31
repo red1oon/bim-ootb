@@ -5520,6 +5520,8 @@ window.discWalkStale = async function () {
   console.log('§DW-STALE walked again ' + JSON.stringify(out) + ' still=' + JSON.stringify(window.dwStale())); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
   return out;
 };
+// prompts/DISC_WALK_DRAWN_MAINS.md §11 (W-WALK-NORUNS-SAID): the words for a walk that placed devices and drew no run for want of a main; '' for every other walk. One wording for the walk's line and Walk ALL's.
+function _dwNoMain(w, nSeg) { var m = w && w.mains; return nSeg || !m ? '' : m.none ? 'no main: ' + m.none : m.held ? 'main in the file, not routed: no rule for it' : ''; }
 async function _discWalkOne(disc, ctx, opts) {   // §D66.1 every caller: the reveals are armed when the walk ends, refused or not
   try { return await _discWalkOneBody(disc, ctx, opts); } finally { _dwArmReveals(disc); }
 }
@@ -5623,9 +5625,10 @@ async function _discWalkOneBody(disc, ctx, opts) {
     var nSeg = (w.chainSegs && w.chainSegs.length) || 0;
     // §LIVEWIRE: a schedule walk reports per-SPACE, a measured-band walk per-ZONE (both return storeys:0);
     // the legacy walk keeps its per-storey wording — honest about which engine path actually ran.
+    var noMain = _dwNoMain(w, nSeg);
     var scopeTxt = w.schedule ? (w.schedule.spacesUsed + '/' + w.schedule.spaces + ' spaces')
       : (w.mode === 'measured-band' ? (w.measured.zones + ' measured zones') : (w.storeys + ' storeys'));
-    setStat(disc + ' — ' + w.placed + ' placed' + (w.provisional ? ' · ' + w.provisional + ' provisional' : '') + ' across ' + scopeTxt + (gatedN ? ' · ' + gatedN + ' gated' : '') + (clashN ? ' · ' + clashN + ' CLASH (red)' : '') + (w.refusedNoHost && w.refusedNoHost.input ? ' · ' + w.refusedNoHost.bound + ' on a host, ' + w.refusedNoHost.unhosted + ' unhosted' + (w.refusedNoHost.notJudged ? ', ' + w.refusedNoHost.notJudged + ' not judged' : '') + (w.refusedNoHost.refused - w.refusedNoHost.noMain ? ', ' + (w.refusedNoHost.refused - w.refusedNoHost.noMain) + ' not placed, no host' : '') + (w.refusedNoHost.noMain ? ', ' + w.refusedNoHost.noMain + ' duct or pipe pieces not placed, no main' : '') : '') + (w.drawn ? ' · drawn: ' + w.drawn.known.length + ' runs at height (provisional, middle of the void), ' + w.drawn.planOnly.length + ' plan only, ' + w.drawn.length.toFixed(1) + ' m' : '') + (nSeg ? ' · ' + nSeg + ' nn-chains' : (w.mains && w.mains.none ? ' · no main: ' + w.mains.none : w.mains && w.mains.held ? ' · main in the file, not routed: no rule for it' : (w.chains ? ' · ' + w.chains.length + ' routed' : ''))));
+    setStat(disc + ' — ' + w.placed + ' placed' + (w.provisional ? ' · ' + w.provisional + ' provisional' : '') + ' across ' + scopeTxt + (gatedN ? ' · ' + gatedN + ' gated' : '') + (clashN ? ' · ' + clashN + ' CLASH (red)' : '') + (w.refusedNoHost && w.refusedNoHost.input ? ' · ' + w.refusedNoHost.bound + ' on a host, ' + w.refusedNoHost.unhosted + ' unhosted' + (w.refusedNoHost.notJudged ? ', ' + w.refusedNoHost.notJudged + ' not judged' : '') + (w.refusedNoHost.refused - w.refusedNoHost.noMain ? ', ' + (w.refusedNoHost.refused - w.refusedNoHost.noMain) + ' not placed, no host' : '') + (w.refusedNoHost.noMain ? ', ' + w.refusedNoHost.noMain + ' duct or pipe pieces not placed, no main' : '') : '') + (w.drawn ? ' · drawn: ' + w.drawn.known.length + ' runs at height (provisional, middle of the void), ' + w.drawn.planOnly.length + ' plan only, ' + w.drawn.length.toFixed(1) + ' m' : '') + (nSeg ? ' · ' + nSeg + ' nn-chains' : noMain ? ' · no runs drawn · ' + noMain : (w.chains ? ' · ' + w.chains.length + ' routed' : '')));
     console.log('§DISC-WALK ' + disc + ' placed=' + w.placed + ' provisional=' + (w.provisional || 0) + ' storeys=' + w.storeys + ' chains=' + (w.chains ? w.chains.length : 0) + ' chainSegs=' + nSeg + ' gated=' + gatedN + ' clash=' + clashN + ' (DiscWalker/' + ((window.DiscWalker.loadedFile && window.DiscWalker.loadedFile()) || 'rules') + ')');
     try { await _dwYieldPass(disc, 'before'); } catch (e) { console.warn('§DW-YIELD ' + (e && e.message)); }   // §D72 this walk's fixtures clear what other discs already drew
     // Tack placements into the signed op-log as GEOM_INSERT — undoable + enterprise-foldable (W-DW-OPLOG)
@@ -5675,7 +5678,7 @@ async function _discWalkOneBody(disc, ctx, opts) {
       }
     } catch (e) { console.warn('§DW-ASSEMBLE ' + disc + ' failed ' + (e && e.message)); }
     try { await _dwYieldPass(disc, 'after'); } catch (e) { console.warn('§DW-YIELD ' + (e && e.message)); }   // §D72 fixtures walked earlier give way to this walk's drawn pieces (network and parts included)
-    return { refused: false, placed: w.placed, provisional: w.provisional || 0, storeys: w.storeys, gated: gatedN, clash: clashN };
+    return { refused: false, placed: w.placed, provisional: w.provisional || 0, storeys: w.storeys, gated: gatedN, clash: clashN, noMain: noMain };
   } catch (e) { console.warn('§DISC-WALK ' + disc + ' failed ' + (e && e.message)); return { refused: true, reason: 'error: ' + (e && e.message), placed: 0 }; }
 }
 
@@ -6132,7 +6135,7 @@ window.discWalkAll = async function (ctx) {
       var disc = ds[i];
       var r = await _discWalkOne(disc, ctx, { flash: true }); _dwRevealRelease(disc, 'walk-all-end');
       if (r && r.refused) { refused.push({ disc: disc, reason: r.reason }); console.log('§DISCWALK-ALL ' + disc + ' REFUSED honestly — ' + r.reason); }
-      else if (r) { walked.push({ disc: disc, placed: r.placed, provisional: r.provisional || 0 }); console.log('§DISCWALK-ALL ' + disc + ' walked placed=' + r.placed + ' provisional=' + (r.provisional || 0)); }
+      else if (r) { walked.push({ disc: disc, placed: r.placed, provisional: r.provisional || 0, noMain: r.noMain || '' }); console.log('§DISCWALK-ALL ' + disc + ' walked placed=' + r.placed + ' provisional=' + (r.provisional || 0)); }
       // _commitDiscWalk's per-disc commitSeedGroup does a FULL authoritative re-fold (clears + rebuilds every
       // authored mesh from the signed op-log) — that wipes the glass/glow x-ray materials xrayReveal(true)
       // applied above them, disc-by-disc, as each commit lands (verified live: 0/263 meshes still carried
@@ -6157,8 +6160,10 @@ window.discWalkAll = async function (ctx) {
   }
   var placedTotal = walked.reduce(function (s, w) { return s + w.placed; }, 0), provisionalTotal = walked.reduce(function (s, w) { return s + (w.provisional || 0); }, 0);
   var ms = Date.now() - t0;
-  setStat('Walk ALL — ' + walked.length + '/' + ds.length + ' disciplines · ' + placedTotal + ' placed' + (provisionalTotal ? ' · ' + provisionalTotal + ' provisional' : '') + (refused.length ? ' · ' + refused.length + ' refused' : ''));
-  console.log('§DISCWALK-ALL done walked=[' + walked.map(function (w) { return w.disc; }).join(',') + '] refused=[' + refused.map(function (r) { return r.disc; }).join(',') + '] placedTotal=' + placedTotal + ' ms=' + ms);
+  var bare = {}; walked.forEach(function (w) { if (w.noMain) (bare[w.noMain] = bare[w.noMain] || []).push(w.disc); });   // §11: each walk's own line is overwritten by this one
+  var bareTxt = Object.keys(bare).map(function (why) { return ' · no runs drawn for ' + bare[why].join(', ') + ' · ' + why; }).join('');
+  setStat('Walk ALL — ' + walked.length + '/' + ds.length + ' disciplines · ' + placedTotal + ' placed' + (provisionalTotal ? ' · ' + provisionalTotal + ' provisional' : '') + (refused.length ? ' · ' + refused.length + ' refused' : '') + bareTxt);
+  console.log('§DISCWALK-ALL done walked=[' + walked.map(function (w) { return w.disc; }).join(',') + '] refused=[' + refused.map(function (r) { return r.disc; }).join(',') + '] placedTotal=' + placedTotal + ' noRuns=[' + Object.keys(bare).map(function (why) { return bare[why].join(',') + ' (' + why + ')'; }).join('; ') + '] ms=' + ms);
   window.__dwAllResult = { walked: walked, refused: refused, placedTotal: placedTotal, provisionalTotal: provisionalTotal, ms: ms, proxyMode: proxyMode, disciplines: ds, skipped: _carried };
   window.__dwAllDone = true;   // sentinel for the witness
   return window.__dwAllResult;
