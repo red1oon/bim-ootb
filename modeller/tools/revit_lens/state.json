@@ -1006,6 +1006,123 @@
   "systems/work-plane/set/pick-a-plane": {
    "state": "none",
    "does": "Not built: the chosen level is always the work plane."
+  },
+  "insert/family-editor/load-into-project": {
+   "state": "none",
+   "does": "Not built: there is no family editor to load from."
+  },
+  "insert/import/import-cad": {
+   "state": "partly",
+   "does": "Open reads a set of DXF drawings to make a model from them. DWG is not read, and a drawing cannot be lined up under a building.",
+   "ours": {
+    "button": "b-open"
+   },
+   "witness": "modeller/tests/witness_dxf_convert.js"
+  },
+  "insert/import/import-family-types": {
+   "state": "none",
+   "does": "Not built: there is no family editor."
+  },
+  "insert/import/import-gbxml": {
+   "state": "none",
+   "does": "Not built: energy model files are not read."
+  },
+  "insert/import/import-image": {
+   "state": "none",
+   "does": "Not built: no picture can be placed in the model."
+  },
+  "insert/import/import-mep-fabrication-job": {
+   "state": "none",
+   "does": "Not built: files from a fabrication system are not read."
+  },
+  "insert/import/import-pdf": {
+   "state": "partly",
+   "does": "Open reads the PDF drawing of a simple one-storey house to make a model. A PDF cannot be laid in a view, and a scan is refused.",
+   "ours": {
+    "button": "b-open"
+   },
+   "witness": "modeller/tests/witness_pdf2dxf_page.js"
+  },
+  "insert/import/manage-links": {
+   "state": "none",
+   "does": "Not built: there are no links to other files to manage."
+  },
+  "insert/import/pdf": {
+   "state": "partly",
+   "does": "Open reads the PDF drawing of a simple one-storey house to make a model. A PDF cannot be laid in a view, and a scan is refused.",
+   "ours": {
+    "button": "b-open"
+   },
+   "witness": "modeller/tests/witness_pdf2dxf_page.js"
+  },
+  "insert/import/insert-from-file/insert-2d-elements-from-file": {
+   "state": "none",
+   "does": "Not built: nothing is brought in from another project's drawings or views."
+  },
+  "insert/import/insert-from-file/insert-views-from-file": {
+   "state": "none",
+   "does": "Not built: nothing is brought in from another project's drawings or views."
+  },
+  "insert/link/coordination-model": {
+   "state": "none",
+   "does": "Not built: another trade's model cannot be laid beside yours."
+  },
+  "insert/link/dwf-markup": {
+   "state": "none",
+   "does": "Not built: marked-up review sheets are not read."
+  },
+  "insert/link/link-cad": {
+   "state": "none",
+   "does": "Not built: no live link to a drawing. Open reads it once to make a model."
+  },
+  "insert/link/link-ifc": {
+   "state": "none",
+   "does": "Not built: one model at a time. An IFC file is opened, not linked."
+  },
+  "insert/link/link-image": {
+   "state": "none",
+   "does": "Not built: no picture or PDF is linked into the model."
+  },
+  "insert/link/link-pdf": {
+   "state": "none",
+   "does": "Not built: no picture or PDF is linked into the model."
+  },
+  "insert/link/link-revit": {
+   "state": "none",
+   "does": "Not built: one model at a time. A Revit file is opened, not linked."
+  },
+  "insert/link/link-topography": {
+   "state": "none",
+   "does": "Not built: no ground surface is linked."
+  },
+  "insert/link/point-cloud": {
+   "state": "none",
+   "does": "Not built: no point cloud from a site scan."
+  },
+  "insert/link/decal/decal-types": {
+   "state": "none",
+   "does": "Not built: no pictures stuck on a face."
+  },
+  "insert/link/decal/place-decal": {
+   "state": "none",
+   "does": "Not built: no pictures stuck on a face."
+  },
+  "insert/load-from-library/load-as-group": {
+   "state": "none",
+   "does": "Not built: a file cannot be brought in as a group."
+  },
+  "insert/load-from-library/load-autodesk-family": {
+   "state": "none",
+   "does": "Not here: Autodesk's online library is theirs. The Palette has its own small library of ready types."
+  },
+  "insert/load-from-library/load-family": {
+   "state": "partly",
+   "does": "The Palette takes types from a model you open, or from its own library. A Revit family file cannot be read.",
+   "ours": {
+    "button": "b-palette",
+    "panel": "palette-panel"
+   },
+   "witness": "modeller/tests/witness_palette.js"
   }
  }
 }
