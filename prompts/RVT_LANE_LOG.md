@@ -2403,3 +2403,25 @@ Not to be cut: the RED controls, one part of each kind, the read-back by a secon
 - **"resume rvt" starts HERE:** 0 the release `rvt-vault-v0.5.3` (tag it on `main` if it is not there; three archives and their sums). 1 the reader shows a door's Mark (`FamInstDoor.m_doorNumber`; look first whether rvt-rs has it by now), then its cell opens.
   2 one write for many moves (§RVT-FASTER-TESTS 1), since the next item needs it. 3 a pipe moved with its fittings, as Revit does; spec first. 4 the same text edits measured on files of Revit 2025. 5 `RVT_LANE.md` §6 A from item 3 on.
 - **Small, open:** the format gate's layer G3 prints FAIL where it has nothing to judge (0 of 0): it should say INCONCLUSIVE (bim-compiler `scripts/rvt_bridge/`). The wrapper there, `rvtio_nonet.sh`, still names the old pin; the copy in use here (`~/.cache/rvt_bridge/work/`) has the new one.
+
+## §RVT-DOOR-MARK — SPEC 2026-12-31, before the code (queue item W1's last step: show a door's Mark, then open its cell)
+**Step 0, measured before any code: our reader ALREADY reads it.** rvt-rs at our pin takes `FamInstDoor.m_doorNumber` as parameter -1001203
+(`src/research/native_metadata.rs` 284-302, upstream #2593 RE-651 of 2026-12-27; it joins the element's values in `src/research/native_element_parameters.rs` 377-391).
+The line "rvt-rs does not read it" (§RVT-RVTIO-0110) is WRONG: that sweep read its files with a native reader built before RE-651 (`e7d-stack`).
+| public file | save | doors | product wasm = RvtIO 0.11.0 | of them filling no opening |
+|---|---|---|---|---|
+| Core Interior | 2024 | 132 | 132 | 0 |
+| Snowdon Architectural | 2025 | 132 | 132 | 6 |
+| rac_basic | 2023 / 2026 | 16 / 16 | 16 / 16 | 5 / 5 |
+| rac_advanced · Technical school | 2026 | 100 · 100 | 100 · 100 | 17 · 17 |
+- Against Revit's own read-out of the private school (2026-12-21), the product reader and the page's own `pick()`: doors 434 of 434, windows 802 of 802, plumbing fixtures 397 of 397.
+- **One limit, found by the trip's own file:** where a writer put a door Mark into the parameter store (RvtIO before 0.11.0 did), the reader shows that value and Revit showed the door's number (1 of 434).
+  No Revit-saved file above holds two values for a door. Not patched here: no such write was ever possible from our page (the cell was shut).
+**Issue:** the cell is shut on a premise that is false, so a person cannot save a door's Mark. **Nothing in layers 2 to 5 is changed until a fault is shown there.**
+**What will be judged (W-RVT-DOOR-MARK, the real page and the real instrument, public files of 2024, 2025 and 2026):**
+- DM1 shown: the Modeller's Revit block holds the door's Mark before any edit, the value RvtIO reads for that door.
+- DM2 written: Set, then Save back: the line says applied. A door that fills an opening, and one that fills none where the file has one.
+- DM3 reopened: our reader AND RvtIO read the new Mark on those doors; every other element's saved parameters are the source's (counted); the opened file keeps its bytes.
+- RED-a the reader as it was before the pin move (git history) must fail DM1's read. RED-b the table without the door-Mark row: no file written, `capability:untested`.
+- **The table:** `two_reader_proven` for the releases that pass, and no other. W-RVT-CAPABILITY's door case turns round (applies there, not on 2023).
+**Not judged:** what Revit shows (`revit=not_opened`); doors RvtIO refuses (counted by the sample sweep, kept as its own refusal).
