@@ -324,7 +324,7 @@
   },
   "modify/clipboard/paste/paste-from-clipboard": {
    "state": "partly",
-   "does": "Pastes what was copied where you click. Columns are not copied.",
+   "does": "Pastes what was copied where you click. Floors, roofs and stairs you drew are not copied.",
    "ours": {
     "key": "Control+v",
     "needs": "Copy an element first.",
@@ -346,7 +346,7 @@
   },
   "modify/clipboard/copy-to-clipboard": {
    "state": "partly",
-   "does": "Copies the selected elements; paste them with a click. Columns are not copied.",
+   "does": "Copies the selected elements; paste them with a click. Floors, roofs and stairs you drew are not copied.",
    "ours": {
     "key": "Control+c",
     "sel": true,

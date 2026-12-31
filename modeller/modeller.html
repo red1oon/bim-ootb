@@ -283,7 +283,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
 <script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="tool_rail.js?v=4b76eb3c" onerror="console.warn('§TOOL_GROUPS LOAD_FAIL tool_rail.js')"></script>
-<script src="props_panel.js?v=727cd348" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
+<script src="props_panel.js?v=1ba6b742" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
 <script src="bonsai_ifc.js?v=8226ffae" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
@@ -1300,10 +1300,10 @@ let _ribP = null;
 const _ribbonLib = () => {
   if (window.RevitLens) return Promise.resolve(window.RevitLens);
   const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { _ribP = null; rej(new Error(src.split('?')[0] + ' did not load')); }; document.head.appendChild(s); });
-  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=7adc4c3c')]).then(() => window.RevitLens);
+  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=67b68e35')]).then(() => window.RevitLens);
   return _ribP;
 };
-bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=75b892fa' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=08885ef0' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -1599,7 +1599,7 @@ function _propsPanel() {
     const ctx = { guidByFid: window.__arcGuidByFid || {}, R: U && U.gate && U.gate.R, Dxf2Ifc: window.Dxf2Ifc,
       ifcClassOf: fid => { const p = _connectSelPayload(fid); if (p && p.ifcClass) return p.ifcClass; const op = window.Bonsai.oplog && window.Bonsai.oplog._geomOps().find(o => o.id === fid); return (op && op.parameters && op.parameters.ifc_class) || null; } };
     // §PARAM (SPEC_DESIGNER_PARITY.md §3): each editable value with its source (row / override), from Bonsai.params (the one owner, lazy)
-    ctx.params = fid => (window.Bonsai.params ? window.Bonsai.params.rows(fid) : null);
+    ctx.params = fid => { const R = window.Bonsai.params ? window.Bonsai.params.rows(fid) : null, c = R && _classOf(fid); return R && R.map(r => Object.assign({}, r, { label: _sizeName(r.path, c) || r.label })); };   // the same words as the size boxes
     ctx.typeOf = fid => (window.Bonsai.types ? window.Bonsai.types.typeOf(fid) : null);   // §TYPE: its type and how many elements share it
     // §2 THE YELLOW LADDER (prompts/SPEC_PARAMETRIC_FAMILY.md §2.2 — Witness: W-FAMILY-YELLOW): how a placed component resizes, each rule with its evidence
     // level (DEFAULT / CONVENTION yellow, the 2D editor's look) and a switch = one signed row. The ladder loads on first use and repaints the panel.
@@ -2281,6 +2281,9 @@ window.addEventListener('pointerup', (e) => {             // on WINDOW so an OFF
   console.log('§MARQUEE rect-hits=[' + hits.join(',') + '] total=' + selectedIds.size);
   setStat('marquee: +' + hits.length + ' → ' + selectedIds.size + ' selected');
 });
+// a click on nothing clears the selection, as in every drawing program (§4f; Witness: W-MODIFY-TAB M1c); a press that turns the view is no click
+let _emptyDown = null;
+canvas.addEventListener('pointerup', (e) => { const d = _emptyDown; _emptyDown = null; if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4 || !inSelectCtx() || !(selectedIds.size || selectedId != null)) return; highlight(null); clearInstPick(); });
 let _ownDown = null;   // §RVT-SERVICE-HELD: the file's part under a bare press
 window.addEventListener('pointerup', (e) => {
   const d = _ownDown; _ownDown = null; if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4 || !window.FileServices) return;
@@ -2293,6 +2296,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
   const SPc = window.SectionPlane && window.SectionPlane.plane ? window.SectionPlane : null, own = window.FileServices && window.FileServices.hitBy(raycaster, hit ? hit.distance : null, SPc ? p => SPc.kept(p) : null);
   if (own) { _ownDown = { guid: own.guid, x: e.clientX, y: e.clientY }; return; }   // held on the release, and only if the pointer stayed: a drag that starts on a pipe is the orbit, never a hold
   if (hit && hit.object.isInstancedMesh) { pickInstance(hit.object, hit.instanceId); return; }   // §Q2: walked fixture → identify
+  if (!hit) _emptyDown = { x: e.clientX, y: e.clientY };
   if (hit) { clearInstPick(); highlight(hit.object); const fs = window.__familySet; setStat('selected feature #' + selectedId + (fs && fs.sel === selectedId ? ' · type "' + fs.name + '": ' + fs.members.length + ' other member' + (fs.members.length === 1 ? '' : 's') + ' highlighted' : '')); }   // §FAMILY-SET
 });
 // ── M3 HOVER PRE-PICK (W-BONSAI-HOVER) ──────────────────────────────────────────────────────────

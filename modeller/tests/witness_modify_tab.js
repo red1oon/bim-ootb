@@ -3,6 +3,7 @@
  * # ⚠ DO NOT REMOVE — W-MODIFY-TAB (prompts/SPEC_REVIT_LENS.md §4f): a part is selected → the Modify tab, its sizes in boxes, Move by two clicks. Read the log after every run.
  * ISSUE: "first press DAGeVU (Modeller) then press +(cancel) icon, before changing text box value": a person could not find how a part is changed.
  *   M1 a selection opens the tab under the part's name; cleared, the tab before is back; a tab the person opened stays; a running drawing tool keeps its own
+ *   M1c a click on nothing clears, a drag does not · M1d every button of the tab in sight on a page 1280 wide; the ERP button covers nothing
  *   M2 the Modify tab is the table: every row there, in order; lit ones run or are off for the reason they state; a grey one changes nothing
  *   M3 the boxes: for one part of every class, nothing pressed, they hold the values DesignerParam.rows gives
  *   M4 a wall's length typed in its box: the mesh is that long, its door stands in its hole at its own size, one Ctrl+Z puts both back; a text that is no size changes nothing
@@ -31,6 +32,13 @@ runE2E('W-MODIFY-TAB', async (t) => {
   await select(door); await pg.evaluate(() => [...document.querySelectorAll('#rl .rl-tab')].find(b => b.dataset.tab === 'Architecture').click()); await select(wall); const kept = await tab(); await clear();
   await pg.evaluate(async () => { await document.getElementById('b-wall').onclick(); }); await until(() => pg.evaluate(() => !!(window.DesignerWall && DesignerWall.active))); await select(wall); const busy = await tab(); await pg.evaluate(() => DesignerWall.toggle(false)); await clear();
   t.assert('M1b a tab the person opened is left open, and a running tool keeps its own', kept.tab === 'Architecture' && busy.tab === 'Architecture', JSON.stringify([kept, busy]));
+
+  // M1c a real click on nothing clears, a drag that turns the view does not; M1d what stands on the screen while a part is selected
+  { const at = [1000, 700], bare = await pg.evaluate(p => { const e = document.elementFromPoint(p[0], p[1]); return e && e.id === 'c' || e === A.renderer.domElement; }, at), n = () => pg.evaluate(() => Bonsai._selSet.size); await pg.evaluate(() => { Bonsai.group().visible = true; }); await select(door); await until(() => pg.evaluate(() => !window.__flyLive), 15000); await pg.evaluate(() => { Bonsai.lookFrom('Iso'); A.camera.position.set(80, -90, 60); A.controls.target.set(4, -9, 3); A.controls.update(); A.camera.updateMatrixWorld(true); }); await sleep(400);
+    const seen = await pg.evaluate(() => { const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? r : null; }, hit = (a, b) => a && b && b.left < a.right - 1 && b.right > a.left + 1 && b.top < a.bottom - 1 && b.bottom > a.top + 1, erp = box('#s9-erp-btn'); return { erp: !!erp, over: ['#bonsai-outliner', '#rl-own', '#m-pill', '#dim-size', '#hist-dots', '#hist'].filter(s => hit(erp, box(s))), off: [...document.querySelectorAll('#rl .rl-panels button')].filter(b => b.getBoundingClientRect().right > innerWidth).map(b => b.dataset.id || b.dataset.drop) }; });
+    await pg.mouse.move(at[0], at[1]); await pg.mouse.down(); await pg.mouse.move(at[0] + 40, at[1] + 10, { steps: 4 }); await pg.mouse.up(); await sleep(200); const dragged = await n(); await pg.mouse.click(at[0], at[1]); await sleep(300); const clicked = await n(), back = await tab();
+    t.assert('M1c a click on nothing clears the selection, a turn of the view does not', bare && dragged === 1 && clicked === 0 && back.tab === 'Architecture', JSON.stringify({ bare, dragged, clicked, back: back.tab }));
+    t.assert('M1d the whole Modify tab is in sight at 1280, and the ERP button lies on nothing', seen.erp && !seen.over.length && !seen.off.length, JSON.stringify(seen)); }
 
   // M2
   await select(wall); const want = T.rows.filter(r => r.tab === 'Modify'), lit = r => r.state === 'have' || r.state === 'partly', seen = [];
