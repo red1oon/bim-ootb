@@ -581,6 +581,240 @@
   "modify/create/create-similar": {
    "state": "none",
    "does": "Not built: pick the type in the Palette and place it again."
+  },
+  "structure/datum/grid": {
+   "state": "partly",
+   "does": "Shows the building's own grid lines, to snap to and to move with what stands on them. A new line cannot be drawn.",
+   "ours": {
+    "button": "b-grid"
+   },
+   "witness": "modeller/tests/witness_e2e_sketch_tangent.js"
+  },
+  "structure/datum/level": {
+   "state": "partly",
+   "does": "A level by its typed name and height, in the Level field of the drawing tools. It is not drawn in a section.",
+   "ours": {
+    "button": "b-wall",
+    "tool": "wall",
+    "level": true
+   },
+   "witness": "modeller/tests/witness_levels.js"
+  },
+  "structure/foundation/isolated": {
+   "state": "none",
+   "does": "Not built: no footing is placed under a column."
+  },
+  "structure/foundation/slab": {
+   "state": "none",
+   "does": "Not built: a floor can be drawn low, but it is not marked as a foundation."
+  },
+  "structure/foundation/wall": {
+   "state": "none",
+   "does": "Not built: no footing that follows a wall. Insert holds ready footing pieces of fixed size."
+  },
+  "structure/foundation/slab/foundation-slab": {
+   "state": "none",
+   "does": "Not built: a floor can be drawn low, but it is not marked as a foundation."
+  },
+  "structure/model/model-line": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/model/model-text": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/model/component/model-in-place": {
+   "state": "partly",
+   "does": "Sketch an outline and pull it up into a solid. No blend, revolve or category.",
+   "ours": {
+    "button": "b-sketch"
+   },
+   "witness": "modeller/tests/witness_e2e_sketch.js"
+  },
+  "structure/model/component/place-a-component": {
+   "state": "partly",
+   "does": "From the Palette: furniture of the library that comes with the Modeller, or of a model you have opened, set on a floor. Not on a wall or a ceiling.",
+   "ours": {
+    "button": "b-palette",
+    "panel": "palette-panel"
+   },
+   "witness": "modeller/tests/witness_palette_furniture.js"
+  },
+  "structure/model/model-group/load-as-group-into-open-projects": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/model/model-group/place-model-group": {
+   "state": "none",
+   "does": "Not built: Insert places ready-made sets of parts from the library, not a group of your own."
+  },
+  "structure/opening/by-face": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/opening/dormer-opening": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/opening/wall-opening": {
+   "state": "partly",
+   "does": "Cuts an opening in the middle of the selected wall; you do not draw its size.",
+   "ours": {
+    "button": "b-cut",
+    "needs": "Select a wall first."
+   },
+   "witness": "modeller/tests/witness_e2e_cut.js"
+  },
+  "structure/reinforcement/area": {
+   "state": "none",
+   "does": "Not built: no bar mesh over a whole slab or wall."
+  },
+  "structure/reinforcement/click-the-arrow": {
+   "state": "unjudged",
+   "does": "Not a command name: the help's words for the small arrow that opens the bar settings."
+  },
+  "structure/reinforcement/cover": {
+   "state": "partly",
+   "does": "One cover figure for footings and one for columns, in the rules of the bar upgrade. Not set per element or per face.",
+   "ours": {
+    "button": "b-lodup"
+   },
+   "witness": "modeller/tests/witness_lodup_rebar.js"
+  },
+  "structure/reinforcement/path": {
+   "state": "none",
+   "does": "Not built: no bars laid along a drawn path."
+  },
+  "structure/reinforcement/rebar": {
+   "state": "partly",
+   "does": "Upgrade adds bars to concrete footings and columns, and to beams, from a bar schedule you have. No bar can be placed or shaped by hand.",
+   "ours": {
+    "button": "b-lodup"
+   },
+   "witness": "modeller/tests/witness_lodup_rebar.js"
+  },
+  "structure/reinforcement/single-fabric-sheet-placement": {
+   "state": "none",
+   "does": "Not built: no sheets of welded mesh."
+  },
+  "structure/reinforcement/structural-fabric-area": {
+   "state": "none",
+   "does": "Not built: no sheets of welded mesh."
+  },
+  "structure/structure/beam": {
+   "state": "partly",
+   "does": "Two clicks, a section from the Palette or typed, always level. No sloped or curved beam, and it is not trimmed back at the column.",
+   "ours": {
+    "button": "b-beam",
+    "tool": "beam"
+   },
+   "witness": "modeller/tests/witness_beam_page.js"
+  },
+  "structure/structure/beam-system": {
+   "state": "none",
+   "does": "Not built: beams are placed one at a time."
+  },
+  "structure/structure/brace": {
+   "state": "none",
+   "does": "Not built: no sloped member."
+  },
+  "structure/structure/column": {
+   "state": "have",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "ours": {
+    "button": "b-column",
+    "tool": "column"
+   },
+   "witness": "modeller/tests/witness_column_page.js"
+  },
+  "structure/structure/structural-column": {
+   "state": "have",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "ours": {
+    "button": "b-column",
+    "tool": "column"
+   },
+   "witness": "modeller/tests/witness_column_page.js"
+  },
+  "structure/structure/truss": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/structure/floor/floor-architectural": {
+   "state": "have",
+   "does": "By outline, rectangle or picked walls, with a type or a typed thickness, its top at the level.",
+   "ours": {
+    "button": "b-slab",
+    "tool": "slab",
+    "kind": "floor"
+   },
+   "witness": "modeller/tests/witness_classed_ops.js"
+  },
+  "structure/structure/floor/floor-structural": {
+   "state": "partly",
+   "does": "Draws the same floor; it is not marked as structural and has no span direction.",
+   "ours": {
+    "button": "b-slab",
+    "tool": "slab",
+    "kind": "floor"
+   },
+   "witness": "modeller/tests/witness_classed_ops.js"
+  },
+  "structure/structure/wall/structural-wall": {
+   "state": "partly",
+   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "ours": {
+    "button": "b-wall",
+    "tool": "wall"
+   },
+   "witness": "modeller/tests/witness_wall_draw.js"
+  },
+  "structure/structure/wall/wall-architectural": {
+   "state": "have",
+   "does": "Draw walls by line, polyline, rectangle or arc, with a type or a typed thickness and height, up to a level.",
+   "ours": {
+    "button": "b-wall",
+    "tool": "wall"
+   },
+   "witness": "modeller/tests/witness_wall_draw.js"
+  },
+  "structure/structure/wall/wall-reveal": {
+   "state": "none",
+   "does": "Not built: no groove along a wall."
+  },
+  "structure/structure/wall/wall-structural": {
+   "state": "partly",
+   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "ours": {
+    "button": "b-wall",
+    "tool": "wall"
+   },
+   "witness": "modeller/tests/witness_wall_draw.js"
+  },
+  "structure/work-plane/ref-plane": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/work-plane/reference-plane": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/work-plane/set": {
+   "state": "none",
+   "does": "Not built: the chosen level is always the work plane."
+  },
+  "structure/work-plane/show": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "structure/work-plane/set/pick-a-plane": {
+   "state": "none",
+   "does": "Not built: the chosen level is always the work plane."
+  },
+  "steel/fabrication-elements/holes": {
+   "state": "none",
+   "does": "Not built: holes cannot be put in a steel part by hand."
   }
  }
 }
