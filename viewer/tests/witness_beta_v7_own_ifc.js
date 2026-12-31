@@ -4,7 +4,7 @@
 //   FAIL = the file does not open, the opened model does not hold the file's doors, or Find does not list them.
 // Oracle: the IFCDOOR records counted in the text of the very file that is dropped (this witness reads the file itself; the app never sees the number).
 // The steps are a person's: front door → Buildings / IFC → drag the file onto the drop zone (a real browser drag and drop) → in the Viewer press F, type "door".
-// Red control: a list one door short must be refused. Env: V7_IFC (default IFC/SampleHouse_ARC.ifc of this tree).
+// Red control: a list one door short must be refused. Env: V7_DUMP (write what the page holds) · V7_IFC (default IFC/SampleHouse_ARC.ifc of this tree).
 // PROVES: import_own.js, viewer/nf_panel_search.js
 // Run: LIVE_URL=1 env -u DBUS_SESSION_BUS_ADDRESS node viewer/tests/witness_beta_v7_own_ifc.js     (without LIVE_URL: this tree)
 'use strict';
@@ -32,6 +32,10 @@ const { Witness } = require('../../witness_kit/contract');
     const status = await b.done(viewer);
     const held = await viewer.evaluate(() => ({ all: Number(window.APP.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0]),
       doors: Number(window.APP.db.exec("SELECT COUNT(*) FROM elements_meta WHERE ifc_class LIKE 'IfcDoor%'")[0].values[0][0]) }));
+    if (process.env.V7_DUMP) {   // what the page holds, for a second reader that is not ours: viewer/tests/beta_second_reader.py
+      const rows = await viewer.evaluate(() => window.APP.db.exec('SELECT m.guid, m.ifc_class, m.element_name, m.storey, t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z, (SELECT COUNT(*) FROM element_instances i WHERE i.guid=m.guid) FROM elements_meta m LEFT JOIN element_transforms t ON t.guid=m.guid')[0].values);
+      fs.writeFileSync(process.env.V7_DUMP, JSON.stringify({ file, rows })); b.log('§BETA_V7_DUMP rows=' + rows.length);
+    }
     await viewer.bringToFront();
     await viewer.keyboard.press('f');
     await viewer.waitForSelector('#find-name', { visible: true, timeout: 120000 });

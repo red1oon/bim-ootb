@@ -33,7 +33,7 @@ const server = http.createServer((req, res) => {
 
 // The spec's pinned verdicts (ERP_FIRST_SETUP_GUIDE.md §FS1 "Exp." column). V/G/I. Change ONLY with the spec.
 const EXPECT = { S01: 'V', S02: 'V', S03: 'V', S04: 'V', S05: 'V', S05b: 'V', S06: 'V', S07: 'V', S08: 'G', S09: 'G', S10: 'V', S10b: 'V',
-  S11: 'V', S11b: 'V', S12: 'V', S13: 'V', S14: 'V', S15: 'V', S15b: 'V', S16: 'V', S16b: 'V', S16c: 'V', S17: 'V', S18: 'V', S19: 'V', S20: 'V', S20b: 'V', S21: 'V',
+  S11: 'V', S11b: 'V', S12: 'V', S12b: 'V', S13: 'V', S14: 'V', S15: 'V', S15b: 'V', S16: 'V', S16b: 'V', S16c: 'V', S17: 'V', S18: 'V', S19: 'V', S20: 'V', S20b: 'V', S21: 'V',
   S22: 'V', S23: 'V', S24: 'V', S24b: 'V', S24c: 'V', S25a: 'V', S25b: 'V', S26: 'V' };
 // FIX-A (§FS2) flips S08 + S09 to V. The witness reads which genesis it is judging from the served file itself.
 // FS-1 (§FS2c) pinned S07 + S15 to V: the born tenant carries MSetup's 42 doc types (MSetup.java:710-831).
@@ -716,6 +716,26 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       ' stagingImported=' + stgDone + ' rerun inserted=' + ins(R2.imp));
   } catch (e) { step('S25a', 'I', 'import', 'harness: ' + e.message); }
 
+  // ── S12b a product is saved and shows once (run here, after the orders: S14 to S22 choose their product from the list) ──────────────────────
+  //    BY VALUE: the record holds what was typed; a fresh load of the Product window shows it once. NEGATIVE CONTROL: the same key a second time is refused (M_Product_Value is unique in the company).
+  try {
+    const make = async (value, name) => {
+      await openWin(page, base, ADMIN, 140); await clickNew(page);
+      const pick = async (col, re) => { const o = (await opts(page, col)).find(x => x.v && re.test(x.t)); if (o) await setSel(page, col, o.v); return o ? o.t : null; };
+      const cat = await pick('m_product_category_id', /./), tax = await pick('c_taxcategory_id', /Sales Tax/), uom = await pick('c_uom_id', /^Each/);
+      await fillBlur(page, 'value', value); await fillBlur(page, 'name', name);
+      const n0 = PAGELOG.length; await save(page); for (let i = 0; i < 40 && last(n0, /§CRUD-PERSIST key=m_product /) && !last(n0, /§CRUD-CREATE-SEL table=m_product /); i++) await page.waitForTimeout(250);   // the new record is chosen a moment after it is kept
+      return { cat, tax, uom, val: last(n0, /§CRUD validate key=m_product /), per: last(n0, /§CRUD-PERSIST key=m_product /), id: Number((/§CRUD-CREATE-SEL table=m_product id=(-?\d+)/.exec(last(n0, /§CRUD-CREATE-SEL table=m_product /)) || [])[1]) };
+    };
+    const P = await make('P-001', 'Oak Table'), row = P.id ? await tipRow('m_product', P.id) : null;
+    await openWin(page, base, ADMIN, 140); await showAllRows(page);
+    const ids = await page.$$eval('.idmp-grid tbody tr[data-ad-record]', e => e.map(x => x.getAttribute('data-ad-record')));
+    const shown = ids.filter(x => String(x) === String(P.id)).length, D = await make('P-001', 'Oak Table again');
+    step('S12b', !P.cat || !P.uom ? 'I' : (/verb=create ok/.test(P.val) && P.per && row && row.value === 'P-001' && row.name === 'Oak Table' && Number(row.ad_client_id) === CID && shown === 1 && !D.per ? 'V' : 'G'),
+      'a product is saved in the new company and shows once in its list', 'category=' + P.cat + ' tax=' + P.tax + ' uom=' + P.uom + ' ' + P.val.slice(0, 80) + ' persist=' + !!P.per + ' id=' + P.id + ' row=' + JSON.stringify(row && { value: row.value, name: row.name, client: row.ad_client_id }) +
+      ' shownAfterReload=' + shown + ' listed=' + ids.length + ' sameKeyAgain={persist:' + !!D.per + ' ' + D.val.slice(0, 80) + '}');
+  } catch (e) { step('S12b', 'I', 'save a product', 'harness: ' + e.message); }
+
   // ── S26 backup ───────────────────────────────────────────────────────────────────────────────────────────────
   // FS-17 (§FS2o): Backup through the UI → the file's ops == the live kernel_ops; WIPE the sidecar (proven: 0 ops); a TAMPERED copy
   //   is rejected and adopts nothing (negative control); Restore through the UI → same op count, same tip, same session BPs.
@@ -740,7 +760,8 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await page.goto(base + '/manifest.json', { waitUntil: 'load' });
     const wiped = await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('glassbowl_kernel_ops'); q.onsuccess = () => r('ok'); q.onerror = () => r('err'); q.onblocked = () => r('blocked'); }));
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(2500);
-    const S1 = await sideState();   // a sign-in writes rows of its own now (session, preferences), so an emptied browser is not at 0: none of MY work may be in it
+    let S1 = await sideState(); for (let i = 0, still = 0; i < 40 && still < 4; i++) { await page.waitForTimeout(500); const z = await sideState(); still = z && S1 && z.ops > 0 && z.tip === S1.tip ? still + 1 : 0; S1 = z; }   // read once the page's own rows are in and stand still for 2 s: on a busy machine they came after the reading (S1 0, then 24)
+    // a sign-in writes rows of its own now (session, preferences), so an emptied browser is not at 0: none of MY work may be in it
     // NEGATIVE CONTROL — one op's parameters altered: restore must REJECT and adopt nothing.
     const bad = JSON.parse(snapTxt); const k = bad.ops.findIndex(o => o.op_type === 'CRUD_CREATE');
     if (k >= 0) { const prm = JSON.parse(bad.ops[k].parameters); prm.fields = Object.assign({}, prm.fields, { name: 'TAMPERED' }); bad.ops[k].parameters = JSON.stringify(prm); }
@@ -828,7 +849,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   say(ok ? '🟢 W-ERP-FIRST-SETUP PASS — every step matches the spec\'s pinned verdict (' + cnt.V + ' verified, ' + cnt.G + ' named gaps)'
          : '🔴 W-ERP-FIRST-SETUP DRIFT — ' + (drift.length + missing.length) + ' step(s) differ from the spec; read the lines above');
   if (site) {   // the sheet's rows, each from the steps that do it; a step not run or not judged is never a pass
-    const ROWS = { E1: ['S02'], E2: ['S03', 'S05', 'S06', 'S07'], E3: ['S10', 'S11', 'S11b'], E4: ['S16', 'S19', 'S21'], E5: ['S22'], E6: ['S23', 'S24'], E7: ['S26'] };
+    const ROWS = { E1: ['S02'], E2: ['S03', 'S05', 'S06', 'S07'], E3: ['S10', 'S11', 'S11b', 'S12b'], E4: ['S16', 'S19', 'S21'], E5: ['S22'], E6: ['S23', 'S24'], E7: ['S26'] };
     for (const row of Object.keys(ROWS)) {
       const got = ROWS[row].map(id => { const r = RES.filter(x => x.id === id).pop(); return [id, r ? r.verdict : 'I']; });
       const v = got.some(g => g[1] === 'G') ? 'FAIL' : got.some(g => g[1] === 'I') || !site.ok ? 'INCONCLUSIVE' : 'PASS';
