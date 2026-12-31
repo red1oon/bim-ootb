@@ -124,19 +124,33 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   try { await ep.close(); } catch (e) { }
 
   // P4 — the Viewer
+  const at4 = Date.now(), stage = w => console.log('  §P4-STAGE ' + w + ' s=' + ((Date.now() - at4) / 1000).toFixed(1));   // the last stage named is where a hang stands
   const vt0 = await cdp.send('Target.createTarget', { url: 'about:blank', newWindow: true, width: 1000, height: 660 });
   const vt = await br.waitForTarget(x => x._targetId === vt0.targetId); const vp = await vt.page(); await vp.setViewport({ width: 900, height: 600, deviceScaleFactor: 1 });
   const vlog = []; vp.on('console', m => { const x = m.text(); if (/^(§|\[RP-C\])/.test(x)) vlog.push(x); });
   await vp.goto(process.env.S9_LOCAL ? origin + '/viewer/viewer.html?db=' + encodeURIComponent('../modeller/Duplex_extracted.db') : origin + '/viewer/viewer.html', { waitUntil: 'load', timeout: 300000 });
+  stage('page loaded');
   for (let i = 0; i < 180; i++) { if (await vp.evaluate(() => !!(window.APP && window.APP.db && window.APP._SQL && window.ProjFold && window.ProjOrderState)).catch(() => false)) break; await t.sleep(1000); }
+  stage('model open');
   await vp.evaluate(async () => { if (window.APP.loadNavigate) await window.APP.loadNavigate(); }); await t.sleep(800);   // the Find/Navigate bundle is lazy
+  stage('find ready');
   await vp.evaluate((g) => { window.APP.applyFindScope(g.join(',')); }, guids); await t.sleep(3500);
+  stage('parts chosen');
   await vp.evaluate(() => { const b = document.getElementById('find-erp-btn'); if (b) b.click(); });
-  for (let i = 0; i < 120 && !vlog.some(l => /§PROJ_PUSH_PERSIST/.test(l)); i++) await t.sleep(700);
+  stage('sent');
+  // the order was made in the Modeller, so the Viewer asks first; a person says yes. Asked and pressed in the page: this window stands behind another one, where a wait for a repaint or a mouse click never ends
+  let asked = ''; for (let i = 0; i < 90 && !asked && !vlog.some(l => /§PROJ_PUSH_PERSIST/.test(l)); i++) { await t.sleep(700); asked = await vp.evaluate(() => { const q = document.getElementById('find-erp-again'), b = document.getElementById('find-erp-again-push'); if (!q || !b) return ''; const w = q.textContent; b.click(); return w; }); }
+  stage('answered');
+  for (let i = 0; i < 120 && !vlog.some(l => /§PROJ_PUSH_(PERSIST|DEFER|DBERR)/.test(l)); i++) await t.sleep(700);
+  console.log('  §P4-VIEWER-ASKED "' + asked + '"');
+  console.log('  §P4-VIEWER-SAID ' + (vlog.filter(l => /§(PROJ_PUSH|ERP_PUSH|FIND_COST)/.test(l)).map(l => l.slice(0, 150)).join(' | ') || 'nothing about the order'));   // a push that was not seen is explained by what was said instead
   const vpush = vlog.filter(l => /§PROJ_PUSH project=/.test(l)).pop() || '', vcost = vlog.filter(l => /§FIND_COST/.test(l)).pop() || '';
+  stage('link');
   const vlink = await vp.evaluate(() => { const a = document.getElementById('find-erp-open'); return a ? { href: a.getAttribute('href'), vis: a.style.display !== 'none' } : null; });
   const vplanned = (vpush.match(/plannedAmt=(\S+)/) || [])[1], vlines = (vpush.match(/lines=\+(\d+)/) || [])[1];
+  stage('store');
   const vstate = await vp.evaluate(async (b) => { const SQL = window.APP._SQL; const st = await window.ProjOrderState.openStore(SQL, () => { throw new Error('no store'); }); return { src: st.src, rows: window.ProjOrderState.countProjects(st.db, b) }; }, await pg.evaluate(() => window.ProjOrderState.projectKey(window.__dwName))).catch(e => ({ err: String(e).slice(0, 80) }));
+  stage('keys');
   const vkey = await vp.evaluate(() => window.APP.activeBuilding), mkey = await pg.evaluate(() => window.ProjOrderState.projectKey(window.__dwName));
   V('P4 VIEWER-EQUAL', vpush && vkey === mkey && vplanned === planned0 && vlines === '0' && vlink && vlink.vis && vlink.href.indexOf('record=' + projId) >= 0 ? 'PASS' : (vpush ? 'FAIL' : 'INCONCLUSIVE'),
     'buildingKey viewer=' + vkey + ' modeller=' + mkey + ' | viewer ' + vpush.slice(0, 200) + ' | modellerPlanned=' + planned0 + ' viewerPlanned=' + vplanned + ' lines=+' + vlines + ' link=' + JSON.stringify(vlink) + ' viewerCost="' + vcost.slice(0, 120) + '" opfsStore=' + JSON.stringify(vstate));

@@ -17,7 +17,6 @@
 //   --own-grid  accepted and no longer needed: a wall-bearing building opens on the lines derived from its walls (SPEC_MOVE_GRID.md §14.1). Refused if the building has no lines of its own.
 // stdout: JSON only, {ok, building, edits:[report | {refused,grid,move,reason}], ms}. Logs: stderr. Exit: 0 every edit reported · 3 an edit refused · 2 usage · 1 failed.
 'use strict';
-require('./tool_click');   // a real click on a tool opens its group first (SPEC_REVIT_LENS §4d)
 const path = require('path');
 const args = process.argv.slice(2), edits = []; let building = null, localFile = null, bad = null, wantLines = false, wantOpen = false, ownGrid = false, latticeBoxes = false, url = null, reportOnly = false, wantWings = false;
 for (let i = 0; i < args.length; i++) {
@@ -42,6 +41,13 @@ if (bad) { process.stderr.write('edit_cli: ' + bad + '\n'); process.exit(2); }
 
 const out = process.stdout.write.bind(process.stdout);
 const http = require('http'), fs = require('fs');
+// This file is copied and run ALONE (docs/AIProposerGuide.md, W-EDIT-CLI C12): it requires nothing beside it. A tool stands in a group, one open at a time (SPEC_REVIT_LENS §4d; the tests use tool_click.js):
+// a folded group is opened by a real click on its button, then the tool is clicked.
+async function press(pg, sel) {
+  const head = await pg.$eval(sel, e => { const b = e.closest('#bar button'); return b && b.classList.contains('folded') ? '#bar button[data-head="' + b.dataset.group + '"]' : null; });
+  if (head) { await pg.click(head); await pg.waitForFunction(h => document.querySelector(h).classList.contains('open'), { timeout: 5000 }, head); }
+  await pg.click(sel);
+}
 const LIVE = 'https://red1oon.github.io/bim-ootb/modeller/modeller.html', ROOT = path.join(__dirname, '..', '..'), HERE = path.join(ROOT, 'modeller', 'modeller.html');
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.db': 'application/octet-stream' };
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -71,7 +77,7 @@ function serveRepo() {
     pg.on('console', m => { const x = m.text(); if (/^§/.test(x)) slog.push(x); });
     await pg.goto(url, { waitUntil: 'load', timeout: 120000 });
     await pg.waitForFunction('window.__sceneReady===true && !!window.THREE && !!window.A && !!window.Bonsai', { timeout: 60000 }).catch(() => {});
-    await pg.click('#b-open'); await sleep(200);
+    await press(pg, '#b-open'); await sleep(200);
     if (localFile) { const [fc] = await Promise.all([pg.waitForFileChooser({ timeout: 15000 }), pg.click('#m-open-panel .mo-row[data-key="__local"]')]); await fc.accept([path.resolve(localFile)]); }
     else {
     if (!await pg.$('#m-open-panel .mo-row[data-key="' + building + '"]')) { const k = await pg.evaluate(() => Array.from(document.querySelectorAll('#m-open-panel .mo-row')).map(r => r.dataset.key).filter(k => k && k.indexOf('__') !== 0)); throw new Error('no building ' + building + ' (' + k.join(', ') + ')'); }
@@ -89,7 +95,7 @@ function serveRepo() {
       for (let i = 0; i < 120 && !slog.some(l => /§STRWALK-OL §GEO-SERVED/.test(l)); i++) await sleep(500);
       await sleep(5000);
       if (!wantWings) await pg.evaluate(() => { window.Bonsai.grid.keepSquare = true; });
-      await pg.click('#b-gridmove'); await sleep(600);
+      await press(pg, '#b-gridmove'); await sleep(600);
     } else await sleep(1500);
     if (latticeBoxes) await pg.evaluate(() => { window.__gateLatticeBoxes = true; });
     if (ownGrid) {

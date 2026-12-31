@@ -61,6 +61,10 @@ runE2E('W-FIRST-STEPS', async (t) => {
     const rowsOL = await pg.evaluate(() => document.querySelectorAll('#outliner *, #ol *, #m-outliner *').length);
     await t.sleep(500);
     await shotRect('step3-duplex-loaded', [{ x: 0, y: 0, w: 1200, h: 800 }], 0);
+    // M1: every part of the file that has a shape is on the screen. The number is counted in the shipped file, not typed here (a stair and a roof that only group their parts have no shape of their own).
+    let want = null; try { const SQL = await require('../../common/lib/sql-wasm.js')({ wasmBinary: fs.readFileSync(path.join(__dirname, '..', '..', 'common', 'lib', 'sql-wasm.wasm')) }), db = new SQL.Database(fs.readFileSync(path.join(__dirname, '..', 'Duplex_ARC.db')));
+      want = Number(db.exec('SELECT COUNT(*) FROM elements_meta m JOIN element_instances i ON i.guid=m.guid')[0].values[0][0]); db.close(); } catch (e) { console.log('  §M1-FILE not read: ' + e.message); }
+    V('3b', 'EVERY-PART-SHOWN', !want || !n ? 'INCONCLUSIVE' : (n === want ? 'PASS' : 'FAIL'), 'on the screen=' + n + ' parts with a shape in modeller/Duplex_ARC.db=' + want);
     V(3, 'BUILDING-LOADED', n > 0 ? 'PASS' : 'INCONCLUSIVE', 'building=' + await pg.evaluate(() => window.__dwName) + ' meshes=' + n + ' outlinerNodes=' + rowsOL + ' loadMs=' + (Date.now() - t0) + ' oplog=' + JSON.stringify(oplen));
   }
 
