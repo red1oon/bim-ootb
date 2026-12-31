@@ -204,9 +204,11 @@ M5 Move by two clicks = the distance between them, and a typed distance · M6 th
 5. ✅ **The whole face** (§4d, 2026-12-30): six groups, the pill as the switch, the tray gone while the ribbon is on. W-TOOL-GROUPS 14 / 0 (`GROUPS_BREAK=1`: red), W-REVIT-LENS 14 / 0. Of the 37 tools in sight with no tool running: 5 in the quick row, 9 on Architecture, 23 on our own tab (`DAGeVu`): that 23 is what point 3 of §4c brings down.
 5b. ✅ **The Project Browser** (§4e, 2026-12-31): parts by name in both faces, the arrow folds, five branches with the ribbon on. W-PART-NAME, W-PROJECT-BROWSER.
    Found on the way and mended: "Top" pressed while the camera still flew to a selection was pulled back to the old direction (`Bonsai.lookFrom` ends the flight).
-6. ▶ **Next:** the Options Bar and Properties in Revit's places (§4b), or the next tab (§8.2). A tab opens by adding its face to `face_2024.json` and its rows to `state.json`; the Modify tab's face is in a second picture (`GUID-5407BAF8-94D7-488D-83A5-AB3CBE2E044D.png`, page "Ribbon"), Insert's in a third (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`).
+6. ✅ **Every tab judged** (§9, 2026-12-31): 420 of 427 commands have a verdict (11 done, 78 partly, 331 not there); 7 are left unjudged and say why. Judging only: no tool was built, and `modeller/revit_lens.json` is byte for byte what it was. W-REVIT-LENS 14 / 0, W-TOOL-GROUPS 17 / 0.
+   **A judged tab with no face is counted and not drawn:** the builder leaves its rows out of the page's table (a lit one there would also take its tool out of our box, §4g). **Known untrue on the screen until the face is added:** such a tab's name still says "not compared yet: N commands".
+7. ▶ **Next:** the order of work proposed in §9, or the Options Bar and Properties in Revit's places (§4b). A tab opens by adding its face to `face_2024.json` (its rows now exist; each drawn row then needs an icon); Insert's face is in a picture (`GUID-632AB75F-370C-4CD7-94B7-61EB4DDDAFB3.png`, page "Ribbon").
    **Not done in this slice:** the ribbon's words and the button's title are English only; `shortcut` is empty (§2a); on a screen narrower than the ribbon its panels scroll sideways.
-7. Each new Modeller tool, in any lane, gets its group (`data-group` on its button, `data-ctx` if it shows only while a tool runs) and sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
+8. Each new Modeller tool, in any lane, gets its group (`data-group` on its button, `data-ctx` if it shows only while a tool runs) and sets its row in `state.json` in the same pull request, then `node modeller/tools/build_revit_lens.js` (the rule that keeps the count true).
 
 ## §7 Not in this lane
 - Reading or writing `.rvt` (the rvt lane; `prompts/RVT_LANE.md`). The lens does not wait for it and is not judged by it.
@@ -217,3 +219,46 @@ M5 Move by two clicks = the distance between them, and a typed distance · M6 th
 1. The name shown: built as "Switch layout" on the pill, no product name anywhere on the page. Whether it may be named after Revit on the public site waits for the legal check of §0.
 2. After Architecture, which tab next (the session's advice: Modify, where Move, Copy, Rotate, Align, Trim and Split are).
 3. Whether a grey command may link to the guide of our nearest tool.
+
+## §9 Every tab judged, 2026-12-31 (judging only; nothing built)
+**Measured with `build_revit_lens.js`.** Before: `commands=427 judged=101 have=5 partly=27 none=69 not_planned=0 unjudged=326`. After: `commands=427 judged=420 have=11 partly=78 none=331 not_planned=0 unjudged=7 drawn=101`.
+The rows, one line each, are in `modeller/tools/revit_lens/state.json`. How strict: §6 point 4. A tool of the Viewer or the ERP is not a Modeller `have`; the line says where it is.
+| tab | commands | have | partly | not there | unjudged |
+|---|---|---|---|---|---|
+| Architecture | 50 | 3 | 15 | 32 | 0 |
+| Structure | 39 | 4 | 11 | 23 | 1 |
+| Steel | 1 | 0 | 0 | 1 | 0 |
+| Precast | 0 | 0 | 0 | 0 | 0 |
+| Systems | 33 | 0 | 12 | 21 | 0 |
+| Insert | 25 | 0 | 4 | 21 | 0 |
+| Annotate | 39 | 0 | 0 | 39 | 0 |
+| Analyze | 31 | 0 | 0 | 31 | 0 |
+| Massing & Site | 20 | 0 | 0 | 20 | 0 |
+| Collaborate | 26 | 0 | 10 | 16 | 0 |
+| View | 58 | 2 | 12 | 43 | 1 |
+| Manage | 46 | 0 | 1 | 45 | 0 |
+| Add-Ins | 3 | 0 | 1 | 2 | 0 |
+| Modify | 56 | 2 | 12 | 37 | 5 |
+| **all** | **427** | **11** | **78** | **331** | **7** |
+
+**Unjudged, 7:** `structure/reinforcement/click-the-arrow` and `view/windows/user-interface` are not commands (a dialog arrow; a drop-down) · the 5 Modify rows of the family editor, a sketch and a host (`elsewhere` in `face_2024.json`, §4f).
+**No row says `not-planned`:** no recorded decision rules out a command, so massing, energy, electrical study, generative design and Autodesk's add-ins read "not there" until the owner says otherwise.
+**N is a little high.** The help names some commands twice, and these tabs have no face to merge them (Architecture's did): `column` = `structural-column` · `reference-plane` = `ref-plane` (Structure, Systems) · `pick-a-plane` = `set` (both) · `foundation-slab` in `slab` · `structural-wall` = `wall-structural` · `pipe-or-pipe-placeholder` = `pipe` · `insert/import/pdf` = `import-pdf` ·
+the two `default-3d-view` · `schedules-quantities` = `schedule-quantities` · `presentation/render` = `graphics/render` · `sheet-composition/view` = `place-view` · the two `energy-settings` · `manage-projects/manage-links` · `coordinates-dropdown/acquire-coordinates` · `reload-latest-in-the` = `reload-latest` · `create-study-or` = `create-study`. Each pair has one verdict. Merging them is the face's job (`alias`).
+**Seen while judging, by a throwaway run on the opened Duplex (not a witness):** Insert's search sets down sprinklers, sanitary ware, a diffuser, a panel board, fittings and valves with their real shapes, and the IFC export carries them · **Route's bar is NOT in the IFC export** (same counts before and after it) ·
+Walk places fixtures there and no duct or pipe run · the eye beside a group hides its parts and brings them back · the arrow folds the left panel.
+
+### The ten lacks that matter most to a person changing an ordinary building (a PROPOSAL for the order of work, not a decision; ranked by "can a person change a building with it")
+| # | lack | rows | why it matters |
+|---|---|---|---|
+| 1 | No distance between two things can be measured, and no dimension placed | Modify ▸ Measure, Aligned Dimension · Annotate ▸ Dimension | a change starts with "how far is it" |
+| 2 | No Align | Modify ▸ Align | putting one thing flush with another is done by eye |
+| 3 | Trim / Extend joins two walls to a corner and nothing else | Modify ▸ Trim/Extend Single, Multiple | a wall cannot be taken to meet another by pointing at it |
+| 4 | A door cannot be turned to open the other way | Architecture ▸ Door | the commonest correction after placing one |
+| 5 | A wall opening is cut in the middle, not to a drawn size; no shaft | Architecture, Structure ▸ Opening | an archway or a hole through floors cannot be made where wanted |
+| 6 | A stair is one straight flight, with no landing, turn or railing | Architecture ▸ Stair, Railing | most houses have a turn, and a stair needs a rail |
+| 7 | Drawn floors, roofs and stairs are not copied; no array | Modify ▸ Copy, Paste, Array | repeating a floor or a bay means drawing it again |
+| 8 | No elevation view, and no section where you draw it | View ▸ Elevation, Section | heights of windows and doors are hard to check |
+| 9 | A duct or pipe cannot be drawn | Systems ▸ Duct, Pipe, Conduit, Cable Tray | moving a bathroom or kitchen leaves its pipes behind |
+| 10 | A face cannot be given another finish | Modify ▸ Paint, Split Face | a change of finish means changing the whole element's type |
+Outside this ranking (one person), and worth knowing: a team shares only newly placed parts and moves; drawn walls, floors, roofs and deletes do not reach the others (Collaborate).
