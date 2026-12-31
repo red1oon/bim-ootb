@@ -29,6 +29,8 @@ module.exports = [
    edits: [{ file: GP, from: "if (nz(projectLine.c_orderpo_id)) {", to: "if (false) {" }] },
  { name: 'M12-genpo-inactive-lines-ordered', kills: ['O.O1-skipped'], what: 'the IsActive filter of the line loops is dropped (:96, :105)',
    edits: [{ file: GP, from: "if (l.isactive !== 'N') self.createPO(trx, project, l);", to: "self.createPO(trx, project, l);", count: 2 }] },
+ { name: 'M35-set-keeps-old-error', kills: ['O.O7-vendor-list'], what: 'a value set later no longer clears the FillMandatory the column remembered (PO.java:972)',
+   edits: [{ file: 'model_layer.js', from: "if (this.setErrors) this.setErrors = this.setErrors.filter(", to: "if (false) this.setErrors = this.setErrors.filter(" }] },
  { name: 'M13-close-skips-lines', kills: ['C.C1-closed'], what: 'the project lines are not closed (:79-81)',
    edits: [{ file: MP, from: "lines.forEach(function (l) { saveEx(ML.po(trx, 'c_projectline', trx.get('c_projectline', l.c_projectline_id)).set('processed', 'Y')); });", to: "" }] },
  { name: 'M14-close-skips-project', kills: ['C.C1-closed'], what: 'the project itself is not set Processed (:83-84)',

@@ -311,7 +311,11 @@
   // (beforeSave → validators → saveNew/DocumentNo → afterSave), saveEx throws. A new handle starts from newPO (ctor defaults).
   function PO(trx, table, row, fields) { this.trx = trx; this.table = String(table).toLowerCase(); this.row = row || null; this.ch = fields ? Object.assign({}, fields) : {}; this.p = {}; this.m_isReplication = false; }
   PO.prototype.get = function (c) { c = c.toLowerCase(); return Object.prototype.hasOwnProperty.call(this.ch, c) ? this.ch[c] : (this.row ? this.row[c] : null); };
-  PO.prototype.set = function (c, v) { this.ch[c.toLowerCase()] = v instanceof BigDecimal ? N(v) : v; return this; };
+  PO.prototype.set = function (c, v) {
+    var k = c.toLowerCase();
+    if (this.setErrors) this.setErrors = this.setErrors.filter(function (e) { return e.col !== k; });   // PO.set_Value :972 m_setErrors[index] = null: a value set later clears what the column remembered
+    this.ch[k] = v instanceof BigDecimal ? N(v) : v; return this;
+  };
   PO.prototype.id = function () { return this.row ? this.row[this.trx.idCol(this.table)] : null; };
   PO.prototype.is_new = function () { return !this.row; };
   PO.prototype.values = function () { return Object.assign({}, this.row || {}, this.ch); };
@@ -336,17 +340,19 @@
   function logSaveError(cls, method, AD_Message, message) { var C = _CLog(); if (C) C.CLogger.getCLogger(cls).saveErrorp(method, AD_Message, message); }
   function isMandatoryCol(trx, table, col) {
     var dk = ck(trx.dbId, table + '.' + col); if (_mand[dk] !== undefined) return _mand[dk];
-    var r = trx.q("SELECT c.ismandatory AS m FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=? AND lower(c.columnname)=? AND c.isactive='Y'", [table, col.toLowerCase()])[0];
-    return (_mand[dk] = !!(r && r.m === 'Y'));
+    var r = trx.q("SELECT c.ismandatory AS m, c.columnname AS n FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id WHERE lower(t.tablename)=? AND lower(c.columnname)=? AND c.isactive='Y'", [table, col.toLowerCase()])[0];
+    return (_mand[dk] = r && r.m === 'Y' ? String(r.n) : '');   // the column's own name, '' = not mandatory
   }
   PO.prototype.setID = function (c, v) {
     var id = v == null || v === '' || Number(v) === 0 ? null : v;   // Java: < 1; the twin's id law (a row made through the op log has a NEGATIVE synthetic key): 'no id' = null or 0
-    if (id == null && isMandatoryCol(this.trx, this.table, c)) { (this.setErrors = this.setErrors || []).push('FillMandatory - ' + c); this.trx.say('§MODEL-SEVERE ' + this.table + '.saveError: FillMandatory - ' + c); logSaveError(modelClassOf(this.trx, this.table), 'set_Value', 'FillMandatory', c); }   // PO.java:1001 (in set_Value :961)
-    return this.set(c, id);
+    this.set(c, id);
+    var mc = id == null ? isMandatoryCol(this.trx, this.table, c) : '';   // saveError(FillMandatory, Msg.getElement(column) + " - " + column), PO.java:2442
+    if (mc) { (this.setErrors = this.setErrors || []).push({ col: c.toLowerCase(), msg: '@FillMandatory@@' + mc + '@ - ' + mc }); this.trx.say('§MODEL-SEVERE ' + this.table + '.saveError: FillMandatory - ' + c); logSaveError(modelClassOf(this.trx, this.table), 'set_Value', 'FillMandatory', c); }   // PO.java:1001 (in set_Value :961)
+    return this;
   };
   PO.prototype.save = function () {
     var repl = this.m_isReplication; this.m_isReplication = false;
-    if (this.setErrors && this.setErrors.length) { this.error = this.setErrors[0]; this.setErrors = null; return false; }   // PO.save :2438-2451 m_setErrorsFilled
+    if (this.setErrors && this.setErrors.length) { this.error = this.setErrors[0].msg; this.setErrors = null; return false; }   // PO.save :2438-2451 m_setErrorsFilled
     var r = save(this.trx, this.table, this.row, this.ch, repl ? { isReplication: true } : null);
     if (!r.ok) { this.trx.say('§MODEL-PO save ' + this.table + ' refused: ' + r.error); this.error = r.error; return false; }
     this.row = r.row; this.ch = {}; return true;

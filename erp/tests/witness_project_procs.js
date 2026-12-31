@@ -277,6 +277,22 @@ function num(x) { return x == null ? null : Number(x); }
     var r2_ = run(PROC.genpo, 0, { C_Project_ID: pid, C_ProjectPhase_ID: ph }), ords2 = q('SELECT * FROM c_order WHERE c_project_id=?', [pid]);
     check('O', 'O3-phase', 'C_ProjectPhase_ID orders the phase\'s lines only: b and c ordered (2 more POs, two vendors), a untouched by this run (still its first PO)', r2_.ok && ords2.length === 3 && !!back(b) && !!back(c), { n: ords2.length });
   });
+  guard('O', 'O7', 'O7 a project with NO price list (every BIM project): MOrder(MProject) sets M_PriceList_ID to null (FillMandatory remembered), then setBPartner sets the vendor\'s PO price list - PO.set_Value forgets the column\'s error first (PO.java:972), so the order is saved', function () {
+    // MEASURED ON LEGACY (:8088, 2027-01-01, bim-compiler scripts/bridge/cabling_genpo_menu_legacy.js): 1 order on price list 101, 100 x 42.75
+    var v126 = poBy(126), wl = v126 && poListOf(v126.c_bpartner_id), p126 = wl && priceOnList(wl, 126, '2027-01-01');
+    check('O', 'O7-population', 'the vendor of product 126 has a PO price list of its own that prices it, the vendor of 133 has none', !!v126 && !!wl && !!p126 && poListOf(V121.c_bpartner_id) == null, { wl: wl, p: p126 });
+    var pid = mkProject({ m_pricelist_version_id: null }), a = mkLine(pid, { line: 10, m_product_id: 126, plannedqty: 100, description: 'run 1' });
+    var r = run(PROC.genpo, 0, { C_Project_ID: pid }), o = one('SELECT * FROM c_order WHERE c_project_id=?', [pid]), ls = o ? olines(o.c_order_id) : [];
+    check('O', 'O7-vendor-list', 'one PO on the vendor\'s list ' + wl + ', 100 at ' + (p126 && p126.s) + ', written back to the project line', r.ok && !!o && Number(o.m_pricelist_id) === Number(wl) && ls.length === 1 && num(ls[0].qtyordered) === 100 && num(ls[0].priceactual) === Number(p126.s) && Number(one('SELECT c_orderpo_id AS o FROM c_projectline WHERE c_projectline_id=?', [a]).o) === Number(o.c_order_id), { ok: r.ok, s: r.summary, l: ls[0] && [ls[0].qtyordered, ls[0].priceactual] });
+    var pid2 = mkProject({ m_pricelist_version_id: null }); mkLine(pid2, { line: 10, m_product_id: 133, plannedqty: 1 });
+    var r2_ = run(PROC.genpo, 0, { C_Project_ID: pid2 });
+    check('O', 'O7-no-list-anywhere', 'neither the project nor the vendor has a price list: nothing cleared the error, so the order is still refused and nothing is kept', !r2_.ok && r2_.nops === 0 && !one('SELECT * FROM c_order WHERE c_project_id=?', [pid2]), { ok: r2_.ok, s: r2_.summary });
+    // the refusal text, MEASURED ON LEGACY (same run): the first empty mandatory column wins, although the session has a warehouse and a sales rep (the errors are judged before beforeSave, PO.java:2439)
+    [[{ salesrep_id: null, m_warehouse_id: null }, 'Fill mandatory fields: Sales Representative - SalesRep_ID'], [{ m_warehouse_id: null }, 'Fill mandatory fields: Warehouse - M_Warehouse_ID'], [{ m_pricelist_version_id: null }, 'Fill mandatory fields: Price List - M_PriceList_ID']].forEach(function (c, i) {
+      var p3 = mkProject(c[0]); mkLine(p3, { line: 10, m_product_id: 133, plannedqty: 1 }); var r3 = run(PROC.genpo, 0, { C_Project_ID: p3 });
+      check('O', 'O7-refusal-' + (i + 1), '"' + c[1] + '", no order', !r3.ok && r3.summary === c[1] && r3.nops === 0, { s: r3.summary });
+    });
+  });
   guard('O', 'O4', 'O4 the purchase price chain when the price list gives 0 (ProjectGenPO.java :196-218): PricePO, else PriceLastPO, else PriceList, converted to the order currency', function () {
     // vendor 1 (133/134) orders on the project's list (no PO price list): the price row of 133 on its version is set to 0 (found, but 0)
     var vl = poListOf(V121 && V121.c_bpartner_id), ok = !!V121 && !!V121b && vl == null && !!priceOf(133) && !!priceOf(134);

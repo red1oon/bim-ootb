@@ -33,7 +33,6 @@
       var project = getProject(trx, phase.c_project_id);                                                                        // :73
       var order = MO().MOrder_fromProject(trx, project, true, 'WI');                                                            // :74
       order.set('description', (order.get('description') == null ? 'null' : order.get('description')) + ' - ' + phase.name);   // :75
-      MO().MOrder_beforeSaveNew(trx, order, this.getCtx());
       if (!order.save()) throw new Error('Could not create Order');                                                             // :76-77
       var logged = [];
       function addLine(line, descr, productId, qty, fixedPrice, withDiscount) {                                                  // the order line :90-99 / :103-121 / :126-143: ONE body, ModelOrder.MOrderLine_fromProject
