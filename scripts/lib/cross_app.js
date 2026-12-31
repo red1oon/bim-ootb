@@ -8,14 +8,14 @@
 //                       and versioned assets (`page`), and the string literals of its parsed code, inline page scripts and import maps too (`code`): a path that names a file
 //                       of the tree. The pieces of a path joined in one call (path.join(ROOT, 'erp', 'x.js')) are read as that path.
 //        judge(root) -> those rows against the declared ones: a line {"question":"takes <file>"} of <app>/questions.json, the file that holds the writers contract.
-//   The app folders are FOLDERS below; hr_bim_asset/, geomapping/ and the other folders of the repo are no app and are not judged.
+//   The app folders are FOLDERS below; the two plugin folders hr_bim_asset/ and geomapping/ are judged like an app; the other folders of the repo are not.
 //   A page opened (.html) or a download offered (.zip) is a link, not a file taken: counted apart. So is a path built at run time ('../erp/' + name): listed, never guessed.
 // Dev-side only (required by scripts/gen_code_dict.js); nothing here is named by a page, a loader or sw.js.
 'use strict';
 const fs = require('fs'), path = require('path'), P = path.posix;
 const PR = require('./page_refs.js');
 const G = () => require('../gen_code_dict.js');   // lazy: it requires this file
-const FOLDERS = ['viewer', 'modeller', 'erp', 'common', 'capex', 'nl', 'pdf', 'sql'];
+const FOLDERS = ['viewer', 'modeller', 'erp', 'common', 'capex', 'nl', 'pdf', 'sql', 'hr_bim_asset', 'geomapping'];
 const NOT_APP = /(?:^|\/)(?:tests|node_modules|locales|vendor)\//, LINK = /\.(?:html?|zip|md)$/i, NAMES_A_FILE = /\.\w{1,8}$/;
 const BUILT = new RegExp('(?:^|/)(' + FOLDERS.filter(f => f !== 'common').join('|') + ')/(?:[\\w.-]+/)*$');   // a literal that stops at a folder of another app: the rest is added at run time
 const SPEAKS = new RegExp('[/\'"`](?:' + FOLDERS.join('|') + ')[/\'"`]');   // a path into another app folder holds that folder's name: a source without one is not parsed

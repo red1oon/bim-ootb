@@ -139,7 +139,7 @@ the line to add. `code-facts dict --declare` adds what is missing and never remo
 **The direction** (JASAD §SOC S1): an app uses `common/`, never another app, and `common/` uses no app. The files taken across today are lines `{"question":"takes <file>"}` of the same `<app>/questions.json`
 (also `capex/`, `nl/`, `pdf/`, `sql/`); a new one fails `code-facts contract` and CI, and the message names who takes it, `common/` as its better home and the line to add. A line nothing uses any more is printed for you to remove,
 and the count (`code-facts ratchet`, `cross_app_files`) may only fall. Ask: `q @cross-app` · `q @cross-app viewer`. Read from the parsed code, the manifests and the pages' script tags, never from a comment; a path built at
-run time is listed, not judged; a page opened or a zip offered is a link, not a file taken; `hr_bim_asset/` and `geomapping/` are no app folder and are not judged.
+run time is listed, not judged; a page opened or a zip offered is a link, not a file taken; the two plugin folders `hr_bim_asset/` and `geomapping/` are judged like an app.
 
 Witnesses: `scripts/tests/witness_table_contract.js`, `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
 

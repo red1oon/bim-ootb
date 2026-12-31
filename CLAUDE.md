@@ -9,4 +9,6 @@ Its first two lines, as commands:
 node devtools/code-facts/code-facts.js context <file>     # look before you change
 node devtools/code-facts/code-facts.js check --ci         # check before you push
 ```
+**An app uses `common/`, never another app; `common/` uses no app.** `check --ci` refuses a new file taken across (`code-facts contract` prints who takes it and what to do; `q @cross-app` lists today's).
+
 Not for docs, films, prompts or data-only changes.
