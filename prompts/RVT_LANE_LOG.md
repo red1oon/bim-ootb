@@ -2492,7 +2492,7 @@ refusal text. It now refuses only the group's write; the run above is with the c
 **Every verdict PASS, the six sets** (mixed24's RED-b on the re-run: 23 moves written alone, the same file). One refused part among good ones: the good ones written, the refused one named, the lines the same (hvac25, hvac26, mixed24).
 **Page (W-RVT-PIPE-SAVEBACK, the HVAC sample of 2025, five straight ducts and a flexible one in ONE save): PASS, 5 checks, `revit=not_opened`.** 5 written in one write, the flexible one refused by name,
 ends off the vector by at most 3.55e-15 ft, 0 of 2,678 other elements read otherwise. The times of this run were on a busy machine.
-**Time:** 9 to 17 s a part before; now one open, one trace, one write for the group (12 to 25 s on these samples, whatever the number of parts, measured up to 14 a write).
+**Time:** 9 to 18 s a part before; now one open, one trace, one write for the group (12 to 25 s on these samples, whatever the number of parts, measured up to 14 a write).
 **The existing move witnesses** (W-RVT-PIPE-MOVE, W-RVT-HOST-MOVE) hand the instrument one change file already, so they get the one write with no edit. **Not run with it**, the byte comparison standing for them.
 **Not run:** pipes on the 2026 plumbing sample (ducts 2026 run); W-RVT-HANDBACK-UI, -DOOR-MARK, -WALK-SAVEBACK (their edits are not moves, or are walls and doors as above); `code-facts check --ci`.
 **Not judged:** what Revit shows (`revit=not_opened`); a change file of thousands of parts (the trace takes the ids on the command line, which Windows caps; a refused trace falls back to part by part).
