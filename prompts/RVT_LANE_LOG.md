@@ -2698,3 +2698,22 @@ Tool (private, it goes on the trip): `~/rvt_luggage/next_revit_days/check/gap_vi
 **Not judged by it:** the Viewer's own canvas (this draws the bodies by itself: a fault of the canvas is not seen), colours, ground on the site, the school (Revit never exported it).
 **Next:** row 1, then 2. After each patch: `run_all.sh`, and the board (lost must stay 0). Then the same cameras on the Viewer's canvas.
 
+## §RVT-WRITE-BACK-FIRST — 2027-01-01: the next session's one job (no code yet)
+**Owner, verbatim:** *"So write back School is completely successful? Jebel?"*, told that it is not, *"Close for new session to solve write back for rvt."*
+**Where it stands** (`modeller/rvt_write_capability.json`; two readers, not Revit, unless said): 6 of the Modeller's 45 kinds of edit have a way back.
+| | the School (Revit 2025) | Jebel (seven files, Revit 2025, workshared) |
+|---|---|---|
+| goes back | a door's Mark; Comments of walls and windows; a pipe's or duct's move and length (it has no pipes); a walked fixture as a copy: 11 of 25 | nothing: a workshared file is refused (decisions 4, 7) |
+| does not | the other 14 walked: no like family in the file · move of a wall or column, a door's type, delete: proven on 2024 files only · heights, offsets, turns, levels · single furniture · anything drawn new | everything |
+| Revit has said | 29 of 29 earlier copies opened in place, 5 warnings on repeated Marks (2026-12-21); this night's file not opened | - |
+
+**The work, in this order. Each: spec, a measure on public twins of that release, the writer, both readers, the red control, one row of the table, the app, then the next.**
+1. **The kinds proven on 2024, on 2025 and 2026** (W9): move of a wall and of a column, a door's type, delete of a column. The School is a 2025 file, so this gives it the most. First: which records differ between the releases; the writer must refuse, not guess.
+2. **A moved wall beside a room says so** (live today, silent): count such walls, then a sentence or a refusal.
+3. **Single furniture and fixtures: move, then delete;** a lone pipe or duct: delete.
+4. **A walked copy's Mark** (the 5 warnings): cleared or renumbered.
+5. **A wall's length, height and offsets,** only for a wall with no room, no join, no opening first; everything else refused with its reason (as RvtIO words it since #571).
+6. **A pipe or duct with its fittings** (§RVT-W8-FITTINGS says where it stopped).
+**Jebel** needs no new writer but a standalone copy saved by Revit: that is for the stay (plan §2 row 14). What can be done here: try the whole path on a public file saved standalone from a workshared one, if one is in hand.
+**Done means:** the School's table above, said as X of N by class and kind, from a test on the school file itself, never "write-back works".
+**Beside it, not part of it:** RvtIO #571 (their finish of our #568) is open, its review goes on; watch only. Our pin stays 0.11.0.

@@ -16,8 +16,8 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
 ## 1. On "resume rvt", in this order
-0. **▶ NEXT = THE REVIT STAY** (owner, 2026-12-31: *"we shall be in Revit partition as long as it takes … Avoid returning again"*). The plan, private: `~/rvt_luggage/next_revit_days/PLAN_ALL_GAPS.md`
-   (§4 A = to make before leaving, §7 = the leaving list). At home: do §4 A, fill the stick, tell him. There: the loop, then §7. Public outline: `RVT_LANE_LOG.md` §RVT-LAST-STAY.
+0. **▶ NEXT = SOLVE WRITE-BACK INTO THE `.rvt`** (owner, 2027-01-01: *"Close for new session to solve write back for rvt"*): `RVT_LANE_LOG.md` §RVT-WRITE-BACK-FIRST, its table from the top, here, without Revit. One piece at a time, to its end.
+   **Then** the gaps of §RVT-GAP-VIEWS, **then the ONE stay in Revit** (2026-12-31: *"as long as it takes … Avoid returning again"*, *"reduce trip, resolve as much here then"*): `~/rvt_luggage/next_revit_days/PLAN_ALL_GAPS.md` (private; §0a, §4 A), outline §RVT-LAST-STAY.
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).
@@ -222,7 +222,7 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
 | §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -W8-FITTINGS · -W8-STRETCH · -W8-INSULATION · -RVTIO-0110 · -DOOR-MARK · -ONE-WRITE | gap, queue, each step |
-| **§RVT-GAP-VIEWS** · §RVT-CLASS-RENAMED · §RVT-LAST-STAY | the work list found without Revit, a wall drawn as its box first · walked fixtures and plumbing mended · the stay, outline |
+| **§RVT-WRITE-BACK-FIRST** · §RVT-GAP-VIEWS · §RVT-CLASS-RENAMED · §RVT-LAST-STAY | the work list found without Revit, a wall drawn as its box first · walked fixtures and plumbing mended · the stay, outline |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |
