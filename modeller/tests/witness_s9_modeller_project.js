@@ -124,6 +124,11 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   try { await ep.close(); } catch (e) { }
 
   // P4 — the Viewer
+  // Spec: BETA_LANE.md "M5, the hang at the first press": the Modeller's page stops drawing while the Viewer is judged. Its frames are counted, so a freeze that did not take is seen.
+  const mcdp = await pg.createCDPSession();
+  await pg.evaluate(() => { window.__p4f = 0; const f = () => { window.__p4f++; requestAnimationFrame(f); }; requestAnimationFrame(f); window.__p4t = 0; setInterval(() => { window.__p4t++; }, 200); });
+  await t.sleep(1500); const ticks0 = await pg.evaluate(() => [window.__p4f, window.__p4t]);
+  await mcdp.send('Page.setWebLifecycleState', { state: 'frozen' });
   const at4 = Date.now(), stage = w => console.log('  §P4-STAGE ' + w + ' s=' + ((Date.now() - at4) / 1000).toFixed(1));   // the last stage named is where a hang stands
   const vt0 = await cdp.send('Target.createTarget', { url: 'about:blank', newWindow: true, width: 1000, height: 660 });
   const vt = await br.waitForTarget(x => x._targetId === vt0.targetId); const vp = await vt.page(); await vp.setViewport({ width: 900, height: 600, deviceScaleFactor: 1 });
@@ -150,6 +155,9 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const vplanned = (vpush.match(/plannedAmt=(\S+)/) || [])[1], vlines = (vpush.match(/lines=\+(\d+)/) || [])[1];
   stage('store');
   const vstate = await vp.evaluate(async (b) => { const SQL = window.APP._SQL; const st = await window.ProjOrderState.openStore(SQL, () => { throw new Error('no store'); }); return { src: st.src, rows: window.ProjOrderState.countProjects(st.db, b) }; }, await pg.evaluate(() => window.ProjOrderState.projectKey(window.__dwName))).catch(e => ({ err: String(e).slice(0, 80) }));
+  await mcdp.send('Page.setWebLifecycleState', { state: 'active' });
+  const ticks1 = await pg.evaluate(() => [window.__p4f, window.__p4t]);
+  console.log('  §P4-FROZEN before=' + ticks0 + ' (frames,timer ticks in 1.5 s) after=' + ticks1 + ' over ' + ((Date.now() - at4) / 1000).toFixed(0) + ' s => ' + (ticks0[1] > 0 && ticks1[1] - ticks0[1] < 20 ? 'the page stood still' : 'THE FREEZE DID NOT TAKE'));
   stage('keys');
   const vkey = await vp.evaluate(() => window.APP.activeBuilding), mkey = await pg.evaluate(() => window.ProjOrderState.projectKey(window.__dwName));
   V('P4 VIEWER-EQUAL', vpush && vkey === mkey && vplanned === planned0 && vlines === '0' && vlink && vlink.vis && vlink.href.indexOf('record=' + projId) >= 0 ? 'PASS' : (vpush ? 'FAIL' : 'INCONCLUSIVE'),
