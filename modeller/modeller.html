@@ -2283,7 +2283,7 @@ window.addEventListener('pointerup', (e) => {             // on WINDOW so an OFF
 });
 // a click on nothing clears the selection, as in every drawing program (§4f; Witness: W-MODIFY-TAB M1c); a press that turns the view is no click
 let _emptyDown = null;
-canvas.addEventListener('pointerup', (e) => { const d = _emptyDown; _emptyDown = null; if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4 || !inSelectCtx() || !(selectedIds.size || selectedId != null)) return; highlight(null); clearInstPick(); });
+canvas.addEventListener('pointerup', (e) => { const d = _emptyDown; _emptyDown = null; if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4 || !inSelectCtx() || !(selectedIds.size || selectedId != null) || pickAt(e.clientX, e.clientY)) return; highlight(null); clearInstPick(); });
 let _ownDown = null;   // §RVT-SERVICE-HELD: the file's part under a bare press
 window.addEventListener('pointerup', (e) => {
   const d = _ownDown; _ownDown = null; if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4 || !window.FileServices) return;
@@ -2296,7 +2296,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
   const SPc = window.SectionPlane && window.SectionPlane.plane ? window.SectionPlane : null, own = window.FileServices && window.FileServices.hitBy(raycaster, hit ? hit.distance : null, SPc ? p => SPc.kept(p) : null);
   if (own) { _ownDown = { guid: own.guid, x: e.clientX, y: e.clientY }; return; }   // held on the release, and only if the pointer stayed: a drag that starts on a pipe is the orbit, never a hold
   if (hit && hit.object.isInstancedMesh) { pickInstance(hit.object, hit.instanceId); return; }   // §Q2: walked fixture → identify
-  if (!hit) _emptyDown = { x: e.clientX, y: e.clientY };
+  _emptyDown = hit ? null : { x: e.clientX, y: e.clientY };   // each press starts afresh: a press whose release was elsewhere must not undo the next click
   if (hit) { clearInstPick(); highlight(hit.object); const fs = window.__familySet; setStat('selected feature #' + selectedId + (fs && fs.sel === selectedId ? ' · type "' + fs.name + '": ' + fs.members.length + ' other member' + (fs.members.length === 1 ? '' : 's') + ' highlighted' : '')); }   // §FAMILY-SET
 });
 // ── M3 HOVER PRE-PICK (W-BONSAI-HOVER) ──────────────────────────────────────────────────────────
