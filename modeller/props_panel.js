@@ -81,7 +81,7 @@
     h += m.head.map(row).join('');
     if (m.type) h += '<div class="pp-r" data-pp-type="' + esc(m.type.key) + '" data-pp-type-n="' + esc(m.type.n) + '"><span>Type</span><b>' + esc(m.type.name) + ' · ' + esc(m.type.n) + ' element' + (m.type.n === 1 ? '' : 's') + ' (edit it: layer1=…, h=… in the type field)</b></div>' +
       (m.type.layers ? '<div class="pp-r" data-pp-key="Layers"><span>Layers</span><b>' + esc(m.type.layers) + '</b></div>' : '');
-    if (m.params) h += '<div class="pp-g" data-pp-group="Dimensions">Dimensions (change one: type h=3.2 in the field, Enter)</div>' + m.params.map(function (r) {
+    if (m.params) h += '<div class="pp-g" data-pp-group="Dimensions">Sizes (change one in the boxes at the bottom left)</div>' + m.params.map(function (r) {
       return '<div class="pp-r" data-pp-param="' + esc(r.path) + '" data-pp-src="' + esc(r.source) + '"><span>' + esc(r.label) + '</span><b>' + esc(r.value) + ' <i style="color:#8a93a0;font-style:normal">· ' + esc(r.source) + '</i></b></div>'; }).join('');
     if (m.rules) h += '<div class="pp-g" data-pp-group="How it resizes">How it resizes (yellow = a guess you can switch)</div>' + m.rules.map(ruleRow).join('');
     if (m.source === 'other' || m.source === 'pending') return h + '<div class="pp-n" data-pp-note>' + esc(m.note) + '</div>';

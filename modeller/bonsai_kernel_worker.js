@@ -584,6 +584,8 @@ function buildSolids(kernel, ops, seedBoxes, seedLayers, cmKeyDrop, track, pKeyD
   // §FAMILY (SPEC_PARAMETRIC_FAMILY.md §0.1): a CUT resolved with _pk (its opening follows a flexed filling) re-keys the feature it writes (its host)
   if (!pKeyDrop) for (const op of ops) { const P = typeof op.parameters === 'string' ? null : op.parameters; if (!P || !P._pk) continue;
     const tgt = op.op_type === 'GEOM_CUT' && op.parent != null ? String(op.parent) : String(op.id); pSuf.set(tgt, (pSuf.get(tgt) || '') + ':p' + P._pk); }
+  // a wall of an opened file with a size of its own arrives as its sized seed: the cuts made in it are other solids (W-MODIFY-TAB M4: they came back from the cache at the old length)
+  if (!pKeyDrop) for (const S of [seedBoxes, seedLayers]) for (const fid in S || {}) if (S[fid].pk) pSuf.set(fid, (pSuf.get(fid) || '') + ':p' + S[fid].pk);
   const sufOf = (fid) => (cmSuf.get(String(fid)) || '') + (pSuf.get(String(fid)) || '');
   const cutMoves = cmSuf.net;
   for (const op of ops) {

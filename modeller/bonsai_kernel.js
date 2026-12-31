@@ -32,7 +32,7 @@
     init() {
       if (this._worker) return this._worker;
       if (!this.isSupported()) { console.warn(TAG + ' unsupported host (needs WASM tail-calls + Worker)'); return null; }
-      const url = new URL('bonsai_kernel_worker.js?v=8cb02ee0', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
+      const url = new URL('bonsai_kernel_worker.js?v=5c9f8e9b', _self);   // v10: §CUT-THROUGH flush void faces pushed past the parent face · v9: §CUT-RESIZE GEOM_CUT_RESIZE fold override (cut_move.js netOverrides/applyOverrides) · v8: §CUT-MOVE GEOM_CUT_MOVE fold override (cut_move.js) · v2: GEOM_MOVE PATH A · v3: GEOM_ROTATE tolerant branch · v4: GEOM_ROTATE real occt solid spin · v5: GEOM_SCALE tolerant no-op (W-BONSAI-SCALE; solid scale deferred #3b) · v6: §CUT-ON-ARC seedBoxes (promote box-like insert to B-rep for GEOM_CUT/FILLET) · v7: Tier 1 shoulders GEOM_REVOLVE/SHELL/OFFSET/FILLET_VARIABLE/CHAMFER_DIST_ANGLE/DRAFT + listFaces
       this._worker = new Worker(url.href, { type: 'module' });
       this._worker.onmessage = (e) => {
         const d = e.data || {};
@@ -278,17 +278,19 @@
     // worker exactly like an un-promoted insert did before §CUT-ON-ARC — box-seeded and layer-seeded alike.
     // Fixing it here closes that gap for BOTH (not layer-specific), which is what the spec's
     // §CHAIN-SURVIVES-LAYER-CUT claim actually needs (fillet must reach a layer-cut solid's real edges).
+    /** An insert at the size its own rows or its type's give it (§FAMILY, §FAMILY-TYPE): the ONE reading, for a part the page folds and for a wall whose holes the worker cuts. */
+    _sized(op, ops) { const DP = window.DesignerParam; if (!DP || !ops) return op; const I = DP.index(ops), k = String(op.id); return (I.size && I.by.has(k)) || (I.typed && I.of.has(k)) ? DP.resolve(op, ops) : op; },
     _computeSeeds(ops) {
       const PARENT_MUTATING = new Set(['GEOM_CUT', 'GEOM_FILLET', 'GEOM_SHELL', 'GEOM_OFFSET', 'GEOM_FILLET_VARIABLE', 'GEOM_CHAMFER_DIST_ANGLE', 'GEOM_DRAFT']);
       const cutFilletParents = new Set();
       for (const o of ops) { if (PARENT_MUTATING.has(o.op_type)) { const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters; if (P && P.parent != null) cutFilletParents.add(P.parent); } }
       const seedBoxes = {}; const seedLayers = {}; const promoted = new Set();
-      for (const o of ops) {
-        if (o.op_type !== 'GEOM_INSERT' || !cutFilletParents.has(o.id)) continue;
+      for (const row of ops) {
+        if (row.op_type !== 'GEOM_INSERT' || !cutFilletParents.has(row.id)) continue; const o = this._sized(row, ops), pk = o !== row && o.parameters._pk;   // pk: the digest of its size, for the keys of its cuts
         const box = this._insertCutBox(o);
-        if (box) { seedBoxes[o.id] = box; promoted.add(o.id); continue; }
+        if (box) { seedBoxes[o.id] = pk ? Object.assign({ pk }, box) : box; promoted.add(o.id); continue; }
         const ls = this._insertCutLayerSeed(o);
-        if (ls) { seedLayers[o.id] = ls; promoted.add(o.id); }
+        if (ls) { if (pk) ls.pk = pk; seedLayers[o.id] = ls; promoted.add(o.id); }
       }
       return { seedBoxes, seedLayers, hasSeed: promoted.size > 0, hasLayerSeed: Object.keys(seedLayers).length > 0, promoted };
     },
@@ -732,7 +734,7 @@
     //   (designer_param.js resolve) — measured before this: the hole followed (worker path) while the door mesh stayed its source size
     _foldInsertNoting(op, mv, grid, refused, ops) {
       const DP = window.DesignerParam;
-      if (DP && ops) { const I = DP.index(ops), k = String(op.id); if ((I.size && I.by.has(k)) || (I.typed && I.of.has(k))) op = DP.resolve(op, ops); }   // §FAMILY-TYPE: a type's w / h too
+      op = this._sized(op, ops);
       try { return window.Bonsai.library.foldInsert(op, mv, grid); }
       catch (e) {
         const P = typeof op.parameters === 'string' ? JSON.parse(op.parameters) : op.parameters;
