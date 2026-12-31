@@ -1123,6 +1123,286 @@
     "panel": "palette-panel"
    },
    "witness": "modeller/tests/witness_palette.js"
+  },
+  "annotate/color-fill/legend": {
+   "state": "none",
+   "does": "Not built: nothing is coloured by a rule, so there is no key."
+  },
+  "annotate/detail/detail-line": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/insulation": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/masking-region": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/revision-cloud": {
+   "state": "none",
+   "does": "Not built: no revision clouds."
+  },
+  "annotate/detail/component/detail-component": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/component/legend-component": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/component/repeating-detail": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/detail-group/place-detail-group": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/region/filled-region": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/detail/region/masking-region": {
+   "state": "none",
+   "does": "Not built: no 2D lines, shapes or parts are drawn on a view."
+  },
+  "annotate/dimension/aligned": {
+   "state": "none",
+   "does": "Not built: you cannot place a dimension. The exported drawings carry their own."
+  },
+  "annotate/dimension/angular": {
+   "state": "none",
+   "does": "Not built: you cannot place a dimension. The exported drawings carry their own."
+  },
+  "annotate/dimension/arc-length": {
+   "state": "none",
+   "does": "Not built: you cannot place a dimension. The exported drawings carry their own."
+  },
+  "annotate/dimension/diameter": {
+   "state": "none",
+   "does": "Not built: you cannot place a dimension. The exported drawings carry their own."
+  },
+  "annotate/dimension/linear": {
+   "state": "none",
+   "does": "Not built: you cannot place a dimension. The exported drawings carry their own."
+  },
+  "annotate/dimension/radial": {
+   "state": "none",
+   "does": "Not built: you cannot place a dimension. The exported drawings carry their own."
+  },
+  "annotate/dimension/spot-coordinate": {
+   "state": "none",
+   "does": "Not built: no height, position or slope mark can be placed."
+  },
+  "annotate/dimension/spot-elevation": {
+   "state": "none",
+   "does": "Not built: no height, position or slope mark can be placed."
+  },
+  "annotate/dimension/spot-slope": {
+   "state": "none",
+   "does": "Not built: no height, position or slope mark can be placed."
+  },
+  "annotate/symbol/area-reinforcement-symbol": {
+   "state": "none",
+   "does": "Not built: no symbols are placed on a view."
+  },
+  "annotate/symbol/beam": {
+   "state": "none",
+   "does": "Not built: no symbols are placed on a view."
+  },
+  "annotate/symbol/fabric-reinforcement-symbol": {
+   "state": "none",
+   "does": "Not built: no symbols are placed on a view."
+  },
+  "annotate/symbol/path-reinforcement-symbol": {
+   "state": "none",
+   "does": "Not built: no symbols are placed on a view."
+  },
+  "annotate/symbol/span-direction": {
+   "state": "none",
+   "does": "Not built: no symbols are placed on a view."
+  },
+  "annotate/symbol/stair-path": {
+   "state": "none",
+   "does": "Not built: no symbols are placed on a view."
+  },
+  "annotate/symbol/symbol": {
+   "state": "none",
+   "does": "Not built: no symbols are placed on a view."
+  },
+  "annotate/tag/beam-annotations": {
+   "state": "none",
+   "does": "Not built: nothing can be tagged in a view."
+  },
+  "annotate/tag/material-tag": {
+   "state": "none",
+   "does": "Not built: nothing can be tagged in a view."
+  },
+  "annotate/tag/multi-category": {
+   "state": "none",
+   "does": "Not built: nothing can be tagged in a view."
+  },
+  "annotate/tag/tag-all": {
+   "state": "none",
+   "does": "Not built: nothing can be tagged in a view."
+  },
+  "annotate/tag/tag-by-category": {
+   "state": "none",
+   "does": "Not built: nothing can be tagged in a view."
+  },
+  "annotate/tag/tread-number": {
+   "state": "none",
+   "does": "Not built: nothing can be tagged in a view."
+  },
+  "annotate/tag/view-reference": {
+   "state": "none",
+   "does": "Not built: nothing can be tagged in a view."
+  },
+  "annotate/tag/keynote/keynoting-settings": {
+   "state": "none",
+   "does": "Not built: no coded notes."
+  },
+  "annotate/tag/keynote/material-keynote": {
+   "state": "none",
+   "does": "Not built: no coded notes."
+  },
+  "annotate/text/check-spelling": {
+   "state": "none",
+   "does": "Not built: there is no written text in the model to check or replace."
+  },
+  "annotate/text/find-replace": {
+   "state": "none",
+   "does": "Not built: there is no written text in the model to check or replace."
+  },
+  "annotate/text/text": {
+   "state": "none",
+   "does": "Not built: no written note can be placed on a view."
+  },
+  "analyze/analytical-model/boundary-conditions": {
+   "state": "none",
+   "does": "Not built: you set no supports. The structural file export sets them itself."
+  },
+  "analyze/analytical-model/load-cases": {
+   "state": "none",
+   "does": "Not built: the structural file export writes one case only, the building's own weight."
+  },
+  "analyze/analytical-model/load-combinations": {
+   "state": "none",
+   "does": "Not built: the structural file export writes one case only, the building's own weight."
+  },
+  "analyze/analytical-model/loads": {
+   "state": "none",
+   "does": "Not built: you cannot put a load on an element."
+  },
+  "analyze/check-systems/check-circuits": {
+   "state": "none",
+   "does": "Not built: no check of which circuits or systems are connected."
+  },
+  "analyze/check-systems/show-disconnects": {
+   "state": "none",
+   "does": "Not built: no check of which circuits or systems are connected."
+  },
+  "analyze/color-fill/duct-legend": {
+   "state": "none",
+   "does": "Not built: ducts and pipes are not coloured by a rule."
+  },
+  "analyze/color-fill/pipe-legend": {
+   "state": "none",
+   "does": "Not built: ducts and pipes are not coloured by a rule."
+  },
+  "analyze/electrical-analysis/area-based-load": {
+   "state": "none",
+   "does": "Not built: no electrical load study."
+  },
+  "analyze/electrical-analysis/area-based-load-boundary": {
+   "state": "none",
+   "does": "Not built: no electrical load study."
+  },
+  "analyze/electrical-analysis/equipment-load": {
+   "state": "none",
+   "does": "Not built: no electrical load study."
+  },
+  "analyze/electrical-analysis/area-based-load-boundary/hide-boundary-open-ends": {
+   "state": "none",
+   "does": "Not built: no electrical load study."
+  },
+  "analyze/electrical-analysis/area-based-load-boundary/show-boundary-open-ends": {
+   "state": "none",
+   "does": "Not built: no electrical load study."
+  },
+  "analyze/energy-analysis/energy-settings": {
+   "state": "none",
+   "does": "Not built: no energy study."
+  },
+  "analyze/energy-optimization/create-energy-model": {
+   "state": "none",
+   "does": "Not built: no energy study."
+  },
+  "analyze/energy-optimization/delete-energy-analytical-model": {
+   "state": "none",
+   "does": "Not built: no energy study."
+  },
+  "analyze/energy-optimization/energy-settings": {
+   "state": "none",
+   "does": "Not built: no energy study."
+  },
+  "analyze/energy-optimization/location": {
+   "state": "none",
+   "does": "Not built: no energy study."
+  },
+  "analyze/energy-optimization/system-zone": {
+   "state": "none",
+   "does": "Not built: no energy study."
+  },
+  "analyze/energy-optimization/systems-analysis": {
+   "state": "none",
+   "does": "Not built: no energy study."
+  },
+  "analyze/reports-and-schedules/duct-pressure-loss-report": {
+   "state": "none",
+   "does": "Not built: no pressure loss is worked out."
+  },
+  "analyze/reports-and-schedules/panel-schedules": {
+   "state": "none",
+   "does": "Not built: no schedule of electrical panels."
+  },
+  "analyze/route-analysis/path-of-travel": {
+   "state": "none",
+   "does": "Not built: no walking route is drawn between two points."
+  },
+  "analyze/route-analysis/reveal-obstacles": {
+   "state": "none",
+   "does": "Not built: no walking route is drawn between two points."
+  },
+  "analyze/spaces-and-zones/space": {
+   "state": "none",
+   "does": "Not built: rooms can be drawn, but there are no spaces or zones for services."
+  },
+  "analyze/spaces-and-zones/space-naming": {
+   "state": "none",
+   "does": "Not built: rooms can be drawn, but there are no spaces or zones for services."
+  },
+  "analyze/spaces-and-zones/space-separator": {
+   "state": "none",
+   "does": "Not built: rooms can be drawn, but there are no spaces or zones for services."
+  },
+  "analyze/spaces-and-zones/space-tag": {
+   "state": "none",
+   "does": "Not built: rooms can be drawn, but there are no spaces or zones for services."
+  },
+  "analyze/spaces-and-zones/zone": {
+   "state": "none",
+   "does": "Not built: rooms can be drawn, but there are no spaces or zones for services."
+  },
+  "analyze/structural-analysis/results-explorer": {
+   "state": "none",
+   "does": "Not built: no analysis is run here. The structural file export hands the frame to another program."
+  },
+  "analyze/structural-analysis/results-manager": {
+   "state": "none",
+   "does": "Not built: no analysis is run here. The structural file export hands the frame to another program."
   }
  }
 }
