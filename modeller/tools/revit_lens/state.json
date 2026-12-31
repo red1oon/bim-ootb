@@ -1552,6 +1552,298 @@
     "needs": "Join a team first."
    },
    "witness": "modeller/tests/witness_team_modeller.js"
+  },
+  "view/create/callout": {
+   "state": "none",
+   "does": "Not built: no enlarged detail view."
+  },
+  "view/create/default-3d-view": {
+   "state": "have",
+   "does": "Opens the 3D view of the whole building.",
+   "ours": {
+    "button": "b-view"
+   },
+   "witness": "modeller/tests/witness_project_browser.js"
+  },
+  "view/create/drafting-view": {
+   "state": "none",
+   "does": "Not built: no blank view to draw details on."
+  },
+  "view/create/revision-schedule": {
+   "state": "none",
+   "does": "Not built: no table of revisions."
+  },
+  "view/create/scope-box": {
+   "state": "none",
+   "does": "Not built: no box that limits what a view shows."
+  },
+  "view/create/section": {
+   "state": "partly",
+   "does": "Cuts the view along X or Y at a typed position. You draw no section line, and no section view is kept.",
+   "ours": {
+    "button": "b-section"
+   },
+   "witness": "modeller/tests/witness_section_cut.js"
+  },
+  "view/create/3d-view/camera": {
+   "state": "none",
+   "does": "Not built: no camera can be set in the model."
+  },
+  "view/create/3d-view/default-3d-view": {
+   "state": "have",
+   "does": "Opens the 3D view of the whole building.",
+   "ours": {
+    "button": "b-view"
+   },
+   "witness": "modeller/tests/witness_project_browser.js"
+  },
+  "view/create/3d-view/walkthrough": {
+   "state": "none",
+   "does": "Not built here: the Viewer makes fly-throughs."
+  },
+  "view/create/callout/rectangle": {
+   "state": "none",
+   "does": "Not built: no enlarged detail view."
+  },
+  "view/create/callout/sketch": {
+   "state": "none",
+   "does": "Not built: no enlarged detail view."
+  },
+  "view/create/duplicate-view/duplicate": {
+   "state": "none",
+   "does": "Not built: the views are fixed ones and cannot be copied."
+  },
+  "view/create/duplicate-view/duplicate-as-dependent": {
+   "state": "none",
+   "does": "Not built: the views are fixed ones and cannot be copied."
+  },
+  "view/create/duplicate-view/duplicate-view": {
+   "state": "none",
+   "does": "Not built: the views are fixed ones and cannot be copied."
+  },
+  "view/create/duplicate-view/duplicate-with-detailing": {
+   "state": "none",
+   "does": "Not built: the views are fixed ones and cannot be copied."
+  },
+  "view/create/elevation/elevation": {
+   "state": "partly",
+   "does": "No elevation view on screen. The 2D drawings export writes the four outside elevations.",
+   "ours": {
+    "button": "b-export"
+   },
+   "witness": "modeller/tests/witness_e2e_dxf_export.js"
+  },
+  "view/create/elevation/framing-elevation": {
+   "state": "none",
+   "does": "Not built: no elevation of one grid line's frame."
+  },
+  "view/create/legends/legend": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "view/create/plan-views/plan-region": {
+   "state": "none",
+   "does": "Not built: a plan has one cut height all over."
+  },
+  "view/create/schedules/graphical-column-schedule": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "view/create/schedules/material-takeoff": {
+   "state": "partly",
+   "does": "Only for a model made from drawings, as quantities and a bill in a report. For other models the Viewer has the bill.",
+   "ours": {
+    "button": "b-export"
+   },
+   "witness": "modeller/tests/witness_dxf_bill_material.js"
+  },
+  "view/create/schedules/note-block": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "view/create/schedules/schedule-quantities": {
+   "state": "partly",
+   "does": "One schedule, of doors, windows and drawn walls, with sizes you can edit. No choice of category or columns.",
+   "ours": {
+    "button": "b-schedule",
+    "panel": "sched-panel"
+   },
+   "witness": "modeller/tests/witness_schedule_edit.js"
+  },
+  "view/create/schedules/schedules-quantities": {
+   "state": "partly",
+   "does": "One schedule, of doors, windows and drawn walls, with sizes you can edit. No choice of category or columns.",
+   "ours": {
+    "button": "b-schedule",
+    "panel": "sched-panel"
+   },
+   "witness": "modeller/tests/witness_schedule_edit.js"
+  },
+  "view/create/schedules/sheet-list": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "view/create/schedules/view-list": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "view/graphics/cut-profile": {
+   "state": "none",
+   "does": "Not built: a view has no rules for how cut faces, hidden lines or line weights are drawn."
+  },
+  "view/graphics/filters": {
+   "state": "none",
+   "does": "Not built: nothing is shown or hidden by a rule."
+  },
+  "view/graphics/graphic-display-options": {
+   "state": "none",
+   "does": "Not built: no choice of display style or shadows. X-ray is the one switch."
+  },
+  "view/graphics/remove-hidden-lines-by-element": {
+   "state": "none",
+   "does": "Not built: a view has no rules for how cut faces, hidden lines or line weights are drawn."
+  },
+  "view/graphics/render": {
+   "state": "none",
+   "does": "Not built here: the Viewer makes photo stills."
+  },
+  "view/graphics/show-hidden-lines-by-element": {
+   "state": "none",
+   "does": "Not built: a view has no rules for how cut faces, hidden lines or line weights are drawn."
+  },
+  "view/graphics/thin-lines": {
+   "state": "none",
+   "does": "Not built: a view has no rules for how cut faces, hidden lines or line weights are drawn."
+  },
+  "view/graphics/visibility-graphics": {
+   "state": "partly",
+   "does": "The eye beside an element or a group in the list hides it. No colours or line styles, and nothing is kept per view.",
+   "ours": {
+    "focus": "bonsai-outliner"
+   },
+   "witness": "modeller/tests/witness_e2e_instance_hide.js"
+  },
+  "view/presentation/render": {
+   "state": "none",
+   "does": "Not built here: the Viewer makes photo stills."
+  },
+  "view/presentation/render-gallery": {
+   "state": "none",
+   "does": "Not built here: the Viewer makes photo stills."
+  },
+  "view/presentation/render-in-cloud": {
+   "state": "none",
+   "does": "Not built here: the Viewer makes photo stills."
+  },
+  "view/sheet-composition/guide-grid": {
+   "state": "none",
+   "does": "Not built: no guide lines on a sheet."
+  },
+  "view/sheet-composition/matchline": {
+   "state": "none",
+   "does": "Not built: no line that says where a plan continues."
+  },
+  "view/sheet-composition/place-view": {
+   "state": "partly",
+   "does": "When you export drawings you tick the views for one sheet and move them by typed numbers, not by hand.",
+   "ours": {
+    "button": "b-export"
+   },
+   "witness": "modeller/tests/witness_e2e_sheet.js"
+  },
+  "view/sheet-composition/sheet": {
+   "state": "partly",
+   "does": "One sheet at a time, made when you export and saved as a drawing file or PDF. It is not listed among the project's sheets.",
+   "ours": {
+    "button": "b-export"
+   },
+   "witness": "modeller/tests/witness_e2e_sheet.js"
+  },
+  "view/sheet-composition/sheet-issues-revisions": {
+   "state": "none",
+   "does": "Not built: no list of revisions. The title block takes one number and revision from a register file."
+  },
+  "view/sheet-composition/title-block": {
+   "state": "partly",
+   "does": "The sheet gets a standard title block whose fields you type. You cannot design or load one of your own.",
+   "ours": {
+    "button": "b-export"
+   },
+   "witness": "modeller/tests/witness_e2e_sheet.js"
+  },
+  "view/sheet-composition/view": {
+   "state": "partly",
+   "does": "When you export drawings you tick the views for one sheet and move them by typed numbers, not by hand.",
+   "ours": {
+    "button": "b-export"
+   },
+   "witness": "modeller/tests/witness_e2e_sheet.js"
+  },
+  "view/windows/close-inactive": {
+   "state": "none",
+   "does": "Not built: there is one view window."
+  },
+  "view/windows/close-inactive-views": {
+   "state": "none",
+   "does": "Not built: there is one view window."
+  },
+  "view/windows/tab-views": {
+   "state": "none",
+   "does": "Not built: there is one view window."
+  },
+  "view/windows/tile-views": {
+   "state": "none",
+   "does": "Not built: there is one view window."
+  },
+  "view/windows/user-interface": {
+   "state": "unjudged",
+   "does": "Not a command: the drop-down that holds the entries below it."
+  },
+  "view/windows/user-interface/keyboard-shortcuts": {
+   "state": "none",
+   "does": "The keys are listed in Help; they cannot be changed."
+  },
+  "view/windows/user-interface/mep-fabrication-parts": {
+   "state": "none",
+   "does": "Not built: no catalogue of shop-made parts."
+  },
+  "view/windows/user-interface/navigation-bar": {
+   "state": "none",
+   "does": "Not built: no bar of turn and zoom tools."
+  },
+  "view/windows/user-interface/project-browser": {
+   "state": "partly",
+   "does": "The arrow folds the whole left panel, our own tool box with it. The browser cannot be shown or hidden on its own.",
+   "ours": {
+    "button": "ol-collapse"
+   },
+   "witness": "modeller/tests/witness_help_dock_m.js"
+  },
+  "view/windows/user-interface/properties": {
+   "state": "partly",
+   "does": "The panel appears when you select something. There is no switch to show or hide it.",
+   "ours": {
+    "focus": "dim-size",
+    "sel": true,
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_modify_tab.js"
+  },
+  "view/windows/user-interface/status-bar-design-options": {
+   "state": "none",
+   "does": "Not built: no worksets or design options to show."
+  },
+  "view/windows/user-interface/status-bar-worksets": {
+   "state": "none",
+   "does": "Not built: no worksets or design options to show."
+  },
+  "view/windows/user-interface/system-browser": {
+   "state": "none",
+   "does": "Not built: no list of service systems."
+  },
+  "view/windows/user-interface/viewcube": {
+   "state": "none",
+   "does": "No cube to turn the view with. The view button turns between 3D and Top."
   }
  }
 }
