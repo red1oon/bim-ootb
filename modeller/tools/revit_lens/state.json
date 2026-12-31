@@ -314,13 +314,12 @@
   },
   "modify/properties/properties": {
    "state": "partly",
-   "does": "The sizes of the selected element stand in boxes to type in; its other values are listed in the panel, to read.",
+   "does": "Shows or hides the panel of the selected element. The values in it are to read; the sizes are typed in the boxes at the bottom left.",
    "ours": {
-    "focus": "dim-size",
-    "sel": true,
-    "needs": "Select an element first."
+    "button": "b-props",
+    "toggle": true
    },
-   "witness": "modeller/tests/witness_modify_tab.js"
+   "witness": "modeller/tests/witness_panel_switch.js"
   },
   "modify/clipboard/paste/paste-from-clipboard": {
    "state": "partly",
@@ -1812,22 +1811,22 @@
    "does": "Not built: no bar of turn and zoom tools."
   },
   "view/windows/user-interface/project-browser": {
-   "state": "partly",
-   "does": "The arrow folds the whole left panel, our own tool box with it. The browser cannot be shown or hidden on its own.",
+   "state": "have",
+   "does": "Shows or hides the list at the left by itself; our own tool box under it stays. The choice is kept.",
    "ours": {
-    "button": "ol-collapse"
+    "button": "b-browser",
+    "toggle": true
    },
-   "witness": "modeller/tests/witness_help_dock_m.js"
+   "witness": "modeller/tests/witness_panel_switch.js"
   },
   "view/windows/user-interface/properties": {
-   "state": "partly",
-   "does": "The panel appears when you select something. There is no switch to show or hide it.",
+   "state": "have",
+   "does": "Shows or hides the panel of the selected element. The choice is kept.",
    "ours": {
-    "focus": "dim-size",
-    "sel": true,
-    "needs": "Select an element first."
+    "button": "b-props",
+    "toggle": true
    },
-   "witness": "modeller/tests/witness_modify_tab.js"
+   "witness": "modeller/tests/witness_panel_switch.js"
   },
   "view/windows/user-interface/status-bar-design-options": {
    "state": "none",

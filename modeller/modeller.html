@@ -86,9 +86,10 @@
     border: 1px solid #39404f; border-radius: 10px; cursor: pointer; }
   #ol-show:hover { background: #2c3140; }
   body.ol-collapsed #bonsai-outliner { transform: translateX(-100%); }
-  body.ol-collapsed #ol-show { display: flex; }
-  body.ol-collapsed #hist, body.ol-collapsed #stat, body.ol-collapsed #ins-panel, body.ol-collapsed #dim-row { left: 12px; }
-  body.ol-collapsed #s8-delta-pin, body.ol-collapsed #s10-ledger { left: 12px !important; }   /* beside the left panel, and under any card (they stand at 60) */
+  body.ol-hidden #bonsai-outliner { display: none !important; }   /* the list's own switch, apart from the fold (SPEC_REVIT_LENS.md §10.1): our tool box at its foot stays */
+  body.ol-collapsed #ol-show, body.ol-hidden #ol-show { display: flex; }
+  body:is(.ol-collapsed, .ol-hidden:not(.ribbon-on)) :is(#hist, #stat, #ins-panel, #dim-row) { left: 12px; }
+  body:is(.ol-collapsed, .ol-hidden:not(.ribbon-on)) :is(#s8-delta-pin, #s10-ledger) { left: 12px !important; }   /* beside the left panel, and under any card (they stand at 60) */
   body:has(#keep-card) #s8-delta-pin, body:has(#keep-card) #s10-ledger { visibility: hidden; }   /* the card takes their place while it is open */
 
   /* ── Insert panel (BOM catalog): one consistent surface — shared row component, no inline-style sprawl. ── */
@@ -163,6 +164,8 @@
   <button id="b-palette" data-group="build" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
   <button id="b-schedule" data-group="view" title="Schedule: a table of the model's doors, windows and drawn walls with their type and sizes — edit a cell: it is the same one-row change as typing it on the element (one Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg><span>Schedule</span></button>
   <button id="b-section" data-group="view" title="Section: cut the view — Plan (a horizontal cut 1 m above the floor), Section X, Section Y, Off (click to change); type the plane's position (m) + Enter. A view, not an edit: nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M5 12V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6"/><path d="M5 16v2"/><path d="M19 16v2"/><path d="M9 18h6"/></svg><span>Section</span></button>
+  <button id="b-browser" data-group="view" class="on" title="Project browser: show or hide the list at the left"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>Browser</span></button>
+  <button id="b-props" data-group="view" class="on" title="Properties: show or hide the panel of the selected element"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span>Properties</span></button>
   <button id="b-extrude" data-group="build" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
   <button id="b-constrain" data-group="build" data-ctx="1" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
   <button id="b-cut" data-group="change" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
@@ -7662,9 +7665,15 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
     document.body.appendChild(tab);
     const OK = 'dagevu_modeller_ol_open';
     let oOpen = localStorage.getItem(OK); oOpen = (oOpen === null) ? true : oOpen === '1';   // DEFAULT OPEN
-    const applyOl = () => document.body.classList.toggle('ol-collapsed', !oOpen);
+    // §PANEL_SWITCH the list and the properties, each on its own (SPEC_REVIT_LENS.md §10.1, W-PANEL-SWITCH). The page's classes hold what is seen: opening a building unfolds the list by them too
+    const BK = 'dagevu_modeller_browser', cls = document.body.classList, bB = document.getElementById('b-browser'), bP = document.getElementById('b-props'), seen = () => !cls.contains('ol-collapsed') && !cls.contains('ol-hidden');
+    let bOn = true; try { bOn = localStorage.getItem(BK) !== '0'; } catch (e) { /* a private window: shown */ }
+    const applyOl = () => { cls.toggle('ol-collapsed', !oOpen); cls.toggle('ol-hidden', !bOn); };
+    const setBrowser = on => { bOn = on; try { localStorage.setItem(BK, on ? '1' : '0'); if (on) localStorage.setItem(OK, '1'); } catch (e) { /* as above */ } if (on) oOpen = true; applyOl(); console.log('§PANEL_SWITCH browser=' + (on ? 'on' : 'off')); };
+    if (bB) { bB.onclick = () => setBrowser(!seen()); new MutationObserver(() => { if (bB.classList.contains('on') !== seen()) bB.classList.toggle('on', seen()); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+    if (bP && window.PropsPanel) { bP.classList.toggle('on', window.PropsPanel.on); bP.onclick = () => bP.classList.toggle('on', window.PropsPanel.toggle()); }
     tog.onclick = () => { oOpen = false; try { localStorage.setItem(OK, '0'); } catch (e) {} applyOl(); console.log('§MODELLER outliner open=false'); };
-    tab.onclick = () => { oOpen = true; try { localStorage.setItem(OK, '1'); } catch (e) {} applyOl(); console.log('§MODELLER outliner open=true'); };
+    tab.onclick = () => { setBrowser(true); console.log('§MODELLER outliner open=true'); };   // unfolds, and shows the list if its switch had it hidden
     applyOl();
   }
 })();

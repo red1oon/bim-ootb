@@ -275,3 +275,10 @@ One part per item: the issue, what a person does and sees, the proof. Every edit
 Cause, read off the page on unchanged main: the play's last frame is fitted to the space beside the panels after a fixed wait of 280 ms, but on a loaded machine the panels have not begun to unfold by then (right edge 682 when framed, 902 half a
 second later). So 43 % of the drawing's points were in sight, not 86 %. The app was wrong, not the test. Now the wait is for the slide itself (`panelsStill`: the panels' own running animations). And a play begun while an older one was still
 finishing got the older one's last frame and hand-over; the older one now stops there.
+
+### §10.1 The list and the properties, each hidden on its own
+**Issue:** the arrow folds the whole left side, our own tool box with it; the properties had no switch at all.
+**A person** presses Browser (group View): the list at the left goes or comes back, our box at its foot stays. Presses Properties: the panel of the selected element goes and stays away at the next selection, or comes back for what is selected now.
+Both are lit while shown, both choices are kept on this machine. The small button at the top left also brings the list back. A panel closed by its × comes back by one press. With the ribbon on, Modify ▸ Properties is the same switch.
+The two rows on the View tab (User Interface) hold the same buttons; that tab has no face yet (§6 point 6), so it is counted and not drawn, and Browser stands in our own box until then.
+**Witness W-PANEL-SWITCH** (`modeller/tests/witness_panel_switch.js`): by real clicks, what lies at the panel's own place on the screen, with and without the ribbon, and after a reload; the log's length does not change. Red control `PANEL_SWITCH_BREAK=1`.
