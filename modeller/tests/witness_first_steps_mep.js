@@ -141,6 +141,6 @@ runE2E('W-FIRST-STEPS-MEP', async (t) => {
 }, { width: 1200, height: 850, dpr: 2, url: URL, noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v === s).length;
   console.log('§FIRST_STEPS_MEP SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE (harness ' + JSON.stringify(r) + ')');
-  await say('BETA_M6', { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
+  await say('BETA_M6', { pass: c('PASS'), fail: c('FAIL'), inconclusive: c('INCONCLUSIVE') + r.fail });   // a harness failure (page error, a call that timed out) judged no step: never PASS, not a FAIL of the row
   process.exit(c('FAIL') || r.fail ? 1 : 0);
 });

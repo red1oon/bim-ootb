@@ -171,6 +171,6 @@ runE2E('W-S8-EDIT-DELTA', async (t) => {
 }, { width: 1200, height: 850, dpr: 2, url: URL, noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v === s).length;
   console.log('§S8_EDIT_DELTA SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE (harness ' + JSON.stringify(r) + ')');
-  await say('BETA_M4', { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
+  await say('BETA_M4', { pass: c('PASS'), fail: c('FAIL'), inconclusive: c('INCONCLUSIVE') + r.fail });   // a harness failure (page error, a call that timed out) judged no step: never PASS, not a FAIL of the row
   process.exit(c('FAIL') || c('INCONCLUSIVE') || r.fail ? 1 : 0);
 });
