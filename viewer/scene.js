@@ -1234,7 +1234,7 @@ async function setupScene(A) {
     var before = 0, after = 0;
     try { before = dst.exec('SELECT COUNT(*) FROM "' + table + '"')[0].values[0][0]; } catch (e) {}
     // Stream row-by-row rather than materialising the whole table first — component_geometries is
-    // ~100MB of BLOBs on Clinic and 311MB-class on KUL070 (§SM-5 memory is the real ceiling).
+    // ~100MB of BLOBs on Clinic and 311MB-class on a private data centre (§SM-5 memory is the real ceiling).
     var srcRows = 0, errs = 0, skipped = 0;
     try {
       var st = src.prepare('SELECT ' + q + ' FROM "' + table + '"');
