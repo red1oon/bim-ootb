@@ -21,6 +21,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), cp = require('child_process'), net = require('net');
 const puppeteer = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'puppeteer'));
+let LAST = () => '';
 const ROOT = path.join(__dirname, '..', '..'), RVT = process.env.RVT_FILE || '', STEM = path.basename(RVT).replace(/\.rvt$/i, ''), DISC = process.env.WALK_DISC || 'PLB';
 const OUT = process.env.OUTDIR || path.join(process.env.HOME, '.cache/rvt_bridge/runs/walk_saveback_ui'), H = process.env.HOME;
 const VAULT = process.env.VAULT_BIN || path.join(H, '.cache/rvt_bridge/vault-target/release/rvt-vault'), NONET = process.env.RVTIO_NONET || path.join(H, 'bim-compiler/scripts/rvt_bridge/rvtio_nonet.sh');
@@ -43,10 +44,11 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
   const startVault = async withClone => { const port = await freePort(), log = fs.openSync(path.join(OUT, withClone ? 'vault.log' : 'vault_red.log'), 'w');
     const v = cp.spawn(VAULT, ['--port', String(port), '--rvtio-nonet', NONET, '--rvtmove', RVTMOVE].concat(withClone ? ['--rvtclone', RVTCLONE] : []), { stdio: ['ignore', log, log] }); await sleep(1500); return { v, port }; };
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const port = server.address().port;
-  const br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--js-flags=--max-old-space-size=' + (process.env.HB_HEAP_MB || 8192), '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const br = await puppeteer.launch({ headless: 'new', protocolTimeout: 1200000, args: ['--no-sandbox', '--js-flags=--max-old-space-size=' + (process.env.HB_HEAP_MB || 8192), '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const url = `http://127.0.0.1:${port}/modeller/modeller.html`, AFF = require('../../common/rvt_affirm.js').TEXT_HASH;
   const openPage = async fixture => {
     const pg = await br.newPage(), logs = [];
+    pg.on('error', e => console.log('§W_RVT_WALK_SAVEBACK PAGE_DIED ' + e.message)); LAST = () => logs.slice(-6).map(l => '  last said: ' + l.slice(0, 220)).join('\n');   // a page that dies while it opens says so, and what it said last
     await pg.evaluateOnNewDocument(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, AFF);
     pg.on('console', m => { const t = m.text(); if (/§RVT|§RVTDELTA|§DW-UNFINISHED|PAGEERROR/.test(t)) logs.push(t); }); pg.on('pageerror', e => logs.push('PAGEERROR ' + e.message));
     const cdp = await pg.target().createCDPSession(); await cdp.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: OUT });
@@ -148,6 +150,6 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
         `applied=${ap.length} found=${found} terminal_class=${cls} at_asked_vector=${same} worst_m=${worst.toFixed(4)} terminals ${n0}->${n1}` + (delta ? '' : ' (no change file exposed by the page: positions not judged)'));
     }
     say(`${TAG}_VERDICT ${fail ? 'FAIL' : inconclusive ? 'PASS_WITH_INCONCLUSIVE' : 'PASS'} fail=${fail} inconclusive=${inconclusive} walk=${forced ? 'FORCED (no outliner row: the model holds the discipline)' : 'outliner_row'} NOT_CLAIMED=revit_opens_it(decision 11)`);
-  } catch (e) { say(`${TAG} ERROR ${String(e && e.message || e).slice(0, 300)}`); say(`${TAG}_VERDICT INCONCLUSIVE fail=${fail} inconclusive=${inconclusive + 1} reason=harness_error`); process.exitCode = 2; }
+  } catch (e) { say(`${TAG} ERROR ${String(e && e.message || e).slice(0, 300)}${e && e.cause ? ' cause=' + String(e.cause.message || e.cause).slice(0, 200) : ''}`); say(LAST()); say(`${TAG}_VERDICT INCONCLUSIVE fail=${fail} inconclusive=${inconclusive + 1} reason=harness_error`); process.exitCode = 2; }
   finally { for (const v of [v1, v2]) { try { v && v.v.kill(); } catch (e) { } } try { await br.close(); } catch (e) { } server.close(); if (fail) process.exitCode = 1; }
 })();
