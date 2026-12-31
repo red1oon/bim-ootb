@@ -53,6 +53,14 @@
   /** What the boxes hold at first: the middle of the wall, two fifths of its length and height. */
   function propose(L) { var r = function (v) { return Math.round(v * 100) / 100; }; return { w: r(L.len * 0.4), h: r(L.height * 0.4), at: r(L.len * 0.3), sill: r(L.height * 0.3) }; }
 
+  /** A place that can be cut: the middle, else the free place nearest to it, first at that width, then narrower. null when the wall has none. fits(v) → true | false */
+  function offer(L, fits) {
+    var v = propose(L); if (fits(v)) return v;
+    var W = [v.w, v.w / 2, 0.9, 0.6].filter(function (w, i, a) { return w <= v.w && w <= L.len && a.indexOf(w) === i; }), r = function (x) { return Math.round(x * 100) / 100; };
+    for (var i = 0; i < W.length; i++) { var w = r(W[i]), mid = (L.len - w) / 2; for (var d = 0; d <= mid; d += 0.1) for (var s = -1; s < 2; s += 2) { var q = { w: w, h: v.h, at: r(mid + s * d), sill: v.sill }; if (q.at >= 0 && q.at + w <= L.len && fits(q)) return q; } }
+    return null;
+  }
+
   // ---- browser only below ----
   var ctx = null, box = null, fid = null, mark = null;
   function read() { var v = {}; FIELDS.forEach(function (f) { var i = box.querySelector('[data-open="' + f[0] + '"]'); v[f[0]] = i.value.trim() === '' ? NaN : ctx.metres(i.value); }); return v; }
@@ -80,8 +88,8 @@
   /** Open the boxes on a wall. @returns {boolean} false when it is no wall that can be measured (the caller cuts as before) */
   function open(c, f) {
     ctx = c; if (!box) build(); if (fid != null) { close('pressed again'); return true; } var C = context(), L = /^IfcWall/.test(C.classByFid[f] || '') || C.wallByFid[f] ? lineOf(C, f, window.WallGeom) : null; if (!L) return false;
-    fid = f; var v = propose(L); FIELDS.forEach(function (q) { box.querySelector('[data-open="' + q[0] + '"]').value = v[q[0]]; }); box.style.display = 'flex'; ctx.btn.classList.add('on'); draw(); box.querySelector('input').focus();
-    ctx.setStat('Opening: type its width, height and place, then Enter. The wall is ' + m2(L.len) + ' long and ' + m2(L.height) + ' high'); console.log(TAG + ' open fid=' + f + ' len=' + L.len.toFixed(4) + ' height=' + L.height.toFixed(4) + (L.arc ? ' curved' : '')); return true;
+    fid = f; var free = offer(L, function (q) { return plan(C, f, q, window.WallGeom, window.CutMove, window.BonsaiItemDrag.planInsertWithOpening).ok; }), v = free || propose(L); FIELDS.forEach(function (q) { box.querySelector('[data-open="' + q[0] + '"]').value = v[q[0]]; }); box.style.display = 'flex'; ctx.btn.classList.add('on'); draw(); box.querySelector('input').focus();
+    ctx.setStat((free ? 'Opening: ' : 'Opening: no free place found in this wall for one of the usual size; ') + 'type its width, height and place, then Enter. The wall is ' + m2(L.len) + ' long and ' + m2(L.height) + ' high'); console.log(TAG + ' open fid=' + f + ' len=' + L.len.toFixed(4) + ' height=' + L.height.toFixed(4) + (L.arc ? ' curved' : '')); return true;
   }
   async function cut(v) {
     var f = fid, r = plan(context(), f, v, window.WallGeom, window.CutMove, window.BonsaiItemDrag.planInsertWithOpening);
@@ -89,5 +97,5 @@
     close('cut'); var k = await window.Bonsai.oplog.commit({ op_type: 'GEOM_CUT', parameters: { parent: f, void: r.void, provenance: 'typed-opening' } }, { color: 0x9fd6b4 });
     console.log(TAG + ' commit fid=' + f + ' w=' + v.w + ' h=' + v.h + ' at=' + v.at + ' sill=' + v.sill + ' tris=' + k.triangleCount); ctx.audioCue('cut'); ctx.done(); ctx.setStat('Opening ' + m2(v.w) + ' × ' + m2(v.h) + ' cut in #' + f + ' (Ctrl+Z undoes it)'); return { ok: true };
   }
-  return { lineOf: lineOf, misfit: misfit, plan: plan, propose: propose, open: open, close: close };
+  return { lineOf: lineOf, misfit: misfit, plan: plan, propose: propose, offer: offer, open: open, close: close };
 });

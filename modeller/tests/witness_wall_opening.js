@@ -35,6 +35,8 @@ gap('W-WALL-OPENING', async (t, row) => {
     row('O6', 'too high: refused with the wall\'s height', await bad({ w: '1', h: '2.5', at: '1', sill: '0.8' }, /It does not fit: the wall is 3\.00 m high/), [0, true]);
     await press(ids[0]); await fill({ w: '1', h: '2', at: '1', sill: '0' }); row('O7', 'a passage from the foot', (await hole(ids[0], [0, 0], [1, 0], 1.5, 1)).filter((v, i) => i !== 2), [1, 2, 2], 0.002); const m7 = await H.count();
     row('O8', 'a second one over it: refused', await bad({ w: '1', h: '1', at: '1.5', sill: '1' }, /There is already an opening at that place/), [0, true]);
+    await press(ids[0]); const m8 = await H.count(), free = await pg.evaluate(() => [...document.querySelectorAll('#dim-open input')].map(i => +i.value)); await pg.keyboard.press('Enter'); await t.sleep(900);
+    row('O8b', 'pressed on a wall whose middle is taken: a free place is offered, and Enter alone cuts it', [free[2] >= 2 || free[2] + free[0] <= 1, (await H.count()) - m8], [true, 1]); await H.undo();
     const u = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)]; await press(ids[1]); await fill(V); row('O9', 'the same in a wall at 30 degrees', await hole(ids[1], [0, 4], u, 1.15, 1.2), [0.6, 1.7, 0.15, 2.2], 0.002);
     await press(ids[2]); await fill(V); row('O10', 'and in one along y, from its lower end', await hole(ids[2], [8, 0], [0, 1], 1.15, 1.2), [0.6, 1.7, 0.15, 2.2], 0.002);
     await press(ids[3]); await fill({ w: '1', h: '2', at: '2', sill: '0.5' }); const c = (await cuts(m7)).pop(); // the curved wall: seen from the centre of the arc, where its middle stands
