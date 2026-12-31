@@ -57,6 +57,12 @@ function writerRows(c) {
     return row(p.file, s.line, 'writes ' + p.table + (p.declared ? ', declared in ' : ', not on its line in ') + p.app + '/questions.json' + (was.has(p.table + '|' + p.file) ? ' (it wrote it at the base too)' : ''), p.declared ? 'OK' : 'DECLARE', p.declared ? '' : 'code-facts advise ' + p.file + ' --fix, and say in the PR why the new writer is needed'); });
   return rows.concat(K.noFile.filter(app => c.access.some(a => a.file.startsWith(app + '/') && a.mode !== 'R' && named(a) && !was.has(a.table + '|' + a.file))).map(app => row('', 0, 'not judged: ' + app + '/ has no questions.json, so nothing says which file may write a table there', 'LOOK', 'node scripts/gen_code_dict.js --app ' + app + ' --declare')));
 }
+/** §SOC S1: a file one app takes from another since this branch (every place that takes it is a line the branch changed). One that was there before is the witness's to judge, not this branch's. */
+function crossRows(c) {
+  const X = require(at('scripts', 'lib', 'cross_app.js'));
+  return X.judge(c.root).pairs.filter(t => t.places.every(p => c.isChanged(p))).map(t =>
+    row(t.places[0].file, t.places[0].line, t.app + '/ takes ' + t.file + ' from ' + t.from + '/, ' + (t.declared ? 'declared in ' : 'not on a line of ') + t.app + '/questions.json', t.declared ? 'LOOK' : 'DECLARE', t.declared ? 'common/ is the better home' : 'put it in common/, or add {"question":"' + X.questionOf(t.file) + '"} to ' + t.app + '/questions.json and say in the PR why'));
+}
 function saveRows(c) {
   const engine = a => /^DictSave\./.test(a.handle), save = a => a.mode === 'W' && (engine(a) || G.isHandRowSave(a)), key = a => [a.file.split('/')[0], engine(a) ? 'engine' : 'hand', a.sql].join('|');
   const fresh = added(c.accessBefore.filter(save), c.access.filter(save), key, c.isChanged); if (!fresh.length) return [];
@@ -122,7 +128,7 @@ function witnessRows(c) {
 /** What the ratchets' own commands would print for this tree, from the build in hand; every other command is run by ratchet.js as it stands. */
 function ratchetOuts(c, doc) {
   const w = c.all ? [G.witnessLine(Object.assign({ app: G.APPS.join('+') }, c.proof()))] : [], outs = new Map();
-  const dict = c.after.said.concat(w, c.after.parse.map(p => '§CODE_DICT_PARSE_ERROR ' + p), G.contractLines(c.root, c.access, [...new Set(c.after.st.map(s => s.app))])).join('\n');
+  const dict = c.after.said.concat(w, c.after.parse.map(p => '§CODE_DICT_PARSE_ERROR ' + p), G.contractLines(c.root, c.access, [...new Set(c.after.st.map(s => s.app))]), G.crossLines(c.root)).join('\n');
   for (const r of doc.ratchets || []) { const how = r.how || '';
     if (/^node scripts\/gen_code_dict\.js --out "\$RATCHET_DIR\/code_facts\.db"$/.test(how)) outs.set(how, { text: dict, status: 0, seconds: 0 }); }
   return outs;
@@ -146,6 +152,7 @@ function unseenRows(c) {
 const KINDS = [
   { name: 'table', from: 'the two dictionaries; gen_code_dict.js judgeWriters', run: tableRows },
   { name: 'writer', from: 'gen_code_dict.js judgeWriters (W-TABLE-CONTRACT)', run: writerRows },
+  { name: 'cross-app', from: 'scripts/lib/cross_app.js judge (W-CROSS-APP)', run: crossRows },
   { name: 'save', from: 'gen_code_dict.js isHandRowSave; dict_save_freeze.js (W-DICT-SAVE)', run: saveRows },
   { name: 'sql', from: 'broken_tables.js judge', run: sqlRows },
   { name: 'field', from: 'fields.js judge, unreadOf', run: fieldRows },

@@ -136,6 +136,11 @@ A table is ONE row whatever app touches it (`CF_Table.Apps`), so a table shared 
 `node devtools/code-facts/code-facts.js contract` fails when a file not on a table's line starts writing it, or a new table has no line, and prints
 the line to add. `code-facts dict --declare` adds what is missing and never removes.
 
+**The direction** (JASAD §SOC S1): an app uses `common/`, never another app, and `common/` uses no app. The files taken across today are lines `{"question":"takes <file>"}` of the same `<app>/questions.json`
+(also `capex/`, `nl/`, `pdf/`, `sql/`); a new one fails `code-facts contract` and CI, and the message names who takes it, `common/` as its better home and the line to add. A line nothing uses any more is printed for you to remove,
+and the count (`code-facts ratchet`, `cross_app_files`) may only fall. Ask: `q @cross-app` · `q @cross-app viewer`. Read from the parsed code, the manifests and the pages' script tags, never from a comment; a path built at
+run time is listed, not judged; a page opened or a zip offered is a link, not a file taken; the two plugin folders `hr_bim_asset/` and `geomapping/` are judged like an app.
+
 Witnesses: `scripts/tests/witness_table_contract.js`, `scripts/tests/witness_code_dict_window.js`, `scripts/tests/witness_code_dict_window_live.js`, `scripts/tests/witness_code_dict.js`, `devtools/code-facts/tests/witness_cf_query.js`, `erp/tests/witness_dev_tools_plugin.js` (DEV9, DEV10).
 
 ## The JASAD rule: how code is written here (people and AI sessions alike)
@@ -163,6 +168,10 @@ node devtools/code-facts/code-facts.js impact --changed --gate     # BEFORE YOU 
 node devtools/code-facts/code-facts.js contract                    # every table writer is declared
 node devtools/code-facts/code-facts.js advise <file>               # what CI would say about this file (the add-on shows it on save); --fix declares a new writer
 ```
+**A change is judged by what changed** (JASAD §SOC S2): a file whose diff is comments and blank lines only (the parsed code before and after is the same) asks for no witness and is named as left out; it is still judged when a
+changed comment holds what a tool reads (`PROVES:`, `@answers`, `KEEP:`, `LEGACY:`, `OURS:`) or a § tag, witness name, Java line or `prompts/` file in it changed. A changed line belongs to the innermost named function that
+holds it; the function around it is asked too when no call to the inner one is known, and a witness only the function around it leads to is printed as left out, never dropped unsaid.
+
 The gate (`§IMPACT_GATE … verdict=PASS`) runs nothing: it reads the records that `code-facts run` writes, and prints the command for what is missing. A run made before a later edit of a changed file is STALE.
 Witnesses known to be red on main are rows of `tests/known_red.json`, each with its reason; the gate lists them every time and does not block on them. Paste the `§IMPACT_GATE` line in the pull request.
 Witnesses over 120 s are rows of `tests/nightly_heavy.json`: with no run on your tree the gate lists one as `NIGHTLY` and does not block, so a break only it sees is found by the next night run, on main. Run it yourself when your change is about what it proves.

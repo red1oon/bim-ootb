@@ -49,7 +49,7 @@ const EXTRA = [
   ['broken', 'what did my change break, as an editor lists compile errors: the field index of the base commit against the working tree; each read of a shared-object field that had a writer and has none now, as file:line (and each read of a new name nothing sets). About 15 s; the base index is built once per commit. --tables adds what your table change broke: each SQL statement (and DictSave call) SQLite prepared at the base and refuses now, with its message and the CREATE / ALTER that changed (the base side is built once per commit). Exit 1 when app code is in a list', 'code-facts broken --tables --base origin/main'],
   ['review', 'the review of a branch as rows, before you ask for one: Kind | File | Line | What | Verdict | Do, the working tree against the commit the branch left --base at (origin/main): new tables and writers and whether they are declared, new row saves, statements SQLite cannot read, fields, globals, § tags, witnesses, the gated ratchets that moved, and each changed file the dictionary did not read. --all: every ratchet, not only the gated ones (minutes more); --md: the same rows as a Markdown table for the pull request; --json; --limit N. Two dictionary builds (the base one is kept per commit); it edits nothing and gates nothing: exit 0 with rows', 'code-facts review --base origin/main'],
   ['unread', 'the fields of the shared object that are set and read by no app code: the cleaning work list, with the tests that still read each (unread <path> for one file or folder; --limit N). --reasons: each field with the one reason it stays, or CUT (safe by rule: a plain value, set in whole statements, named nowhere else; fenced files are listed, never cut; --also <repo>[@ref] searches another repo for the name too, --skip <regex> leaves files out). --cut --write removes the CUT ones. A field set on purpose for nobody: put `// KEEP: <why>` on the line of its write (class kept, never cut). --twice: the functions defined in more than one file of one app', 'code-facts unread --reasons viewer/walk.js'],
-  ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one)', 'code-facts contract --app viewer'],
+  ['contract', 'the writers contract: is every file that writes a table on that table\'s line in <app>/questions.json? (--app viewer for one) Then the direction: is every file one app takes from another a "takes <file>" line there? (an app uses common/, never another app)', 'code-facts contract --app viewer'],
   ['session', 'one Claude Code session: tokens, PRs, URL load change (last | history [N] | --transcript F)', 'code-facts session last'],
 ];
 // the cockpit's four jobs (PART G, G6): each verb is under exactly one heading; W-CF-QUERY Q11 checks that none is lost
@@ -140,10 +140,10 @@ async function impactVerb(args) {
       const r = IM.changed(Q, { root: S.ROOT, base: opt('--base') || 'origin/main', all: argv.includes('--all') });
       if (!r.ok) { process.stderr.write('code-facts impact --changed: ' + r.why + '\n'); return 1; }
       let concepts = ''; try { concepts = require(path.join(__dirname, 'concepts.js')).changedLine(Q, [...IM.changedLines(S.ROOT, r.base).keys()]); } catch (e) { /* no concept table, or no diff: said by nothing */ }   // JASAD U1
-      if (concepts) concepts += '\n';
+      if (concepts) concepts += '\n'; concepts = IM.leftOut(r) + concepts;   // §SOC S2: what was left out, by name, before the line
       if (argv.includes('--gate')) {   // JASAD Y1: it runs nothing; every PROVES witness of the change must have a recorded PASS on this state of the changed files
         const GT = require(path.join(__dirname, 'gate.js')), g = GT.gate({ root: S.ROOT, rows: r.rows, functions: r.functions, base: r.base });
-        if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: g.rows, stats: g.stats, line: GT.line(g.stats) }, null, 1) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0; }
+        if (argv.includes('--json')) { process.stdout.write(JSON.stringify({ rows: g.rows, stats: g.stats, line: GT.line(g.stats), left: r.left, wrappers: r.wrappers, dropped: r.dropped }, null, 1) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0; }
         if (g.rows.length) printTable(g.rows, ['Witness', 'State', 'Said']);
         const todo = g.rows.filter(x => x.Command); if (todo.length) process.stdout.write('run, then ask again:\n  node devtools/code-facts/code-facts.js run ' + todo.map(x => x.Witness).join(' ') + '\n');
         process.stdout.write(concepts + IM.changedLine(r.stats) + '\n' + GT.line(g.stats) + '\n'); return g.stats.verdict === 'BLOCKED' ? 1 : 0;
@@ -151,8 +151,8 @@ async function impactVerb(args) {
       const RW = require(path.join(__dirname, 'run_witnesses.js')), json = argv.includes('--json'), all = argv.includes('--all'), COLS = ['Witness', 'Strength', 'Because', 'LastVerdict', 'NotRun'];   // R7: ranked and cut; --run runs the fast-tier ones
       const run = argv.includes('--run') ? await RW.run({ root: S.ROOT, rows: r.rows, all, onStart: json ? null : (w, i, n) => process.stdout.write('running ' + i + '/' + n + ' ' + w.Witness + '\n') }) : null;
       const code = !run || !r.functions.length ? 0 : run.stats.verdict === 'FAIL' ? 1 : run.stats.verdict === 'PASS' ? 0 : 2;
-      if (json) { process.stdout.write(JSON.stringify(Object.assign({ functions: r.functions, rows: r.rows, stats: r.stats }, run ? { run: { ran: run.ran, listed: run.listed, stats: run.stats, line: RW.line(run.stats) } } : {}), null, 1) + '\n'); return code; }
-      if (!r.functions.length) process.stdout.write('No named function of the Code Dictionary holds a changed line (against ' + r.base + '): nothing to list.\n');
+      if (json) { process.stdout.write(JSON.stringify(Object.assign({ functions: r.functions, rows: r.rows, stats: r.stats, left: r.left, wrappers: r.wrappers, dropped: r.dropped }, run ? { run: { ran: run.ran, listed: run.listed, stats: run.stats, line: RW.line(run.stats) } } : {}), null, 1) + '\n'); return code; }
+      if (!r.functions.length) process.stdout.write((r.stats.comments_only ? 'No code of a named function changed' : 'No named function of the Code Dictionary holds a changed line') + ' (against ' + r.base + '): nothing to list.\n');
       else {
         const k = RW.rank(S.ROOT, r.rows);
         process.stdout.write(r.functions.length + ' changed function(s): ' + r.functions.map(f => f.file + ' ' + f.Name).slice(0, 12).join(' · ') + (r.functions.length > 12 ? ' …' : '') + '\n');
@@ -397,7 +397,8 @@ if (require.main === module) (async () => {
   if (verb === 'run') { process.exitCode = await runVerb(rest.filter(x => !/^--/.test(x))); return; }
   if (verb === 'impact') { process.exitCode = await impactVerb(rest.filter((x, i) => !/^--/.test(x) && !flags.has(rest[i - 1]))); return; }
   if (verb === 'dict') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'gen_code_dict.js'), argv.slice(argv.indexOf('dict') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
-  if (verb === 'contract') { process.exitCode = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_table_contract.js'), argv.slice(argv.indexOf('contract') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root')); return; }
+  if (verb === 'contract') { const writers = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_table_contract.js'), argv.slice(argv.indexOf('contract') + 1).filter((x, i, all) => x !== '--root' && all[i - 1] !== '--root'));
+    process.exitCode = run(path.join(S.ROOT, 'scripts', 'tests', 'witness_cross_app.js'), []) || writers; return; }   // §SOC S1: the second half, whatever app was asked for
   if (verb === 'check' && argv.includes('--ci')) {   // JASAD K2 (bim-ootb #4222): ONE implementation, scripts/ci/fast_local.js; this only forwards (the check without --ci is unchanged)
     const fwd = argv.slice(argv.indexOf('check') + 1).filter((x, i, all) => x !== '--ci' && x !== '--root' && all[i - 1] !== '--root' && x !== '--compiler-root' && all[i - 1] !== '--compiler-root');
     process.exitCode = run(path.join(S.ROOT, 'scripts', 'ci', 'fast_local.js'), ['--root', S.ROOT, ...fwd]); return;
