@@ -9,10 +9,10 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4559 |
-| distinct fields | 2109 |
+| files scanned | 4566 |
+| distinct fields | 2108 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
-| read but never written (phantom) | 133 |
+| read but never written (phantom) | 132 |
 | — of those, read from production code | 104 |
 | — of those, with an untied write: NOT proven dead (R11) | 0 |
 
@@ -125,7 +125,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.clientName` | `erp/overlay/pills.js:27` | **yes** |
 | `APP.closeSunglass` | `viewer/main.js:375` | **yes** |
 | `APP.currentBuilding` | `viewer/cpe_room_title.js:296` | **yes** |
-| `APP.forEach` | `modeller/tests/witness_first_steps_mep.js:48` | no |
 | `APP.hear` | `viewer/tests/probe_nl_layers.js:50` | no |
 | `APP.kernelOps` | `viewer/tm_lifecycle_api.js:736` | **yes** |
 | `APP.key` | `pdf/pictures.js:266` | **yes** |
@@ -1446,7 +1445,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.applyMissionReport` | `viewer/mission_processor.js:414` *(as `A.`)* | 1 | 4 |
 | `APP.applyPickReport` | `viewer/mission_processor.js:643` *(as `A.`)* | 1 | 7 |
 | `APP.applySectionAxis` | `viewer/tools.js:549` *(as `A.`)* | 1 | 5 |
-| `APP.askAnswers` | `viewer/find_ask.js:461` *(as `A.`)* *(probable)* | 1 | 23 |
+| `APP.askAnswers` | `viewer/find_ask.js:461` *(as `A.`)* *(probable)* | 1 | 24 |
 | `APP.askBand` | `viewer/find_talk.js:685` *(as `A.`)* *(probable)* | 1 | 5 |
 | `APP.askBuildWorkbook` | `viewer/find_ask.js:463` *(as `A.`)* *(probable)* | 1 | 3 |
 | `APP.askCatalog` | `viewer/find_ask.js:464` *(as `A.`)* *(probable)* | 1 | 1 |
@@ -1454,10 +1453,10 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.askIsActive` | `viewer/find_ask.js:540` *(as `A.`)* *(probable)* | 1 | 16 |
 | `APP.askOnAnswer` | `viewer/find_talk.js:878` *(as `A.`)* *(probable)* | 1 | 3 |
 | `APP.askOnPreview` | `viewer/find_talk.js:679` *(as `A.`)* *(probable)* | 1 | 3 |
-| `APP.askRun` | `viewer/find_ask.js:463` *(as `A.`)* *(probable)* | 1 | 11 |
+| `APP.askRun` | `viewer/find_ask.js:463` *(as `A.`)* *(probable)* | 1 | 12 |
 | `APP.askSave` | `viewer/find_ask.js:463` *(as `A.`)* *(probable)* | 1 | 1 |
 | `APP.askSetMode` | `viewer/find_ask.js:550` *(as `A.`)* *(probable)* | 1 | 3 |
-| `APP.askSuggest` | `viewer/find_ask.js:463` *(as `A.`)* *(probable)* | 1 | 9 |
+| `APP.askSuggest` | `viewer/find_ask.js:463` *(as `A.`)* *(probable)* | 1 | 10 |
 | `APP.astar` | `viewer/navigate_grid.js:532` *(as `A.`)* | 1 | 2 |
 | `APP.b` | — *phantom* | 0 | 1 |
 | `APP.bcfRestoreIssue` | `viewer/bcf_import.js:122` *(as `A.`)* | 1 | 2 |
@@ -1610,7 +1609,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 3 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 5 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 3 |
-| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1128 |
+| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1132 |
 | `APP.dbQuery` | `viewer/helpers.js:126` *(as `A.`)* | 1 | 829 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:140` *(as `A.`)* | 1 | 10 |
 | `APP.deleteImported` | `viewer/import.js:608` *(as `A.`)* | 1 | 4 |
@@ -1773,7 +1772,6 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.focusElement` | `viewer/nf_panel_search.js:895` *(as `A.`)* | 1 | 52 |
 | `APP.focusedGuids` | `viewer/nf_panel_search.js:956` *(as `A.`)* | 3 | 10 |
 | `APP.foldRail` | `viewer/panels.js:2583` *(as `A.`)* | 1 | 3 |
-| `APP.forEach` | — *phantom* | 0 | 1 |
 | `APP.freezePerfBuild` | `viewer/cpe_freeze_perf.js:71` *(as `A.`)* | 1 | 4 |
 | `APP.freezePerfCompositeOntoCanvas` | `viewer/cpe_freeze_perf.js:136` *(as `A.`)* | 1 | 3 |
 | `APP.friendlyName` | `viewer/nf_panel_search.js:869` *(as `A.`)* | 1 | 24 |
@@ -1857,7 +1855,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.ledgerTickerCompositeOntoCanvas` | `viewer/cpe_ledger_ticker.js:241` *(as `A.`)* | 1 | 5 |
 | `APP.ledgerTickerDispose` | `viewer/cpe_ledger_ticker.js:285` *(as `A.`)* | 1 | 5 |
 | `APP.ledgerTickerRowText` | `viewer/cpe_ledger_ticker.js:263` *(as `A.`)* | 1 | 4 |
-| `APP.length` | — *phantom* | 0 | 10 |
+| `APP.length` | — *phantom* | 0 | 8 |
 | `APP.libDb` | `viewer/city.js:717` *(as `A.`)* | 14 | 97 |
 | `APP.lightTheme` | `viewer/tools.js:668` *(as `A.`)* | 2 | 22 |
 | `APP.linearBeatBuild` | `viewer/cpe_linear_beat.js:47` *(as `A.`)* | 1 | 8 |
@@ -2109,7 +2107,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.startStillSSGIPhase` | `viewer/effects_gi_poc.js:542` *(as `A.`)* | 1 | 3 |
 | `APP.startStreaming` | `viewer/streaming.js:347` *(as `A.`)* | 1 | 2 |
 | `APP.startWalkGpsTracking` | `viewer/walk.js:318` *(as `A.`)* | 1 | 2 |
-| `APP.status` | `viewer/scene.js:486` *(as `A.`)* | 1 | 429 |
+| `APP.status` | `viewer/scene.js:486` *(as `A.`)* | 1 | 433 |
 | `APP.stillExit` | `viewer/fx_still_refine.js:1358` *(as `A.`)* | 1 | 3 |
 | `APP.stopCinemaOrbit` | `viewer/fx_cinema_orbit.js:556` *(as `A.`)* | 1 | 1 |
 | `APP.stopDriveThru` | `viewer/walk.js:510` *(as `A.`)* | 1 | 2 |

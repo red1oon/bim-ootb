@@ -381,7 +381,7 @@
       const spaces = [];   // §ROOM: aggregated under the building after the loop
 
       const wallByFeature = new Map(), productByFeature = new Map(), pendingFills = [];   // §D59 (d) an inserted body is a product a cut can void and fill
-      let walls = 0, openings = 0, rels = 0, gn = 0, arrays = 0, arrayMembers = 0, fillsRels = 0, voidsOfInserts = 0;
+      let walls = 0, openings = 0, rels = 0, gn = 0, arrays = 0, arrayMembers = 0, fillsRels = 0, voidsOfInserts = 0, runs = 0, walkerRuns = 0, runsNoMesh = 0;
       let firstWall = null, firstArray = null;
 
       // ── §IFC-EXPORT-SEED (MODELLER_MASTER.md row 36 / §IFC-EXPORT-SEED) ───────────────────────────
@@ -543,6 +543,12 @@
           const wall = wallProduct(op);
           if (wall) { wallByFeature.set(op.id, wall); walls++; }
           else console.log(TAG + ' §WALL-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
+        } else if (op.op_type === 'GEOM_SWEEP') {   // §ROUTE-EXPORT (prompts/MODELLER_EXPORT_ROUNDTRIP.md — Witness: W-ROUTE-IFC-EXPORT): a run a person drew with the Route tool is written as one IfcFlowSegment
+          if (op.parameters._dw || op.parameters._rw) { walkerRuns++; continue; }   // a walker's or a building drop's run: not written here, counted in §IFC-SWEEP
+          const mesh = _meshByFid.get(op.id), fs = mesh ? triFaceSet(mesh) : null;
+          if (!fs) { runsNoMesh++; continue; }
+          productByFeature.set(op.id, productFromRep(api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]), T.IFCFLOWSEGMENT, 'Route ' + op.id, gn++));
+          runs++;
         } else if (op.op_type === 'GEOM_EXTRUDE_POLY') {
           const pts = op.parameters.profile.points, depth = op.parameters.depth;
           if (!pts) continue;   // HONEST SCOPE: circle profile (profile.circle) → IfcCircleProfileDef export is a scoped follow-up; arc/sector profile (profile.arc) IFC export likewise a follow-up (compound arc+line profile); skip, don't crash the export
@@ -770,6 +776,7 @@
       if (slabStat.floor || slabStat.ceiling || slabStat.flatroof || slabStat.room || slabStat.roof || slabStat.tess) console.log(TAG + ' §SLAB-EXPORT floor=' + slabStat.floor + ' ceiling=' + slabStat.ceiling +
         ' flatroof=' + slabStat.flatroof + ' room=' + slabStat.room + ' roof=' + slabStat.roof + ' moved=' + slabStat.moved + ' tessellated=' + slabStat.tess + ' classes=' + JSON.stringify(slabCls));
       console.log(TAG + ' §WALL-XF placed sketchSolidsMoved=' + xfStat.polyMoved + ' sketchSolidsTessellated=' + xfStat.polyTess + ' openingsMoved=' + xfStat.openingsMoved + ' openingsNonRigid=' + xfStat.openingsNonRigid + (_xfWhy ? ' QUERY-FAILED=' + _xfWhy : ''));
+      if (runs || walkerRuns || runsNoMesh) console.log(TAG + ' §IFC-SWEEP drawn=' + runs + ' walkerRunsNotWritten=' + walkerRuns + ' noMesh=' + runsNoMesh);
       console.log(TAG + ' build walls=' + walls + ' openings=' + openings + ' rels=' + rels + ' arrays=' + arrays + ' arrayMembers=' + arrayMembers + ' bytes=' + bytes.length);
       // §IFC-SEED — the seeded half, with its refusals NAMED. seedNoMesh > 0 means real elements were
       // left out rather than exported as a fake box; that is deliberate (§PRIME LESSON) and must stay loud.
