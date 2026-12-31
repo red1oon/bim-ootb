@@ -1844,6 +1844,211 @@
   "view/windows/user-interface/viewcube": {
    "state": "none",
    "does": "No cube to turn the view with. The view button turns between 3D and Top."
+  },
+  "manage/design-options/add-to-set": {
+   "state": "none",
+   "does": "Not built: no design options. There is one version of the building at a time."
+  },
+  "manage/design-options/design-options": {
+   "state": "none",
+   "does": "Not built: no design options. There is one version of the building at a time."
+  },
+  "manage/design-options/pick-to-edit": {
+   "state": "none",
+   "does": "Not built: no design options. There is one version of the building at a time."
+  },
+  "manage/generative-design/create-study": {
+   "state": "none",
+   "does": "Not built: no study that tries many layouts."
+  },
+  "manage/generative-design/create-study-or": {
+   "state": "none",
+   "does": "Not built: no study that tries many layouts."
+  },
+  "manage/generative-design/explore-outcomes": {
+   "state": "none",
+   "does": "Not built: no study that tries many layouts."
+  },
+  "manage/manage-project/manage-images": {
+   "state": "none",
+   "does": "Not built: no pictures are kept in the project."
+  },
+  "manage/manage-project/manage-links": {
+   "state": "none",
+   "does": "Not built: there are no links to other files to manage."
+  },
+  "manage/manage-project/starting-view": {
+   "state": "none",
+   "does": "Not built: the view a building opens in cannot be chosen."
+  },
+  "manage/manage-projects/manage-links": {
+   "state": "none",
+   "does": "Not built: there are no links to other files to manage."
+  },
+  "manage/phasing/phases": {
+   "state": "none",
+   "does": "Not built here: there are no phases in the Modeller; the schedule is the Viewer's."
+  },
+  "manage/phasing/phases/graphic-overrides-tab": {
+   "state": "none",
+   "does": "Not built here: there are no phases in the Modeller; the schedule is the Viewer's."
+  },
+  "manage/project-location/location": {
+   "state": "none",
+   "does": "Not built: the building has no place on the map that you can set."
+  },
+  "manage/project-location/coordinates-dropdown/acquire-coordinates": {
+   "state": "none",
+   "does": "Not built: no shared survey coordinates."
+  },
+  "manage/project-location/coordinates/acquire-coordinates": {
+   "state": "none",
+   "does": "Not built: no shared survey coordinates."
+  },
+  "manage/project-location/coordinates/publish-coordinates": {
+   "state": "none",
+   "does": "Not built: no shared survey coordinates."
+  },
+  "manage/project-location/coordinates/report-shared-coordinates": {
+   "state": "none",
+   "does": "Not built: no shared survey coordinates."
+  },
+  "manage/project-location/coordinates/reset-shared-coordinates": {
+   "state": "none",
+   "does": "Not built: no shared survey coordinates."
+  },
+  "manage/project-location/coordinates/specify-coordinates-at-point": {
+   "state": "none",
+   "does": "Not built: no shared survey coordinates."
+  },
+  "manage/project-location/position/mirror-project": {
+   "state": "none",
+   "does": "Not built: the whole building cannot be mirrored or moved to a new origin in one step."
+  },
+  "manage/project-location/position/relocate-project": {
+   "state": "none",
+   "does": "Not built: the whole building cannot be mirrored or moved to a new origin in one step."
+  },
+  "manage/project-location/position/rotate-project-north": {
+   "state": "none",
+   "does": "Not built: north cannot be turned on a building. Only a set of drawings can state where north is."
+  },
+  "manage/project-location/position/rotate-true-north": {
+   "state": "none",
+   "does": "Not built: north cannot be turned on a building. Only a set of drawings can state where north is."
+  },
+  "manage/selection/edit": {
+   "state": "none",
+   "does": "Not built: a selection cannot be saved and called back."
+  },
+  "manage/selection/load": {
+   "state": "none",
+   "does": "Not built: a selection cannot be saved and called back."
+  },
+  "manage/selection/save": {
+   "state": "none",
+   "does": "Not built: a selection cannot be saved and called back."
+  },
+  "manage/settings/global-parameters": {
+   "state": "none",
+   "does": "Not built: no project-wide values or parameters of your own."
+  },
+  "manage/settings/object-styles": {
+   "state": "none",
+   "does": "Not built: the colours and line weights of a category cannot be set."
+  },
+  "manage/settings/project-information": {
+   "state": "none",
+   "does": "Not built: no project page. The title block fields are typed when a sheet is made."
+  },
+  "manage/settings/project-parameters": {
+   "state": "none",
+   "does": "Not built: no project-wide values or parameters of your own."
+  },
+  "manage/settings/project-units": {
+   "state": "none",
+   "does": "Not built: no choice of project units. Sizes are in metres."
+  },
+  "manage/settings/shared-parameters": {
+   "state": "none",
+   "does": "Not built: no project-wide values or parameters of your own."
+  },
+  "manage/settings/structural-settings": {
+   "state": "none",
+   "does": "Not built: no structural settings."
+  },
+  "manage/settings/transfer-project-standards": {
+   "state": "partly",
+   "does": "The Palette takes wall, floor, roof, door and window types from another model. No other settings are copied.",
+   "ours": {
+    "button": "b-palette",
+    "panel": "palette-panel"
+   },
+   "witness": "modeller/tests/witness_palette.js"
+  },
+  "manage/settings/additional-settings/analysis-display-styles": {
+   "state": "none",
+   "does": "Not built: the look of drawing marks and analysis colours cannot be set."
+  },
+  "manage/settings/additional-settings/arrowheads": {
+   "state": "none",
+   "does": "Not built: the look of drawing marks and analysis colours cannot be set."
+  },
+  "manage/settings/additional-settings/callout-tags": {
+   "state": "none",
+   "does": "Not built: the look of drawing marks and analysis colours cannot be set."
+  },
+  "manage/settings/additional-settings/elevation-tags": {
+   "state": "none",
+   "does": "Not built: the look of drawing marks and analysis colours cannot be set."
+  },
+  "manage/settings/additional-settings/section-tags": {
+   "state": "none",
+   "does": "Not built: the look of drawing marks and analysis colours cannot be set."
+  },
+  "manage/settings/additional-settings/sun-settings": {
+   "state": "none",
+   "does": "Not built here: the sun is set in the Viewer."
+  },
+  "manage/settings/advanced-settings/callout-tags": {
+   "state": "none",
+   "does": "Not built: the look of drawing marks and analysis colours cannot be set."
+  },
+  "manage/settings/mep-settings/demand-factors": {
+   "state": "none",
+   "does": "Not built: no electrical settings."
+  },
+  "manage/settings/mep-settings/electrical-settings": {
+   "state": "none",
+   "does": "Not built: no electrical settings."
+  },
+  "manage/settings/mep-settings/load-classifications": {
+   "state": "none",
+   "does": "Not built: no electrical settings."
+  },
+  "manage/views/camera": {
+   "state": "none",
+   "does": "Not built: no camera can be set in the model."
+  },
+  "manage/visual-programming/dynamo": {
+   "state": "none",
+   "does": "Not built: no visual scripting."
+  },
+  "add-ins/advance-steel-extension/export": {
+   "state": "none",
+   "does": "Not here: a link to another Autodesk program."
+  },
+  "add-ins/bim-360/glue": {
+   "state": "none",
+   "does": "Not here: a link to another Autodesk program."
+  },
+  "add-ins/revit-db-link/revit-db-link": {
+   "state": "partly",
+   "does": "Export writes the model as a database of elements, materials and positions. Changes made in that database are not read back.",
+   "ours": {
+    "button": "b-export"
+   },
+   "witness": "modeller/tests/witness_viewer_db_export.js"
   }
  }
 }
