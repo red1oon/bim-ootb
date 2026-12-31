@@ -130,6 +130,7 @@ const sha = f => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('
     const ids = (((hb.result || {}).ops) || []).filter(o => o.kind === 'insert' && o.status === 'applied' && o.detail).map(o => [o.detail.new_element_id, o.detail.template, o.detail.d_ft]);
     say(`${TAG} save_back secs=${r1.secs.toFixed(1)} rows=${rows.length} insert_rows=${ins.length} ${JSON.stringify(tally(ins))} other_rows_about_inserts=${listed.length} dom_rows=${r1.dom.length}`);
     (fs.readFileSync(path.join(OUT, 'vault.log'), 'utf8').match(/^§VAULT_(INSERT|APPLY) .*$/gm) || []).forEach(l => say('  ' + l.replace(/\d{6,}/g, 'N')));
+    { const why = {}; ins.concat(listed).filter(r => r.status !== 'applied').forEach(r => { const k = String(r.reason || r.status).replace(/\d{3,}/g, 'N').slice(0, 220); why[k] = (why[k] || 0) + 1; }); say(`${TAG} why_not_written ${JSON.stringify(why)}`); }
     const accounted = ins.length + listed.length;
     check('U2 ROWS', 'one result row per walked row: applied (a new element id, a copy of a named element) or listed with its reason; the panel shows every row',
       accounted === W.length && ap.length > 0 && ids.length === ap.length && named === ap.length && ins.every(r => r.status === 'applied' || r.reason) && r1.dom.length === rows.length,
