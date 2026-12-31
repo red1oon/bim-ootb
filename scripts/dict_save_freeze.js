@@ -151,7 +151,7 @@ function dropGone(doc, src, file) {
 const listOf = (d, k) => d[k] && d[k].length ? ',\n "' + k + '": [\n' + d[k].map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]' : '';
 const serialize = d => '{\n "note": ' + JSON.stringify(d.note) + ',\n "sites": [\n' + d.sites.map(r => '  ' + JSON.stringify(r)).join(',\n') + '\n ]' + listOf(d, 'new') + listOf(d, 'stays') + '\n}\n';
 const NOTE = 'Hand-written saves as they stood before they moved to common/dict_save.js. Written by scripts/dict_save_freeze.js (a parse), one row per moved site, never edited by hand; W-DICT-SAVE proves each against the tree.';
-module.exports = { FILE, freezeSite, engineCalls, flat, pairUp, handSaves, declareNew, dropGone, serialize };
+module.exports = { hitsOn, FILE, freezeSite, engineCalls, flat, pairUp, handSaves, declareNew, dropGone, serialize };
 
 if (require.main === module) {
   const argv = process.argv.slice(2), ra = argv.indexOf('--root'), ROOT = path.resolve(ra >= 0 ? argv.splice(ra, 2)[1] : path.join(__dirname, '..')), at = argv.indexOf('--rev'), rev = at >= 0 ? argv.splice(at, 2)[1] : null, dry = argv.includes('--dry'), sa = argv.indexOf('--stays'), stays = sa >= 0 ? argv.splice(sa, 2)[1] : null;
