@@ -2376,3 +2376,30 @@ height and offsets of a verified straight basic wall, a level's elevation and a 
 - **W2 stands:** a wall's height and offsets are refused still, by name: a level holds the top, or dependent geometry is not verified.
 **Step 2, the pin:** our movers built on it give the same bytes as before (14 door, window and column moves `87b94e25452933f8`; nine walls with their openings `b9f1ec5d37aa5351`), no socket opened. The 29 walked copies that Revit took on 2026-12-21, made again by the copier on both: 29 of 29, the same file.
 The pin is `6494e15` in the release workflow, `fetch.sh`, the two READMEs, the copier's header and the table. **Seven cells added** (`two_reader_proven`, 2024 and 2026); 2025 gains none: not measured.
+
+## §RVT-FASTER-TESTS — NOTE 2026-12-31 (owner: *"Make a note to see if tests can be better organised to run faster"*; measured this day, nothing built)
+**Where the time went, from the logs:**
+| test | time | why |
+|---|---|---|
+| W-RVT-PIPE-MOVE, 13 parts, a 42 MB file | 271 s to move, then the move back | the instrument opens the file, traces it and writes it whole for EVERY part (about 20 s each) |
+| the same, HVAC, 15 parts, 22 MB | 158 to 174 s | the same, about 11 s each |
+| the 23 regression moves, before and after | four runs | the same; "before" never changes, yet it was made again |
+| the RvtIO sweep, 92 tries a file | several minutes | one program start and one whole read-back a try |
+| unpacked streams and dumps | 7 GB written, then deleted | the judge reads files from disk |
+| the queue (4 slots, all sessions) | waits of up to two minutes a job seen | shared with the other sessions |
+**To try, the largest gain first:**
+1. **One write for many moves.** Open once, trace all owners at once, plan all, rewrite once: the group move of a wall does it already (`plan_move_group`). Expected, not measured: 13 parts for little more than one. A user who moves ten pipes gains the same. Judge: the same bytes as part by part.
+2. **Keep what cannot change.** The source's dump, IFC and streams, and the "before" file's hash, kept by the file's SHA-256 and the tool's: made once, read after. The two regression hashes are in this log already: only "after" needs to run.
+3. **One read-back for many text edits:** one file with one edit a class (`edit-parameters`), and one by one only when the batch is refused.
+4. **Judge in memory:** the streams of the written file read by the judge itself, only the records asked for.
+5. **Three rings:** seconds (unit tests, the table's witness) at each change · one part a kind on the smallest file before a commit · all kinds, all releases and both regressions at night (`tests/nightly_heavy.json`).
+6. **The close** (merge, dictionary, proving witnesses, gate, CI's steps here: 22 minutes on a busy machine, 2026-12-31): run only what the gate lists, and leave to GitHub what GitHub runs again.
+Not to be cut: the RED controls, one part of each kind, the read-back by a second reader.
+
+### ▶ CLOSE 2026-12-31 (second session of the day): read this, then `RVT_LANE.md` §5 and §6
+- **Done:** a straight pipe's or duct's move goes back into the `.rvt` (§RVT-W8-PIPE-DUCT) · RvtIO's pin at 0.11.0, Marks and Comments on more files, the door's Mark found (§RVT-RVTIO-0110) · the instrument is 0.5.3.
+- **The film "Jebel, under the ribbon" is posted by the owner as it is.** "Jebel" is an allowed name everywhere. The wording of a cost in the next films: bim-compiler `prompts/FILM_NARRATION.md` (local branch `film/jebel-under-the-ribbon`).
+- **The ribbon is the Modeller lane's:** the Modify tab, our extras in a box of their own, sizes typed in metres (local branch `feat/ribbon-modify-tab`); it goes on judging the other 12 tabs. This lane does not edit `revit_lens.js`.
+- **"resume rvt" starts HERE:** 0 the release `rvt-vault-v0.5.3` (tag it on `main` if it is not there; three archives and their sums). 1 the reader shows a door's Mark (`FamInstDoor.m_doorNumber`; look first whether rvt-rs has it by now), then its cell opens.
+  2 one write for many moves (§RVT-FASTER-TESTS 1), since the next item needs it. 3 a pipe moved with its fittings, as Revit does; spec first. 4 the same text edits measured on files of Revit 2025. 5 `RVT_LANE.md` §6 A from item 3 on.
+- **Small, open:** the format gate's layer G3 prints FAIL where it has nothing to judge (0 of 0): it should say INCONCLUSIVE (bim-compiler `scripts/rvt_bridge/`). The wrapper there, `rvtio_nonet.sh`, still names the old pin; the copy in use here (`~/.cache/rvt_bridge/work/`) has the new one.
