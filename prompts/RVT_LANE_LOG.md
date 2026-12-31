@@ -2425,3 +2425,28 @@ The line "rvt-rs does not read it" (§RVT-RVTIO-0110) is WRONG: that sweep read 
 - RED-a the reader as it was before the pin move (git history) must fail DM1's read. RED-b the table without the door-Mark row: no file written, `capability:untested`.
 - **The table:** `two_reader_proven` for the releases that pass, and no other. W-RVT-CAPABILITY's door case turns round (applies there, not on 2023).
 **Not judged:** what Revit shows (`revit=not_opened`); doors RvtIO refuses (counted by the sample sweep, kept as its own refusal).
+
+### §RVT-DOOR-MARK — RESULT 2026-12-31: W-RVT-DOOR-MARK PASS on saves of 2024, 2025 and 2026; the door-Mark cell is open
+- **No reader change, no wasm, no new instrument:** 0.5.3 writes it as it is (its release gate asks the release, and 2024 to 2026 were open for parameter writes).
+- **Changed:** `modeller/rvt_write_capability.json` (one row: `untested` -> `two_reader_proven`, 2024|2025|2026), the door case of W-RVT-CAPABILITY, the new witness `modeller/tests/witness_rvt_door_mark.js`, the `?v=` codes.
+**The page (Modeller and instrument; a door that fills an opening and one that fills none, where the file has one; then the Viewer on the written file):**
+| public file | save | doors | marked today / by the reader before the pin | asked (filling no opening) | verdict, 6 checks |
+|---|---|---|---|---|---|
+| Core Interior | 2024 | 132 | 132 / 0 | 1 (0) | PASS |
+| Japanese architecture sample | 2025 | 132 | 131 / 2 | 2 (1) | PASS |
+| rac_basic, re-saved | 2026 | 16 | 16 / 5 | 2 (1) | PASS |
+- Each: new Mark read by our reader and by RvtIO; other saved parameters changed on 0 of 984, 6,038 and 558 elements; our reader's IFC of the written file is the source's; the source file keeps its bytes.
+  The 5 the old reader did give on rac_basic are the doors that fill no opening (their Mark is in the parameters): the old reader failed exactly on the doors held as `m_doorNumber`.
+**More doors in one go (private `runs/door_mark/sweep.mjs`: one change file through the instrument, read back by both, then moved back):**
+| public file | save | doors asked (filling no opening) | written | moved back | other elements changed |
+|---|---|---|---|---|---|
+| Core Interior | 2024 | 132 of 132 (0) | 132 | 132 | 0 |
+| rac_basic, re-saved | 2026 | 16 of 16 (5) | 16 | 16 | 0 |
+| Snowdon Architectural | 2025 | 8 of 132 (4), an even sample | 8 | 8 | 0 |
+- Not judged: what Revit shows (`revit=not_opened`). Not opened: 2023 (no parameter write is proven there).
+- **The limit of the spec stands, not patched:** a door whose Mark another writer put into the parameter store (RvtIO before 0.11.0 did) shows that value, where Revit showed the door's number (1 of 434, the 2026-12-21 trip file).
+  The cure is one precedence line in the reader (the door's number over the stored -1001203): a wasm and an instrument release. Candidate, with the next reader change.
+- **Learned:** RvtIO's `--inspect` cuts an element's parameter list ("+36 more"), so it cannot say a Mark is absent; `--json` can. Its JSON export of Snowdon Architectural runs out of memory under a 6 GB cap (the sweep used the library there).
+- **Witnesses that name the changed files, run:** W-RVT-CAPABILITY PASS 12 / 0 · W-RVT-FEEDBACK PASS 18 / 0 · W-RVT-AFFIRM PASS 14 / 0 · W-RVT-CACHE-KEY PASS · W-RVT-HANDBACK-UI PASS **only with a longer browser timeout**:
+  as committed it failed twice this day with `Waiting failed`, because its Save back took 326.7 s on a loaded machine and puppeteer gives up at 180 s. A temporary copy with `protocolTimeout: 900000` passed (not committed).
+  Small and open: give that witness the longer timeout. Not run: the pipe save-back and pin-move witnesses; `code-facts check --ci`.

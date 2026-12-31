@@ -251,17 +251,24 @@
    "op_kind": "GEOM_PARAM",
    "element_class": "IfcDoor",
    "param": "ALL_MODEL_MARK",
+   "revit_release": "2024|2025|2026",
    "engine": "rvtio",
-   "status": "untested",
+   "status": "two_reader_proven",
    "evidence": [
     {
      "witness": "RvtIO 0.11.0 reads the Mark of 434 of 434 doors as Revit showed them (read-out of 2026-12-21); one door's Mark written, that one Mark changed of 45,375 read; format gate PASS",
      "verdict": "GREEN",
      "ref": "prompts/RVT_LANE_LOG.md §RVT-RVTIO-0110",
      "date": "2026-12-31"
+    },
+    {
+     "witness": "W-RVT-DOOR-MARK (the Modeller page, the instrument, public files of Revit 2024, 2025 and 2026): the panel shows the door's Mark, a new one saved back is read by both readers, every other element as before",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-DOOR-MARK",
+     "date": "2026-12-31"
     }
    ],
-   "note": "RvtIO 0.11.0 writes a door's Mark where Revit reads it; our reader does not show that Mark yet, so the page would hide the number it replaces: listed, not written, until the reader shows it.",
+   "note": "Door Mark (Revit's door number): written by RvtIO 0.11.0 and re-read by rvt-rs and RvtIO on Revit 2024, 2025 and 2026 files. Not yet opened in Revit.",
    "since": "2026-12-31"
   },
   {

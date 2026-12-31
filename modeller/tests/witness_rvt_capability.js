@@ -83,7 +83,7 @@ const win = { op_kind: 'GEOM_PARAM', element_class: 'IfcWindow', param: 'ALL_MOD
 const cases = [
   ['window Mark, release 2024, rvtio → apply', D(win).apply === true && D(win).status === 'two_reader_proven'],
   ['same, release 2025 (never proven for Mark there) → not applied', D(Object.assign({}, win, { revit_release: '2025' })).apply === false],
-  ['door Mark → untested, not applied (the reader does not show the Mark it would replace; §RVT-RVTIO-0110)', (d => d.apply === false && d.status === 'untested')(D({ op_kind: 'GEOM_PARAM', element_class: 'IfcDoor', param: 'ALL_MODEL_MARK', revit_release: '2024', engine: 'rvtio' }))],
+  ['door Mark → applied on 2024, 2025 and 2026, not on 2023 (§RVT-DOOR-MARK)', ['2023', '2024', '2025', '2026'].every(r => D({ op_kind: 'GEOM_PARAM', element_class: 'IfcDoor', param: 'ALL_MODEL_MARK', revit_release: r, engine: 'rvtio' }).apply === (r !== '2023'))],
   ['door Comments and wall Mark → applied on 2024 and 2026, not on 2025', ['2024', '2025', '2026'].every(r => [['IfcDoor', 'ALL_MODEL_INSTANCE_COMMENTS'], ['IfcWallStandardCase', 'ALL_MODEL_MARK']].every(q => D({ op_kind: 'GEOM_PARAM', element_class: q[0], param: q[1], revit_release: r, engine: 'rvtio' }).apply === (r !== '2025')))],
   ['wall height → engine_refuses', (d => d.apply === false && d.status === 'engine_refuses')(D({ op_kind: 'GEOM_PARAM', element_class: 'IfcWallStandardCase', param: 'WALL_USER_HEIGHT_PARAM', engine: 'rvtio' }))],
   ['move through rvtio → engine_refuses (rvtio_unsupported)', (d => d.apply === false && d.reason === 'capability:engine_refuses')(D({ op_kind: 'GEOM_MOVE', engine: 'rvtio' }))],
