@@ -16,6 +16,8 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
 ## 1. On "resume rvt", in this order
+0. **▶ NEXT = THE REVIT STAY** (owner, 2026-12-31: *"we shall be in Revit partition as long as it takes … Avoid returning again"*). The plan, private: `~/rvt_luggage/next_revit_days/PLAN_ALL_GAPS.md`
+   (§4 A = to make before leaving, §7 = the leaving list). At home: do §4 A, fill the stick, tell him. There: the loop, then §7. Public outline: `RVT_LANE_LOG.md` §RVT-LAST-STAY.
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).
@@ -31,7 +33,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 5 | Reverse engineering only as interoperability: clean-room readers, licensed files, no Autodesk code or SDK | decision 6 |
 | 6 | Proof without Revit; feedback from Revit changes ONE data table, never code | decisions 8, 9 |
 | 7 | Revit CREATES, we maintain and interoperate. Creation only into a COPY, for the walk | decisions 10, 14, 15 |
-| 8 | NO Revit visit is ever proposed. Find the local route. WRITE items only are kept ready for his own return (§6 F) | decision 11; 2026-12-30 |
+| 8 | ONE last stay in Revit, as long as it takes, then none (§1 item 0). It carries reading, writing AND the Modeller's needs. After it: no visit is proposed, find the local route | decision 11; 2026-12-31 |
 | 9 | Revit-only data travels with the model as an overlay ("Data-First"), outside the IFC tables | decisions 12, 13 |
 | 10 | Goal: *"the final bijective to gain parity with no fallback blocks"* | 2026-12-23 |
 | 11 | *"Any fail will not allow a push nor film."* A hard fail forces the solution | 2026-12-21 |
@@ -74,8 +76,8 @@ SQLite DB, but outside the IFC schema"* (2026-12-18).
 
 **Rules that keep the layers apart:**
 - A fix belongs to the layer that owns the fault. A shape fault is a reader patch, never a Viewer special case.
-- Layers 3 and 5 carry no "if this came from a .rvt" branch. The only two today, both keyed on DATA the reader
-  wrote and both empty on an IFC-only building: the reader's refusal marks (`viewer/standin_box.js`), and the
+- Layers 3 and 5 carry no "if this came from a .rvt" branch. The only three today, all keyed on DATA the reader
+  wrote and all empty on an IFC-only building: its `IfcFlowTerminal` is plumbing (§RVT-CLASS-RENAMED), the reader's refusal marks (`viewer/standin_box.js`), and the
   class skip list being off for a file our reader wrote (#4343; the list stays for IFC files, decided, not reopened).
 - What IFC can hold goes into IFC, once. The overlay never copies it. The overlay travels in our IFC export as
   `BimOotb_*` property sets (never `Pset_` / `Qto_`), default on, with a "standard only" switch.

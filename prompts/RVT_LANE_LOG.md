@@ -2655,3 +2655,40 @@ A change of length: "... that would keep its old length, so this change of lengt
 **How the page run fits 5 GB:** the sample's IFC is 100 MB and its import alone passes the cap (three runs killed). The witness keeps the tab reader's own output in the app's convert-once store without the bodies of 4,022 products that are no pipes (18 MB; every element, link and property stays). The `.rvt` written into is the whole file.
 **To land:** page part = `rvt_params.js` + `rvt_delta.js`; right with the released instrument, no vault release needed. The instrument part (a lining, a change file not made by the page) goes with the next release, with the length change. `bump.js --changed --write` is not run: without it a live page keeps the old files.
 **Open:** a **duct lining** is not said to the person while the released instrument is used (our reader does not read linings, and no file we hold has one: neither side is proven on a real one). Duct insulation: same code as pipes, no file to prove it on. 10 plain pipes of the sample are refused with a sentence about a wall (`hosted_element_not_movable`): wrong words, right refusal.
+
+## §RVT-CLASS-RENAMED — 2026-12-31: walked fixtures were no longer written into the `.rvt` (0 of 25; 11 on 2026-12-19). Cause found, mended
+**Issue:** W-RVT-WALK-SAVEBACK on the school file: 25 walked, none reaches the instrument. Was it this branch, or the live app too?
+**Read off the logs, 12-19 against 12-31:** the same 25 are walked and the same 14 (3 fridges, 11 toilets) have no like family in the file, by design. The other 11 (8 sinks, 3 floor traps) were `applied`; now `capability:untested`.
+The 228 plumbing fixtures the page holds are `IfcFlowTerminal`; on 12-19 they were `IfcSanitaryTerminal`.
+**Cause:** upstream rvt-rs #2406 (2026-12-22) gives a plumbing fixture the class Revit's own export gives it, `IfcFlowTerminal`, unless its family asks for another. Right, and ours since the pin move of 2026-12-26 (#4365). The write table addresses elements by class and still said `IfcSanitaryTerminal`.
+So the LIVE page has refused this edit since 2026-12-26. Nothing wrong was written. The instrument was never at fault: it asks the release only, so 0.5.4 takes the insert.
+**Mended:** the row names both classes (`modeller/rvt_write_capability.json`): one kind of element, two names. The page alone closes it.
+**So that a pin move cannot do it again:** W-RVT-CAPABILITY K8: every proven row must name a class the pinned reader gives by itself (`RVT_RS_SRC=<reader source>`, its `category_map.rs`). RED R6: the row as it stood fails it, by name. **Run it at every pin move, and W-RVT-WALK-SAVEBACK with it:**
+the pin move of 12-26 was judged on shapes and classes against Revit, and both had become better; no test asked who else reads the class.
+**Result of the page run:** @@WALK@@
+
+## §RVT-LAST-STAY — 2026-12-31: the public outline of the last stay in Revit (the plan itself is private, `RVT_LANE.md` §1 item 0)
+Owner, verbatim: *"we shall be in Revit partition as long as it takes. We shall use 'resume rvt' prepare for it. … fulfil as much for whatever Modeller needs too. Avoid returning again"*.
+**What is new against §RVT-WRITE-QUEUE:** (1) the code is finished there, in a loop: Revit does the act, we read what changed, our writer does the same on another element, both readers check, Revit opens it.
+(2) The Modeller's needs: our own exported IFC opened by Revit (the only way out for what is drawn here; no record of Revit ever opening one was found) · Revit's own result of the ten missing edits of `SPEC_REVIT_LENS.md` §9 · its ribbon and shortcuts by name · sheets, schedules and tag texts of the public samples · types with their sizes, doors with their swing.
+(3) A sweep: every act on every class, one each, and one element alone in an empty file, so that a later question finds its answer at home.
+**The bound is the trial, about 2027-01-17:** go as soon as the plan's §4 A is done, not on a date.
+
+## §RVT-GAP-VIEWS — 2026-12-31: seen from above, where do ours and Revit's differ? Without Revit, on the bodies in hand
+Owner, verbatim: *"Important is that every rvt file is snapshot its perspective angles to compare with our canvas depiction to detect gaps right away such as uncut walls thru roofs"* · then: *"good catch, reduce trip, resolve as much here then"*.
+**What it is:** Revit's own exported bodies and ours on the same eight perspective cameras (30 and 55 degrees up, 50 wide), each pixel an element: which part of ours stands before which of Revit's, what is missing, what only we show; and, seen or not, each wall whose top stands over 5 cm above Revit's.
+Tool (private, it goes on the trip): `~/rvt_luggage/next_revit_days/check/gap_views.py`; all models: `~/.cache/rvt_bridge/runs/gap_views/run_all.sh`, result `all.log`, pictures `pics/`.
+**Red control in every run:** a wall that Revit's picture shows under a roof is made to stand through it; it must be named first, else the verdict is BLIND. A model with no such wall says `PASS_BUT_ROOFS`: walls through roofs were not judged there.
+**A wrong reading, corrected the same hour:** the first run said 61 % of a public sample was missing in ours. It was a concept Mass (Revit exports it and hides it in its views) and ground that ours carries on the IfcSite. Both are set aside by Revit's own category table now; with that, 98.4 % agrees. **An export is not what a person sees: only a picture taken in Revit settles that.**
+**Why the board did not show these:** it counts elements, and a wall that is one of 5,000 weighs nothing there. A picture weighs by what is seen.
+**The work list it gives (public samples; to be mended HERE, before the trip):**
+| sample | what | measured |
+|---|---|---|
+| R23_05 | an inside partition under a sloped roof is not cut by it: **the wall through the roof** | wall 430859: ours 2.81 m3, Revit 2.21; same top; drawn from our own centreline solid (`partition_wall_centreline_layer_joins`), not from the saved shape. 14 of the 273 walls off (§RVT-GAPLIST) follow a roof |
+| R23_05 | plants of another shape than Revit's, hiding what is behind | 15 of 16 `Planting` off; most of the 10.5 % in front |
+| S07 | toposolids not drawn (paving, grass) | 35.6 % of the picture; 2 of 10 are drawn |
+| S06 | brick walls with bands: 4 of another shape, one 22 cm too tall | 2.8 % |
+| S08 | a curtain wall's own body stands before its panes; railings | 1.15 % |
+**Not judged by it:** the Viewer's own canvas (this draws the bodies by itself: a fault of the canvas is not seen), colours, ground on the site, the school (Revit never exported it).
+**Next:** the partition first: does the file hold its saved shape, whole and right, and why is ours preferred? Then the plants, the toposolids. After each patch: `run_all.sh`, and the board (lost must stay 0). Then the same cameras on the Viewer's canvas.
+

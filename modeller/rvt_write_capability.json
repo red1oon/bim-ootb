@@ -700,7 +700,7 @@
   },
   {
    "op_kind": "GEOM_INSERT",
-   "element_class": "IfcSanitaryTerminal",
+   "element_class": "IfcSanitaryTerminal|IfcFlowTerminal",
    "revit_release": "2025",
    "engine": "rvt-vault",
    "status": "two_reader_proven",
@@ -718,7 +718,7 @@
      "date": "2026-12-19"
     }
    ],
-   "note": "A walked plumbing fixture written as a COPY of an existing fixture of the same family in the file (Revit creates the family; this adds an instance of it): only a template no other record names, top-level, listed in the file's own category sets; the copy keeps its template's level, mounting height and rotation and is moved in plan. Written into a copy of the .rvt, never the original. Reopened by rvt-rs and RvtIO; Revit itself has not opened such a file (decision 11).",
+   "note": "Two classes, one kind of element: the reader names a plumbing fixture IfcFlowTerminal since its pin of 2026-12-26, as Revit's own export does, and IfcSanitaryTerminal when the family asks for it. A walked plumbing fixture written as a COPY of an existing fixture of the same family in the file (Revit creates the family; this adds an instance of it): only a template no other record names, top-level, listed in the file's own category sets; the copy keeps its template's level, mounting height and rotation and is moved in plan. Written into a copy of the .rvt, never the original. Reopened by rvt-rs and RvtIO; Revit itself has not opened such a file (decision 11).",
    "since": "2026-12-19"
   },
   {
