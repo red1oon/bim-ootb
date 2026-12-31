@@ -172,8 +172,13 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   // Item 1 + Leg 4 (W-DIRTY-GATE) — leaving the PAGE with real unsaved content: iDempiere prompts on exit, so we
   //   trigger the browser's native "leave site?" prompt (preventDefault + returnValue) AND still buffer the typing
   //   as a private restore-point (the two coexist — the gate is the publish-honesty, the buffer is the safety net).
+  // §SAVE-THEN-LEAVE (bim-compiler prompts/BETA_LANE.md, Witness: W-SAVE-THEN-LEAVE): Save clears the draft and the record is written a moment later, under the commit lock. Leaving in between lost it
+  //   without a word, so while a save or a document action of the user is being written the browser asks, as for an unsaved form. Rows the page writes by itself do not pass here.
+  var _writing = 0;
+  function _userWrite(K, task) { _writing++; var end = function () { _writing--; }; _withFreshSide(K, task).then(end, end); }
   if (typeof window !== 'undefined') window.addEventListener('beforeunload', function (ev) {
     try {
+      if (_writing) { console.log('§SAVE-THEN-LEAVE asked writing=' + _writing); ev.preventDefault(); ev.returnValue = ''; }
       if (_inlineContentDirty()) { ev.preventDefault(); ev.returnValue = ''; }
       _bufferDraft();
       _parked.map(function (p) { return p.host; }).forEach(function (h) { if (_useHost(h)) { if (_inlineContentDirty()) { ev.preventDefault(); ev.returnValue = ''; } _bufferDraft(); } });   // the other editor on the page
@@ -2366,7 +2371,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       if (!db || !K || typeof K.commitGroup !== 'function') { console.log('§CRUD process key=' + op.key + ' kernel/sql.js/commitGroup absent → DRY fallback'); dryProcess(op); return; }
       // Implementing ERP_OPLOG_APPEND_ONLY_FIX.md F3/F4 — Witness: W-COMMIT-LOCK (see commitCrud /
       // _withFreshSide's own header for the full rationale — same cross-tab mutex, same DocAction path).
-      _withFreshSide(K, function (freshDb, done) {
+      _userWrite(K, function (freshDb, done) {
       // T4 (GAP 4): a DocAction (Complete/Close/Void) is an ownerGated mutation of an owned document —
       // gate owner+CAS BEFORE the seal; a non-owner / stale-CAS process is REJECTED (toast, no dot, no
       // fan-out), never silently sealed. Non-gated doctypes pass through unchanged.
@@ -2702,7 +2707,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       // a FRESHLY re-hydrated LC.SIDE (never the possibly-stale in-memory carryover) — this is what makes
       // the owner/CAS gate compare against the truly-current tip and stops two tabs sealing onto the
       // same stale prev_hash (the S3/S4 fork/loss shape _withFreshSide's header explains in full).
-      _withFreshSide(K, function (freshDb, done) {
+      _userWrite(K, function (freshDb, done) {
         // T4 (GAP 4): an ownerGated mutation of an EXISTING owned row (UPDATE/DELETE) is gated owner+CAS
         // BEFORE the seal — a non-owner / stale-CAS write is REJECTED (toast, NO dot), never silently sealed.
         // CREATE has no prior owner to gate (the creator becomes the owner) → passes through.
