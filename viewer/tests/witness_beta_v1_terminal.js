@@ -5,7 +5,9 @@
 // Expected values are the guide's own (docs/AskFirstSteps.md step 1: "DONE — TerminalMerged 48,384 elements (of 48,428 …)"), not read from the app.
 // The steps are a person's: front door → red pill → Buildings / IFC → click Terminal. Red control: the status one element short must be refused.
 // PROVES: viewer/streaming.js, index.html
-// Run: LIVE_URL=1 env -u DBUS_SESSION_BUS_ADDRESS node viewer/tests/witness_beta_v1_terminal.js     (without LIVE_URL: this tree)
+// MEASURED 2026-12-31: Terminal does not finish in software drawing in useful time (21 % after 205 s on 7 processors, slowing): without a graphics card
+//   the honest result is INCONCLUSIVE; do not raise LOAD_MS to get round it.
+// Run: LIVE_URL=1 env -u DBUS_SESSION_BUS_ADDRESS node viewer/tests/witness_beta_v1_terminal.js     (without LIVE_URL: this tree; cap it: CPUQuota=300%)
 'use strict';
 const { start, verdict } = require('./beta_front_door');
 const { Witness } = require('../../witness_kit/contract');
@@ -20,8 +22,11 @@ const WANT = { name: 'TerminalMerged', shown: '48,384', held: 48428 };
     const card = await b.page.$('.hub-card[data-bld="Terminal"]');
     await card.evaluate(e => e.scrollIntoView({ block: 'center' }));
     const opened = b.nextViewer(); await card.click();
-    const viewer = await opened; await viewer.setViewport({ width: 1280, height: 800 });
-    b.log('§BETA_V1_OPEN url=' + viewer.url());
+    const viewer = await opened;
+    // Software rendering draws Terminal at seconds per frame: the front door's tab is closed (it animates) and the window is a small one, as a user's may be.
+    const [w, h] = String(process.env.V1_VIEW || '800x600').split('x').map(Number);
+    await b.page.close(); await viewer.setViewport({ width: w, height: h });
+    b.log('§BETA_V1_OPEN url=' + viewer.url() + ' window=' + w + 'x' + h);
     status = await b.done(viewer);
     const held = await viewer.evaluate(() => Number(window.APP.db.exec('SELECT COUNT(*) FROM elements_meta')[0].values[0][0]));
     res = Witness('BETA_V1')

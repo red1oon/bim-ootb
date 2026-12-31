@@ -290,7 +290,19 @@ async function grammarProbe(rulePairs) {
         .run();
       verdictLine = res.fail ? 'FAIL' : versioned ? 'PASS' : 'INCONCLUSIVE';
       log(`§ASKW_VERDICT ${verdictLine} judgedOK=${judged}/${rows.length} pass=${res.pass} fail=${res.fail}`);
-      if (LIVE) log(`§BETA_V5V6 verdict=${verdictLine}${site} schedule=${(rows.find(r => r.id === 'schedule_4d') || {}).verdict} saved=${rows.filter(r => r.saved).length}/${rows.length}`);
+      if (LIVE) {   // one line per check-sheet row, on building BLD: a row whose data this building does not hold, or whose sentence differs, is INCONCLUSIVE
+        const mep = await page.evaluate(async () => { const A = window.APP;
+          const sg = (await A.askSuggest('cost material MEP')).find(x => x.tpl === 'cost_total' && x.slots.disc === 'MEP' && x.slots.ctype === 'materials' && !x.slots.storey);
+          const x = sg ? await A.askRun(sg) : null; return x ? { verdict: x.verdict, total: x.value && x.value.total } : null; });
+        const of = (id) => rows.find(r => r.id === id) || {}, clash = (answers.find(a => a.id === 'clash_pair') || {}).value || {};
+        const state = (id, extra) => of(id).parity === false ? 'FAIL' : of(id).verdict === 'OK' && of(id).parity === true && versioned && extra !== false ? 'PASS' : 'INCONCLUSIVE';
+        log(`§BETA_V2 verdict=${of('cost_total').parity === false ? 'FAIL' : mep && mep.verdict === 'OK' && mep.total > 0 && versioned ? 'PASS' : 'INCONCLUSIVE'} building=${BLD} mepMaterials=${JSON.stringify(mep)} wholeBuildingCost=${of('cost_total').verdict}${site}`);
+        log(`§BETA_V3 verdict=${state('clash_pair', clash.discA === 'ARC' && clash.discB === 'MEP')} building=${BLD} pair=${clash.discA}/${clash.discB} answer=${of('clash_pair').verdict}${site}`);
+        log(`§BETA_V4 verdict=${state('exit_path')} building=${BLD} answer=${of('exit_path').verdict}${site}`);
+        log(`§BETA_V5 verdict=${state('schedule_4d')} building=${BLD} answer=${of('schedule_4d').verdict}${site}`);
+        const saved = rows.filter(r => r.saved).length;
+        log(`§BETA_V6 verdict=${saved < rows.length ? 'FAIL' : rows.length && versioned ? 'PASS' : 'INCONCLUSIVE'} building=${BLD} rowsInFile=${xrows.length} answers=${rows.length} saved=${saved} (workbook built and parsed; the button is not pressed)${site}`);
+      }
     }
   } catch (e) {
     log('§ASKW_VERDICT INCONCLUSIVE — harness error: ' + (e && e.stack || e)); process.exitCode = 2;

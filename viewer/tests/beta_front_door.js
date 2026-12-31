@@ -55,7 +55,8 @@ async function start(name) {
   async function done(viewer) {
     const t0 = Date.now(); let said = '';
     for (;;) {
-      const s = await viewer.evaluate(() => (window.APP && window.APP.status && window.APP.status.textContent) || '').catch(() => '');
+      if (!browser.connected || viewer.isClosed()) throw new Error('the browser went away before DONE; status "' + said + '"');
+      const s = await viewer.evaluate(() => (window.APP && window.APP.status && window.APP.status.textContent) || '').catch(() => said);
       if (s !== said) { said = s; raw('§BETA_STATUS t=' + Math.round((Date.now() - t0) / 1000) + 's "' + s + '"'); }
       if (/^DONE — /.test(s)) { log('§BETA_LOADED seconds=' + Math.round((Date.now() - t0) / 1000)); return s; }
       if (Date.now() - t0 > LOAD_MS) throw new Error('not DONE after ' + LOAD_MS + ' ms; status "' + s + '"');
