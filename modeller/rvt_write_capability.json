@@ -653,6 +653,46 @@
   },
   {
    "op_kind": "GEOM_SCALE",
+   "element_class": "IfcPipeSegment|IfcDuctSegment",
+   "revit_release": "2025",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-PIPE-STRETCH (viewer/tests/witness_rvt_pipe_stretch.py: public HVAC and plumbing samples and two more services samples (Golden Nugget, the Japanese equipment sample) saved by Revit 2025: the high end of one straight part of each kind moved along its own line, longer and shorter; reopened: the low end unmoved, box and heights to match, every other element as before, no byte outside its records, stretched back to the source's numbers, the format gate; the refused ones refused by name)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-STRETCH",
+     "date": "2026-12-31"
+    },
+    {
+     "witness": "W-RVT-STRETCH-SAVEBACK (modeller/tests/witness_rvt_stretch_saveback_ui.js: two ducts held, scaled by the page's own scale path, one longer and one shorter, and saved back on the public HVAC sample saved by Revit 2025; the downloaded file reopened; one scaled on two axes listed, not written)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-STRETCH",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "A straight pipe or duct lying along X, Y or Z, made longer or shorter on that axis: its low end stays; what is joined at the other end stays where it was, and that joint is closed in Revit. Refused by the instrument: taps, insulation or lining, a part not along the scaled axis, a length equal to one of its own sizes, one at the project's zero. A system's totals, view dimensions and tags are not rewritten. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_SCALE",
+   "element_class": "IfcPipeSegment|IfcDuctSegment",
+   "revit_release": "2026",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-PIPE-STRETCH (viewer/tests/witness_rvt_pipe_stretch.py: public HVAC and plumbing samples saved by Revit 2026: the high end of one straight part of each kind moved along its own line, longer and shorter; reopened: the low end unmoved, box and heights to match, every other element as before, no byte outside its records, stretched back to the source's numbers, the format gate; the refused ones refused by name)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-STRETCH",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "A straight pipe or duct lying along X, Y or Z, made longer or shorter on that axis: its low end stays; what is joined at the other end stays where it was, and that joint is closed in Revit. Refused by the instrument: taps, insulation or lining, a part not along the scaled axis, a length equal to one of its own sizes, one at the project's zero. A system's totals, view dimensions and tags are not rewritten. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_SCALE",
    "status": "untested",
    "evidence": [],
    "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",

@@ -113,6 +113,23 @@ fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str,
     write_plans(nonet, rvtmove, dir, cur, out, &k.to_string(), kind, &[plan], verdict).map(|mut d| d.remove(0))
 }
 
+// §RVT-W8-STRETCH (bim-ootb prompts/RVT_LANE_LOG.md; Witness: W-RVT-PIPE-STRETCH): the geometry is planned on the current file, what the part is joined
+// to and covered by is read on the source. value {kind:'axis_factor', axis, factor} = the Modeller's own scale (the low end stays).
+#[allow(clippy::too_many_arguments)]
+fn stretch_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str, k: usize, o: &Value, source: &mut Option<crate::geom::Doc>, verdict: &mut String) -> Result<Value, String> {
+    let eid = o["target"]["element_id"].as_u64().ok_or("no_element_id")?;
+    let v = &o["value"];
+    if v["kind"].as_str() != Some("axis_factor") { return Err("value_kind (stretch needs axis_factor)".into()); }
+    let axis = match v["axis"].as_str() { Some("x") => 0, Some("y") => 1, Some("z") => 2, _ => return Err("value.axis (x, y or z)".into()) };
+    let factor = v["factor"].as_f64().ok_or("value.factor missing")?;
+    let want = o["expect"]["length_m"].as_f64().map(|m| (m / 0.3048, o["expect"]["tolerance_m"].as_f64().unwrap_or(0.005) / 0.3048));
+    if source.is_none() { *source = Some(open_doc(&dir.join("src.rvt"), true)?); }
+    let doc = open_doc(&dir.join(cur), false)?;
+    let plan = crate::geom::plan_stretch(&doc, source.as_ref().ok_or("reader: no source file")?, eid, axis, factor, want)?;
+    drop(doc);
+    write_plans(nonet, rvtmove, dir, cur, out, &k.to_string(), "stretch", &[plan], verdict).map(|mut d| d.remove(0))
+}
+
 fn open_doc(path: &Path, want_elemtable: bool) -> Result<crate::geom::Doc, String> {
     let t = Instant::now();
     let doc = crate::geom::open(path, want_elemtable).map_err(|e| format!("reader: {e}"))?;
@@ -235,7 +252,7 @@ pub static PROVE_RELEASE: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 // §RVT-W8-PIPE-DUCT: a pipe's and a duct's records have a layout of their own, so a proof on them says nothing of a wall or a column, and theirs nothing of a pipe.
 const RUN_CLASSES: [&str; 2] = ["IfcPipeSegment", "IfcDuctSegment"];
 pub fn release_refusal(kind: &str, class: &str, release: Option<u32>) -> Option<String> {
-    let op = match kind { "set_param" => "GEOM_PARAM", "move" => "GEOM_MOVE", "retype" => "GEOM_RETYPE", "delete" => "GEOM_DELETE", "insert" => "GEOM_INSERT", _ => return None };
+    let op = match kind { "set_param" => "GEOM_PARAM", "move" => "GEOM_MOVE", "stretch" => "GEOM_SCALE", "retype" => "GEOM_RETYPE", "delete" => "GEOM_DELETE", "insert" => "GEOM_INSERT", _ => return None };
     let Some(release) = release else { return Some("release_unread: the file's Revit release could not be read, so this write cannot be known to fit it".into()) };
     let t: Value = match serde_json::from_str(CAPABILITY) { Ok(t) => t, Err(e) => return Some(format!("capability_table: {e}")) };
     let ladder: Vec<&str> = t["status_ladder"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
@@ -260,6 +277,9 @@ mod release_gate {
         // §RVT-W8-PIPE-DUCT: a pipe on the releases it was measured on, not on a wall's; a wall not on a pipe's; no other kind of edit of a pipe
         for c in ["IfcPipeSegment", "IfcDuctSegment"] {
             for r in [2025, 2026] { assert_eq!(release_refusal("move", c, Some(r)), None, "{c} {r}"); assert!(release_refusal("move", "IfcWall", Some(r)).is_some(), "a wall on a pipe's proof, {r}"); }
+            // §RVT-W8-STRETCH: a length on the releases it was measured on, for these two classes only
+            for r in [2025, 2026] { assert_eq!(release_refusal("stretch", c, Some(r)), None, "stretch {c} {r}"); assert!(release_refusal("stretch", "IfcWall", Some(r)).is_some(), "a wall's stretch, {r}"); }
+            assert!(release_refusal("stretch", c, Some(2024)).unwrap().starts_with("release_not_proven"), "stretch {c} 2024");
             for (kind, r) in [("move", 2024), ("delete", 2025), ("retype", 2024)] { assert!(release_refusal(kind, c, Some(r)).unwrap().starts_with("release_not_proven"), "{kind} {c} {r}"); }
         }
     }
@@ -279,15 +299,15 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
     let want = delta["source"]["sha256"].as_str().unwrap_or("");
     let ops = delta["ops"].as_array().cloned().unwrap_or_default();
     let mut res: Vec<Value> = ops.iter().enumerate().map(|(i, o)| json!({"i": i, "kind": o["kind"], "element_id": o["target"]["element_id"], "param": o["param"]["name"],
-        "value": if o["kind"] == "set_param" { o["value"]["text"].clone() } else if o["kind"] == "retype" { o["value"]["type_id"].clone() } else if o["kind"] == "move" { json!([o["value"]["dx"], o["value"]["dy"], o["value"]["dz"]]) } else if o["kind"] == "insert" { json!([o["value"]["dx"], o["value"]["dy"], o["value"]["dz"]]) } else { Value::Null },
-        "status": "refused", "reason": "", "writer": match o["kind"].as_str() { Some("set_param") => "rvtio", Some("move") => "rvt-vault/tuple", Some("retype") => "rvt-vault/type", Some("delete") => "rvt-vault/elemtable", Some("insert") => "rvt-vault/clone", _ => "-" }})).collect();
+        "value": if o["kind"] == "set_param" { o["value"]["text"].clone() } else if o["kind"] == "retype" { o["value"]["type_id"].clone() } else if o["kind"] == "move" { json!([o["value"]["dx"], o["value"]["dy"], o["value"]["dz"]]) } else if o["kind"] == "insert" { json!([o["value"]["dx"], o["value"]["dy"], o["value"]["dz"]]) } else if o["kind"] == "stretch" { json!([o["value"]["axis"], o["value"]["factor"]]) } else { Value::Null },
+        "status": "refused", "reason": "", "writer": match o["kind"].as_str() { Some("set_param") => "rvtio", Some("move") => "rvt-vault/tuple", Some("stretch") => "rvt-vault/stretch", Some("retype") => "rvt-vault/type", Some("delete") => "rvt-vault/elemtable", Some("insert") => "rvt-vault/clone", _ => "-" }})).collect();
     let mut result = json!({"format": "bimootb.rvtdelta.result", "version": 2, "engine": "rvt-vault", "source_sha256": src_sha, "output_sha256": null,
         "nonet": null, "not_applied_here": delta["not_applied_here"]});
     let finish = |code: &'static str, mut result: Value, res: Vec<Value>, bytes: Vec<u8>| {
         let applied = res.iter().filter(|r| r["status"] == "applied").count();
         let by = |k: &str| res.iter().filter(|r| r["kind"] == k && r["status"] == "applied").count();
-        println!("§VAULT_APPLY ops={} applied={applied} refused={} set_param={} move={} retype={} delete={} nonet={} out_bytes={} secs={:.1} code={code}", res.len(), res.len() - applied,
-            by("set_param"), by("move"), by("retype"), by("delete"), result["nonet"].as_str().unwrap_or("-"), bytes.len(), t0.elapsed().as_secs_f64());
+        println!("§VAULT_APPLY ops={} applied={applied} refused={} set_param={} move={} stretch={} retype={} delete={} nonet={} out_bytes={} secs={:.1} code={code}", res.len(), res.len() - applied,
+            by("set_param"), by("move"), by("stretch"), by("retype"), by("delete"), result["nonet"].as_str().unwrap_or("-"), bytes.len(), t0.elapsed().as_secs_f64());
         for r in res.iter().filter(|r| r["status"] != "applied") { println!("§VAULT_APPLY_REFUSED i={} kind={} element_id={} reason={}", r["i"], r["kind"].as_str().unwrap_or("-"), r["element_id"], r["reason"].as_str().unwrap_or("")); }
         result["ops"] = Value::Array(res);
         (code, result, bytes)
@@ -314,12 +334,12 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
         let (eid, pid, txt) = (o["target"]["element_id"].as_i64(), o["param"]["id"].as_i64(), o["value"]["text"].as_str());
         match o["kind"].as_str() {
             Some("set_param") if eid.is_some() && pid.is_some() && txt.is_some() => edits.push((i, json!({"elementId": eid, "parameterId": pid, "value": txt}))),
-            Some("move") | Some("retype") | Some("delete") => geo.push(i),
+            Some("move") | Some("stretch") | Some("retype") | Some("delete") => geo.push(i),
             Some("insert") => ins.push(i),
             _ => { res[i]["reason"] = json!("unsupported_kind"); }
         }
     }
-    geo.sort_by_key(|&i| match ops[i]["kind"].as_str() { Some("move") => 0, Some("retype") => 1, _ => 2 });
+    geo.sort_by_key(|&i| match ops[i]["kind"].as_str() { Some("move") => 0, Some("stretch") => 1, Some("retype") => 2, _ => 3 });
     if edits.is_empty() && geo.is_empty() && ins.is_empty() { return finish("200 OK", result, res, Vec::new()); }
     let dir = match private_dir() { Ok(d) => d, Err(e) => { for r in res.iter_mut() { r["reason"] = json!(format!("temp folder: {e}")); } return finish("500 Internal Server Error", result, res, Vec::new()); } };
     let mut out_bytes = Vec::new();
@@ -488,12 +508,13 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
             }
             drop(doc);
             write_group(nonet, rvtmove, &dir, &mut cur, &ops, group, &mut res, &mut result);
+            let mut source: Option<crate::geom::Doc> = None;   // §RVT-W8-STRETCH: the file as opened, read once if a stretch is asked
             for (k, &i) in geo.iter().enumerate().skip(moves) {
                 let o = &ops[i];
                 if let Err(e) = gid_ok(o) { done(nonet, i, &ops, Err(e), "", &mut res, &mut result); continue; }
                 let out = format!("g{k}.rvt");
                 let mut verdict = String::new();
-                let r = geom_op(nonet, rvtmove, &dir, &cur, &out, k, o, &mut verdict);
+                let r = if o["kind"] == "stretch" { stretch_op(nonet, rvtmove, &dir, &cur, &out, k, o, &mut source, &mut verdict) } else { geom_op(nonet, rvtmove, &dir, &cur, &out, k, o, &mut verdict) };
                 if r.is_ok() { cur = out; }
                 done(nonet, i, &ops, r, &verdict, &mut res, &mut result);
             }

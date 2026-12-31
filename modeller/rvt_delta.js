@@ -8,6 +8,8 @@
 // 'rvt.<RvtIO built-in name>', text only). v2 (bim-ootb prompts/RVT_LANE.md §RVT-ONE-APPLY) adds retype: ONE GEOM_PARAM row {path:'rvt.ELEM_TYPE_PARAM',
 // value:<type ElementId>, expect:<the type the reader read>} → {kind:'retype', value:{kind:'type_id', type_id, name}, expect:{type_id, name}} (a type that
 // already exists in the file; no creation). Everything else is listed, never guessed. Log tag §RVTDELTA.
+// §RVT-W8-STRETCH (bim-ootb prompts/RVT_LANE_LOG.md; Witness: W-RVT-PIPE-STRETCH): a GEOM_SCALE of a straight pipe or duct on ONE axis → {kind:'stretch',
+// value:{kind:'axis_factor', axis, factor}, expect:{length_m: the opened part's box on that axis}}: the low end stays. A turned part or two axes are listed, not written.
 // engine 'rvt-vault' (§RVT-ONE-APPLY, the instrument's one apply path): the table is asked with engine 'rvtio' for set_param and 'rvt-vault' for move / delete / retype.
 // engine 'rvtio' (the local write route): what it may write is the CONTROL TABLE's call (§RVT-PARITY step 2, o.capability); a refused op lands in not_applied_here with the table's reason (capability:<status>).
 // Input ops = the LIVE op-log: rows of `Bonsai.oplog._geomOps()` ({id, op_type, parameters}) or raw kernel_ops rows (parameters as a JSON string,
@@ -47,6 +49,13 @@
     if (body && /(bbox|box)$/.test(String(body))) return { reason: 'box_body:' + body };
     return { target: { element_id: Number(t[0][0]), global_id: guid, category: pset(db, guid, 'Other', 'Category'), class: m[0][0] } };
   }
+  // §RVT-W8-STRETCH: the opened element's box sizes (metres), x y z. A GEOM_SCALE scales a part about its box's low corner, on its own axes.
+  function extent(db, guid) {
+    var r = has(db, 'element_world_bbox') ? rows(db, 'SELECT minX,maxX,minY,maxY,minZ,maxZ FROM element_world_bbox WHERE guid=?', [guid]) : null;
+    return r && r.length ? [r[0][1] - r[0][0], r[0][3] - r[0][2], r[0][5] - r[0][4]] : null;
+  }
+  function turned(p) { var pl = (p && p.placement) || {}; return !!(pl.rot || pl.rotX || pl.rotY || pl.rotZRad); }   // its own axes are not the file's
+  var RUN_CLASS = /^Ifc(Pipe|Duct)Segment$/;
   function centre(db, guid) {
     var r = has(db, 'element_world_bbox') ? rows(db, 'SELECT minX,maxX,minY,maxY,minZ,maxZ FROM element_world_bbox WHERE guid=?', [guid]) : null;
     if (!r || !r.length) return null;
@@ -112,10 +121,15 @@
   }
   function build(o) {
     var db = o.db, g = o.guidByFid || {}, ops = [], na = [], walked = [], moves = {}, order = [], deleted = {}, edited = {}, params = {}, porder = [], retypes = {}, rorder = [],
-      stats = { insert: 0, insert_candidates: 0, move: 0, delete: 0, delete_by_seed: 0, set_param: 0, set_param_noop: 0, retype: 0, retype_noop: 0, hosted_rider_skipped: 0, undone_skipped: 0, seed_rows: 0, seed_rows_by_guid: 0, anchor_rows: 0, derived_rows: 0, not_applied: {} };
+      scales = {}, sorder = [], askew = {},
+      stats = { insert: 0, insert_candidates: 0, stretch: 0, move: 0, delete: 0, delete_by_seed: 0, set_param: 0, set_param_noop: 0, retype: 0, retype_noop: 0, hosted_rider_skipped: 0, undone_skipped: 0, seed_rows: 0, seed_rows_by_guid: 0, anchor_rows: 0, derived_rows: 0, not_applied: {} };
     function skip(op, reason, guid) { na.push({ op: op.op_type, op_id: op.id == null ? null : op.id, global_id: guid || null, reason: reason }); stats.not_applied[reason.split(':')[0]] = (stats.not_applied[reason.split(':')[0]] || 0) + 1; }
     (o.ops || []).forEach(function (op) {
       var p = paramsOf(op), t = op.op_type;
+      // §RVT-W8-STRETCH: an element of the opened model that stands turned, or was turned or mirrored since: a scale of it is on axes the file does not share
+      if (!op.undone && t === 'GEOM_INSERT' && op.id != null && g[op.id] != null && turned(p)) askew[g[op.id]] = true;
+      if (!op.undone && t === 'GEOM_ROTATE' && g[p.parent]) askew[g[p.parent]] = true;
+      if (!op.undone && t === 'GEOM_MIRROR') (p.members || []).forEach(function (m) { if (g[m]) askew[g[m]] = true; });
       // §RVT-ONE-APPLY (measured on the live Modeller, W-RVT-HANDBACK-UI 2026-12-18): the Modeller's Delete is SOFT — it marks the element's creating row (the open's
       // seed GEOM_INSERT) and its children undone, it writes no GEOM_DELETE row. So an undone seed of the opened model IS a delete of that element.
       if (op.undone && t === 'GEOM_INSERT' && op.id != null && g[op.id] != null) {
@@ -152,6 +166,11 @@
           deleted[gd] = true;
           ops.push({ kind: 'delete', target: rd.target, expect: { exists: true, location_m: centre(db, gd) }, provenance: { source: 'rvt_element_record', user_action: 'modeller:GEOM_DELETE', op_ids: [op.id == null ? null : op.id] } });
         });
+      } else if (t === 'GEOM_SCALE' && g[p.parent] && RUN_CLASS.test((target(db, g[p.parent], o.readerOnly).target || {}).class || '')) {
+        var sg = g[p.parent];
+        if (!scales[sg]) { scales[sg] = { target: target(db, sg, o.readerOnly).target, f: [1, 1, 1], from: [] }; sorder.push(sg); }
+        ['fx', 'fy', 'fz'].forEach(function (k, a) { if (p[k] != null) scales[sg].f[a] *= Number(p[k]); });
+        scales[sg].from.push(op.id == null ? null : op.id);
       } else if (t === 'GEOM_PARAM' && p.path === 'rvt.' + TYPE_PARAM) {   // §RVT-ONE-APPLY: a Revit retype, latest active row per element wins
         var gt = g[p.parent], rt = target(db, gt, o.readerOnly);
         if (!rt.target) return skip(op, rt.reason, gt);
@@ -180,6 +199,16 @@
       ops.push({ kind: 'move', target: m.target, value: { kind: 'vector_m', dx: r6(m.d[0]), dy: r6(m.d[1]), dz: r6(m.d[2]) },
         expect: { location_m: c ? c.map(r6) : null, tolerance_m: SANITY_M, check: 'sanity' },
         provenance: { source: 'rvt_element_record', expect_from: 'element_world_bbox centre + georef offset', user_action: 'modeller:GEOM_MOVE', op_ids: m.from } });
+    });
+    sorder.forEach(function (guid) {
+      var s = scales[guid], on = [0, 1, 2].filter(function (a) { return Math.abs(s.f[a] - 1) > 1e-9; }), at = { op_type: 'GEOM_SCALE', id: s.from[s.from.length - 1] };
+      if (deleted[guid] || !on.length) return;   // stretched, then deleted: the delete stands alone; scales that cancel out change nothing
+      if (askew[guid]) return skip(at, 'stretch_on_a_turned_part', guid);
+      if (on.length > 1) return skip(at, 'stretch_on_more_than_one_axis', guid);
+      var ext = extent(db, guid);
+      if (!ext) return skip(at, 'stretch_no_box', guid);
+      ops.push({ kind: 'stretch', target: s.target, value: { kind: 'axis_factor', axis: 'xyz'[on[0]], factor: +s.f[on[0]].toFixed(9) }, expect: { length_m: r6(ext[on[0]]), tolerance_m: 0.005 },
+        provenance: { source: 'rvt_element_record', expect_from: 'element_world_bbox size on that axis', user_action: 'modeller:GEOM_SCALE', op_ids: s.from } });
     });
     porder.forEach(function (k) {
       var q = params[k];
@@ -226,7 +255,7 @@
     // writer on its own, e.g. the add-in route's witnesses). An op the table does not let through is listed under not_applied_here with the table's reason + note.
     if (o.capability) ops = ops.filter(function (x) {
       var eng = o.engine === 'rvt-vault' ? (x.kind === 'set_param' ? 'rvtio' : 'rvt-vault') : (o.engine || null);   // §RVT-ONE-APPLY: who writes this kind
-      var q = { op_kind: x.kind === 'insert' ? 'GEOM_INSERT' : x.kind === 'move' ? 'GEOM_MOVE' : x.kind === 'delete' ? 'GEOM_DELETE' : x.kind === 'retype' ? 'GEOM_RETYPE' : 'GEOM_PARAM', element_class: x.target.class,
+      var q = { op_kind: x.kind === 'insert' ? 'GEOM_INSERT' : x.kind === 'move' ? 'GEOM_MOVE' : x.kind === 'stretch' ? 'GEOM_SCALE' : x.kind === 'delete' ? 'GEOM_DELETE' : x.kind === 'retype' ? 'GEOM_RETYPE' : 'GEOM_PARAM', element_class: x.target.class,
         param: x.param ? x.param.name : null, revit_release: releaseOf((o.source || {}).revit), engine: eng };
       var d = o.capability(q);
       if (d.apply) return true;
@@ -248,7 +277,7 @@
     stats.frame_refs = refs.length;
     var src = o.source || {};
     var delta = { format: FORMAT, version: VERSION, source: src, made: o.made || {}, frame: { fit: 'median_shift', refs: refs }, ops: ops, not_applied_here: na };
-    var line = '§RVTDELTA ops=' + ops.length + ' move=' + stats.move + ' delete=' + stats.delete + ' set_param=' + stats.set_param + ' set_param_noop=' + stats.set_param_noop + ' retype=' + stats.retype + ' retype_noop=' + stats.retype_noop + ' delete_by_seed=' + stats.delete_by_seed + ' insert=' + stats.insert + ' insert_candidates=' + stats.insert_candidates + ' engine=' + (o.engine || 'addin') + ' not_applied=' + na.length + ' ' + JSON.stringify(stats.not_applied) + ' hosted_rider_skipped=' + stats.hosted_rider_skipped + ' undone_skipped=' + stats.undone_skipped + ' seed_rows=' + stats.seed_rows + ' seed_rows_by_guid=' + stats.seed_rows_by_guid + ' anchor_rows=' + stats.anchor_rows + ' derived_rows=' + stats.derived_rows + ' frame_refs=' + refs.length + ' document_version=' + (src.document_guid ? 'yes' : 'MISSING');
+    var line = '§RVTDELTA ops=' + ops.length + ' move=' + stats.move + ' stretch=' + stats.stretch + ' delete=' + stats.delete + ' set_param=' + stats.set_param + ' set_param_noop=' + stats.set_param_noop + ' retype=' + stats.retype + ' retype_noop=' + stats.retype_noop + ' delete_by_seed=' + stats.delete_by_seed + ' insert=' + stats.insert + ' insert_candidates=' + stats.insert_candidates + ' engine=' + (o.engine || 'addin') + ' not_applied=' + na.length + ' ' + JSON.stringify(stats.not_applied) + ' hosted_rider_skipped=' + stats.hosted_rider_skipped + ' undone_skipped=' + stats.undone_skipped + ' seed_rows=' + stats.seed_rows + ' seed_rows_by_guid=' + stats.seed_rows_by_guid + ' anchor_rows=' + stats.anchor_rows + ' derived_rows=' + stats.derived_rows + ' frame_refs=' + refs.length + ' document_version=' + (src.document_guid ? 'yes' : 'MISSING');
     return { delta: delta, stats: stats, line: line };
   }
   // validate(delta) → [] when the file has the B1 shape; else the list of what is wrong (the witness's schema check: no dependency needed)
@@ -259,7 +288,8 @@
     if (!Array.isArray(d.not_applied_here)) e.push('not_applied_here');
     if (!d.frame || !Array.isArray(d.frame.refs)) e.push('frame.refs');
     d.ops.forEach(function (x, i) {
-      if (['move', 'delete', 'set_param', 'retype', 'insert'].indexOf(x.kind) < 0 || (x.kind === 'retype' && d.version === 1)) e.push('ops[' + i + '].kind');
+      if (x.kind === 'stretch' && !(x.value && x.value.kind === 'axis_factor' && /^[xyz]$/.test(x.value.axis) && x.value.factor > 0 && x.expect && typeof x.expect.length_m === 'number')) e.push('ops[' + i + '].value');
+      if (['move', 'stretch', 'delete', 'set_param', 'retype', 'insert'].indexOf(x.kind) < 0 || (x.kind === 'retype' && d.version === 1)) e.push('ops[' + i + '].kind');
       if (x.kind === 'retype' && !(x.value && x.value.kind === 'type_id' && Number.isInteger(x.value.type_id) && x.expect && (x.expect.type_id === null || Number.isInteger(x.expect.type_id)))) e.push('ops[' + i + '].value');
       if (x.kind === 'set_param' && !(x.param && Number.isInteger(x.param.id) && typeof x.param.name === 'string' && x.value && x.value.kind === 'text' && typeof x.value.text === 'string')) e.push('ops[' + i + '].param');
       var t = x.target || {};

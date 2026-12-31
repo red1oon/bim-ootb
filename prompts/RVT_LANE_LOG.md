@@ -2537,3 +2537,81 @@ ends off the vector by at most 3.55e-15 ft, 0 of 2,678 other elements read other
 **DECISION (step 1): (c).** (a) pipe + its direct fittings leaves the joint at each fitting's other side open, on every straight part measured. (b) the whole run would be written for NONE of 4,285 straight parts, since every run reaches a terminal, fixture or equipment: a writer with nothing to write and no witness that could say PASS. So step 2 is NOT built; no product code changed, and the regression files are as before because nothing that writes them was touched.
 **Stricter option, one line:** today's lone move stays as released and is not silent (the page says "the N it is joined to stay where they were: close the joints in Revit"); no move with fittings is offered until the joints close.
 **Next bounded job (§RVT-SAVE-BACK-GAP item 1 and the way into item 2): the LENGTH of a straight pipe or duct.** Spec, then a measure on twins that differ in length (which numbers follow the end, which the length), then the planner writes a stretch. Then "move": fittings carried by the own-box rule + the neighbours stretched, refused by name where the chain meets a terminal, fixture or equipment (the model above: 19 % of the HVAC sample's moves and 38 % of the plumbing sample's would close).
+
+## §RVT-W8-STRETCH — SPEC 2026-12-31, step 0 a measure, written before it (§RVT-SAVE-BACK-GAP item 1: the length of a straight pipe or duct; what blocks moving it with its fittings)
+**Issue:** a pipe or duct made longer or shorter in the Modeller (`GEOM_SCALE` on a held part: the low end of that axis stays, the high end goes) is not written into the `.rvt`: no one has read which stored numbers follow an end, and which hold the length or something made from it.
+**Method, no product change.** Public HVAC and plumbing samples, saves of 2025 and 2026; private `runs/w8_stretch/`. Twins: one class, type, size, level and direction of the saved line, differing in length (and in place). Laid on the first twin's fixed end, every number that differs must be one of:
+follows the fixed end; follows the moved end; follows the middle; holds the length (or the line's parameter); made from the length (in proportion: area, volume); unchanged. What is none of these is named by record size and offset. Each class of place is counted apart.
+**Held out, stated now:** the rule is read on the pairs whose lower ElementId is EVEN in the saves of 2025. It is judged on the ODD pairs of 2025, on all pairs of 2026 (the same models saved again: weak), and on straight parts of a sample NOT opened for this yet (Revit's 2023 basic and advanced MEP samples; a save of 2023 judges the rule, and opens no writing for 2023).
+**The fittings' own-box rule** (§RVT-W8-FITTINGS, widened twice on the samples it was read from) is judged unchanged on the fittings of that other sample: PASS only if it misses nothing there, else its misses are named.
+**Controls that can fail:** the difference of length + 1 ft (must find about none); a rule that moves the wrong end (must disagree with the twins); a class with no twin pair prints INCONCLUSIVE.
+**What it decides:** writable only if, held out, no place is left unexplained that the rule would have to change. A value made from the length that cannot be computed exactly is listed with what leaving it would show. Taps along the part (a third connection): refused by name. A slanted part, a change of size, saves of 2023 and 2024: not written.
+
+### §RVT-W8-STRETCH — the rule as read on the rule-making pairs, FROZEN 2026-12-31 before the held-out run (`rule.py` sha256 0ab80f9cd0b1d7f7; the fittings' `twins_f.py` f999df1f84c4dd55, unchanged)
+One straight part, one end going dL along its own line, the other staying. It changes: in the chain record and the solid, the box's corner on the moved side; the saved line's parameter at the moved end (its origin stays); every point on the moved end's plane within reach of the part (a face's origin can stand about 1 ft off it);
+the moved end's height above its level (the level worked out from the two ends and two heights together: the reader's start / end names of the heights do not always go with its points); in the solid, every number equal to the length with either sign (1e-6); in the data record the flow block:
+pressure drop (= friction x length) and loss coefficient (coefficient x velocity pressure = drop), pipes and ducts at their own spacings. Refused: a length equal to one of the part's own sizes, circle coordinates, 1, 2, pi/2 or pi; a point inside the box between the ends.
+On the rule-making pairs: nothing written wrong; left and not following the length: -2 to -0, -0.25 to 0.25, 2.5 to 10, and differences in the sixth decimal.
+
+### §RVT-W8-STRETCH — HELD OUT, first round: the frozen rule FAILS on the odd pairs of 2025; revised, and its held-out set moves to the 2023 samples (written before they are opened)
+- Ducts (HVAC 147 pairs, plumbing 32): nothing written wrong. Pipes (300 pairs): **13 numbers written wrong**, all on one vertical pipe with one end at its level: a height of 0 beside the other height is also what unrelated zeros look like. (11 more the judge called wrong are the twin's own number; it had mislabelled them.)
+- Revision (`rule.py` sha256 bc7299082bd18af0): the two heights are taken at their FIRST place in the data record only, never searched for in the solid. The odd pairs are now read, so they are no longer held out. **The held-out verdict of the revised rule rests on the 2023 MEP samples alone** (basic and advanced; other buildings, not opened until now).
+- **Two more faults found on the read sets before the held-out run, both mine.** The judge checked for the length, line and flow places only what the TWIN holds, not the number the rule would write, so it could not fail on them (the +1 ft control showed it).
+  Made to check both, it found the rule writing a SHORTENED part's far ring LONGER (`copysign` threw away the sign of dL). Fixed. **Held-out run with `rule.py` 189e3d42ffdc9e2b, `judge_rule.py` 863557651f6fd1df**; on the four read halves nothing is written wrong.
+- **The 2023 samples give NO verdict (INCONCLUSIVE, not a pass):** in a save of 2023 no record of a pipe, duct or fitting frames as it does in 2025 / 2026 (0 records over 200 bytes on 2,478 fittings), so nothing can be read. The held-out set is replaced, **before opening it**, by the two other public services samples saved by 2025:
+  Golden Nugget building services and Autodesk's Japanese equipment sample. Same `rule.py` and `judge_rule.py` hashes, same `twins_f.py` for the fittings.
+
+### §RVT-W8-STRETCH — RESULT of the measure and DECISION, 2026-12-31: WRITABLE, for a part along X, Y or Z (public samples; private `runs/w8_stretch/`)
+**What a length change moves** (one straight part; records over 200 bytes unless said; offsets as read on ducts 1,719 and pipes 1,736 bytes):
+| place | where | follows |
+|---|---|---|
+| box, twice in the solid and once in the chain record | solid 0x20 and 0x50; chain at the reader's place | the moved side's corner |
+| the saved line `t0, t1, origin` | data record, t0 16 and t1 8 bytes before the origin | the parameter at the moved end; the origin stays |
+| the two ends, face origins on the end's plane | data record and solid; a rectangular duct's face origin about 1 ft off the box | the moved end |
+| the two heights above the level | near the head of the data record (0xac, 0xb4), first place only | the moved end's |
+| the length, either sign | solid (the far ring in the part's own frame) | the new length |
+| pressure drop = friction x length | duct 0x241 (friction 0x239); pipe 0x235 (friction 0x225) | in proportion |
+| loss coefficient, x velocity pressure = the drop | duct 0x251 (0x249); pipe 0x25d (0x255) | in proportion |
+**Held out** (Golden Nugget services and the Japanese equipment sample, save of 2025; rule and judge as hashed, read on other buildings):
+| sample | pairs: pipes, ducts | positions right | far-ring lengths right | drop + coefficient right | heights right | written wrong | followed the length, not written |
+|---|---|---|---|---|---|---|---|
+| Golden Nugget services | 300, 22 | 5,946 | 28,336 | 636 | 138 | **0** | 8 |
+| Japanese equipment | 300, 300 | 7,104 | 52,592 | 132 | 118 | **0** (judge: 2) | 1 |
+The judge's 2: one point of a pipe and one of a duct, on the moved end, that the twin keeps 16 bytes further on (its record's layout differs; the point there equals its own moved end). The 9 not written differ after the fifth decimal, between numbers that are no position of either end.
+**Controls:** the wrong end moved: thousands written wrong and missed; the length + 1 ft: every kind of place fails. **Read sets** (2025 HVAC and plumbing, both halves, after the revisions): 0 written wrong.
+**The fittings' own-box rule, held out: FAIL.** Missed 10 of 20,104 positions (6 Golden Nugget, 4 Japanese: duct fittings 2, pipe accessories' chain 4; then pipe fitting 1, duct fittings 3). It must not carry a fitting until those are read. (4 numbers it would shift alone are ones both twins keep, on Japanese duct fittings.)
+**Insulation, found here:** Golden Nugget services holds 768 pipe insulations (Revit's own export), which our reader does not read. In the file, 765 of 768 name exactly one part whose records name them back; their records all hold category -2008122, and none of the sampled parts' do.
+So the writer can refuse an insulated part by name. **The released lone MOVE does not look at this: on such a file it leaves the insulation where it was, and does not say so** (not changed here).
+**Derived values:** pressure drop and loss coefficient are recomputed exactly. NOT written: a system's totals (on the system, not the part), dimensions and tags in views, the joint's point on the neighbour (that joint is open and is named). No stored surface area or volume was seen.
+**DECISION:** write it for a straight pipe or duct lying along X, Y or Z, scaled on that axis: the low end stays. Refused by name: a third connection (taps), a join along the part, insulation or lining, a part not along the scaled axis, a length equal to one of its own sizes or a circle coordinate,
+numbers of its own size round the project's zero, and saves of releases other than 2025 and 2026. Ducts' insulation and lining (-2008123, -2008124) are refused by the same test: their numbers are Revit's own list, not measured here.
+
+### §RVT-W8-STRETCH — BUILT; two changes to the REFUSALS found by the witness, each measured before it was made (the write rule judged held out is unchanged)
+- **Insulation, first form refused everything:** eight bytes reading 65536 in front of a length that fitted passed for an element covering every part. Real ones are now asked for: a row of the element table whose CHAIN record holds the category (measured: each of 768 coverings holds it there, once), named by the part and naming it.
+- **Taps by the connector NUMBER, not by place:** the first form refused a part whose joined element stood at neither end, which is every part this edit had already stretched (stretched back: 3 of 10).
+  Measured: a straight part's own connectors 0 and 1 are its ends; 2 and higher stood at an end in none of 427 (HVAC, Golden Nugget, Japanese). A higher number, or an element that lists the part without being listed, is refused; "left open" is every joined element nearer the moved end than the other.
+
+### ▶ §RVT-W8-STRETCH — STATE at session close, 2026-12-31: PROVEN without Revit and BUILT; committed on `feat/rvt-pipe-with-fittings`, not pushed, not released
+**What is written now:** a straight pipe or duct lying along X, Y or Z, made longer or shorter on that axis in a `.rvt` of Revit 2025 or 2026: the low end stays. Ops: page `GEOM_SCALE` → `rvt_delta.js` `stretch` → `tools/rvt-vault` (`geom.rs` `plan_stretch`).
+**Witnesses (private logs `runs/w8_stretch/`; public samples; `revit=not_opened` everywhere):**
+| witness | verdict line | log |
+|---|---|---|
+| W-RVT-PIPE-STRETCH, HVAC 2025 · 2026 | `verdict=PASS parts=10 refusals_judged=4` (each) | `judge_hvac25.log`, `judge_hvac26.log` |
+| plumbing 2025 · 2026 | `verdict=PASS parts=12 refusals_judged=1` (each) | `leg_plumb25.log`, `leg_plumb26.log` |
+| Golden Nugget services 2025 (`PS_EVERY=3`) | `verdict=PASS parts=9 refusals_judged=10` (7 of them insulated by Revit's own mark) | `leg_gn25.log` |
+| Japanese equipment 2025 (`PS_EVERY=3`) | `verdict=PASS parts=10 refusals_judged=2` | `leg_jpm25.log` |
+| format gate on the written files | PASS HVAC 2025/2026, plumbing 2026, Japanese. plumbing 2025 and Golden Nugget: layer G3 FAIL, **the same counts on the untouched source** (its sub-check L2e judges 0 of 0: the gate's fault) | `<n>/st/gate.log`, `g3src.log` |
+| W-RVT-STRETCH-SAVEBACK (page, headless) | `verdict=PASS judged=4` | `page.log` |
+| W-RVT-PIPE-SAVEBACK (page, moves: not regressed) | `verdict=PASS judged=5` | `page_move.log` |
+| regression hashes | 6 of 6 PASS: `b9f1ec5d37aa5351`, `87b94e25452933f8`, `a8d1860b63432a55`, `a50d09b28f59c369`, `f0816cb1ab487f39`, `133eb6458c9d9779` | `regress.log` |
+| W-RVT-CAPABILITY · W-RVTDELTA-MAKE | `judged=12 fail=0 … PASS` · `PASS_WITH_INCONCLUSIVE fail=0 inconclusive=1` (D7: no box body in that file) | `w_capability.log`, `w_delta.log` |
+| instrument unit tests | 11 passed, 0 failed | `build4.log` |
+
+**Witness faults found and fixed on the way (the writer was right):** a source 0 returning as -8.9e-16 was refused; the pipe's pressure drop (parameter -1140205) was not allowed to change (it now MUST, in proportion); a stub under 0.1 ft was picked and could not be shortened back.
+**NOT run:** `code-facts check --ci` and the impact gate; `scripts/bump.js --changed --write` (the `?v=` tags of `rvt_delta.js` and `rvt_write_capability.json` in `rvt_params.js`, and of `rvt_params.js` in `modeller.html`, are stale: a live page would serve the old files);
+W-RVT-HANDBACK-UI, -DOOR-MARK, -WALK-SAVEBACK, -FEEDBACK, -PIPE-MOVE, -HOST-MOVE, -ONE-WRITE (the move bytes are covered by the hashes above), W-SERVICE-HELD.
+**Before a push or release:** bump the tags; run the gate; **release the instrument with the page**: the released 0.5.4 answers `unsupported_kind` to a stretch. A stretch is one write a part (10 to 50 s on these files), not grouped as moves are.
+**Next exact step (toward moving a pipe WITH its fittings): read why the fittings' own-box rule missed 10 positions held out.**
+`cd ~/.cache/rvt_bridge/runs/w8_stretch && bash dump.sh gn25 jpm25 && python3 -E -P twins_f_guard.py gn25` (then `jpm25`), each through `jobq` with a memory cap. The places: Golden Nugget duct fitting 2,687 bytes at 0x751, 0x759 and accessory chain record 1,413 at 0x498 to 0x4b8;
+Japanese pipe fitting 2,172 at 0x2ca, duct fitting 2,641 at 0x72b and 2,188 at 0x864, 0x68f; and 4 numbers shifted alone that both twins keep (Japanese duct fittings, `fit_alone.py jpm25 DuctFitting`). Fix on those, then judge on a sample not opened yet.
+**Open for the owner or the next job:** the released lone MOVE leaves a part's insulation where it was and does not say so; `covered_by` could refuse or name it there.
