@@ -50,7 +50,7 @@ const CLAIMS = [
     const r = await run(c.args);
     let ok = false; try { ok = r.code === c.exit && !!r.json && c.check(r.json); } catch (e) { L('check threw ' + e.message); }
     chk(c.name, ok, 'exit=' + r.code + ' ms=' + (r.json && r.json.ms));
-    if (!ok) L('got ' + JSON.stringify(r.json && (r.json.edits || r.json.model)).slice(0, 900));
+    if (!ok) L((r.json && r.json.error ? 'error="' + String(r.json.error).slice(0, 300) + '" ' : '') + 'got ' + JSON.stringify(r.json && (r.json.edits || r.json.model)).slice(0, 900));
   }
   if (!LOCAL) fs.rmSync(dir, { recursive: true, force: true });   // only the empty folder made for the download: with --local, dir is this checkout's modeller/tools (bim-ootb #4393 removed it, found the same day)
   if (NO_PAGE) L('the published page was NOT checked (--no-page)');
