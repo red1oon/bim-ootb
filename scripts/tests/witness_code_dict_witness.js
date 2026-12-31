@@ -54,7 +54,8 @@ const namesIn = l => l.replace(/^.*?PROVES:/, '').split(/[\s,]+/).filter(Boolean
   const pm = PM.build(ROOT, 'modeller', { runs: false }), inDict = new Set(all("SELECT Name FROM CF_Module WHERE App='modeller'").map(r => r.Name));
   let compared = 0, differ = 0; const diffs = [];
   for (const r of pm.rows) { if (!inDict.has(r.module)) continue; compared++;
-    const a = r.proven.map(x => x.witness + '|PROVES|' + x.rules.join(' ')).concat(r.named.map(x => x.witness + '|NAMES|')).sort();
+    const lines = new Map(); for (const x of r.proven) lines.set(x.witness, (lines.get(x.witness) || []).concat(x.rules.join(' ')));   // the map holds one entry per PROVES line, the dictionary one row per witness with the words of each
+    const a = [...lines].map(([w, l]) => w + '|PROVES|' + l.join('; ')).concat(r.named.map(x => x.witness + '|NAMES|')).sort();
     const b = all('SELECT WitnessFile, Strength, Rules FROM CF_WitnessProof WHERE File=?', [r.module]).map(x => x.WitnessFile + '|' + x.Strength + '|' + (x.Rules || '')).sort();
     if (JSON.stringify(a) !== JSON.stringify(b)) { differ++; diffs.push(r.module + ' map=' + a.length + ' dict=' + b.length); } }
   const w2 = compared > 50 && differ === 0; say(`  ${w2 ? 'PASS' : 'FAIL'} W2 modeller: ${compared} of ${pm.rows.length} proof-map modules compared, ${differ} differ${diffs.length ? ': ' + diffs.slice(0, 4).join(' ; ') : ''} (the proof map: ${'proven=' + pm.summary.proven + ' named_only=' + pm.summary.named_only})`);
