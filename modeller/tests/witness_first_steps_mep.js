@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// PROVES: modeller/modeller.html a PLB walk on a bare building places fixtures and says no run is drawn
 /**
  * # ⚠ DO NOT REMOVE — W-FIRST-STEPS-MEP: the "Fill the building with services (MEP walk)" baby steps (docs/ModellerFirstSteps.md §3), proven. Read the log after every run.
  * SPEC: bim-ootb prompts/DISC_WALK_DRAWN_MAINS.md §11. Duplex (bare ARC) -> click the Outliner's PLB ▶ walk -> fixtures, no pipe run (§9: a main only from the file or a drawing), and the

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// PROVES: modeller/modeller.html a moved walked fixture re-routes the network the walk drew
 /**
  * # ⚠ DO NOT REMOVE — W-MEP-REROUTE: moving a generated fixture re-routes its network (real move commit path).
  * SCOPE: bim-compiler prompts/MODELLER_MASTER.md §STRATEGY 2026-09-24 lane L5 — the services leg of O15/O16
