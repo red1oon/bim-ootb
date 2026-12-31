@@ -9,8 +9,9 @@
 //        Each op is dispatched by kind: `set_param` -> RvtIO edit-parameters (MIT, pinned), run ONLY through the no-network contract (the
 //        wrapper given by --rvtio-nonet, its `§RVTIO_NONET … verdict=PASS` required, or the bundled RvtIO with the instrument's own env);
 //        `move` / `retype` / `delete` -> src/geom.rs plans the record bytes (rvt-rs, compiled in) and rvtmove writes them through RvtIO's
-//        public RvtWriter.Rewrite (same contract). Order: the set_param batch, then each geometry op on the current file (chained), one rewrite
-//        per op. A workshared / cloud-flagged file is refused for the geometry kinds before any write (decision 7). Output files are written
+//        public RvtWriter.Rewrite (same contract). Order: the set_param batch, then the moves, ONE rewrite for all of them (§RVT-ONE-WRITE:
+//        one opened file, one trace; an element already moving closes the group), then each retype / delete on the current file, one rewrite each.
+//        A workshared / cloud-flagged file is refused for the geometry kinds before any write (decision 7). Output files are written
 //        BESIDE their input in a private temp folder removed before answering. Answer = 4-byte length + the result JSON + the edited bytes
 //        (none when nothing was applied). Every op carries its own status + reason + writer.
 use serde_json::{Value, json};
@@ -104,69 +105,126 @@ fn traced(text: &str) -> Vec<(u32, u32, u64, usize)> {
 
 // one geometry op on the current file: plan (src/geom.rs) -> channels (RvtIO's trace) -> rvtmove -> the new file. Ok(detail) | Err(reason)
 fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str, k: usize, o: &Value, verdict: &mut String) -> Result<Value, String> {
-    let eid = o["target"]["element_id"].as_u64().ok_or("no_element_id")?;
+    o["target"]["element_id"].as_u64().ok_or("no_element_id")?;
     let kind = o["kind"].as_str().unwrap_or("");
-    let doc = crate::geom::open(&dir.join(cur), kind == "delete").map_err(|e| format!("reader: {e}"))?;
-    let plan = match kind {
+    let doc = open_doc(&dir.join(cur), kind == "delete")?;
+    let plan = plan_op(&doc, o)?;
+    drop(doc);
+    write_plans(nonet, rvtmove, dir, cur, out, &k.to_string(), kind, &[plan], verdict).map(|mut d| d.remove(0))
+}
+
+fn open_doc(path: &Path, want_elemtable: bool) -> Result<crate::geom::Doc, String> {
+    let t = Instant::now();
+    let doc = crate::geom::open(path, want_elemtable).map_err(|e| format!("reader: {e}"))?;
+    println!("§VAULT_GEOM_OPEN secs={:.1}", t.elapsed().as_secs_f64());
+    Ok(doc)
+}
+
+// the plan of one geometry op against an opened file: which bytes of which records change. It writes nothing.
+fn plan_op(doc: &crate::geom::Doc, o: &Value) -> Result<crate::geom::Plan, String> {
+    let eid = o["target"]["element_id"].as_u64().ok_or("no_element_id")?;
+    Ok(match o["kind"].as_str().unwrap_or("") {
         "move" => {
             let v = &o["value"];
             let m = |k: &str| v[k].as_f64().unwrap_or(0.0) + 0.0;
             // the Modeller's metres -> Revit's feet (ARCHITECTURE NOTE: the conversion is in the wiring, not in the writer); vector_ft = Revit's own unit, as given
             let f = match v["kind"].as_str() { Some("vector_m") => 0.3048, Some("vector_ft") => 1.0, _ => return Err("value_kind (move needs vector_m or vector_ft)".into()) };
             let d = [m("dx") / f + 0.0, m("dy") / f + 0.0, m("dz") / f + 0.0];
-            if let (Some(c), Some(want)) = (crate::geom::centre_ft(&doc, eid), o["expect"]["location_m"].as_array()) {
+            if let (Some(c), Some(want)) = (crate::geom::centre_ft(doc, eid), o["expect"]["location_m"].as_array()) {
                 let tol = o["expect"]["tolerance_m"].as_f64().unwrap_or(0.1);
                 let got = [c[0] * 0.3048, c[1] * 0.3048, c[2] * 0.3048];
                 let off = (0..3).map(|a| (got[a] - want.get(a).and_then(|x| x.as_f64()).unwrap_or(f64::NAN)).abs()).fold(0.0f64, |a, b| if b.is_nan() { f64::INFINITY } else { a.max(b) });
                 if !(off <= tol) { return Err(format!("expect_mismatch:location (the file has the element {off:.3} m from where the change file expects it; tolerance {tol} m)")); }
             }
-            crate::geom::plan_move_group(&doc, eid, d)?   // §RVT-W6-WALL-WITH-OPENINGS: a wall takes its doors / windows with it
+            crate::geom::plan_move_group(doc, eid, d)?   // §RVT-W6-WALL-WITH-OPENINGS: a wall takes its doors / windows with it
         }
         "retype" => {
             let newt = o["value"]["type_id"].as_i64().ok_or("value.type_id missing")?;
-            crate::geom::plan_retype(&doc, eid, newt, o["expect"]["type_id"].as_i64())?
+            crate::geom::plan_retype(doc, eid, newt, o["expect"]["type_id"].as_i64())?
         }
-        "delete" => crate::geom::plan_delete(&doc, eid)?,
+        "delete" => crate::geom::plan_delete(doc, eid)?,
         _ => return Err("unknown_kind".into()),
-    };
-    drop(doc);
+    })
+}
+
+// write the plans of one or MORE ops into ONE new file: one channel trace of all their owners, one rvtmove with all their records. The plans must not share a
+// record (rvtmove refuses one edited twice). Ok(one detail a plan, in order) | Err(reason): then nothing of any of them is written.
+fn write_plans(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str, tag: &str, kind: &str, plans: &[crate::geom::Plan], verdict: &mut String) -> Result<Vec<Value>, String> {
+    let edits_in: Vec<&crate::geom::Edit> = plans.iter().flat_map(|p| &p.edits).collect();
+    let streams_in: Vec<&(String, Vec<u8>)> = plans.iter().flat_map(|p| &p.streams).collect();
+    let guesses_in: &[u32] = plans.first().map(|p| p.guesses.as_slice()).unwrap_or(&[]);
     // channels: RvtIO's own trace names the 102 records of each owner (by size, and by partition + size for a retype, as the Python writers did)
     let mut by_size: HashMap<(u64, usize), u32> = HashMap::new();
     let mut by_ps: HashMap<(u32, usize), u32> = HashMap::new();
-    if !plan.edits.is_empty() {
-        let owners: std::collections::BTreeSet<u64> = plan.edits.iter().map(|e| e.owner).collect();
+    if !edits_in.is_empty() {
+        let owners: std::collections::BTreeSet<u64> = edits_in.iter().map(|e| e.owner).collect();
         let es = owners.iter().map(|o| o.to_string()).collect::<Vec<_>>().join(",");
-        let max = (20 * owners.len()).to_string();
-        let (ok, v, text) = tool(nonet, rvtmove, "rvtio", dir, &["coverage", cur, "--trace", &es, "--trace-max", &max, "--trace-bytes", "0"], &format!("trace{k}"));
+        let max = (1000 * owners.len()).to_string();   // RvtIO counts this over ALL owners asked: a part with many records must not cut another's off
+        let (ok, v, text) = tool(nonet, rvtmove, "rvtio", dir, &["coverage", cur, "--trace", &es, "--trace-max", &max, "--trace-bytes", "0"], &format!("trace{tag}"));
         if !good(&v) { *verdict = v.clone(); return Err(format!("nonet_{v}: the channel trace")); }
         if !ok { return Err("rvtio_trace_failed".into()); }
-        for (p, c, ow, sz) in traced(&text) { if owners.contains(&ow) { by_size.insert((ow, sz), c); } if ow == eid { by_ps.insert((p, sz), c); } }
+        for (p, c, ow, sz) in traced(&text) { if owners.contains(&ow) { by_size.insert((ow, sz), c); by_ps.insert((p, sz), c); } }   // by_ps serves a retype, which is one owner
     }
     let mut files = Vec::new();
-    for (j, e) in plan.edits.iter().enumerate() { let f = format!("op{k}_r{j}.bin"); std::fs::write(dir.join(&f), &e.body).map_err(|e| format!("temp write: {e}"))?; files.push(f); }
+    for (j, e) in edits_in.iter().enumerate() { let f = format!("op{tag}_r{j}.bin"); std::fs::write(dir.join(&f), &e.body).map_err(|e| format!("temp write: {e}"))?; files.push(f); }
     let mut sfiles = Vec::new();
-    for (j, (_, b)) in plan.streams.iter().enumerate() { let f = format!("op{k}_s{j}.bin"); std::fs::write(dir.join(&f), b).map_err(|e| format!("temp write: {e}"))?; sfiles.push(f); }
+    for (j, (_, b)) in streams_in.iter().copied().enumerate() { let f = format!("op{tag}_s{j}.bin"); std::fs::write(dir.join(&f), b).map_err(|e| format!("temp write: {e}"))?; sfiles.push(f); }
     let lookup = |e: &crate::geom::Edit| if kind == "retype" { by_ps.get(&(e.partition, e.size)).copied() } else { by_size.get(&(e.owner, e.size)).copied() };
-    let guesses: Vec<Option<u32>> = if plan.guesses.is_empty() { vec![None] } else { plan.guesses.iter().map(|g| Some(*g)).collect() };
+    let guesses: Vec<Option<u32>> = if guesses_in.is_empty() { vec![None] } else { guesses_in.iter().map(|g| Some(*g)).collect() };
     let mut last = String::new();
     for g in guesses {
-        let edits: Vec<Value> = plan.edits.iter().zip(&files).map(|(e, f)| json!({"partition": e.partition, "channel": e.channel.or_else(|| lookup(e)).or(g).unwrap_or(102), "owner": e.owner, "block": 0, "bodyFile": dir.join(f).display().to_string()})).collect();
-        let streams: Vec<Value> = plan.streams.iter().zip(&sfiles).map(|((p, _), f)| json!({"path": p, "payloadFile": dir.join(f).display().to_string()})).collect();
-        let spec = format!("op{k}.json");
+        let edits: Vec<Value> = edits_in.iter().zip(&files).map(|(e, f)| json!({"partition": e.partition, "channel": e.channel.or_else(|| lookup(e)).or(g).unwrap_or(102), "owner": e.owner, "block": 0, "bodyFile": dir.join(f).display().to_string()})).collect();
+        let streams: Vec<Value> = streams_in.iter().copied().zip(&sfiles).map(|((p, _), f)| json!({"path": p, "payloadFile": dir.join(f).display().to_string()})).collect();
+        let spec = format!("op{tag}.json");
         std::fs::write(dir.join(&spec), json!({"edits": edits, "streams": streams}).to_string()).map_err(|e| format!("temp write: {e}"))?;
         let _ = std::fs::remove_file(dir.join(out));
-        let (ok, v, text) = tool(nonet, rvtmove, "rvtmove", dir, &[cur, out, &spec], &format!("write{k}"));
+        let (ok, v, text) = tool(nonet, rvtmove, "rvtmove", dir, &[cur, out, &spec], &format!("write{tag}"));
         if !good(&v) { *verdict = v.clone(); return Err(format!("nonet_{v}: {}", text.lines().find(|l| l.contains("§RVTMOVE") || l.contains("§RVTIO_PIN")).unwrap_or("").trim())); }
         last = text.lines().find(|l| l.contains("§RVTMOVE")).unwrap_or(text.trim()).trim().to_string();
-        println!("§VAULT_GEOM_TRY op={k} kind={kind} element_id={eid} channels={:?} guess={g:?} rc_ok={ok} {}", edits.iter().map(|e| e["channel"].as_u64().unwrap_or(0)).collect::<Vec<_>>(), last.chars().take(160).collect::<String>());
+        println!("§VAULT_GEOM_TRY op={tag} kind={kind} parts={} channels={:?} guess={g:?} rc_ok={ok} {}", plans.len(), edits.iter().map(|e| e["channel"].as_u64().unwrap_or(0)).collect::<Vec<_>>(), last.chars().take(160).collect::<String>());
         if ok && dir.join(out).exists() {
-            let mut d = plan.detail.clone();
-            d["channels"] = Value::Array(edits.iter().map(|e| e["channel"].clone()).collect());
-            return Ok(d);
+            let mut all = edits.iter().map(|e| e["channel"].clone());
+            return Ok(plans.iter().map(|p| { let mut d = p.detail.clone(); d["channels"] = Value::Array(all.by_ref().take(p.edits.len()).collect()); d }).collect());
         }
-        if plan.edits.iter().all(|e| e.channel.is_some() || lookup(e).is_some()) { break; }
+        if edits_in.iter().all(|e| e.channel.is_some() || lookup(e).is_some()) { break; }
     }
     Err(format!("writer_refused: {}", if last.is_empty() { "rvtmove gave no answer".to_string() } else { last }))
+}
+
+// §RVT-ONE-WRITE (bim-ootb prompts/RVT_LANE_LOG.md; Witness: W-RVT-ONE-WRITE): the moves planned against one opened file, written together.
+// If the one write does not succeed, its parts are done one by one, so each gets the answer it would have had alone.
+#[allow(clippy::too_many_arguments)]
+fn write_group(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &mut String, ops: &[Value], group: Vec<(usize, usize, crate::geom::Plan)>, res: &mut [Value], result: &mut Value) {
+    let Some(&(k0, _, _)) = group.first() else { return };
+    let (who, plans): (Vec<(usize, usize)>, Vec<crate::geom::Plan>) = group.into_iter().map(|(k, i, p)| ((k, i), p)).unzip();
+    let (tag, t, mut verdict) = (format!("m{k0}"), Instant::now(), String::new());
+    let out = format!("g{tag}.rvt");
+    let all = write_plans(nonet, rvtmove, dir, cur, &out, &tag, "move", &plans, &mut verdict);
+    println!("§VAULT_ONE_WRITE parts={} records={} ok={} secs={:.1}{}", plans.len(), plans.iter().map(|p| p.edits.len()).sum::<usize>(), all.is_ok(), t.elapsed().as_secs_f64(),
+        all.as_ref().err().map(|e| format!(" reason={e}")).unwrap_or_default());
+    match all {
+        Ok(details) => {
+            for (&(_, i), d) in who.iter().zip(details) { done(nonet, i, ops, Ok(d), "", res, result); }
+            *cur = out;
+        }
+        Err(e) if who.len() == 1 => done(nonet, who[0].1, ops, Err(e), &verdict, res, result),
+        Err(_) => for &(k, i) in &who {
+            let (out, mut verdict) = (format!("g{k}.rvt"), String::new());
+            let r = geom_op(nonet, rvtmove, dir, cur, &out, k, &ops[i], &mut verdict);
+            if r.is_ok() { *cur = out; }
+            done(nonet, i, ops, r, &verdict, res, result);
+        },
+    }
+}
+
+// one geometry op's answer into its result line and the log
+fn done(nonet: &str, i: usize, ops: &[Value], r: Result<Value, String>, verdict: &str, res: &mut [Value], result: &mut Value) {
+    match r {
+        Ok(d) => { res[i]["status"] = json!("applied"); res[i]["detail"] = d; if result["nonet"].is_null() { result["nonet"] = json!(if nonet.starts_with("direct:") { "SELF" } else { "PASS" }); } }
+        Err(e) => { res[i]["reason"] = json!(e); if !verdict.is_empty() { result["nonet"] = json!(verdict); } }
+    }
+    println!("§VAULT_GEOM i={i} kind={} element_id={} status={} {}", ops[i]["kind"].as_str().unwrap_or("-"), ops[i]["target"]["element_id"], res[i]["status"].as_str().unwrap_or(""),
+        if res[i]["status"] == "applied" { res[i]["detail"].to_string() } else { format!("reason={}", res[i]["reason"].as_str().unwrap_or("")) });
 }
 
 // R17 (bim-ootb prompts/RVT_LANE_LOG.md §RVT-VAULT-0.5): the instrument itself refuses an edit kind on a Revit release it was never proven on, read
@@ -405,17 +463,39 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
             println!("§VAULT_INSERT ops={} templates={} applied={written} refused={} secs={:.1}", ins.len(), groups.len(), ins.len() - written, ti.elapsed().as_secs_f64());
         }
         if !geo.is_empty() {
-            for (k, &i) in geo.iter().enumerate() {
+            // the moves stand first (the sort above). One opened file takes every move that shares no record with the group; an element already in it
+            // (asked twice, or held by a wall that is moving) closes the group first, so that move reads what was written, as one by one does.
+            let mut doc: Option<crate::geom::Doc> = None;
+            let (mut group, mut held) = (Vec::new(), std::collections::BTreeSet::<u64>::new());
+            let moves = geo.iter().take_while(|&&i| ops[i]["kind"] == "move").count();
+            for (k, &i) in geo.iter().take(moves).enumerate() {
                 let o = &ops[i];
-                if let Err(e) = gid_ok(o) { res[i]["reason"] = json!(e); continue; }
+                if let Err(e) = gid_ok(o) { done(nonet, i, &ops, Err(e), "", &mut res, &mut result); continue; }
+                let eid = o["target"]["element_id"].as_u64();
+                if let (Some(d), Some(eid)) = (&doc, eid) {
+                    if std::iter::once(eid).chain(crate::geom::hosted_by(d, eid)).any(|e| held.contains(&e)) {
+                        doc = None; held.clear();
+                        write_group(nonet, rvtmove, &dir, &mut cur, &ops, std::mem::take(&mut group), &mut res, &mut result);
+                    }
+                }
+                if doc.is_none() {
+                    match open_doc(&dir.join(&cur), false) { Ok(d) => doc = Some(d), Err(e) => { done(nonet, i, &ops, Err(e), "", &mut res, &mut result); continue; } }
+                }
+                match doc.as_ref().ok_or_else(|| "reader: no file".to_string()).and_then(|d| plan_op(d, o)) {
+                    Ok(p) => { held.extend(p.edits.iter().map(|e| e.owner)); group.push((k, i, p)); }
+                    Err(e) => done(nonet, i, &ops, Err(e), "", &mut res, &mut result),
+                }
+            }
+            drop(doc);
+            write_group(nonet, rvtmove, &dir, &mut cur, &ops, group, &mut res, &mut result);
+            for (k, &i) in geo.iter().enumerate().skip(moves) {
+                let o = &ops[i];
+                if let Err(e) = gid_ok(o) { done(nonet, i, &ops, Err(e), "", &mut res, &mut result); continue; }
                 let out = format!("g{k}.rvt");
                 let mut verdict = String::new();
-                match geom_op(nonet, rvtmove, &dir, &cur, &out, k, o, &mut verdict) {
-                    Ok(d) => { res[i]["status"] = json!("applied"); res[i]["detail"] = d; cur = out; if result["nonet"].is_null() { result["nonet"] = json!(if nonet.starts_with("direct:") { "SELF" } else { "PASS" }); } }
-                    Err(e) => { res[i]["reason"] = json!(e); if !verdict.is_empty() { result["nonet"] = json!(verdict); } }
-                }
-                println!("§VAULT_GEOM i={i} kind={} element_id={} status={} {}", o["kind"].as_str().unwrap_or("-"), o["target"]["element_id"], res[i]["status"].as_str().unwrap_or(""),
-                    if res[i]["status"] == "applied" { res[i]["detail"].to_string() } else { format!("reason={}", res[i]["reason"].as_str().unwrap_or("")) });
+                let r = geom_op(nonet, rvtmove, &dir, &cur, &out, k, o, &mut verdict);
+                if r.is_ok() { cur = out; }
+                done(nonet, i, &ops, r, &verdict, &mut res, &mut result);
             }
         }
         if cur != "src.rvt" { if let Ok(b) = std::fs::read(dir.join(&cur)) { result["output_sha256"] = json!(hex(&b)); out_bytes = b; } }
