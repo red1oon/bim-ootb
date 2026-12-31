@@ -290,7 +290,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=912ab23b" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="viewer_db_export.js?v=0bd0e13c" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
@@ -1579,7 +1579,7 @@ function setSelectionIds(ids, primary) {
 // panel live in rvt_params.js, loaded only when a .rvt is picked (or a .rvt-opened part is selected): boot cost 0.
 const _rvtOn = (function () { var q = new URLSearchParams(location.search).get('rvt'); var off = false; try { off = localStorage.getItem('rvt_off') === '1'; } catch (e) { } return q !== '0' && !off; })();   // §RVT-ROUNDTRIP-TOUR T-G2: on; kill switch ?rvt=0 or localStorage rvt_off=1
 let _rvtLoad = null;
-function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=3b80416e'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
+function _rvtLib() { return _rvtLoad || (_rvtLoad = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'rvt_params.js?v=2afc8140'; sc.onload = () => res(window.RvtParams); sc.onerror = () => { _rvtLoad = null; rej(new Error('rvt_params.js')); }; document.head.appendChild(sc); })); }
 function _openRvt(f) { return _rvtLib().then(R => R.open(f, { setStat, openIfc: file => window.STRWalkerOutliner._openIfcFile(file) })).catch(e => { console.warn('§RVT_OPEN_FAIL app=modeller ' + (e && e.message)); setStat('Could not open the Revit file: ' + (e && e.message)); }); }
 window.__openRvt = _openRvt;   // test hook (mirrors window.__commitMove)
 // U1 (prompts/DXF2BIM_ARCHITECT_REVIEW.md, W-PROPS-PANEL): the panel's content is the IFC writer's element for the part (PropsPanel.rowsFor); this only hands it the selection and the bridge
