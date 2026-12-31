@@ -36,7 +36,7 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 10 | Goal: *"the final bijective to gain parity with no fallback blocks"* | 2026-12-23 |
 | 11 | *"Any fail will not allow a push nor film."* A hard fail forces the solution | 2026-12-21 |
 | 12 | A body within its own bar but open-edged ships as UNPROVEN, counted on its own line | 2026-12-23 |
-| 13 | UPSTREAM: HOLD by default. The owner reads the full final text. One point a message, on public files | 2026-12-23 |
+| 13 | UPSTREAM: HOLD by default. The owner reads the full final text. One point a message, on public files. **First it must QUALIFY as a real fix: "QUALIFY" below** | 2026-12-23 |
 | 14 | *"always pull and update from rvt-rs"*: sync and re-cut before measuring; drop a patch upstream covers | 2026-12-25 |
 | 15 | Learn from other projects with credit; adapt code only where ours stays MIT (no GPL / AGPL code) | 2026-12-27 |
 | 16 | Our work and its exchanges stay open; credits name every project and person whose work was used | 2026-12-26 |
@@ -44,6 +44,15 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 18 | *"parity is with Revit itself"*: where Revit's IFC export leaves out or cuts coarser, we go past it; its facts judge | 2026-12-30 |
 | 19 | A fault seen on a file we do not hold: never ask for the file. Find the branch in our code, force it, make it log | 2026-12-30 |
 | 20 | *"Always release early, update often. The rest admin work u can handle"*: no question before a release or its upkeep | 2026-12-30 |
+
+**QUALIFY a fix before any upstream text is drafted** (owner, 2026-12-31: *"make a note to qualify a real fix next time in our rvt lane"*). One "no" = it is not offered; it stays here or is dropped.
+1. **Do we use it ourselves?** It runs in our own reader or instrument, and has for a while. (RvtIO #568 improved a message on an edit our table marks `engine_refuses`: none of our users could ever meet it.)
+2. **Does it make something right that was wrong, or possible that was not?** Counted on public files: before, after, lost. Better words alone are a remark, not a fix.
+3. **Is it new to them?** Said in one sentence: what they learn that their own code, tracker and newest commit do not show.
+4. **Could our proof have failed?** Old and new run on the same inputs, by value, on data that CAN show the harm (count those cases; 0 proves nothing), two reasons at once included, with a red control.
+5. **Has someone who did not hear our reasoning read the change against every sentence of the text?**
+6. **Is it worth the maintainer's hour?** If unsure, no.
+**The case:** #568, sent and closed by us the same day with thanks. "Refusal codes unchanged" was untrue for grouped walls; our like-for-like run was on a file without one. By this list it fails 1, 2, 3 and 4. **Next to be judged by it:** the beam fix 0022 for rvt-rs (1 and 2 look like yes: 288 of 300 beams right on a public sample; 4 and 5 are to be done).
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
