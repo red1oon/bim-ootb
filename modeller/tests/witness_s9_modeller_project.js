@@ -132,7 +132,11 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   await vp.evaluate(async () => { if (window.APP.loadNavigate) await window.APP.loadNavigate(); }); await t.sleep(800);   // the Find/Navigate bundle is lazy
   await vp.evaluate((g) => { window.APP.applyFindScope(g.join(',')); }, guids); await t.sleep(3500);
   await vp.evaluate(() => { const b = document.getElementById('find-erp-btn'); if (b) b.click(); });
-  for (let i = 0; i < 120 && !vlog.some(l => /§PROJ_PUSH_PERSIST/.test(l)); i++) await t.sleep(700);
+  const asked = await vp.waitForSelector('#find-erp-again-push', { visible: true, timeout: 60000 }).then(() => vp.$eval('#find-erp-again', e => e.textContent)).catch(() => '');   // the order was made in the Modeller, so the Viewer asks first; a person says yes
+  if (asked) await vp.click('#find-erp-again-push');
+  for (let i = 0; i < 120 && !vlog.some(l => /§PROJ_PUSH_(PERSIST|DEFER|DBERR)/.test(l)); i++) await t.sleep(700);
+  console.log('  §P4-VIEWER-ASKED "' + asked + '"');
+  console.log('  §P4-VIEWER-SAID ' + (vlog.filter(l => /§(PROJ_PUSH|ERP_PUSH|FIND_COST)/.test(l)).map(l => l.slice(0, 150)).join(' | ') || 'nothing about the order'));   // a push that was not seen is explained by what was said instead
   const vpush = vlog.filter(l => /§PROJ_PUSH project=/.test(l)).pop() || '', vcost = vlog.filter(l => /§FIND_COST/.test(l)).pop() || '';
   const vlink = await vp.evaluate(() => { const a = document.getElementById('find-erp-open'); return a ? { href: a.getAttribute('href'), vis: a.style.display !== 'none' } : null; });
   const vplanned = (vpush.match(/plannedAmt=(\S+)/) || [])[1], vlines = (vpush.match(/lines=\+(\d+)/) || [])[1];
