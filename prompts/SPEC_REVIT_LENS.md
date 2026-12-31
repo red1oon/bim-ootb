@@ -312,3 +312,11 @@ measured on the wall's own mesh (`host_hole.js`), so the door stays in its hole;
 swing keeps it, turned over or not. The 2D plan is drawn from that file, so its arcs follow. A door of the library or of a building that states no operation still leaves as NOTDEFINED, and its plan shows the default: nothing is read into its shape.
 **Not done:** Copy into wall and the Palette take a door as it was before it was turned over; the space bar, Revit's key for this, is not taken.
 **Witness W-DOOR-FLIP** (`modeller/tests/witness_door_flip.js`): by real presses, every corner of the door against its own mirror image; its hole; undo; a reload; the exported file read by our extractor and by the plan writer (`std2d.js`), hinge and swing. Red control `DOOR_FLIP_BREAK=1`.
+
+### §10.5 Measure between two points
+**Issue:** a change starts with "how far is it", and nothing answered (the first lack of §9's list).
+**A person** presses Measure (group View, or Modify ▸ Measure ▸ Measure Between Two References on the ribbon) and clicks two points. A line stands between them with its length on it, its X, Y and Z parts are drawn one after the other in red, green and blue, and the numbers stand
+beside the sizes, in metres to the millimetre. They stay until the next measure or Escape; a second Escape puts the tool away. A drag still turns the view, so the second point may be on another side. Nothing is written.
+**What a click takes:** a corner of the shape under it, else its edge, else the point itself; on a floor or the bare ground also what the drawing tools take there (a wall's corner or face, the grid), by their own code (`designer_wall.js _ground`, `wall_geom.js snapPlan`). The pink marker shows it before the click.
+**The Viewer's tool** (`viewer/measure.js`) was read first: it measures from one raw point of the picture to another, with no snap and no parts, in the Viewer's own axes, and writes into its history. What the two could share is one distance between two points, so nothing was moved to `common/`.
+**Witness W-MEASURE** (`modeller/tests/witness_measure.js`): real clicks a few pixels beside known corners; the numbers against the model's own; the log's length; Escape; the ribbon. Red control `MEASURE_BREAK=1`: nothing is snapped.

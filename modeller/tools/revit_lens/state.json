@@ -561,12 +561,17 @@
    "does": "Not built: single lines take no style."
   },
   "modify/measure/measure/measure-between-two-references": {
-   "state": "none",
-   "does": "Not built: a size shows on what you select or draw; no free measuring."
+   "state": "have",
+   "does": "Click two points: the length and its X, Y and Z parts, taken at corners, edges and the grid. They stand until the next measure or Escape.",
+   "ours": {
+    "button": "b-measure",
+    "toggle": true
+   },
+   "witness": "modeller/tests/witness_measure.js"
   },
   "modify/measure/measure/measure-along-an-element": {
    "state": "none",
-   "does": "Not built: a size shows on what you select or draw; no free measuring."
+   "does": "Not built: Measure takes two points; it does not follow a wall or a curve. A size shows on what you select."
   },
   "modify/measure/aligned-dimension": {
    "state": "none",

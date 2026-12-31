@@ -164,6 +164,7 @@
   <button id="b-palette" data-group="build" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
   <button id="b-schedule" data-group="view" title="Schedule: a table of the model's doors, windows and drawn walls with their type and sizes — edit a cell: it is the same one-row change as typing it on the element (one Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg><span>Schedule</span></button>
   <button id="b-section" data-group="view" title="Section: cut the view — Plan (a horizontal cut 1 m above the floor), Section X, Section Y, Off (click to change); type the plane's position (m) + Enter. A view, not an edit: nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M5 12V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6"/><path d="M5 16v2"/><path d="M19 16v2"/><path d="M9 18h6"/></svg><span>Section</span></button>
+  <button id="b-measure" data-group="view" title="Measure: click two points; the length and its X, Y and Z parts. Corners, edges and the grid are taken. Nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg><span>Measure</span></button>
   <button id="b-browser" data-group="view" class="on" title="Project browser: show or hide the list at the left"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>Browser</span></button>
   <button id="b-props" data-group="view" class="on" title="Properties: show or hide the panel of the selected element"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span>Properties</span></button>
   <button id="b-extrude" data-group="build" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
@@ -1253,11 +1254,12 @@ function _wallTool() {
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
 // one lazy load (the §1 Wall tool's clicks, snapping, typed values and preview — no second drawing tool); roof_geom.js comes with wall_geom.js.
 const bSlab = document.getElementById('b-slab'), bRoof = document.getElementById('b-roof'), bColumn = document.getElementById('b-column'), bBeam = document.getElementById('b-beam'), bStair = document.getElementById('b-stair');
+const _drawCtx = () => ({ canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, btns: { wall: bWall, slab: bSlab, roof: bRoof, column: bColumn, beam: bBeam, stair: bStair }, clearSelection: () => highlight(null), showSnapMarker, clearSnapMarker });
 const _drawTool = (tool, label) => async () => {
   setStat('loading the ' + label + ' tool…');
   let W; try { W = (await Promise.all([_wallTool(), window.Bonsai.markLib()]))[0]; } catch (e) { setStat(label + ' tool did not load: ' + e.message); return; }
-  if (sketching) exitSketch();
-  W.toggle(null, { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, btns: { wall: bWall, slab: bSlab, roof: bRoof, column: bColumn, beam: bBeam, stair: bStair }, clearSelection: () => highlight(null), showSnapMarker, clearSnapMarker }, tool);   // §1b WALL-SNAP: Move's snap marker
+  if (sketching) exitSketch(); if (window.MeasureTool && window.MeasureTool.active) window.MeasureTool.toggle(false);
+  W.toggle(null, _drawCtx(), tool);   // §1b WALL-SNAP: Move's snap marker
 };
 bWall.onclick = _drawTool('wall', 'Wall');
 bSlab.onclick = _drawTool('slab', 'Slab');
@@ -1265,6 +1267,18 @@ bRoof.onclick = _drawTool('roof', 'Roof');
 bColumn.onclick = _drawTool('column', 'Column');
 bBeam.onclick = _drawTool('beam', 'Beam');
 bStair.onclick = _drawTool('stair', 'Stair');   // prompts/SPEC_STAIRS.md
+// §MEASURE (prompts/SPEC_REVIT_LENS.md §10.5 — Witness: W-MEASURE): measure_tool.js, loaded on the first press; it takes the drawing tools' own points, so their module comes with it
+const bMeasure = document.getElementById('b-measure');
+let _measP = null;
+bMeasure.onclick = async () => {
+  try {
+    if (!_measP) _measP = Promise.all([_wallTool(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'measure_tool.js?v=00000000'; s.onload = res; s.onerror = () => rej(new Error('measure_tool.js did not load')); document.head.appendChild(s); })]).then(([W]) => { if (!W.ctx) W.toggle(false, _drawCtx());
+      window.MeasureTool.init(Object.assign({ row: document.getElementById('dim-row'), controls, pickAt }, _drawCtx(), { btn: bMeasure })); });
+    await _measP;
+  } catch (e) { _measP = null; setStat('The measure tool did not load: ' + e.message); return; }
+  if (!window.MeasureTool.active) { if (window.DesignerWall.active) window.DesignerWall.toggle(false); if (moving) exitMove(); }
+  window.MeasureTool.toggle();
+};
 // §SECTION (prompts/SPEC_DESIGNER_PARITY.md §9a — Witness: W-SECTION-CUT): the section cut is section_plane.js, loaded on the first click (BROWSER_BOOT_WEIGHT
 // rule 4). A view, not an edit: no row. #b-section cycles Off → Plan → Section X → Section Y; #dim-section + Enter moves the plane.
 const bSection = document.getElementById('b-section'), dimSection = document.getElementById('dim-section');
@@ -2209,7 +2223,7 @@ window.Bonsai.selectByGuid = (guid) => {
   if (fid != null && !anchor) { const sel = window.Bonsai.select(fid); if (window.Bonsai.frameFeature) window.Bonsai.frameFeature(fid); window.__lastGuidSelect = { guid, fid, sel, via: 'feature' }; return true; }
   const ok = !!window.Bonsai.frameElementByGuid(guid); window.__lastGuidSelect = { guid, fid: null, via: ok ? 'frame' : 'none' }; return ok;
 };
-function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
+function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.MeasureTool && window.MeasureTool.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
 // §Q2 (RESUME_MODELLER_POLISH2.md — Witness: W-E2E-INSTPICK): walked fixtures live as InstancedMesh buckets
 // under dwRoot (NOT direct children of g), so the old non-recursive intersect never even raycast them — a
 // canvas click on a walked fixture was a silent miss, instanceId or not. Include the buckets; THREE populates
@@ -2325,7 +2339,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
 // object still shows 'pointer'. One mode is active at a time, but the order is defensive. Pure CSS cursor, no deps.
 function modeCursor() {
   if (inserting || pasting || insOpening || (window.DesignerPalette && window.DesignerPalette.placing)) return 'copy';   // … / a palette door into a wall   // dropping a new component / a pasted copy / a door copy into a wall
-  if (sketching || routing || _mirror || _split || (window.DesignerWall && window.DesignerWall.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
+  if (sketching || routing || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.MeasureTool && window.MeasureTool.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
   if (edgePicking) return 'crosshair';          // picking edges to fillet
   if (gridMoving) return 'grab';                // grabbing a gridline to drag
   if (roomMoving) return 'grab';                // room armed via the Outliner — drag anywhere on canvas
