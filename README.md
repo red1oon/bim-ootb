@@ -78,7 +78,7 @@ python3 -m http.server 8000      # then open http://localhost:8000
 
 Tests: `cd tests && npm install && npx playwright test`
 
-**Where the pieces come from.** This repo is the whole app: `index.html` (landing), `viewer/`, `modeller/`, `erp/` and `common/` are served as they are, with no build or assembly step; only the service workers (`*/sw.js`) are generated at deploy time (`node scripts/gen_manifest.js --sw`). The landing page's `<script>` tags are generated from `viewer/modules.json` by `scripts/gen_manifest.js`. Building databases are not in git (see Deploy above). If you copy the site elsewhere, no file has to be fetched from another repo.
+**Where the pieces come from.** This repo is the whole app: `index.html` (landing), `viewer/`, `modeller/`, `erp/` and `common/` are served as they are, with no build or assembly step; only the service workers (`*/sw.js`) are generated at deploy time (`node scripts/gen_manifest.js --sw`). The landing page's `<script>` tags are generated from `viewer/modules.json` by `scripts/gen_manifest.js`. Building databases are not in git (see [Deploy](#deploy)). If you copy the site elsewhere, no file has to be fetched from another repo.
 
 **Visitor counter.** The landing page loads a GoatCounter beacon **only on the project's own site (`red1oon.github.io`)**; on localhost, a self-hosted copy or any other host nothing is loaded and nothing is sent. The self-host installer (About box → self-host) also removes the beacon and the Live Stats link from the copy it unpacks (`scripts/selfhost_strip_beacon.py`; proven by `tests/witness_selfhost_no_beacon.js`). On the project's own site `?ignore-me` keeps your device out of the count.
 
@@ -139,7 +139,7 @@ Measured on the public MIT sample `2024_Core_Interior`, with Revit 2026.1 as the
 
 It won't replace Autodesk or SAP this year. It already does things they were never shaped to do — and it gets closer every week, mostly because it's a genuine blast to build.
 
-**This README is the doorway, not the house.** The works — the proofs, the changes, the arguments — are in the docs and the commit log below. Scour them, break the thing, send a fix.
+**This README is the doorway, not the house.** The works — the proofs, the changes, the arguments — are in the docs and the commit log. Scour them, break the thing, send a fix.
 
 - ▶️ [Open the live app](https://red1oon.github.io/bim-ootb/) · [Film: a Revit file in the browser, to 4D and ERP (2 min)](https://youtu.be/F9U6qZWBWVE)
 - 🧭 [What's landed vs the frontier](https://red1oon.github.io/BIMCompiler/StrategicIndustryPositioning/)
@@ -159,7 +159,7 @@ It won't replace Autodesk or SAP this year. It already does things they were nev
 1. **uniCenta POS** — *landed* as a standalone till, kitchen and branch-admin screen, driven by replenishment (the POS lifecycle as folds over the same ledger). Guide: [Till & Kitchen User Guide](https://red1oon.github.io/BIMCompiler/TillUserGuide/).
 2. **Warehouse mobile walk** — *landed*: a phone-first pick/put-away "walk the aisles" app over the same tenant ([ERP guide §10](https://red1oon.github.io/BIMCompiler/ERPUserGuide/#10-warehouse-walk)).
 
-**BIM — authoring.** The DAGeVu modeller (above) now brings B-rep authoring to the browser over the op-log; next:
+**BIM — authoring.** The Modeller (DAGeVu) now brings B-rep authoring to the browser over the op-log; next:
 
 1. **Modeller 3D Grid** — the DAGeVu modeller now drives authoring through a live 3D grid (stretch ≠ scale, wall-opening containment, conformity indicators); the old 2D canvas overlay has given way to this as the active frontier.
 
