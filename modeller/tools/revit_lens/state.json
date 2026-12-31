@@ -2049,6 +2049,86 @@
     "button": "b-export"
    },
    "witness": "modeller/tests/witness_viewer_db_export.js"
+  },
+  "massing-and-site/conceptual-mass/3d-sketch": {
+   "state": "none",
+   "does": "Not built: no rough mass shapes. A building starts from real elements or drawings."
+  },
+  "massing-and-site/conceptual-mass/place-mass": {
+   "state": "none",
+   "does": "Not built: no rough mass shapes. A building starts from real elements or drawings."
+  },
+  "massing-and-site/conceptual-mass/show-mass-by-view-settings": {
+   "state": "none",
+   "does": "Not built: no rough mass shapes. A building starts from real elements or drawings."
+  },
+  "massing-and-site/conceptual-mass/show-mass-form": {
+   "state": "none",
+   "does": "Not built: no rough mass shapes. A building starts from real elements or drawings."
+  },
+  "massing-and-site/conceptual-mass/show-mass-form-and-floors": {
+   "state": "none",
+   "does": "Not built: no rough mass shapes. A building starts from real elements or drawings."
+  },
+  "massing-and-site/conceptual-mass/show-mass-surface-types": {
+   "state": "none",
+   "does": "Not built: no rough mass shapes. A building starts from real elements or drawings."
+  },
+  "massing-and-site/conceptual-mass/show-mass-zones-and-shades": {
+   "state": "none",
+   "does": "Not built: no rough mass shapes. A building starts from real elements or drawings."
+  },
+  "massing-and-site/model-by-face/curtain-system": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-by-face/curtain-system-by-face": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-by-face/floor": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-by-face/floor-by-face": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-by-face/roof": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-by-face/roof-by-face": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-by-face/wall": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-by-face/wall-by-face": {
+   "state": "none",
+   "does": "Not built: there are no mass shapes, so no face to build on."
+  },
+  "massing-and-site/model-site/parking-component": {
+   "state": "none",
+   "does": "Not built: no site objects such as trees or parking bays."
+  },
+  "massing-and-site/model-site/site-component": {
+   "state": "none",
+   "does": "Not built: no site objects such as trees or parking bays."
+  },
+  "massing-and-site/modify-site/graded-region": {
+   "state": "none",
+   "does": "Not built: there is no ground surface to shape or label."
+  },
+  "massing-and-site/modify-site/label-contours": {
+   "state": "none",
+   "does": "Not built: there is no ground surface to shape or label."
+  },
+  "massing-and-site/modify-site/property-line": {
+   "state": "none",
+   "does": "Not built: no site boundary line."
   }
  }
 }
