@@ -815,6 +815,197 @@
   "steel/fabrication-elements/holes": {
    "state": "none",
    "does": "Not built: holes cannot be put in a steel part by hand."
+  },
+  "systems/collaboration/pandid-settings": {
+   "state": "none",
+   "does": "Not built: no process and pipe diagrams."
+  },
+  "systems/electrical/cable-tray": {
+   "state": "none",
+   "does": "Not built: no cable tray. Route makes a plain square bar that is not saved as one."
+  },
+  "systems/electrical/cable-tray-fitting": {
+   "state": "none",
+   "does": "Not built: no cable tray, so no fittings for it."
+  },
+  "systems/electrical/conduit": {
+   "state": "none",
+   "does": "Not built: no drawing a conduit run. Insert holds short ready pieces only."
+  },
+  "systems/electrical/conduit-fitting": {
+   "state": "partly",
+   "does": "Insert sets down a ready conduit elbow, found by search. It joins nothing.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/electrical/electrical-equipment": {
+   "state": "partly",
+   "does": "Insert sets down a panel board or an alarm panel, found by search. No circuits.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/electrical/lighting-fixture": {
+   "state": "partly",
+   "does": "Insert sets down a ready light, found by search, or Walk places lights by rule. Not wired to a circuit.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/fabrication/fabrication-part": {
+   "state": "none",
+   "does": "Not built: no shop-made parts from a maker's catalogue."
+  },
+  "systems/hvac/air-terminal": {
+   "state": "partly",
+   "does": "Insert sets down a ready diffuser, found by search, or Walk places them by rule. Not joined to a duct.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/hvac/convert-to-flex-duct": {
+   "state": "none",
+   "does": "Not built: no flexible duct."
+  },
+  "systems/hvac/duct-accessory": {
+   "state": "none",
+   "does": "Not built: no dampers or other parts set into a duct."
+  },
+  "systems/hvac/duct-fitting": {
+   "state": "partly",
+   "does": "Insert sets down a few ready duct fittings, found by search. They join nothing.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/hvac/duct-or": {
+   "state": "none",
+   "does": "Not built: a duct cannot be drawn. Route makes a plain square bar that is not saved as a duct; Walk lays duct runs only in some buildings."
+  },
+  "systems/hvac/flex-duct": {
+   "state": "none",
+   "does": "Not built: no flexible duct."
+  },
+  "systems/mechanical/mechanical-control-device": {
+   "state": "none",
+   "does": "Not built: no thermostats or sensors."
+  },
+  "systems/mechanical/mechanical-equipment": {
+   "state": "partly",
+   "does": "Insert sets down an exhaust fan or a water tank set, found by search. No other plant, and nothing is connected.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/mep-detailing/mep-fabrication-ductwork-stiffener": {
+   "state": "none",
+   "does": "Not built: no stiffeners on ducts."
+  },
+  "systems/model/component/model-in-place": {
+   "state": "partly",
+   "does": "Sketch an outline and pull it up into a solid. No blend, revolve or category.",
+   "ours": {
+    "button": "b-sketch"
+   },
+   "witness": "modeller/tests/witness_e2e_sketch.js"
+  },
+  "systems/model/component/place-a-component": {
+   "state": "partly",
+   "does": "From the Palette: furniture, and sanitary or appliance types of a model you have opened, set on a floor. Not on a wall or a ceiling.",
+   "ours": {
+    "button": "b-palette",
+    "panel": "palette-panel"
+   },
+   "witness": "modeller/tests/witness_palette_furniture.js"
+  },
+  "systems/pandid-collaboration/pandid-modeler": {
+   "state": "none",
+   "does": "Not built: no process and pipe diagrams."
+  },
+  "systems/plumbing-and-piping/flex-pipe": {
+   "state": "none",
+   "does": "Not built: no flexible pipe."
+  },
+  "systems/plumbing-and-piping/parallel-pipes": {
+   "state": "none",
+   "does": "Not built: no pipes laid side by side from one that is there."
+  },
+  "systems/plumbing-and-piping/pipe": {
+   "state": "none",
+   "does": "Not built: a pipe cannot be drawn. Route makes a plain square bar that is not saved as a pipe; Walk lays pipe runs only in some buildings."
+  },
+  "systems/plumbing-and-piping/pipe-accessory": {
+   "state": "partly",
+   "does": "Insert sets down a ball valve or a backflow valve, found by search. Not joined to a pipe.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/plumbing-and-piping/pipe-fitting": {
+   "state": "partly",
+   "does": "Insert sets down a few ready bends, elbows and tees, found by search. They join nothing.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/plumbing-and-piping/pipe-or-pipe-placeholder": {
+   "state": "none",
+   "does": "Not built: a pipe cannot be drawn. Route makes a plain square bar that is not saved as a pipe; Walk lays pipe runs only in some buildings."
+  },
+  "systems/plumbing-and-piping/plumbing-equipment": {
+   "state": "partly",
+   "does": "Insert sets down a toilet, sink, bath or shower, found by search, or Walk places them by rule. No pipe connections.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/plumbing-and-piping/sprinkler": {
+   "state": "partly",
+   "does": "Insert sets down a ready sprinkler head, found by search, or Walk places heads by rule. Not joined to a pipe.",
+   "ours": {
+    "button": "b-insert",
+    "panel": "ins-panel"
+   },
+   "witness": "modeller/tests/witness_insert_no_box.js"
+  },
+  "systems/work-plane/ref-plane": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "systems/work-plane/reference-plane": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "systems/work-plane/set": {
+   "state": "none",
+   "does": "Not built: the chosen level is always the work plane."
+  },
+  "systems/work-plane/show": {
+   "state": "none",
+   "does": "Not built."
+  },
+  "systems/work-plane/set/pick-a-plane": {
+   "state": "none",
+   "does": "Not built: the chosen level is always the work plane."
   }
  }
 }
