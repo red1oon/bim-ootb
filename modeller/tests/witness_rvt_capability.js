@@ -88,6 +88,7 @@ const cases = [
   ['wall height → engine_refuses', (d => d.apply === false && d.status === 'engine_refuses')(D({ op_kind: 'GEOM_PARAM', element_class: 'IfcWallStandardCase', param: 'WALL_USER_HEIGHT_PARAM', engine: 'rvtio' }))],
   ['move through rvtio → engine_refuses (rvtio_unsupported)', (d => d.apply === false && d.reason === 'capability:engine_refuses')(D({ op_kind: 'GEOM_MOVE', engine: 'rvtio' }))],
   ['move through another engine → untested, not applied', (d => d.apply === false && d.status === 'untested')(D({ op_kind: 'GEOM_MOVE', engine: 'record_writer' }))],
+  ['a walked plumbing fixture, under both names a reader gives it → applied on 2025, not on 2024 (§RVT-CLASS-RENAMED)', ['IfcSanitaryTerminal', 'IfcFlowTerminal'].every(c => D({ op_kind: 'GEOM_INSERT', element_class: c, revit_release: '2025', engine: 'rvt-vault' }).apply === true && D({ op_kind: 'GEOM_INSERT', element_class: c, revit_release: '2024', engine: 'rvt-vault' }).apply === false)],
   ['a kind the table never heard of → hole, not applied', (d => d.apply === false && d.hole === true)(D({ op_kind: 'GEOM_NEVER_HEARD_OF' }))],
   ['release not yet read → the answer says so, the row still answers', (d => d.unknown_keys === true)(D(Object.assign({}, win, { revit_release: null })))],
 ];
@@ -106,6 +107,18 @@ say(`§RVT_PARITY engine=rvtio kinds_with_an_applicable_cell=${P.apply}/${P.tota
 { const PV = Cap.parity(LIVE, R.kinds, { engine: 'rvt-vault' }), one = R.kinds.filter(k => ['two_reader_proven', 'revit_opened'].indexOf(P.kinds[k]) >= 0 || ['two_reader_proven', 'revit_opened'].indexOf(PV.kinds[k]) >= 0);
   say(`§RVT_PARITY engine=rvt-vault+rvtio kinds_with_an_applicable_cell=${one.length}/${R.kinds.length} kinds=${one.join(',')} revit=${REVIT}`); }
 check('K7', 'the parity count is arithmetic-consistent (every kind lands in exactly one status bucket)', Object.values(P.by_status).reduce((a, b) => a + b, 0) === P.total, `buckets_sum=${Object.values(P.by_status).reduce((a, b) => a + b, 0)} total=${P.total}`);
+
+// K8 (§RVT-CLASS-RENAMED): the table addresses an element by the class the READER gives it. When a new pin renames a class, the row still reads "proven" and the page answers "untested"
+//    for every element (11 walked fixtures, live 2026-12-26 to 2026-12-31). So each proven row must name at least one class the pinned reader writes. env RVT_RS_SRC = the reader's source tree;
+//    A class only a family's own "Export to IFC As" can bring (revit_class "Ifc…") does not count.
+//    without it nothing is judged and the line says so (CI holds no reader source). Run it at every pin move.
+const deadRows = (t, written) => t.cells.filter(c => c.element_class && ['two_reader_proven', 'revit_opened'].indexOf(c.status) >= 0 && !c.element_class.split('|').some(k => written.has(k.toUpperCase().replace('STANDARDCASE', '')))).map(c => `${c.op_kind}/${c.element_class}`);
+{ const f = process.env.RVT_RS_SRC && path.join(process.env.RVT_RS_SRC, 'src', 'ifc', 'category_map.rs');
+  if (!f || !fs.existsSync(f)) say('§RVT_CAP_READER_CLASSES not judged: RVT_RS_SRC names no reader source');
+  else { const written = new Set([...fs.readFileSync(f, 'utf8').matchAll(/revit_class:\s*"(?!Ifc)[^"]+",\s*ifc_type:\s*"(IFC[A-Z0-9]+)"/g)].map(m => m[1])), dead = deadRows(LIVE, written);
+    check('K8', 'every proven row names a class the pinned reader writes', written.size < 20 ? null : dead.length === 0, `classes_in_the_reader_map=${written.size} dead_rows=${dead.join(',') || 'none'}`);
+    const b = clone(LIVE); b.cells.find(c => c.op_kind === 'GEOM_INSERT' && c.status === 'two_reader_proven').element_class = 'IfcSanitaryTerminal';
+    check('R6', 'RED: the row as it stood on 2026-12-31 → K8 must name it', deadRows(b, written).length === 1, `dead_rows=${deadRows(b, written).join(',')}`); } }
 
 // ---- RED controls: each broken table must be caught by the check it targets
 const red = (id, issue, caught) => check(id, 'RED: ' + issue, caught === null ? null : caught, caught === null ? 'could not run' : (caught ? 'the check said WRONG as it must' : 'the check said CLEAN on a broken table: the witness cannot fail'));

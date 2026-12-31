@@ -46,8 +46,11 @@ const CLAIMS = [
   L('edit_cli.js from ' + (LOCAL ? 'THIS checkout (--local: its own page, not the live site)' : 'the live site') + ', ' + cli.length + ' bytes, run from ' + dir);
   let pass = 0, fail = 0; const chk = (n, c, d) => { if (c) pass++; else fail++; console.log((c ? '  ✅ ' : '  ❌ ') + n + (d ? '  ' + d : '')); };
   const run = (args) => new Promise((res) => { let o = ''; const p = spawn('node', ['edit_cli.js'].concat(args.split(' ')), { cwd: dir, env: process.env, stdio: ['ignore', 'pipe', 'ignore'] }); p.stdout.on('data', d => { o += d; }); p.on('close', c => { let j = null; try { j = JSON.parse(o); } catch (e) {} res({ code: c, json: j }); }); });
+  // GUIDE_PAR=3: three commands at a time (each its own page and folder of results; every check and the one verdict are the same). One after the other they pass half an hour on a busy machine.
+  if (process.env.GUIDE_ONLY) { const want = process.env.GUIDE_ONLY.split(','); CLAIMS.splice(0, CLAIMS.length, ...CLAIMS.filter(c => want.indexOf(c.name.split(' ')[0]) >= 0)); }   // GUIDE_ONLY=G5,G6: these alone; never a PASS of the whole (PARTIAL)
+  const PAR = Math.max(1, +process.env.GUIDE_PAR || 1), got = new Array(CLAIMS.length); { let i = 0; await Promise.all(Array.from({ length: PAR }, async () => { while (i < CLAIMS.length) { const k = i++; got[k] = await run(CLAIMS[k].args); } })); }
   for (const c of CLAIMS) {
-    const r = await run(c.args);
+    const r = got[CLAIMS.indexOf(c)];
     let ok = false; try { ok = r.code === c.exit && !!r.json && c.check(r.json); } catch (e) { L('check threw ' + e.message); }
     chk(c.name, ok, 'exit=' + r.code + ' ms=' + (r.json && r.json.ms));
     if (!ok) L((r.json && r.json.error ? 'error="' + String(r.json.error).slice(0, 300) + '" ' : '') + 'got ' + JSON.stringify(r.json && (r.json.edits || r.json.model)).slice(0, 900));
@@ -62,6 +65,6 @@ const CLAIMS = [
       chk('P ' + c.name.split(' ')[0] + ' the page prints its command and its numbers', miss.length === 0, miss.length ? 'missing: ' + miss.join(' | ') : '');
     }
   }
-  console.log('§WITNESS_PROPOSER_GUIDE pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : 'PASS'));
+  console.log('§WITNESS_PROPOSER_GUIDE pass=' + pass + ' fail=' + fail + ' verdict=' + (fail ? 'FAIL' : process.env.GUIDE_ONLY ? 'PARTIAL' : 'PASS'));
   process.exit(fail ? 1 : 0);
 })().catch(e => { L('verdict=INCONCLUSIVE reason=' + (e && e.stack || e)); process.exit(2); });

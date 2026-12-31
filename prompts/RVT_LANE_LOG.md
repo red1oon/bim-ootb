@@ -2497,3 +2497,204 @@ ends off the vector by at most 3.55e-15 ft, 0 of 2,678 other elements read other
 **Not run:** pipes on the 2026 plumbing sample (ducts 2026 run); W-RVT-HANDBACK-UI, -DOOR-MARK, -WALK-SAVEBACK (their edits are not moves, or are walls and doors as above); `code-facts check --ci`.
 **Not judged:** what Revit shows (`revit=not_opened`); a change file of thousands of parts (the trace takes the ids on the command line, which Windows caps; a refused trace falls back to part by part).
 **RELEASE:** the instrument on this branch may go into a release as it is; no version number was changed here.
+
+## §RVT-W8-FITTINGS — SPEC 2026-12-31, step 0 a measure, written before it (queue item W8: a moved pipe or duct with its fittings; follows §RVT-W8-PIPE-DUCT)
+**Owner, verbatim:** *"I rather rvt gain complete parity before filming it"* (2026-12-31).
+**Issue:** a straight pipe's or duct's move goes back into the `.rvt` alone. Its fittings stay, so the joints stand open and the page tells the user to close them in Revit.
+**Step 0, a measure, no product change.** Public Autodesk HVAC and plumbing samples, saves of 2025 and 2026; private folder `runs/w8_fittings/`.
+- **0a, the connections:** what the reader states (`m_connector_N_element`) per class: who is joined to whom, one side or both; classes met at a pipe's or duct's ends (fittings, accessories, equipment, terminals, fixtures); what follows a part without a connector (insulation, lining);
+  per straight part the connected run it belongs to: its size, and what in it is not a pipe, a duct or a fitting. A part the reader lists no connector for, standing on an end of another part, is counted: it is a joint the reader does not report.
+- **0b, a fitting's own records, the twin method:** two fittings of one class, type, size, lie and level differ in place only. Their records of equal size are laid side by side; an 8-byte number that differs by exactly the vector between their boxes is a position, as Revit stored it.
+  Against it: the planner's family-instance rule (box corners and centre, points on them, the instance origin) and, where that fails, a rule on the fitting's own box and connector points. Per class: pairs, positions, caught, missed, shifted by the rule alone; each miss named by offset and record size.
+- **0c, the connector points:** where a joint's point is stored, in which record of which side, and whether both sides of one joint store the same point. It is also the judge of "the joint is closed" after a move.
+- **Controls that can fail:** the vector + 1 ft (must find about none); straight pipes and ducts of the same files by the own-line rule of §RVT-W8-PIPE-DUCT (must give about 0 missed again). A class with no twin pair prints INCONCLUSIVE.
+**What it decides (step 1):** which of (a) the pipe and its directly joined fittings, (b) the whole connected run, (c) not yet. A rule that leaves no open joint is the only one taken; where one would open, the move is refused by name.
+
+### §RVT-W8-FITTINGS — RESULT of step 0 and DECISION of step 1, 2026-12-31: (c), not yet. A moved pipe cannot take its fittings without a neighbour being STRETCHED, which no one writes (public samples; private `runs/w8_fittings/`)
+**0a, the connections (reader's own links; 2025 and 2026 alike).** Every end of every straight part has a listed neighbour standing on it (HVAC 2,106 of 2,106 ends, plumbing 6,464 of 6,464). No straight part is free.
+| | HVAC (1,053 ducts) | plumbing (3,051 pipes, 181 ducts) |
+|---|---|---|
+| connected runs; their sizes | 37; largest 102 | 3; 6,125, 187 and 91 |
+| straight parts in a run of only pipes, ducts and fittings | **0** | **0** |
+| what else the runs reach | terminals, equipment, flex ducts | fixtures, equipment, terminals, accessories |
+| straight parts whose direct fittings join nothing else (end caps) | 0 | 0 |
+| moves (6 ways x 0.25 ft a part) that close IF neighbours could be stretched; a model of the solve, not Revit's | 1,176 of 6,318 | 7,427 of 19,392 (2026: 7,401) |
+| of those, moves needing no stretch | 0 | 0 |
+| what stops the others | terminal 3,226, equipment 1,636, flex duct 280 | fixture 9,502, equipment 1,983, terminal 480 |
+**0b, a fitting's own records (twins: same class, type, level, box and joined ends; positions = numbers that differ by the vector between the boxes).**
+| class, save of 2025 (2026 the same but where given) | pairs | positions, records over 200 bytes | planner's rule: missed / alone | own-box rule: missed / alone | positions, chain record | control, vector + 1 ft: found |
+|---|---|---|---|---|---|---|
+| duct fitting, HVAC | 250 | 6,287 | 1,257 / 5 | **0** / 5 | 772, all in its box | 31 |
+| duct fitting, plumbing | 39 | 1,020 | 158 / 24 | **0** / 24 | 98 | 0 |
+| pipe fitting, plumbing | 250 | 6,346 (6,320) | 769 / 321 (740 / 317) | **0** / 326 (0 / 322) | 461 (457), 33 of them elsewhere | 66 |
+| pipe accessory, plumbing | 53 | 812 | 205 / 0 | **0** / 0 | 72 | 14 |
+- **Own-box rule:** the points inside its own box (slack 0.01 ft: a cap's lip stands 0.009 ft out), the joined ends, the origin of each rotation, and that origin again **with its height counted from the level** (x, y, z - elevation; the planner does not know this one). "Alone": every one differs between the twins by another amount (a twin turned or mirrored); none is a number the two share.
+- **The box** stands in the fitting's chain record at no fixed place (0x272 to 0x666 bytes in, and others), never with the marker the planner looks for: the planner's search finds a header for 0 of 3,924 fittings and accessories (HVAC and plumbing of 2025), so today it has no record of a fitting at all. The box is where the reader found it, as for a pipe.
+- **Not located, said:** 18 pipe fittings have a second block that starts with their id (the frame rule reads 557,060 bytes, likely a tag and no length) holding their points from offset 0x10, 0x28, 0x40, 0x58 on: in none of the records a writer addresses (the 33 above). Chain records of unequal size are not compared (pipe fittings 139 of 253, duct 67 of 253).
+**0c, the joint's point** is the straight part's end, stored on BOTH sides, in the fitting's records over 200 bytes: duct 265 of 265 (and 44 of 44), accessory 31 of 31, pipe fitting 766 of 778 (2026: 770); in the other 12 (8) the nearest stored point is off the pipe's end: 5 (5) by under 0.001 ft, 7 (3) by under 0.1 ft, cause not read. Every fitting's records name the pipe.
+**Controls:** vector + 1 ft finds 0 to 67 numbers against thousands: PASS. Straight parts by the own-line rule of §RVT-W8-PIPE-DUCT on these dumps: missed 0 (ducts 1,763 positions, 2 alone; pipes 2,353, 0 alone): PASS. **Not held out:** the own-box rule was widened twice after reading its misses on these same samples.
+**Not measured:** insulation and lining (Revit's own export of these samples holds no covering); flex ducts and pipes; terminals, equipment, fixtures; saves of 2024.
+**DECISION (step 1): (c).** (a) pipe + its direct fittings leaves the joint at each fitting's other side open, on every straight part measured. (b) the whole run would be written for NONE of 4,285 straight parts, since every run reaches a terminal, fixture or equipment: a writer with nothing to write and no witness that could say PASS. So step 2 is NOT built; no product code changed, and the regression files are as before because nothing that writes them was touched.
+**Stricter option, one line:** today's lone move stays as released and is not silent (the page says "the N it is joined to stay where they were: close the joints in Revit"); no move with fittings is offered until the joints close.
+**Next bounded job (§RVT-SAVE-BACK-GAP item 1 and the way into item 2): the LENGTH of a straight pipe or duct.** Spec, then a measure on twins that differ in length (which numbers follow the end, which the length), then the planner writes a stretch. Then "move": fittings carried by the own-box rule + the neighbours stretched, refused by name where the chain meets a terminal, fixture or equipment (the model above: 19 % of the HVAC sample's moves and 38 % of the plumbing sample's would close).
+
+## §RVT-W8-STRETCH — SPEC 2026-12-31, step 0 a measure, written before it (§RVT-SAVE-BACK-GAP item 1: the length of a straight pipe or duct; what blocks moving it with its fittings)
+**Issue:** a pipe or duct made longer or shorter in the Modeller (`GEOM_SCALE` on a held part: the low end of that axis stays, the high end goes) is not written into the `.rvt`: no one has read which stored numbers follow an end, and which hold the length or something made from it.
+**Method, no product change.** Public HVAC and plumbing samples, saves of 2025 and 2026; private `runs/w8_stretch/`. Twins: one class, type, size, level and direction of the saved line, differing in length (and in place). Laid on the first twin's fixed end, every number that differs must be one of:
+follows the fixed end; follows the moved end; follows the middle; holds the length (or the line's parameter); made from the length (in proportion: area, volume); unchanged. What is none of these is named by record size and offset. Each class of place is counted apart.
+**Held out, stated now:** the rule is read on the pairs whose lower ElementId is EVEN in the saves of 2025. It is judged on the ODD pairs of 2025, on all pairs of 2026 (the same models saved again: weak), and on straight parts of a sample NOT opened for this yet (Revit's 2023 basic and advanced MEP samples; a save of 2023 judges the rule, and opens no writing for 2023).
+**The fittings' own-box rule** (§RVT-W8-FITTINGS, widened twice on the samples it was read from) is judged unchanged on the fittings of that other sample: PASS only if it misses nothing there, else its misses are named.
+**Controls that can fail:** the difference of length + 1 ft (must find about none); a rule that moves the wrong end (must disagree with the twins); a class with no twin pair prints INCONCLUSIVE.
+**What it decides:** writable only if, held out, no place is left unexplained that the rule would have to change. A value made from the length that cannot be computed exactly is listed with what leaving it would show. Taps along the part (a third connection): refused by name. A slanted part, a change of size, saves of 2023 and 2024: not written.
+
+### §RVT-W8-STRETCH — the rule as read on the rule-making pairs, FROZEN 2026-12-31 before the held-out run (`rule.py` sha256 0ab80f9cd0b1d7f7; the fittings' `twins_f.py` f999df1f84c4dd55, unchanged)
+One straight part, one end going dL along its own line, the other staying. It changes: in the chain record and the solid, the box's corner on the moved side; the saved line's parameter at the moved end (its origin stays); every point on the moved end's plane within reach of the part (a face's origin can stand about 1 ft off it);
+the moved end's height above its level (the level worked out from the two ends and two heights together: the reader's start / end names of the heights do not always go with its points); in the solid, every number equal to the length with either sign (1e-6); in the data record the flow block:
+pressure drop (= friction x length) and loss coefficient (coefficient x velocity pressure = drop), pipes and ducts at their own spacings. Refused: a length equal to one of the part's own sizes, circle coordinates, 1, 2, pi/2 or pi; a point inside the box between the ends.
+On the rule-making pairs: nothing written wrong; left and not following the length: -2 to -0, -0.25 to 0.25, 2.5 to 10, and differences in the sixth decimal.
+
+### §RVT-W8-STRETCH — HELD OUT, first round: the frozen rule FAILS on the odd pairs of 2025; revised, and its held-out set moves to the 2023 samples (written before they are opened)
+- Ducts (HVAC 147 pairs, plumbing 32): nothing written wrong. Pipes (300 pairs): **13 numbers written wrong**, all on one vertical pipe with one end at its level: a height of 0 beside the other height is also what unrelated zeros look like. (11 more the judge called wrong are the twin's own number; it had mislabelled them.)
+- Revision (`rule.py` sha256 bc7299082bd18af0): the two heights are taken at their FIRST place in the data record only, never searched for in the solid. The odd pairs are now read, so they are no longer held out. **The held-out verdict of the revised rule rests on the 2023 MEP samples alone** (basic and advanced; other buildings, not opened until now).
+- **Two more faults found on the read sets before the held-out run, both mine.** The judge checked for the length, line and flow places only what the TWIN holds, not the number the rule would write, so it could not fail on them (the +1 ft control showed it).
+  Made to check both, it found the rule writing a SHORTENED part's far ring LONGER (`copysign` threw away the sign of dL). Fixed. **Held-out run with `rule.py` 189e3d42ffdc9e2b, `judge_rule.py` 863557651f6fd1df**; on the four read halves nothing is written wrong.
+- **The 2023 samples give NO verdict (INCONCLUSIVE, not a pass):** in a save of 2023 no record of a pipe, duct or fitting frames as it does in 2025 / 2026 (0 records over 200 bytes on 2,478 fittings), so nothing can be read. The held-out set is replaced, **before opening it**, by the two other public services samples saved by 2025:
+  Golden Nugget building services and Autodesk's Japanese equipment sample. Same `rule.py` and `judge_rule.py` hashes, same `twins_f.py` for the fittings.
+
+### §RVT-W8-STRETCH — RESULT of the measure and DECISION, 2026-12-31: WRITABLE, for a part along X, Y or Z (public samples; private `runs/w8_stretch/`)
+**What a length change moves** (one straight part; records over 200 bytes unless said; offsets as read on ducts 1,719 and pipes 1,736 bytes):
+| place | where | follows |
+|---|---|---|
+| box, twice in the solid and once in the chain record | solid 0x20 and 0x50; chain at the reader's place | the moved side's corner |
+| the saved line `t0, t1, origin` | data record, t0 16 and t1 8 bytes before the origin | the parameter at the moved end; the origin stays |
+| the two ends, face origins on the end's plane | data record and solid; a rectangular duct's face origin about 1 ft off the box | the moved end |
+| the two heights above the level | near the head of the data record (0xac, 0xb4), first place only | the moved end's |
+| the length, either sign | solid (the far ring in the part's own frame) | the new length |
+| pressure drop = friction x length | duct 0x241 (friction 0x239); pipe 0x235 (friction 0x225) | in proportion |
+| loss coefficient, x velocity pressure = the drop | duct 0x251 (0x249); pipe 0x25d (0x255) | in proportion |
+**Held out** (Golden Nugget services and the Japanese equipment sample, save of 2025; rule and judge as hashed, read on other buildings):
+| sample | pairs: pipes, ducts | positions right | far-ring lengths right | drop + coefficient right | heights right | written wrong | followed the length, not written |
+|---|---|---|---|---|---|---|---|
+| Golden Nugget services | 300, 22 | 5,946 | 28,336 | 636 | 138 | **0** | 8 |
+| Japanese equipment | 300, 300 | 7,104 | 52,592 | 132 | 118 | **0** (judge: 2) | 1 |
+The judge's 2: one point of a pipe and one of a duct, on the moved end, that the twin keeps 16 bytes further on (its record's layout differs; the point there equals its own moved end). The 9 not written differ after the fifth decimal, between numbers that are no position of either end.
+**Controls:** the wrong end moved: thousands written wrong and missed; the length + 1 ft: every kind of place fails. **Read sets** (2025 HVAC and plumbing, both halves, after the revisions): 0 written wrong.
+**The fittings' own-box rule, held out: FAIL.** Missed 10 of 20,104 positions (6 Golden Nugget, 4 Japanese: duct fittings 2, pipe accessories' chain 4; then pipe fitting 1, duct fittings 3). It must not carry a fitting until those are read. (4 numbers it would shift alone are ones both twins keep, on Japanese duct fittings.)
+**Insulation, found here:** Golden Nugget services holds 768 pipe insulations (Revit's own export), which our reader does not read. In the file, 765 of 768 name exactly one part whose records name them back; their records all hold category -2008122, and none of the sampled parts' do.
+So the writer can refuse an insulated part by name. **The released lone MOVE does not look at this: on such a file it leaves the insulation where it was, and does not say so** (not changed here).
+**Derived values:** pressure drop and loss coefficient are recomputed exactly. NOT written: a system's totals (on the system, not the part), dimensions and tags in views, the joint's point on the neighbour (that joint is open and is named). No stored surface area or volume was seen.
+**DECISION:** write it for a straight pipe or duct lying along X, Y or Z, scaled on that axis: the low end stays. Refused by name: a third connection (taps), a join along the part, insulation or lining, a part not along the scaled axis, a length equal to one of its own sizes or a circle coordinate,
+numbers of its own size round the project's zero, and saves of releases other than 2025 and 2026. Ducts' insulation and lining (-2008123, -2008124) are refused by the same test: their numbers are Revit's own list, not measured here.
+
+### §RVT-W8-STRETCH — BUILT; two changes to the REFUSALS found by the witness, each measured before it was made (the write rule judged held out is unchanged)
+- **Insulation, first form refused everything:** eight bytes reading 65536 in front of a length that fitted passed for an element covering every part. Real ones are now asked for: a row of the element table whose CHAIN record holds the category (measured: each of 768 coverings holds it there, once), named by the part and naming it.
+- **Taps by the connector NUMBER, not by place:** the first form refused a part whose joined element stood at neither end, which is every part this edit had already stretched (stretched back: 3 of 10).
+  Measured: a straight part's own connectors 0 and 1 are its ends; 2 and higher stood at an end in none of 427 (HVAC, Golden Nugget, Japanese). A higher number, or an element that lists the part without being listed, is refused; "left open" is every joined element nearer the moved end than the other.
+
+### ▶ §RVT-W8-STRETCH — STATE at session close, 2026-12-31: PROVEN without Revit and BUILT; committed on `feat/rvt-pipe-with-fittings`, not pushed, not released
+**What is written now:** a straight pipe or duct lying along X, Y or Z, made longer or shorter on that axis in a `.rvt` of Revit 2025 or 2026: the low end stays. Ops: page `GEOM_SCALE` → `rvt_delta.js` `stretch` → `tools/rvt-vault` (`geom.rs` `plan_stretch`).
+**Witnesses (private logs `runs/w8_stretch/`; public samples; `revit=not_opened` everywhere):**
+| witness | verdict line | log |
+|---|---|---|
+| W-RVT-PIPE-STRETCH, HVAC 2025 · 2026 | `verdict=PASS parts=10 refusals_judged=4` (each) | `judge_hvac25.log`, `judge_hvac26.log` |
+| plumbing 2025 · 2026 | `verdict=PASS parts=12 refusals_judged=1` (each) | `leg_plumb25.log`, `leg_plumb26.log` |
+| Golden Nugget services 2025 (`PS_EVERY=3`) | `verdict=PASS parts=9 refusals_judged=10` (7 of them insulated by Revit's own mark) | `leg_gn25.log` |
+| Japanese equipment 2025 (`PS_EVERY=3`) | `verdict=PASS parts=10 refusals_judged=2` | `leg_jpm25.log` |
+| format gate on the written files | PASS HVAC 2025/2026, plumbing 2026, Japanese. plumbing 2025 and Golden Nugget: layer G3 FAIL, **the same counts on the untouched source** (its sub-check L2e judges 0 of 0: the gate's fault) | `<n>/st/gate.log`, `g3src.log` |
+| W-RVT-STRETCH-SAVEBACK (page, headless) | `verdict=PASS judged=4` | `page.log` |
+| W-RVT-PIPE-SAVEBACK (page, moves: not regressed) | `verdict=PASS judged=5` | `page_move.log` |
+| regression hashes | 6 of 6 PASS: `b9f1ec5d37aa5351`, `87b94e25452933f8`, `a8d1860b63432a55`, `a50d09b28f59c369`, `f0816cb1ab487f39`, `133eb6458c9d9779` | `regress.log` |
+| W-RVT-CAPABILITY · W-RVTDELTA-MAKE | `judged=12 fail=0 … PASS` · `PASS_WITH_INCONCLUSIVE fail=0 inconclusive=1` (D7: no box body in that file) | `w_capability.log`, `w_delta.log` |
+| instrument unit tests | 11 passed, 0 failed | `build4.log` |
+
+**Witness faults found and fixed on the way (the writer was right):** a source 0 returning as -8.9e-16 was refused; the pipe's pressure drop (parameter -1140205) was not allowed to change (it now MUST, in proportion); a stub under 0.1 ft was picked and could not be shortened back.
+**NOT run:** `code-facts check --ci` and the impact gate; `scripts/bump.js --changed --write` (the `?v=` tags of `rvt_delta.js` and `rvt_write_capability.json` in `rvt_params.js`, and of `rvt_params.js` in `modeller.html`, are stale: a live page would serve the old files);
+W-RVT-HANDBACK-UI, -DOOR-MARK, -WALK-SAVEBACK, -FEEDBACK, -PIPE-MOVE, -HOST-MOVE, -ONE-WRITE (the move bytes are covered by the hashes above), W-SERVICE-HELD.
+**Before a push or release:** bump the tags; run the gate; **release the instrument with the page**: the released 0.5.4 answers `unsupported_kind` to a stretch. A stretch is one write a part (10 to 50 s on these files), not grouped as moves are.
+**Next exact step (toward moving a pipe WITH its fittings): read why the fittings' own-box rule missed 10 positions held out.**
+`cd ~/.cache/rvt_bridge/runs/w8_stretch && bash dump.sh gn25 jpm25 && python3 -E -P twins_f_guard.py gn25` (then `jpm25`), each through `jobq` with a memory cap. The places: Golden Nugget duct fitting 2,687 bytes at 0x751, 0x759 and accessory chain record 1,413 at 0x498 to 0x4b8;
+Japanese pipe fitting 2,172 at 0x2ca, duct fitting 2,641 at 0x72b and 2,188 at 0x864, 0x68f; and 4 numbers shifted alone that both twins keep (Japanese duct fittings, `fit_alone.py jpm25 DuctFitting`). Fix on those, then judge on a sample not opened yet.
+**Open for the owner or the next job:** the released lone MOVE leaves a part's insulation where it was and does not say so; `covered_by` could refuse or name it there.
+
+## §RVT-W8-INSULATION — SPEC 2026-12-31, written before the code (the released lone move of a pipe or duct leaves its insulation behind and says nothing; §RVT-W8-PIPE-DUCT, §RVT-W8-STRETCH)
+**Issue:** Save back moves a straight pipe or duct in the `.rvt`. If insulation or lining covers it, that element stays at the old place, and no line tells the person. The live app does this today.
+**Measured first (no product change; private `runs/w8_insul/`):**
+| file | straight pipes, ducts | insulation elements | what they cover | straight parts insulated by our link | by Revit's own mark ('Insulation Type' in its export) | in both |
+|---|---|---|---|---|---|---|
+| Golden Nugget services (public, 2025) | 2,381, 163 | 768 | pipes 412, fittings 328, valves 28 | 412 | 412 | **412** |
+| a private set | 1,511, 0 | 110 | pipes 61, fittings 49 | 61 | 61 | **61** |
+| Snowdon HVAC, plumbing; Japanese equipment; the two 2023 MEP samples; the school (0 pipes) | 8,923 pipe and duct segments together | 0 | - | 0 | not compared | - |
+- **The link is stored, and our reader already gives it.** The owner id of the insulation's row in `Global/ElemTable` is the part it covers; the reader states it (`m_insulation_host`) and its IFC carries it as one `IfcRelCoversBldgElements` an element. The page holds that IFC at open. No geometry is used.
+- **Correction of §RVT-W8-STRETCH:** "768 pipe insulations, which our reader does not read" is wrong: it reads all 768, the same ids as Revit's export. The instrument's own test there (the category, and the two records naming each other) finds 415 straight pipes: 3 that Revit does not mark.
+- **Not measurable here:** no file we hold has a duct insulation or a duct lining. The reader reads duct insulation by the same code; a **lining it does not read at all** (Revit's category -2008124, one it names as not read), so the page cannot see one.
+**Rule: refuse, by name.** The lane's own pattern where the rest of a part would be left behind and it is no joint a person closes: a hosted door that cannot move with its wall refuses the wall (`tools/rvt-vault/src/geom.rs` `plan_move_group`, "all or none"), and an insulated part's length is refused (`plan_stretch`, `insulated_or_lined`).
+The warning is the pattern for a JOINT only (`modeller/rvt_params.js` `whatOf`, "close the joints in Revit"). Nothing proves the insulation's own records after a move, so the move is not written.
+1. **Page** (`modeller/rvt_params.js` `typesOf`, `modeller/rvt_delta.js` `build`): the covers read in the same pass as the types; a move or a length change of a covered part, for the instrument, goes to `not_applied_here` with a plain sentence naming the part and what covers it. The add-in route (Revit itself moves the part) is not touched. This works with the released instrument.
+2. **Instrument** (`geom.rs`): the same refusal on a move, for a change file that did not come through the page, and for a lining. Its test becomes the stored link: an element of an insulation or lining category whose row in the element table is owned by the part. It ships with the length change.
+**Not done here:** moving the insulation too.
+**Witness W-RVT-INSULATED-SAVEBACK** (page, headless, Golden Nugget services): an insulated pipe moved, a plain pipe moved, an insulated pipe made longer, ONE Save back.
+- IS1 the parts the page holds as covered are the reader's own, by id; none = INCONCLUSIVE. IS2 both insulated edits are refused, each line naming the pipe and its insulation; the plain one is written. IS3 in the downloaded file the insulated pipe and its insulation read as before, the plain pipe is off by the vector, nothing else changed.
+- RED the covers withheld from the page: with the released instrument the insulated pipe is written, its insulation stays, no line says so (today's fault, shown in the file); with the new one the instrument refuses it by name. And the witness as a whole on the page code of `main`: it must FAIL.
+- Instrument alone: moves asked for every insulated straight pipe of that file and for a sample of the others: refused = the 412 Revit marks, no other for that reason. The six recorded change files give the same bytes.
+
+### §RVT-W8-INSULATION — RESULT 2026-12-31: an insulated pipe's move or change of length is refused by name; the page alone closes the live fault (`revit=not_opened`)
+**What the person reads at Save back** (the ids are the public sample's): "GEOM_MOVE on 3iu3OMb_ — not applied: insulated: pipe 2581194 carries insulation (element 4524025) that would stay at the old place, so this move is not written into the .rvt. Make it in Revit."
+A change of length: "... that would keep its old length, so this change of length is not written into the .rvt. Make it in Revit." Every other edit of the same save is written as before.
+**Witnesses** (private logs `runs/w8_insul/`; each names its log in `all.log`):
+| what | verdict |
+|---|---|
+| W-RVT-INSULATED-SAVEBACK, this page + the RELEASED instrument 0.5.4 (`page_released.log`) | PASS judged=4: 768 covered parts held by the page = the reader's; the plain pipe off the vector by 4e-15 ft, 0 of 6,426 others changed. RED: covers withheld, the pipe is written, its insulation stays, no line says so |
+| the same, this page + this tree's instrument (`page_new.log`) | PASS judged=4: with the covers withheld the instrument refuses: "insulated_or_lined (element 4524025 covers it and would stay at the old place)" |
+| the same on the page code of `main` (`page_old.log`) | FAIL IS1, IS2, IS3, as it must: the fault of the live app |
+| the instrument alone, every straight pipe of that file asked (`moves.log`) | 2,381 asked; refused as insulated 412 = the 412 Revit marks; wrongly refused 0, missed 0 |
+| W-RVT-PIPE-SAVEBACK, W-RVT-STRETCH-SAVEBACK (page, HVAC 2025) | PASS judged=5, PASS judged=4 |
+| W-RVT-PIPE-MOVE, W-RVT-PIPE-STRETCH (HVAC 2025) | PASS parts=14, PASS parts=10 |
+| W-RVT-PIPE-STRETCH (Golden Nugget, 7 insulated ones asked) | PASS parts=9 refusals_judged=10 |
+| the six recorded change files | 6 of 6 the same bytes |
+| W-RVT-CAPABILITY, W-RVTDELTA-MAKE, instrument unit tests | PASS; PASS_WITH_INCONCLUSIVE (D7, as before); 11 of 11 |
+**How the page run fits 5 GB:** the sample's IFC is 100 MB and its import alone passes the cap (three runs killed). The witness keeps the tab reader's own output in the app's convert-once store without the bodies of 4,022 products that are no pipes (18 MB; every element, link and property stays). The `.rvt` written into is the whole file.
+**To land:** page part = `rvt_params.js` + `rvt_delta.js`; right with the released instrument, no vault release needed. The instrument part (a lining, a change file not made by the page) goes with the next release, with the length change. `bump.js --changed --write` is not run: without it a live page keeps the old files.
+**Open:** a **duct lining** is not said to the person while the released instrument is used (our reader does not read linings, and no file we hold has one: neither side is proven on a real one). Duct insulation: same code as pipes, no file to prove it on. 10 plain pipes of the sample are refused with a sentence about a wall (`hosted_element_not_movable`): wrong words, right refusal.
+
+## §RVT-CLASS-RENAMED — 2026-12-31: walked fixtures were no longer written into the `.rvt` (0 of 25; 11 on 2026-12-19). Cause found, mended
+**Issue:** W-RVT-WALK-SAVEBACK on the school file: 25 walked, none reaches the instrument. Was it this branch, or the live app too?
+**Read off the logs, 12-19 against 12-31:** the same 25 are walked and the same 14 (3 fridges, 11 toilets) have no like family in the file, by design. The other 11 (8 sinks, 3 floor traps) were `applied`; now `capability:untested`.
+The 228 plumbing fixtures the page holds are `IfcFlowTerminal`; on 12-19 they were `IfcSanitaryTerminal`.
+**Cause:** upstream rvt-rs #2406 (2026-12-22) gives a plumbing fixture the class Revit's own export gives it, `IfcFlowTerminal`, unless its family asks for another. Right, and ours since the pin move of 2026-12-26 (#4365). The write table addresses elements by class and still said `IfcSanitaryTerminal`.
+So the LIVE page has refused this edit since 2026-12-26. Nothing wrong was written. The instrument was never at fault: it asks the release only, so 0.5.4 takes the insert.
+**Mended:** the row names both classes (`modeller/rvt_write_capability.json`): one kind of element, two names. The page alone closes it.
+**So that a pin move cannot do it again:** W-RVT-CAPABILITY K8: every proven row must name a class the pinned reader gives by itself (`RVT_RS_SRC=<reader source>`, its `category_map.rs`). RED R6: the row as it stood fails it, by name. **Run it at every pin move, and W-RVT-WALK-SAVEBACK with it:**
+the pin move of 12-26 was judged on shapes and classes against Revit, and both had become better; no test asked who else reads the class.
+**A second loss from the same cause, found by U4 of that witness** (11 fixtures found again, the plumbing count grew by 8 only): the import guessed the discipline of an `IfcFlowTerminal` from words in its name. "Floor trap", "Badewanne", "Ablution spray" hold none of ours, so 405 of 788 plumbing fixtures on the models in hand stood under MEP, not Plumbing, in Find and in the walk's own count (the school: 399 before, 228 since).
+Revit's own table says all 788 are Plumbing Fixtures, and the reader writes that class for nothing else. So in a file our reader wrote, that class is plumbing: `viewer/import_worker.js`, `modeller/dxf2bim/ifc_extract_core.js`. **Any other IFC file is judged by its words, as before.** W-RVT-PLUMBING-DISC, red on the old code.
+**And a third:** the import knew our reader's file by the words 'rvt-rs STEP writer'; the reader writes 'rvt-rs 0.31.0' now. Harmless in the app (its route adds a mark of its own), but a file read by the bare reader was taken for a stranger's. The test takes both.
+**Result of the page run, on the final code:** W-RVT-WALK-SAVEBACK PASS fail=0 inconclusive=0: 25 walked, 11 written, the other 14 named (no like family in the file), 11 found again in the reopened file at the asked place (worst 0.0000 m), plumbing terminals 399 -> 410. `revit=not_opened`.
+
+## §RVT-LAST-STAY — 2026-12-31: the public outline of the last stay in Revit (the plan itself is private, `RVT_LANE.md` §1 item 0)
+Owner, verbatim: *"we shall be in Revit partition as long as it takes. We shall use 'resume rvt' prepare for it. … fulfil as much for whatever Modeller needs too. Avoid returning again"*.
+**What is new against §RVT-WRITE-QUEUE:** (1) the code is finished there, in a loop: Revit does the act, we read what changed, our writer does the same on another element, both readers check, Revit opens it.
+(2) The Modeller's needs: our own exported IFC opened by Revit (the only way out for what is drawn here; no record of Revit ever opening one was found) · Revit's own result of the ten missing edits of `SPEC_REVIT_LENS.md` §9 · its ribbon and shortcuts by name · sheets, schedules and tag texts of the public samples · types with their sizes, doors with their swing.
+(3) A sweep: every act on every class, one each, and one element alone in an empty file, so that a later question finds its answer at home.
+**The bound is the trial, about 2027-01-17:** go as soon as the plan's §4 A is done, not on a date.
+
+## §RVT-GAP-VIEWS — 2026-12-31: seen from above, where do ours and Revit's differ? Without Revit, on the bodies in hand
+Owner, verbatim: *"Important is that every rvt file is snapshot its perspective angles to compare with our canvas depiction to detect gaps right away such as uncut walls thru roofs"* · then: *"good catch, reduce trip, resolve as much here then"*.
+**What it is:** Revit's own exported bodies and ours on the same eight perspective cameras (30 and 55 degrees up, 50 wide), each pixel an element: which part of ours stands before which of Revit's, what is missing, what only we show; and, seen or not, each wall whose top stands over 5 cm above Revit's.
+Tool (private, it goes on the trip): `~/rvt_luggage/next_revit_days/check/gap_views.py`; all models: `~/.cache/rvt_bridge/runs/gap_views/run_all.sh`, result `all.log`, pictures `pics/`.
+**Red control in every run:** a wall that Revit's picture shows under a roof is made to stand through it; it must be named first, else the verdict is BLIND. A model with no such wall says `PASS_BUT_ROOFS`: walls through roofs were not judged there.
+**A wrong reading, corrected the same hour:** the first run said 61 % of a public sample was missing in ours. It was a concept Mass (Revit exports it and hides it in its views) and ground that ours carries on the IfcSite. Both are set aside by Revit's own category table now; with that, 98.4 % agrees. **An export is not what a person sees: only a picture taken in Revit settles that.**
+**Why the board did not show these:** it counts elements, and a wall that is one of 5,000 weighs nothing there. A picture weighs by what is seen.
+**Then every wall against Revit's OWN figure** (its facts tables, `wallvol.py`; no camera): 3,706 walls: 2,714 within 1 %, 690 within 5 %, 302 further off (189 of ours larger, 113 smaller); 153 without a figure. **The export is not the judge here:** a wall it cut to 1.94 m3 is 6.50 in Revit and 6.59 in ours: ours is right.
+**The work list (to be mended HERE, before the stay, in this order):**
+| # | what | measured | where to look |
+|---|---|---|---|
+| 1 | **A wall drawn as the box around it.** The source `partition_element_record_join_trimmed` takes the element's box for the wall: right for a straight wall along the axes, wrong for a curved, bent or slanted one | 107 walls: 95 within 1 %, 12 wrong (10 by more than half): S12 243 m3 for 5.0, 57.6 for 0.86; S11 95.7 for 24.6, 73 for 20. These are the walls through the roofs of S11 and S12 | rvt-rs `src/research/element_record_wall_joins.rs`, `src/ifc/export_content.rs`: accept it only where the box is as thin as the wall's own type (its width is known), else the next source or a refusal by name |
+| 2 | **A wall whose top follows a roof is not cut by it**, the wall through the roof | R23_05 430859: 2.81 m3 for 2.22, same top; S12 1165369: 9.7 for 6.4. From our own solid (`partition_wall_centreline_layer_joins`) | is the saved shape in the file, whole and right, and why is ours preferred? 14 of the 273 of §RVT-GAPLIST follow a roof |
+| 3 | The same source, 5 to 50 % off | 207 of 2,270; S11 alone 109, ours larger | layers at the joins |
+| 4 | Toposolids not drawn (paving, grass) | S07: 35.6 % of the picture; 2 of 10 drawn | the reader's ground path is for older files only |
+| 5 | Plants of another shape than Revit's, hiding what is behind | R23_05: 15 of 16 off, 10.5 % in front | |
+| 6 | Banded brick walls smaller than Revit's | S06: 20.1 for 29.7, 16.9 for 25.1 | |
+**The models as they stand** (`final.log`): of 27, 5 fail for what a person sees (R23_05, S06, S07, LC, S11, each above), S12 for its walls, the great architecture model for one wall 39 cm too tall and 1 % refused; the rest agree on 96.6 to 99.98 % of Revit's pixels.
+**Not judged by it:** the Viewer's own canvas (this draws the bodies by itself: a fault of the canvas is not seen), colours, ground on the site, the school (Revit never exported it).
+**Next:** row 1, then 2. After each patch: `run_all.sh`, and the board (lost must stay 0). Then the same cameras on the Viewer's canvas.
+

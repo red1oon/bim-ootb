@@ -590,7 +590,7 @@
      "date": "2026-12-31"
     }
    ],
-   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
+   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. An insulated one is refused by name (the insulation would stay behind). A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
    "since": "2026-12-31"
   },
   {
@@ -613,7 +613,7 @@
      "date": "2026-12-31"
     }
    ],
-   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
+   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. An insulated one is refused by name (the insulation would stay behind). A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
    "since": "2026-12-31"
   },
   {
@@ -653,6 +653,46 @@
   },
   {
    "op_kind": "GEOM_SCALE",
+   "element_class": "IfcPipeSegment|IfcDuctSegment",
+   "revit_release": "2025",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-PIPE-STRETCH (viewer/tests/witness_rvt_pipe_stretch.py: public HVAC and plumbing samples and two more services samples (Golden Nugget, the Japanese equipment sample) saved by Revit 2025: the high end of one straight part of each kind moved along its own line, longer and shorter; reopened: the low end unmoved, box and heights to match, every other element as before, no byte outside its records, stretched back to the source's numbers, the format gate; the refused ones refused by name)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-STRETCH",
+     "date": "2026-12-31"
+    },
+    {
+     "witness": "W-RVT-STRETCH-SAVEBACK (modeller/tests/witness_rvt_stretch_saveback_ui.js: two ducts held, scaled by the page's own scale path, one longer and one shorter, and saved back on the public HVAC sample saved by Revit 2025; the downloaded file reopened; one scaled on two axes listed, not written)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-STRETCH",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "A straight pipe or duct lying along X, Y or Z, made longer or shorter on that axis: its low end stays; what is joined at the other end stays where it was, and that joint is closed in Revit. Refused by the instrument: taps, insulation or lining, a part not along the scaled axis, a length equal to one of its own sizes, one at the project's zero. A system's totals, view dimensions and tags are not rewritten. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_SCALE",
+   "element_class": "IfcPipeSegment|IfcDuctSegment",
+   "revit_release": "2026",
+   "engine": "rvt-vault",
+   "status": "two_reader_proven",
+   "evidence": [
+    {
+     "witness": "W-RVT-PIPE-STRETCH (viewer/tests/witness_rvt_pipe_stretch.py: public HVAC and plumbing samples saved by Revit 2026: the high end of one straight part of each kind moved along its own line, longer and shorter; reopened: the low end unmoved, box and heights to match, every other element as before, no byte outside its records, stretched back to the source's numbers, the format gate; the refused ones refused by name)",
+     "verdict": "GREEN",
+     "ref": "prompts/RVT_LANE_LOG.md §RVT-W8-STRETCH",
+     "date": "2026-12-31"
+    }
+   ],
+   "note": "A straight pipe or duct lying along X, Y or Z, made longer or shorter on that axis: its low end stays; what is joined at the other end stays where it was, and that joint is closed in Revit. Refused by the instrument: taps, insulation or lining, a part not along the scaled axis, a length equal to one of its own sizes, one at the project's zero. A system's totals, view dimensions and tags are not rewritten. Not yet opened in Revit.",
+   "since": "2026-12-31"
+  },
+  {
+   "op_kind": "GEOM_SCALE",
    "status": "untested",
    "evidence": [],
    "note": "No write route measured for this edit kind: it is kept in the change file under not_applied_here and never written.",
@@ -660,7 +700,7 @@
   },
   {
    "op_kind": "GEOM_INSERT",
-   "element_class": "IfcSanitaryTerminal",
+   "element_class": "IfcSanitaryTerminal|IfcFlowTerminal",
    "revit_release": "2025",
    "engine": "rvt-vault",
    "status": "two_reader_proven",
@@ -678,7 +718,7 @@
      "date": "2026-12-19"
     }
    ],
-   "note": "A walked plumbing fixture written as a COPY of an existing fixture of the same family in the file (Revit creates the family; this adds an instance of it): only a template no other record names, top-level, listed in the file's own category sets; the copy keeps its template's level, mounting height and rotation and is moved in plan. Written into a copy of the .rvt, never the original. Reopened by rvt-rs and RvtIO; Revit itself has not opened such a file (decision 11).",
+   "note": "Two classes, one kind of element: the reader names a plumbing fixture IfcFlowTerminal since its pin of 2026-12-26, as Revit's own export does, and IfcSanitaryTerminal when the family asks for it. A walked plumbing fixture written as a COPY of an existing fixture of the same family in the file (Revit creates the family; this adds an instance of it): only a template no other record names, top-level, listed in the file's own category sets; the copy keeps its template's level, mounting height and rotation and is moved in plan. Written into a copy of the .rvt, never the original. Reopened by rvt-rs and RvtIO; Revit itself has not opened such a file (decision 11).",
    "since": "2026-12-19"
   },
   {

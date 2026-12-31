@@ -16,6 +16,8 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
 ## 1. On "resume rvt", in this order
+0. **▶ NEXT = THE REVIT STAY** (owner, 2026-12-31: *"we shall be in Revit partition as long as it takes … Avoid returning again"*). The plan, private: `~/rvt_luggage/next_revit_days/PLAN_ALL_GAPS.md`
+   (§4 A = to make before leaving, §7 = the leaving list). At home: do §4 A, fill the stick, tell him. There: the loop, then §7. Public outline: `RVT_LANE_LOG.md` §RVT-LAST-STAY.
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).
@@ -31,12 +33,12 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 5 | Reverse engineering only as interoperability: clean-room readers, licensed files, no Autodesk code or SDK | decision 6 |
 | 6 | Proof without Revit; feedback from Revit changes ONE data table, never code | decisions 8, 9 |
 | 7 | Revit CREATES, we maintain and interoperate. Creation only into a COPY, for the walk | decisions 10, 14, 15 |
-| 8 | NO Revit visit is ever proposed. Find the local route. WRITE items only are kept ready for his own return (§6 F) | decision 11; 2026-12-30 |
+| 8 | ONE last stay in Revit, as long as it takes, then none (§1 item 0). It carries reading, writing AND the Modeller's needs. After it: no visit is proposed, find the local route | decision 11; 2026-12-31 |
 | 9 | Revit-only data travels with the model as an overlay ("Data-First"), outside the IFC tables | decisions 12, 13 |
 | 10 | Goal: *"the final bijective to gain parity with no fallback blocks"* | 2026-12-23 |
 | 11 | *"Any fail will not allow a push nor film."* A hard fail forces the solution | 2026-12-21 |
 | 12 | A body within its own bar but open-edged ships as UNPROVEN, counted on its own line | 2026-12-23 |
-| 13 | UPSTREAM: HOLD by default. The owner reads the full final text. One point a message, on public files | 2026-12-23 |
+| 13 | UPSTREAM: HOLD by default. The owner reads the full final text. One point a message, on public files. **First it must QUALIFY as a real fix: "QUALIFY" below** | 2026-12-23 |
 | 14 | *"always pull and update from rvt-rs"*: sync and re-cut before measuring; drop a patch upstream covers | 2026-12-25 |
 | 15 | Learn from other projects with credit; adapt code only where ours stays MIT (no GPL / AGPL code) | 2026-12-27 |
 | 16 | Our work and its exchanges stay open; credits name every project and person whose work was used | 2026-12-26 |
@@ -44,6 +46,16 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 18 | *"parity is with Revit itself"*: where Revit's IFC export leaves out or cuts coarser, we go past it; its facts judge | 2026-12-30 |
 | 19 | A fault seen on a file we do not hold: never ask for the file. Find the branch in our code, force it, make it log | 2026-12-30 |
 | 20 | *"Always release early, update often. The rest admin work u can handle"*: no question before a release or its upkeep | 2026-12-30 |
+
+**QUALIFY a fix before any upstream text is drafted** (owner, 2026-12-31: *"make a note to qualify a real fix next time in our rvt lane"*). One "no" = it is not offered; it stays here or is dropped.
+1. **What does a user of THEIRS gain?** Said in one sentence, with a public example and counts: before, after, lost. (Corrected 2026-12-31: "do we use it ourselves" and "better words are a remark, not a fix" stood here. They would have stopped #568, which the maintainer calls useful.)
+2. **Is it whole?** The same result on their newest commit, their test form, nothing else changed.
+3. **Is it new to them?** Said in one sentence: what they learn that their own code, tracker and newest commit do not show.
+4. **Could our proof have failed?** Old and new run on the same inputs, by value, on data that CAN show the harm (count those cases; 0 proves nothing), two reasons at once included, with a red control.
+5. **Has someone who did not hear our reasoning read the change against every sentence of the text?**
+6. **Worth their time? They say, not we.** Small and clear: send it. A review with small points is answered with the fixes, the same day; a pull request is closed only when it is wrong at its root, or on their word.
+**The case:** #568. Three faults in it, all found by its review: "refusal codes unchanged" was untrue for grouped walls (4 above: we had not tested one), two messages claimed more than the check proves (5). We closed it as noise. The maintainer took it over as #571, our commit kept, and wrote: *"there was no noise here. The code was useful to the project, and the review points were small fixes."*
+**Sending it was right, closing it was the mistake.** Pulled and tried here the same night: 273 questions on 91 walls of two public files, no refusal code changed, 205 answers say why now; their 63 wall height tests pass (`runs/rvtio_help/pr571/`). Unproven, by our second look: a railing may be called "other walls". **Next to be judged by this list:** the beam fix 0022 for rvt-rs (288 of 300 beams right on a public sample; 4 and 5 to be done).
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
@@ -65,8 +77,8 @@ SQLite DB, but outside the IFC schema"* (2026-12-18).
 
 **Rules that keep the layers apart:**
 - A fix belongs to the layer that owns the fault. A shape fault is a reader patch, never a Viewer special case.
-- Layers 3 and 5 carry no "if this came from a .rvt" branch. The only two today, both keyed on DATA the reader
-  wrote and both empty on an IFC-only building: the reader's refusal marks (`viewer/standin_box.js`), and the
+- Layers 3 and 5 carry no "if this came from a .rvt" branch. The only three today, all keyed on DATA the reader
+  wrote and all empty on an IFC-only building: its `IfcFlowTerminal` is plumbing (§RVT-CLASS-RENAMED), the reader's refusal marks (`viewer/standin_box.js`), and the
   class skip list being off for a file our reader wrote (#4343; the list stays for IFC files, decided, not reopened).
 - What IFC can hold goes into IFC, once. The overlay never copies it. The overlay travels in our IFC export as
   `BimOotb_*` property sets (never `Pset_` / `Qto_`), default on, with a "standard only" switch.
@@ -104,7 +116,7 @@ as shown in early rvt film"*.
 - **Against Revit itself (rule 18), measures only:** of 73,299 elements Revit holds with geometry we carry 54,593, its own
   export 53,765; on 2,016 of 2,411 curved parts ours is nearer Revit's own solid than its export is.
 - **Find layers:** Architecture, Structure, Signage at parity with Revit's IFC; the five service models not re-measured.
-- **Write-back is PARTIAL: 5 of the Modeller's 45 kinds of edit, a few classes each (§RVT-SAVE-BACK-GAP, the list and the order of work).** One
+- **Write-back is PARTIAL: 6 of the Modeller's 45 kinds of edit (the 6th: a pipe's length, not released), a few classes each (§RVT-SAVE-BACK-GAP, the list and the order of work).** One
   apply path, into a copy; the writer is RvtIO. Every result line says `revit=not_opened` unless a visit's verdict is cited.
 - **The drawing set does not come over yet:** 68 % of a file's rows are annotation kept per view (§RVT-TAKEOVER-MAP).
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
@@ -146,7 +158,7 @@ judged against the author's own sheet (W-2D-ROSETTA). This lane READS and hands 
 the board's own rules (§RVT-CYL-V-ROWS); the record index's next form; RESOLVE LIST R1 to R21; glazed roofs (97); the import weld; the scrubber; large files; Navisworks.
 **F. Write-back: what only Revit can judge** (owner 2026-12-30: the Revit trial is *"limited (18 days)"*, then a free online reader).
 The gap in one list: §RVT-SAVE-BACK-GAP. The queue W1 to W11 in §RVT-WRITE-QUEUE, with why the earlier stays missed them: acts Revit does once so we learn the bytes, then
-files of ours it opens. Prepared here to the last step; he says when. W6 is READY; W8 in part (§RVT-W8-PIPE-DUCT); W1 done: door Mark saves back (§RVT-DOOR-MARK). Next: a run with its fittings.
+files of ours it opens. Prepared here to the last step; he says when. W6 is READY; W8 in part (§RVT-W8-PIPE-DUCT); W1 done (§RVT-DOOR-MARK). Pipe length done (§RVT-W8-STRETCH). Next: fittings.
 **Waiting on the owner (none blocks A):** the held upstream texts, one at a time (first: design options, after 0006 and 0009 are in). Closed 2026-12-30: the reader keeps
 the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post for a small slip that leaves numbers and conclusion true.
 **Lane branches with no pull request:** `fix/import-free-meshes`, `fix/import-skip-geom-by-body`, `feat/rvt-hermite-shapes`,
@@ -209,7 +221,8 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
-| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -RVTIO-0110 · -DOOR-MARK · -ONE-WRITE | gap · queue · walls · pipes · pin · Mark · one write |
+| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -W8-FITTINGS · -W8-STRETCH · -W8-INSULATION · -RVTIO-0110 · -DOOR-MARK · -ONE-WRITE | gap, queue, each step |
+| **§RVT-GAP-VIEWS** · §RVT-CLASS-RENAMED · §RVT-LAST-STAY | the work list found without Revit, a wall drawn as its box first · walked fixtures and plumbing mended · the stay, outline |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |

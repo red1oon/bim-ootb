@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4566 |
+| files scanned | 4573 |
 | distinct fields | 2108 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
 | read but never written (phantom) | 132 |
@@ -27,14 +27,14 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.ActiveWorkbook` | `erp/sheet_addin/wps_host.js:16` | **yes** |
 | `APP.AdempiereException` | `erp/processes/InventoryCountCreate.js:35` | **yes** |
 | `APP.BigDecimal` | `erp/processes/CommissionAPInvoice.js:42` | **yes** |
-| `APP.Ctx` | `erp/crud_overlay.js:503` | **yes** |
-| `APP.Env` | `erp/crud_overlay.js:508` | **yes** |
+| `APP.Ctx` | `erp/crud_overlay.js:508` | **yes** |
+| `APP.Env` | `erp/crud_overlay.js:513` | **yes** |
 | `APP.KernelOps` | `viewer/cpe_ledger_ticker.js:62` | **yes** |
 | `APP.LABOR_RATES` | `viewer/cpe_resource_panel.js:43` | **yes** |
 | `APP.LIB_URL` | `tests/specs/10-deploy-integrity.spec.js:78` | no |
 | `APP.Msg` | `erp/processes/CommissionAPInvoice.js:23` | **yes** |
 | `APP.NF` | `viewer/tests/measure_whole_shed_push.js:47` | no |
-| `APP.RUNTIME` | `erp/crud_overlay.js:468` | **yes** |
+| `APP.RUNTIME` | `erp/crud_overlay.js:473` | **yes** |
 | `APP.RoundingMode` | `erp/processes/ImportInvoice.js:347` | **yes** |
 | `APP.UserName` | `erp/sheet_addin/wps_host.js:60` | **yes** |
 | `APP.__waits` | `viewer/tests/witness_clash_count_agree.js:107` | no |
@@ -133,7 +133,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.menuTo` | `viewer/tests/probe_nl_layers.js:50` | no |
 | `APP.n` | `modeller/dxf2analytical.js:28` | **yes** |
 | `APP.obj` | `pdf/pictures.js:266` | **yes** |
-| `APP.openTab` | `erp/crud_overlay.js:510` | **yes** |
+| `APP.openTab` | `erp/crud_overlay.js:515` | **yes** |
 | `APP.order` | `erp/tests/gen_idempiere_identity.js:58` | no |
 | `APP.page` | `viewer/tests/probe_nl_layers.js:50` | no |
 | `APP.pg` | `pdf/pdf_write.js:544` | **yes** |
@@ -141,7 +141,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.requestRender` | `capex/tests/witness_uat_b0_raw_to_marked.js:183` | **yes** |
 | `APP.role` | `erp/tests/witness_doctor_access_page.js:31` | no |
 | `APP.said` | `viewer/tests/probe_nl_layers.js:50` | no |
-| `APP.sessionContext` | `erp/crud_overlay.js:469` | **yes** |
+| `APP.sessionContext` | `erp/crud_overlay.js:474` | **yes** |
 | `APP.showInfoPanel` | `viewer/navigate_engine.js:332` | **yes** |
 | `APP.siteProgressCompute` | `viewer/tests/witness_request_one_home.js:128` | no |
 | `APP.sky` | `viewer/fx_cpe_reveal_bands.js:1018` | **yes** |
@@ -1428,7 +1428,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.activeBuildingTotal` | `viewer/city.js:793` *(as `A.`)* | 9 | 20 |
 | `APP.activeGuidFilter` | `viewer/panels.js:1163` *(as `A.`)* | 1 | 33 |
 | `APP.activeStoreyFilter` | `viewer/main.js:1310` | 4 | 31 |
-| `APP.actor` | `erp/idempiere.html:1772` | 4 | 127 |
+| `APP.actor` | `erp/idempiere.html:1772` | 4 | 128 |
 | `APP.addClashReplyFile` | `viewer/clash_reply.js:114` *(as `A.`)* | 1 | 2 |
 | `APP.addQRBorder` | `viewer/helpers.js:422` *(as `A.`)* | 1 | 2 |
 | `APP.added` | — *phantom* | 0 | 4 |
@@ -1445,7 +1445,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.applyMissionReport` | `viewer/mission_processor.js:414` *(as `A.`)* | 1 | 4 |
 | `APP.applyPickReport` | `viewer/mission_processor.js:643` *(as `A.`)* | 1 | 7 |
 | `APP.applySectionAxis` | `viewer/tools.js:549` *(as `A.`)* | 1 | 5 |
-| `APP.askAnswers` | `viewer/find_ask.js:461` *(as `A.`)* *(probable)* | 1 | 24 |
+| `APP.askAnswers` | `viewer/find_ask.js:461` *(as `A.`)* *(probable)* | 1 | 25 |
 | `APP.askBand` | `viewer/find_talk.js:685` *(as `A.`)* *(probable)* | 1 | 5 |
 | `APP.askBuildWorkbook` | `viewer/find_ask.js:463` *(as `A.`)* *(probable)* | 1 | 3 |
 | `APP.askCatalog` | `viewer/find_ask.js:464` *(as `A.`)* *(probable)* | 1 | 1 |
@@ -1568,7 +1568,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.clearRouteCache` | `viewer/navigate_grid.js:252` *(as `A.`)* | 1 | 3 |
 | `APP.clearRoutePoints` | `viewer/route_line.js:22` *(as `A.`)* | 1 | 12 |
 | `APP.clearStreamed` | `viewer/streaming.js:4846` *(as `A.`)* | 1 | 6 |
-| `APP.clientId` | `erp/idempiere.html:1773` | 2 | 134 |
+| `APP.clientId` | `erp/idempiere.html:1773` | 2 | 135 |
 | `APP.clientName` | — *phantom* | 0 | 2 |
 | `APP.closeFindPanel` | `viewer/nf_panel_search.js:159` *(as `A.`)* | 2 | 12 |
 | `APP.closeGoThereRoute` | `viewer/go_there.js:544` *(as `A.`)* | 1 | 15 |
@@ -1609,7 +1609,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.dayCounterLiveStart` | `viewer/cpe_day_counter.js:147` *(as `A.`)* | 1 | 3 |
 | `APP.dayCounterLiveStop` | `viewer/cpe_day_counter.js:171` *(as `A.`)* | 1 | 5 |
 | `APP.dayCounterLiveTick` | `viewer/cpe_day_counter.js:156` *(as `A.`)* | 1 | 3 |
-| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1132 |
+| `APP.db` | `viewer/city.js:716` *(as `A.`)* | 14 | 1133 |
 | `APP.dbQuery` | `viewer/helpers.js:126` *(as `A.`)* | 1 | 829 |
 | `APP.dbQueryFirst` | `viewer/helpers.js:140` *(as `A.`)* | 1 | 10 |
 | `APP.deleteImported` | `viewer/import.js:608` *(as `A.`)* | 1 | 4 |
@@ -1935,7 +1935,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.openSiteCamera` | `viewer/sitecam.js:73` *(as `A.`)* | 1 | 10 |
 | `APP.openTab` | — *phantom* | 0 | 2 |
 | `APP.order` | — *phantom* | 0 | 1 |
-| `APP.orgId` | `erp/idempiere.html:1774` | 1 | 47 |
+| `APP.orgId` | `erp/idempiere.html:1774` | 1 | 49 |
 | `APP.page` | — *phantom* | 0 | 4 |
 | `APP.partsView` | `viewer/parts_view.js:55` *(as `A.`)* | 1 | 3 |
 | `APP.partsViewRows` | `viewer/parts_view.js:69` *(as `A.`)* | 1 | 1 |

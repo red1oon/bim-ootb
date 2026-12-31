@@ -57,7 +57,11 @@ const FLOWTERM_NAME_DISC = [
   [['diffuser','grille','register','air terminal','supply air','return air','exhaust'], 'ACMV'],
   [['lavatory','water closet','urinal','sink','basin','shower','toilet','wc','sanitary','bidet','faucet','tap'], 'PLB'],
 ];
-function classifyDisc(ifcClass, name) {
+// §RVT-CLASS-RENAMED (prompts/RVT_LANE_LOG.md — Witness: W-RVT-PLUMBING-DISC; the same rule as viewer/import_worker.js): our .rvt reader writes this class for one Revit category only, Plumbing Fixtures,
+// and says in the file's header that it wrote it: no word to guess from. Any other file: by its words, as before.
+const RVT_READER_HEAD = /FILE_DESCRIPTION\([^;]*RvtSavedParameters|FILE_NAME\([^;]*'rvt-rs [^']*'/;
+function classifyDisc(ifcClass, name, readerMade) {
+  if (readerMade && ifcClass === 'IfcFlowTerminal') return 'PLB';
   if (ifcClass === 'IfcFlowTerminal' && name) {
     const low = String(name).toLowerCase();
     for (const [keys, disc] of FLOWTERM_NAME_DISC) if (keys.some(k => low.includes(k))) return disc;
@@ -279,7 +283,7 @@ async function extractToDb(ctx) {
   const DictSave = (typeof globalThis !== 'undefined' && globalThis.DictSave) || (typeof require === 'function' ? (() => { try { return require('../../common/dict_save.js'); } catch (e) { return null; } })() : null);
   if (!DictSave) throw new Error('ifc_extract_core: the save engine is not loaded (common/dict_save.js)');
   log(`§EXTRACT_START ifc=${ifcPath}`);
-  const ifcData = ctx.ifcData;
+  const ifcData = ctx.ifcData, readerMade = RVT_READER_HEAD.test(new TextDecoder('latin1').decode(ifcData.subarray(0, 4096)));
   log(`§IFC_SIZE ${(ifcData.byteLength / 1024 / 1024).toFixed(1)}MB`);
 
   const ifcApi = ctx.ifcApi;   // initialised by the caller (Node: require('web-ifc'); browser: web-ifc-api-iife + wasm)
@@ -447,7 +451,7 @@ async function extractToDb(ctx) {
             ? el.LongName.value
             : (el.Name ? el.Name.value : ifcClass + '_' + id),
           storey: storeyMap[storeyOf.of(id).storey] || 'Unknown',
-          discipline: ctx.discOverride || classifyDisc(ifcClass, el.Name ? el.Name.value : ''),  // §FLOWTERM-REFINE
+          discipline: ctx.discOverride || classifyDisc(ifcClass, el.Name ? el.Name.value : '', readerMade),  // §FLOWTERM-REFINE
           material: '',
           _bboxX: null, _bboxY: null, _bboxZ: null,
           // §IMPORT_SPACES part 2 (prompts/IMPORT_KEEPS_IFCSPACE.md): what `name` above merges, kept apart for the room record.

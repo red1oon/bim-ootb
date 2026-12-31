@@ -115,8 +115,10 @@ var FLOWTERM_NAME_DISC = [
   [['diffuser','grille','register','air terminal','supply air','return air','exhaust'], 'ACMV'],
   [['lavatory','water closet','urinal','sink','basin','shower','toilet','wc','sanitary','bidet','faucet','tap'], 'PLB'],
 ];
-function classifyDisc(ifcClass, filenameDisc, name) {
+// §RVT-CLASS-RENAMED (prompts/RVT_LANE_LOG.md — Witness: W-RVT-PLUMBING-DISC): our .rvt reader writes this class for one Revit category only, Plumbing Fixtures (788 of 788), and says in the file's header that it wrote it: no word to guess from.
+function classifyDisc(ifcClass, filenameDisc, name, readerMade) {
   if (filenameDisc) return filenameDisc;
+  if (readerMade && ifcClass === 'IfcFlowTerminal') return 'PLB';
   if (ifcClass === 'IfcFlowTerminal' && name) {
     var low = String(name).toLowerCase();
     for (var fi = 0; fi < FLOWTERM_NAME_DISC.length; fi++) {
@@ -171,7 +173,7 @@ self.onmessage = async function(e) {
     // §RVT-DEVICES-DRAWN R1: a file our .rvt reader wrote says so in its own header (FILE_NAME's originating system), or names the pset we inject there.
     var _headTxt = new TextDecoder('latin1').decode(data.subarray(0, 4096));
     var _psRvt = /FILE_DESCRIPTION\([^;]*RvtSavedParameters/.test(_headTxt);
-    var _rvtMade = _psRvt || /FILE_NAME\([^;]*'rvt-rs STEP writer'/.test(_headTxt);
+    var _rvtMade = _psRvt || /FILE_NAME\([^;]*'rvt-rs [^']*'/.test(_headTxt);
     console.log('[S220] §PARSE_START size=' + (data.byteLength / 1024 / 1024).toFixed(1) + 'MB');
     var modelID;
     try {
@@ -394,7 +396,7 @@ self.onmessage = async function(e) {
             ifcClass: ifcClass,
             name: el.Name ? el.Name.value : ifcClass + '_' + id,
             storey: storeyNameOf(id),
-            discipline: classifyDisc(ifcClass, discFromFilename(filename), el.Name ? el.Name.value : ''),  // §FLOWTERM-REFINE
+            discipline: classifyDisc(ifcClass, discFromFilename(filename), el.Name ? el.Name.value : '', _rvtMade),  // §FLOWTERM-REFINE
             material: '',
           });
         } catch(e) { /* skip unreadable */ }

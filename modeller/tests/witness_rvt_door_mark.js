@@ -114,6 +114,7 @@ function rvtioMarks(f) {
     const edited = () => fs.readdirSync(OUT).filter(f => /\.edited.*\.rvt$/.test(f)).map(f => path.join(OUT, f));
     const red = await save(true); check('RED-b', !edited().length && red.rows.length === pick.length && red.rows.every(r => r.status !== 'applied' && r.reason === 'capability:untested'), `without the door-Mark row: files=${edited().length} rows=${JSON.stringify(red.rows.map(r => r.reason))}`);
     const got = await save(false), rows = got.rows || [];
+    if (rows.some(r => r.status === 'applied')) for (let i = 0; i < 240 && (!edited().length || fs.readdirSync(OUT).some(f => /\.crdownload$/.test(f))); i++) await new Promise(z => setTimeout(z, 500));   // the browser is still saving the file when the page has answered (33 MB, 2026-12-31)
     check('DM2', rows.length === pick.length && rows.every(r => r.status === 'applied') && edited().length === 1, `asked=${pick.length} written=${rows.filter(r => r.status === 'applied').length} files=${edited().length} reasons=${JSON.stringify([...new Set(rows.filter(r => r.status !== 'applied').map(r => r.reason.replace(/\d+/g, '#').slice(0, 100)))])}`);
     L.filter(l => /§RVTDELTA|§RVT_HANDBACK|§RVT_PARAM|PAGEERROR/.test(l)).forEach(l => say('  ' + l.slice(0, 220)));
     await pg.close();   // the written file is read, and then opened in the Viewer, without the Modeller's memory beside them

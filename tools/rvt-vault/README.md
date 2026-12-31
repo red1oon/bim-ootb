@@ -14,7 +14,7 @@ Viewer ever asks for, and only for large Revit files.
   type the file already has) and a delete are planned by the instrument (with the same reader) and written by `rvtio/rvtmove`
   through RvtIO's public writer. Each edit comes back as written or refused, with the reason. The moves of one save go into the copy in ONE write (the file is opened and traced once); a part named twice, or a door moved apart from its moving wall, takes a second one. A workshared or cloud-flagged
   model is never written for move / type / delete. Nor is a file from a Revit release
-  that kind of edit was not proven on (the table is `modeller/rvt_write_capability.json`): the answer names the releases it was. A straight pipe or duct moves alone (files of Revit 2025 and 2026): what it is joined to stays, and the answer names it. One thing can be added: a walked fixture, written as a copy of an existing
+  that kind of edit was not proven on (the table is `modeller/rvt_write_capability.json`): the answer names the releases it was. A straight pipe or duct moves alone (files of Revit 2025 and 2026): what it is joined to stays, and the answer names it. The same for its length, longer or shorter along its own axis. A pipe or duct that carries insulation or lining is refused by name: it would be left behind. One thing can be added: a walked fixture, written as a copy of an existing
   fixture of the same family in your file (`rvtclone`, built from `rvtclone/`; `--rvtclone <path>`, or `RvtIO.RootProbe` beside
   RvtIO.Cli). A family your file does not hold is never invented (Revit creates the family; this adds an instance of it).
 - It never opens a file by itself and keeps nothing after it answers. Save back alone writes, into a private temporary

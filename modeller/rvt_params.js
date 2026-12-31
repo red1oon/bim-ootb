@@ -46,21 +46,31 @@
     return { row: { op_type: 'GEOM_PARAM', parameters: { parent: fid, path: 'rvt.' + PARAMS[label], value: value, expect: expect } } };
   }
 
-  // §RVT-ONE-APPLY: typesOf(ifcText) → { typeOf: { elementTag: typeTag }, name: { typeTag: 'Family:Type' }, cls: { elementTag: 'IFCDOOR' }, byCls: { IFCDOOR: [typeTag, …] } }
+  // §RVT-ONE-APPLY: typesOf(ifcText) → { typeOf: { elementTag: typeTag }, name: { typeTag: 'Family:Type' }, cls: { elementTag: 'IFCDOOR' }, byCls: { IFCDOOR: [typeTag, …] },
+  //   covers: { partTag: [insulationTag, …] } }  (§RVT-W8-INSULATION: the reader's IfcRelCoversBldgElements = the part that owns the insulation in the .rvt)
   // Pure: two passes over the reader's IFC (the rels first, then only the entities they name); a type is offered for a class only when an element of that class uses it.
   var TYPE_PATH = 'rvt.ELEM_TYPE_PARAM';
   function stepArgs(t) { var a = [], d = 0, q = false, cur = ''; for (var i = 0; i < t.length; i++) { var c = t[i]; if (q) { cur += c; if (c === "'") q = false; continue; } if (c === "'") { q = true; cur += c; } else if (c === '(') { d++; cur += c; } else if (c === ')') { d--; cur += c; } else if (c === ',' && d === 0) { a.push(cur); cur = ''; } else cur += c; } a.push(cur); return a; }
   function unq(v) { return /^'.*'$/.test(v || '') ? v.slice(1, -1) : null; }
   function typesOf(ifc) {
-    var out = { typeOf: {}, name: {}, cls: {}, byCls: {}, rels: 0 }, rels = [], want = {}, ent = {}, re = /^#(\d+)=\s*(IFC[A-Z0-9]+)\((.*)\);\s*$/gm, m;
+    var out = { typeOf: {}, name: {}, cls: {}, byCls: {}, rels: 0, covers: {} }, rels = [], covs = [], want = {}, ent = {}, re = /^#(\d+)=\s*(IFC[A-Z0-9]+)\((.*)\);\s*$/gm, m;
     if (!ifc) return out;
-    while ((m = re.exec(ifc))) { if (m[2] !== 'IFCRELDEFINESBYTYPE') continue; var a = stepArgs(m[3]), objs = (a[4] || '').replace(/[()#\s]/g, '').split(',').filter(Boolean), ty = (a[5] || '').replace('#', ''); rels.push([objs, ty]); want[ty] = 1; objs.forEach(function (o) { want[o] = 1; }); }
+    while ((m = re.exec(ifc))) {
+      var cover = m[2] === 'IFCRELCOVERSBLDGELEMENTS';
+      if (!cover && m[2] !== 'IFCRELDEFINESBYTYPE') continue;
+      var a = stepArgs(m[3]), objs = (a[cover ? 5 : 4] || '').replace(/[()#\s]/g, '').split(',').filter(Boolean), one = (a[cover ? 4 : 5] || '').replace('#', '');
+      (cover ? covs : rels).push([objs, one]); want[one] = 1; objs.forEach(function (o) { want[o] = 1; });
+    }
     re.lastIndex = 0;
     while ((m = re.exec(ifc))) { if (want[m[1]]) { var b = stepArgs(m[3]); ent[m[1]] = { cls: m[2], name: unq(b[2]), tag: unq(b[7]) }; } }
     rels.forEach(function (r) {
       var t = ent[r[1]]; if (!t || !/^\d+$/.test(t.tag || '')) return;
       out.name[t.tag] = t.name; out.rels++;
       r[0].forEach(function (o) { var e = ent[o]; if (!e || !/^\d+$/.test(e.tag || '')) return; out.typeOf[e.tag] = t.tag; out.cls[e.tag] = e.cls; var L = out.byCls[e.cls] || (out.byCls[e.cls] = []); if (L.indexOf(t.tag) < 0) L.push(t.tag); });
+    });
+    covs.forEach(function (r) {
+      var part = ent[r[1]]; if (!part || !/^\d+$/.test(part.tag || '')) return;
+      r[0].forEach(function (o) { var c = ent[o]; if (c && /^\d+$/.test(c.tag || '')) (out.covers[part.tag] || (out.covers[part.tag] = [])).push(c.tag); });
     });
     return out;
   }
@@ -125,7 +135,7 @@
     if (r.hit) via += '+cache';
     var types = typesOf(r.ifc);   // §RVT-ONE-APPLY: the Revit types the reader's IFC carries (Type row + the retype's expect)
     source = { name: file.name, stem: stem, sha256: sha, bytes: bytes, meta: r.meta || {}, size: file.size, byTag: r.byTag || {}, via: via, types: types };
-    console.log('§RVT_TYPES rels=' + types.rels + ' typed_elements=' + Object.keys(types.typeOf).length + ' types=' + Object.keys(types.name).length + ' classes=' + Object.keys(types.byCls).length);
+    console.log('§RVT_TYPES rels=' + types.rels + ' typed_elements=' + Object.keys(types.typeOf).length + ' types=' + Object.keys(types.name).length + ' classes=' + Object.keys(types.byCls).length + ' covered_parts=' + Object.keys(types.covers).length);
     window.__rvtSource = source;
     console.log('§RVT_OPEN_CONVERT app=modeller via=' + via + ' secs=' + ((performance.now() - t0) / 1000).toFixed(1) + ' ifc_bytes=' + r.ifc.length + ' sha256=' + sha.slice(0, 12) +
       ' document_guid=' + (source.meta.document_guid ? 'yes' : 'MISSING') + ' cloud=' + !!source.meta.single_user_cloud_model);
@@ -224,12 +234,14 @@
     if (r.kind === 'set_param') return (o.param ? o.param.name.replace(/^ALL_MODEL_(INSTANCE_)?/, '').toLowerCase() : 'parameter') + ' of element ' + id + ' = "' + (r.value == null ? '' : r.value) + '"';
     if (r.kind === 'move') { var v = o.value || {}; return 'move of element ' + id + ' by (' + [v.dx, v.dy, v.dz].map(function (x) { return (+x || 0).toFixed(3); }).join(', ') + ') m' + (r.detail && r.detail.moved_with && r.detail.moved_with.length ? ', with what it holds: ' + r.detail.moved_with.length : '') +   // §RVT-W6-WALL-WITH-OPENINGS
       (r.detail && r.detail.joined_to && r.detail.joined_to.length ? ' (the ' + r.detail.joined_to.length + ' it is joined to stay where they were: close the joints in Revit)' : ''); }   // §RVT-W8-PIPE-DUCT
+    if (r.kind === 'stretch') { var sv = o.value || {}, det = r.detail || {}, open = (det.left_open_at_the_moved_end || []).length; return 'length of element ' + id + ' x ' + (+sv.factor || 0).toFixed(3) + ' along ' + sv.axis + (det.length_ft ? ' (' + (det.length_ft[0] * 0.3048).toFixed(3) + ' to ' + (det.length_ft[1] * 0.3048).toFixed(3) + ' m)' : '') +   // §RVT-W8-STRETCH
+      (open ? ' (the ' + open + ' joined at its moved end stayed where ' + (open > 1 ? 'they were' : 'it was') + ': close the joint in Revit)' : ''); }
     if (r.kind === 'retype') return 'type of element ' + id + ' → ' + ((o.value && o.value.name) || r.value);
     if (r.kind === 'delete') return 'delete element ' + id;
     if (r.kind === 'insert') return 'new ' + (((o.provenance || {}).device) || ((o.target || {}).class) || 'element') + (r.detail && r.detail.new_element_id ? ' = element ' + r.detail.new_element_id + ' (a copy of element ' + r.detail.template + ')' : ' (a copy of an element like ' + id + ')');   // §RVT-CREATE-INSERT
     return r.kind + ' of element ' + id;
   }
-  async function needDelta() { if (!window.RvtDelta) await loadScript('rvt_delta.js?v=bf29c113'); }   // the ONE lazy site of rvt_delta.js (Save back + the walk filter)
+  async function needDelta() { if (!window.RvtDelta) await loadScript('rvt_delta.js?v=0133e049'); }   // the ONE lazy site of rvt_delta.js (Save back + the walk filter)
   async function saveBack(ui) {
     ui = ui || {};
     var say = function (t) { if (ui.setStat) ui.setStat(t); }, out = { rows: [], reason: null };
@@ -242,12 +254,12 @@
     var src = { kind: 'rvt', file: source.name, sha256: source.sha256, revit: source.meta.revit || null, document_guid: source.meta.document_guid || null, document_increments: source.meta.document_increments == null ? null : source.meta.document_increments, reader: READER };
     // §RVT-PARITY step 2: the control table (modeller/rvt_write_capability.json) decides which ops may be written; this menu only asks it
     if (!window.RvtCapability) await loadScript('rvt_capability.js?v=73078f66');
-    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=ff630892')).json(); } catch (e) { window.__rvtCapTable = null; } }
+    if (!window.__rvtCapTable) { try { window.__rvtCapTable = await (await fetch('rvt_write_capability.json?v=f00e9b37')).json(); } catch (e) { window.__rvtCapTable = null; } }
     if (!window.__rvtCapTable) return fin('no_capability_table', 'The write-back control table did not load: nothing is written without it.');
     var capTable = window.__rvtCapTable, capDecide = function (q) { return window.RvtCapability.decide(capTable, q); };
     // ALL rows, the undone ones flagged: the Modeller's Delete is soft (the opened element's seed row is undone), so the change file needs them (§RVT-ONE-APPLY)
     var allRows = O._rowsGet ? O._rowsGet().all.map(function (r) { return r.undone ? Object.assign({}, r.op, { undone: 1 }) : r.op; }) : O._geomOps();
-    var b = window.RvtDelta.build({ db: db, ops: allRows, guidByFid: window.__arcGuidByFid || {}, source: src, made: { app: 'BIM OOTB Modeller', at: new Date().toISOString() }, engine: 'rvt-vault', capability: capDecide });   // §RVT-ONE-APPLY: set_param, move, delete, retype
+    var b = window.RvtDelta.build({ db: db, ops: allRows, guidByFid: window.__arcGuidByFid || {}, source: src, made: { app: 'BIM OOTB Modeller', at: new Date().toISOString() }, engine: 'rvt-vault', capability: capDecide, covers: source.types.covers });   // §RVT-ONE-APPLY: set_param, move, delete, retype
     console.log(b.line);
     var d = b.delta;
     var na = d.not_applied_here.map(function (x) { return { what: x.op + (x.global_id ? ' on ' + x.global_id.slice(0, 8) : ''), status: 'not applied', reason: x.reason }; });
