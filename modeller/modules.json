@@ -106,7 +106,7 @@
   "modeller/routewalker.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["common/dict_save.js","modeller/real_placement_resolver.js"],"notDeps":[],"owner":""},
   "modeller/rules_editor.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["common/settings_editor.js","common/walk_rules.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/MODELLER_RULES_EDITOR.md"},
   "modeller/rvt_capability.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/RVT_LANE.md"},
-  "modeller/rvt_delta.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MODELLER_MASTER.md","prompts/RVT_LANE.md"]},
+  "modeller/rvt_delta.js": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":["prompts/MODELLER_MASTER.md","prompts/RVT_LANE.md","prompts/RVT_LANE_LOG.md"]},
   "modeller/rvt_params.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":false,"deps":[],"uses":["common/rvt_affirm.js","modeller/bonsai_oplog.js","modeller/open_building_db.js","modeller/rvt_capability.js","modeller/rvt_delta.js","viewer/rvt_saved_params.js"],"notDeps":[],"owner":["prompts/MODELLER_MASTER.md","prompts/RVT_LANE.md"]},
   "modeller/rvt_write_capability.json": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/save_catalog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
