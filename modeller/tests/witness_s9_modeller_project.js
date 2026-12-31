@@ -21,7 +21,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { runE2E } = require('./e2e_harness');
-const { sayVerdict } = require('../../witness_kit/live');
+const { watchSite } = require('../../witness_kit/live');
 const ROOT = path.join(__dirname, '..', '..');
 const LIVE = 'https://red1oon.github.io/bim-ootb';
 const BigDecimal = require(path.join(ROOT, 'erp', 'bigdecimal.js'));
@@ -30,6 +30,8 @@ const OUT = process.env.OUT || path.join(__dirname, 's9_shots'); fs.mkdirSync(OU
 const verdict = [];
 const V = (n, s, d) => { verdict.push(s); console.log('§S9_MODELLER ' + n + ' ' + d + ' => ' + s); };
 const HALF_UP = BigDecimal.RoundingMode.HALF_UP;
+
+const say = watchSite('modeller', process.env.S9_LOCAL ? '' : LIVE + '/modeller/modeller.html');   // read the version before the run
 
 runE2E('W-S9-MODELLER-PROJECT', async (t) => {
   const pg = t.pg, origin = process.env.S9_LOCAL ? new URL(pg.url()).origin : LIVE;
@@ -225,6 +227,6 @@ runE2E('W-S9-MODELLER-PROJECT', async (t) => {
 }, { width: 1200, height: 850, dpr: 2, url: process.env.S9_LOCAL ? undefined : LIVE + '/modeller/modeller.html', noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v === s).length;
   console.log('§S9_MODELLER SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE (harness ' + JSON.stringify(r) + ')');
-  await sayVerdict('BETA_M5', 'modeller', process.env.S9_LOCAL ? '' : LIVE + '/modeller/modeller.html', { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
+  await say('BETA_M5', { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
   process.exit(c('FAIL') || c('INCONCLUSIVE') || r.fail ? 1 : 0);
 });

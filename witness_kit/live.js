@@ -38,14 +38,19 @@ async function tileUrl(base, name) {
   const gh = (row.match(/gh\s*:\s*["']([^"']+)["']/) || [])[1];
   return base + 'viewer/viewer.html?db=' + (gh || prod) + 'buildings/' + db + '&ghost=1';
 }
-/** The one verdict line of a witness that counts its own steps: says the version it judged when `url` is a released site, 'local' otherwise.
- *  No step judged, an inconclusive step, or an unreadable live version is INCONCLUSIVE, never PASS. @returns {Promise<string>} the verdict */
-async function sayVerdict(tag, app, url, n) {
+/** For a witness that counts its own steps. Call it BEFORE the run: it reads the version when `url` is a released site. The returned say(tag, counts) prints the
+ *  one verdict line. No step judged, an inconclusive step, an unreadable version, or a site that was redeployed during the run is INCONCLUSIVE, never PASS. */
+function watchSite(app, url) {
   const m = String(url || '').match(/^(https?:\/\/(?!localhost|127\.)[^?#]*\/)(?:viewer|modeller|erp)\//);
-  let site = ' site=local', versioned = true;
-  if (m) { const v = await liveVersion(m[1], app); console.log(v.line); site = ' site=live cache=' + v.cache + ' commit=' + v.sha; versioned = v.ok; }
-  const verdict = n.fail ? 'FAIL' : (n.inconclusive || !n.pass || !versioned) ? 'INCONCLUSIVE' : 'PASS';
-  console.log('§' + tag + ' verdict=' + verdict + ' pass=' + n.pass + ' fail=' + n.fail + ' inconclusive=' + (n.inconclusive || 0) + site);
-  return verdict;
+  const first = m ? liveVersion(m[1], app) : null;
+  return async function say(tag, n) {
+    let site = ' site=local', ok = true;
+    if (m) { const a = await first, b = await liveVersion(m[1], app); console.log(a.line);
+      const same = a.cache === b.cache; ok = a.ok && same;
+      site = ' site=live cache=' + a.cache + ' commit=' + a.sha + (same ? '' : ' redeployedDuringRun=' + b.cache); }
+    const verdict = n.fail ? 'FAIL' : (n.inconclusive || !n.pass || !ok) ? 'INCONCLUSIVE' : 'PASS';
+    console.log('§' + tag + ' verdict=' + verdict + ' pass=' + n.pass + ' fail=' + n.fail + ' inconclusive=' + (n.inconclusive || 0) + site);
+    return verdict;
+  };
 }
-module.exports = { SITE, liveBase, liveVersion, tileUrl, sayVerdict };
+module.exports = { SITE, liveBase, liveVersion, tileUrl, watchSite };

@@ -3,7 +3,7 @@
 // ISSUE it proves or disproves: "Save work, take the next release, open it: it opens as it was" had no check at all.
 //   FAIL = after the update a moved wall, an imported model or a created company is gone or different.
 // HOW: one browser profile and ONE address (browser storage belongs to an address). The server first serves the files of the OLD release
-//   (git blobs of OLD_REF, default the latest vX.Y.Z tag: the release the site itself names), the person saves work in the three apps; then the
+//   (unpacked from git at OLD_REF into a temporary folder, default the latest vX.Y.Z tag: the release the site itself names), the person saves work in the three apps; then the
 //   same address serves the NEW files (LIVE_URL: fetched from the released site as they are; else this tree) and the person opens the work again.
 //   Modeller: Duplex, one wall moved by its arrow, Save. Viewer: IFC/SampleHouse_ARC.ifc dropped on the front door. ERP: a company "FirstCo".
 // NOT judged: the offline copy's own update (the service worker is bypassed); building data fetched from another address.
@@ -11,15 +11,21 @@
 // PROVES: modeller/modeller.html, import_own.js, erp/idempiere.html
 // Run: LIVE_URL=1 env -u DBUS_SESSION_BUS_ADDRESS node tests/witness_beta_t2_update.js
 'use strict';
-const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process');
+const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), os = require('os');
 const { runE2E } = require('../modeller/tests/e2e_harness');
 const { Witness } = require('../witness_kit/contract');
 const { liveBase, liveVersion } = require('../witness_kit/live');
 
 const ROOT = path.join(__dirname, '..'), LIVE = liveBase(), WAIT = +(process.env.LOAD_MS || 600000);
-const git = (a) => cp.execFileSync('git', ['-C', ROOT].concat(a), { maxBuffer: 512 * 1048576 });
+const git = (a) => cp.execFileSync('git', ['-C', ROOT].concat(a), { maxBuffer: 16 * 1048576 });
 const OLD = process.env.OLD_REF || String(git(['tag', '-l', 'v[0-9]*.[0-9]*.[0-9]*', '--sort=-v:refname'])).split('\n')[0].trim();
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.sql': 'text/plain' };
+// The old release is unpacked once: read file by file out of git it is served too slowly, and the old Viewer gives up on main.js after 5 s.
+const OLD_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'beta-t2-old-'));
+function unpackOld() {
+  const top = String(git(['ls-tree', '--name-only', OLD])).split('\n').filter(n => ['viewer', 'common', 'erp', 'modeller', 'IFC', 'buildings'].includes(n) || /\.(html|js|json|css)$/.test(n));
+  cp.execSync('git -C "' + ROOT + '" archive ' + OLD + ' -- ' + top.map(n => '"' + n + '"').join(' ') + " ':(exclude)*/tests/*' | tar -x -C \"" + OLD_DIR + '"', { maxBuffer: 16 * 1048576 });
+}
 let phase = 'old';
 const served = { old: 0, new: 0 }, missing = { old: [], new: [] };
 const server = http.createServer(async (q, r) => {
@@ -27,7 +33,7 @@ const server = http.createServer(async (q, r) => {
   const now = phase, rel = p.slice(1);
   try {
     let body;
-    if (now === 'old') body = git(['cat-file', 'blob', OLD + ':' + rel]);
+    if (now === 'old') body = fs.readFileSync(path.join(OLD_DIR, rel));
     else if (LIVE) { const x = await fetch(LIVE + rel.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store' }); if (!x.ok) throw new Error('http ' + x.status); body = Buffer.from(await x.arrayBuffer()); }
     else body = fs.readFileSync(path.join(ROOT, rel));
     served[now]++;
@@ -38,6 +44,8 @@ const server = http.createServer(async (q, r) => {
 
 (async () => {
   if (!OLD) { console.log('§BETA_T2 verdict=INCONCLUSIVE no release tag to take as the old version'); process.exit(2); }
+  unpackOld();
+  process.on('exit', () => fs.rmSync(OLD_DIR, { recursive: true, force: true }));
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = 'http://127.0.0.1:' + server.address().port + '/';
   let site = ' new=local', versioned = true;

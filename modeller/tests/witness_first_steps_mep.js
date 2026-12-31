@@ -11,11 +11,13 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { runE2E } = require('./e2e_harness');
-const { sayVerdict } = require('../../witness_kit/live');
+const { watchSite } = require('../../witness_kit/live');
 const URL = process.env.S9_LOCAL ? undefined : (process.env.E2E_URL || 'https://red1oon.github.io/bim-ootb/modeller/modeller.html');
 const OUT = process.env.OUT || path.join(__dirname, 'first_steps_mep_shots'); fs.mkdirSync(OUT, { recursive: true });
 const verdict = [];
 const V = (n, name, state, detail) => { verdict.push(state); console.log('§FIRST_STEPS_MEP step=' + n + ' ' + name + ' ' + detail + ' => ' + state); };
+
+const say = watchSite('modeller', URL);   // read the version before the run
 
 runE2E('W-FIRST-STEPS-MEP', async (t) => {
   const pg = t.pg;
@@ -139,6 +141,6 @@ runE2E('W-FIRST-STEPS-MEP', async (t) => {
 }, { width: 1200, height: 850, dpr: 2, url: URL, noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v === s).length;
   console.log('§FIRST_STEPS_MEP SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE (harness ' + JSON.stringify(r) + ')');
-  await sayVerdict('BETA_M6', 'modeller', URL, { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
+  await say('BETA_M6', { pass: c('PASS'), fail: c('FAIL') + r.fail, inconclusive: c('INCONCLUSIVE') });
   process.exit(c('FAIL') || r.fail ? 1 : 0);
 });
