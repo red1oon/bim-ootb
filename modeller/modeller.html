@@ -7701,13 +7701,12 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
     document.body.appendChild(tab);
     const OK = 'dagevu_modeller_ol_open';
     let oOpen = localStorage.getItem(OK); oOpen = (oOpen === null) ? true : oOpen === '1';   // DEFAULT OPEN
-    // §PANEL_SWITCH the list and the properties, each on its own (SPEC_REVIT_LENS.md §10.1, W-PANEL-SWITCH). The page's classes hold what is seen: opening a building unfolds the list by them too
-    const BK = 'dagevu_modeller_browser', cls = document.body.classList, bB = document.getElementById('b-browser'), bP = document.getElementById('b-props'), seen = () => !cls.contains('ol-collapsed') && !cls.contains('ol-hidden');
+    // §PANEL_SWITCH the list on its own (SPEC_REVIT_LENS.md §10.1, W-PANEL-SWITCH; the properties' switch is props_panel.js's). The page's classes hold what is seen: opening a building unfolds the list by them too
+    const BK = 'dagevu_modeller_browser', cls = document.body.classList, bB = document.getElementById('b-browser'), seen = () => !cls.contains('ol-collapsed') && !cls.contains('ol-hidden');
     let bOn = true; try { bOn = localStorage.getItem(BK) !== '0'; } catch (e) { /* a private window: shown */ }
     const applyOl = () => { cls.toggle('ol-collapsed', !oOpen); cls.toggle('ol-hidden', !bOn); };
     const setBrowser = on => { bOn = on; try { localStorage.setItem(BK, on ? '1' : '0'); if (on) localStorage.setItem(OK, '1'); } catch (e) { /* as above */ } if (on) oOpen = true; applyOl(); console.log('§PANEL_SWITCH browser=' + (on ? 'on' : 'off')); };
     if (bB) { bB.onclick = () => setBrowser(!seen()); new MutationObserver(() => { if (bB.classList.contains('on') !== seen()) bB.classList.toggle('on', seen()); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
-    if (bP && window.PropsPanel) { bP.classList.toggle('on', window.PropsPanel.on); bP.onclick = () => bP.classList.toggle('on', window.PropsPanel.toggle()); }
     tog.onclick = () => { oOpen = false; try { localStorage.setItem(OK, '0'); } catch (e) {} applyOl(); console.log('§MODELLER outliner open=false'); };
     tab.onclick = () => { setBrowser(true); console.log('§MODELLER outliner open=true'); };   // unfolds, and shows the list if its switch had it hidden
     applyOl();

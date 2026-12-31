@@ -111,8 +111,9 @@
   function toggle() {
     var hid = panel && shownFor != null && panel.style.display === 'none'; off = !off && !hid; closedFor = null; try { localStorage.setItem(KEY, off ? '0' : '1'); } catch (e) { /* as above */ }
     if (panel && shownFor != null) { panel.style.display = off ? 'none' : 'block'; if (!off) place(panel); }
-    console.log(TAG + ' switch=' + (off ? 'off' : 'on') + ' fid=' + shownFor); return !off;
+    console.log(TAG + ' switch=' + (off ? 'off' : 'on') + ' fid=' + shownFor); if (btn) btn.classList.toggle('on', !off); return !off;
   }
+  var btn = typeof document !== 'undefined' && document.getElementById ? document.getElementById('b-props') : null; if (btn) { btn.classList.toggle('on', !off); btn.onclick = toggle; }   // its button stands in the page before this file
   function ensure() {
     if (panel) return panel;
     var st = document.createElement('style');
