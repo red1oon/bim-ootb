@@ -2733,7 +2733,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var ML = global.ModelLayer;
     if (!ML || typeof ML.notNullError !== 'function' || typeof withBundle !== 'function' || (op.op_type !== 'CRUD_CREATE' && op.op_type !== 'CRUD_UPDATE')) { cb(null); return; }
     withBundle(function (bdb) {
-      var err = null, sh = LC.SIDE ? _tipShadowOn(bdb, _sideTables(LC.SIDE)) : [];
+      var err = null, dup = null, sh = LC.SIDE ? _tipShadowOn(bdb, _sideTables(LC.SIDE)) : [];
       try {
         var t = String(op.table).toLowerCase(), trx = new ML.Trx(_modelQuery(bdb), _modelEnv()), rec = {}, k;
         if (op.op_type === 'CRUD_CREATE') {
@@ -2746,10 +2746,16 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
           for (k in (op.changes || {})) { var c = op.changes[k], v = (c && typeof c === 'object' && Object.prototype.hasOwnProperty.call(c, 'new')) ? c['new'] : c; rec[k.toLowerCase()] = v; ch.push(k.toLowerCase()); }
           err = ML.notNullError(trx, t, rec, false, ch);
         }
-      } catch (e) { console.log('§HOST-NOTNULL-ERR table=' + op.table + ' ' + (e && e.message)); err = null; }
+        // §HOST-UNIQUE (prompts/SPEC_HOST_UNIQUE.md — Witness: W-HOST-UNIQUE): the DB's other refusal at the same INSERT / UPDATE, the unique indexes. NOT NULL first, as PostgreSQL checks it.
+        if (!err && typeof ML.uniqueError === 'function') {
+          var base = op.op_type === 'CRUD_UPDATE' ? trx.get(t, op.id) : null;   // an index over several columns needs the row's unchanged ones
+          if (op.op_type === 'CRUD_CREATE' || base) dup = ML.uniqueError(trx, t, Object.assign({}, base, rec), op.op_type === 'CRUD_UPDATE' ? op.id : null, op.op_type === 'CRUD_UPDATE' ? ch : undefined);
+        }
+      } catch (e) { console.log('§HOST-NOTNULL-ERR table=' + op.table + ' ' + (e && e.message)); err = dup = null; }
       finally { _tipShadowOff(bdb, sh); }
       if (err) console.log('§HOST-NOTNULL table=' + op.table + ' op=' + op.op_type + ' refused: ' + err);
-      cb(err ? 'DBExecuteError:' + err : null);
+      if (dup) console.log('§HOST-UNIQUE table=' + op.table + ' op=' + op.op_type + ' refused: ' + dup);
+      cb(err ? 'DBExecuteError:' + err : dup ? 'SaveErrorNotUnique:' + dup : null);
     });
   }
   function _modelAfterSave(op, db, cb) {
@@ -2862,7 +2868,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   }
   function _commitCrudSealedGo(op, K, db, done) {
     _modelAfterSave(op, db, function (modelOps, refusal) {
-      if (refusal) { console.log('§MODEL-SAVE-ROLLBACK table=' + op.table + ' op=' + op.op_type + ' nothing sealed: ' + refusal); toast((op.op_type === 'CRUD_DELETE' ? '' : 'Save refused: ') + String(refusal).slice(0, 140)); _opDone(op, { ok: false, error: refusal }); done(); return; }
+      if (refusal) { console.log('§MODEL-SAVE-ROLLBACK table=' + op.table + ' op=' + op.op_type + ' nothing sealed: ' + refusal);
+        var uq = /^SaveErrorNotUnique:([^]*)$/.exec(String(refusal)), CL = global.CLog && global.CLog.CLogger, said = null;
+        if (uq && CL) { CL.getCLogger('org.compiere.util.DB').saveErrorp('executeUpdate', 'SaveErrorNotUnique', uq[1]); said = _refusalText(); }   // DB.java:850-852 names a duplicate key by its own message (DBException.java:277-279); shown as GridTable.dataSavePO does
+        if (said) { _statusLineError(said); toast(said); } else toast((op.op_type === 'CRUD_DELETE' ? '' : 'Save refused: ') + String(refusal).slice(0, 140));
+        _opDone(op, { ok: false, error: refusal }); done(); return; }
       try {
         var params = { table: op.table, id: op.id == null ? null : op.id };
         if (op.op_type === 'CRUD_UPDATE')      { params.changes = op.changes; if (op.actor != null) params.actor = op.actor; }

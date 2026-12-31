@@ -137,9 +137,10 @@ function eq(key, rule, got, want) { return { key: key, rule: rule, ok: JSON.stri
     if (cs.indexOf('isactive') >= 0 && !have.isactive) row.isactive = 'Y';
     row[table + '_id'] = -1;                                                                    // the fold's synthetic key (-opId) = rec[pk] = -nextId in _modelAfterSave
     var ks = Object.keys(row).filter(function (k) { if (cs.indexOf(k) < 0) { dropped.push(table + '.' + k); return false; } return true; });
-    db.run('INSERT INTO ' + table + ' (' + ks.map(function (k) { return '"' + k + '"'; }).join(',') + ') VALUES (' + ks.map(function () { return '?'; }).join(',') + ')', ks.map(function (k) { return row[k] === undefined ? null : row[k]; }));
-    var res = null; HOSTCTX._cb = function (ops) { res = ops; };
+    // the page asks the model BEFORE the row is written (crud_overlay.js _commitCrudSealedGo): written first, the unique rule would find the row's own copy (SPEC_HOST_UNIQUE.md)
+    var res = null; HOSTCTX._cb = function (ops, refusal) { res = ops; if (refusal) log('§MS-NOTE the window path was refused: ' + refusal); };
     vm.runInContext('_modelAfterSave({ op_type: "CRUD_CREATE", table: ' + JSON.stringify(table) + ', fields: ' + JSON.stringify(fields) + ' }, { exec: function () { throw new Error("no kernel_ops"); } }, _cb)', HOSTCTX);
+    db.run('INSERT INTO ' + table + ' (' + ks.map(function (k) { return '"' + k + '"'; }).join(',') + ') VALUES (' + ks.map(function () { return '?'; }).join(',') + ')', ks.map(function (k) { return row[k] === undefined ? null : row[k]; }));
     var ops = res || []; apply(ops);
     return { before: bs, rowId: -1, afterOps: ops, row: row, fields: fields };
   }
