@@ -8,7 +8,7 @@
 //
 // Asserted programmatically from § log lines + live object state (no screenshots, per CLAUDE.md
 // FUNDAMENTAL LAW). Test data: Duplex_extracted.db (A, 1119 el, 1 building) then
-// Clinic_extracted.db (B, 16114 el, FIVE discipline buildings — the KUL070 shape).
+// Clinic_extracted.db (B, 16114 el, FIVE discipline buildings — the shape of a private data centre).
 //
 // PHASE 1  Open A, Open→Merge B                → no navigation, centres 1→6, arithmetic, both rendered
 // PHASE 2  Open→Merge the SAME B again         → INSERT OR IGNORE dedup: added=0, totals unchanged

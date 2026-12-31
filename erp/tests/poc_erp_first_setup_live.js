@@ -10,10 +10,13 @@
 //   INCONCLUSIVE, never VERIFIED).
 // §-log first — READ tests/poc_erp_first_setup_live.log (verdicts) and tests/poc_erp_first_setup_live.page.log
 //   (every console line the page printed) before any conclusion. Exit code is not evidence.
+// LIVE_URL ('1' = the public site) drives the released ERP instead of this tree (bim-compiler prompts/BETA_LANE.md §LIVE-CHECKS): says the version (§LIVE_VERSION)
+//   and prints one line per check-sheet row E1..E7 from its own steps. The two source markers below are still read from this tree (the live files are minified). Unset: as before.
 // Run:  node tests/poc_erp_first_setup_live.js        (cwd = bim-ootb/erp; serves the REPO ROOT so ../common resolves)
 'use strict';
 const { chromium } = require(process.env.PW || (require('os').homedir() + '/bim-ootb/tests/node_modules/playwright'));
 const http = require('http'), fs = require('fs'), path = require('path');
+const { liveBase, liveVersion } = require('../../witness_kit/live'), LIVE = liveBase();
 
 const REPO = path.join(__dirname, '..', '..');
 const LOGF = path.join(__dirname, 'poc_erp_first_setup_live.log');
@@ -31,7 +34,7 @@ const server = http.createServer((req, res) => {
 // The spec's pinned verdicts (ERP_FIRST_SETUP_GUIDE.md §FS1 "Exp." column). V/G/I. Change ONLY with the spec.
 const EXPECT = { S01: 'V', S02: 'V', S03: 'V', S04: 'V', S05: 'V', S05b: 'V', S06: 'V', S07: 'V', S08: 'G', S09: 'G', S10: 'V', S10b: 'V',
   S11: 'V', S11b: 'V', S12: 'V', S13: 'V', S14: 'V', S15: 'V', S15b: 'V', S16: 'V', S16b: 'V', S16c: 'V', S17: 'V', S18: 'V', S19: 'V', S20: 'V', S20b: 'V', S21: 'V',
-  S22: 'V', S23: 'V', S24: 'G', S24b: 'V', S24c: 'V', S25a: 'V', S25b: 'V', S26: 'V' };
+  S22: 'V', S23: 'V', S24: 'V', S24b: 'V', S24c: 'V', S25a: 'V', S25b: 'V', S26: 'V' };
 // FIX-A (§FS2) flips S08 + S09 to V. The witness reads which genesis it is judging from the served file itself.
 // FS-1 (§FS2c) pinned S07 + S15 to V: the born tenant carries MSetup's 42 doc types (MSetup.java:710-831).
 // FS-5 (§FS2d) pinned S14 to V: FK pickers carry MRole.addAccessSQL's client clause (MLookupFactory.java:270).
@@ -67,7 +70,8 @@ async function q(page, sql) {
   return page.evaluate(s => { try { const r = window.__idmpDb.exec(s); return r.length ? r[0].values : []; } catch (e) { return 'ERR ' + e.message; } }, sql);
 }
 async function one(page, sql) { const r = await q(page, sql); return Array.isArray(r) && r.length ? r[0][0] : r; }
-async function status(page) { return page.$eval('#idmp-status', e => e.innerText).catch(() => ''); }
+const { showAllRows } = require('./legacy_open.js');   // a window opens as legacy opens it (Find first / a New record / current rows only): what a user presses to reach all its rows
+async function status(page) { return page.$eval('#idmp-recinfo-link', e => e.textContent).catch(() => ''); }   // the record counter of the path row, BreadCrumb: "[ *3/18 ]"
 async function opts(page, col) {
   return page.$$eval('#idmp-inline-mount select[data-col="' + col + '"] option', o => o.map(x => ({ v: x.value, t: x.text }))).catch(() => []);
 }
@@ -87,7 +91,7 @@ async function fillBlur(page, col, val) {
   const loc = page.locator('#idmp-inline-mount input[data-col="' + col + '"]').first();
   await loc.fill(String(val)); await loc.blur().catch(() => {}); await page.waitForTimeout(250);
 }
-const recCount = (s) => { const m = /(\d+) records|Record \d+ of (\d+)/.exec(s || ''); return m ? Number(m[1] || m[2]) : (/0 records/.test(s) ? 0 : null); };
+const recCount = (s) => { const m = /\d+\/(\d+)/.exec(s || ''); return m ? Number(m[1]) : null; };
 const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => {
   const c = window.__crud; if (!c || !c.readTip) return res('no-crud');
   const f = () => { try { res(c.readTip(t, i)); } catch (e) { res('ERR ' + e.message); } };
@@ -96,7 +100,8 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
 
 (async () => {
   await new Promise(r => server.listen(0, r));
-  const base = 'http://localhost:' + server.address().port + '/erp';
+  const base = LIVE ? LIVE + 'erp' : 'http://localhost:' + server.address().port + '/erp';
+  const site = LIVE ? await liveVersion(LIVE, 'erp') : null; if (site) say(site.line);
   const browser = await chromium.launch({ args: ['--no-sandbox', '--disable-gpu'] });   // software rendering ONLY
   const page = await require('./pin_tree.js')(browser.newPage({ viewport: { width: 1400, height: 900 } }));
   page.on('console', m => PAGELOG.push(m.text()));
@@ -120,6 +125,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const n0 = PAGELOG.length;
     await page.goto(base + '/idempiere.html', { waitUntil: 'networkidle' });
     await page.waitForFunction(() => !!window.__idmpDb, null, { timeout: 30000 });
+    for (let i = 0; i < 240 && !last(n0, /§IDEMPIERE boot db=/); i++) await page.waitForTimeout(250);   // the network falls silent before the page has finished starting
     const boot = last(n0, /§IDEMPIERE boot db=/);
     step('S01', /db=network/.test(boot) && seedBytes.n > 1e6 ? 'V' : 'I', 'a cold first load fetches the ERP data file and boots',
       'seedBytes=' + seedBytes.n + ' (' + (seedBytes.n / 1048576).toFixed(1) + ' MiB) ' + boot);
@@ -191,7 +197,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   // ── S08 + S10 own org offered; create a customer ──────────────────────────────────────────────────────────────
   const HQ = CID ? await one(page, 'SELECT AD_Org_ID FROM AD_Org WHERE AD_Client_ID=' + CID + ' ORDER BY AD_Org_ID LIMIT 1') : null;
   async function createBP(kind, value, name) {
-    await openWin(page, base, ADMIN, 123);
+    await openWin(page, base, ADMIN, 123); await showAllRows(page);
     const before = recCount(await status(page));
     await clickNew(page);
     const orgs = await opts(page, 'ad_org_id');
@@ -202,8 +208,9 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await fillBlur(page, 'value', value); await fillBlur(page, 'name', name);
     await page.check('#idmp-inline-mount input[data-col="' + kind + '"]');
     const n0 = PAGELOG.length; await save(page);
+    const after = recCount(await status(page)); await showAllRows(page, { history: false });   // to the list, by its own button; no new query
     const gridIds = await page.$$eval('.idmp-grid tbody tr[data-ad-record]', e => e.map(x => x.getAttribute('data-ad-record')));
-    return { before, after: recCount(await status(page)), gridIds, own: !!own, orgN: orgs.length, grp: grp ? grp.t : null,
+    return { before, after, gridIds, own: !!own, orgN: orgs.length, grp: grp ? grp.t : null,
       val: last(n0, /§CRUD validate key=c_bpartner/), per: last(n0, /§CRUD-PERSIST key=c_bpartner/) };
   }
   try {
@@ -223,9 +230,9 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const seen = {};
     for (const [w, label] of [[146, 'PriceList'], [117, 'Calendar'], [139, 'Warehouse']]) {
       await page.goto(base + '/idempiere.html?login=' + ADMIN + '&window=' + w, { waitUntil: 'load' });
-      await page.waitForTimeout(1300); seen[label] = recCount(await status(page));
+      await page.waitForTimeout(1300); await showAllRows(page); seen[label] = recCount(await status(page));
     }
-    await openWin(page, base, ADMIN, 123); seen.BPartner = recCount(await status(page));
+    await openWin(page, base, ADMIN, 123); await showAllRows(page); seen.BPartner = recCount(await status(page));
     if (S11B) step('S11b', S11B.gridIds.length ? (!S11B.dup.length && S11B.gridIds.length === seen.BPartner && S11B.statusCount === seen.BPartner ? 'V' : 'G') : 'I',
       'right after a second New+Save, the list shows each record once (== what a reload shows)',
       'gridIds=[' + S11B.gridIds.join(',') + '] duplicates=[' + S11B.dup.join(',') + '] statusCount=' + S11B.statusCount + ' reloadCount=' + seen.BPartner);
@@ -256,7 +263,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const cust = (await opts(page, 'c_bpartner_id')).find(o => /^Acme Retail/.test(o.t));
     const custId = cust ? cust.v : null;
     const neg = custId ? await soHeaderFor(custId) : null;
-    await openWin(page, base, ADMIN, 123);
+    await openWin(page, base, ADMIN, 123); await showAllRows(page);
     const clicked = await page.evaluate((i) => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => String(x.getAttribute('data-ad-record')) === String(i)); if (tr) { tr.click(); return true; } return false; }, custId);
     await page.waitForTimeout(900);
     const selName = await page.$eval('#idmp-inline-mount [data-col="name"]', e => e.value).catch(() => null);
@@ -281,10 +288,11 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const pos = custId ? await soHeaderFor(custId) : null;
     const derivedLoc = Number((/"c_bpartner_location_id":(-?\d+)/.exec(pos ? pos.mv : '') || [])[1]);
     const negOk = !!neg && !neg.per && /REJECT/.test(neg.val + neg.mv);
-    const posOk = !!pos && /verb=create ok/.test(pos.val) && !!pos.per && derivedLoc === blId;
+    // with the address in place the order is refused for ONE thing only, legacy's own next rule: a new company has no SALES price list until its box is ticked (MOrder.java:910-911; ticked further down, where an order of this company then saves)
+    const posOk = !!pos && !pos.per && /No active sales price list/.test(pos.mv) && !/BPartnerNoShip/.test(pos.mv);
     say('§S10b-DETAIL clicked=' + clicked + ' selName=' + selName + ' bpLocRow=' + JSON.stringify(blRow) + ' locRow=' + JSON.stringify(locRow) + ' after=' + JSON.stringify(pos));
     step('S10b', !custId ? 'I' : (locOk && /verb=create ok/.test(blVal) && blPer && blOk && negOk && posOk ? 'V' : 'G'),
-      'the customer gets an address (Location editor) and a sales order header for it then saves',
+      'the customer gets an address (Location editor); an order for it is then no longer refused for the address',
       'cust=' + custId + ' before: ' + (neg ? (neg.val || neg.mv).slice(0, 110) : '-') + ' | ' + (locLine.slice(0, 160) || 'no §LOC-EDITOR line') + ' tipRow=' + JSON.stringify(locRow && { a1: locRow.address1, city: locRow.city, postal: locRow.postal, ctry: locRow.c_country_id }) +
       ' | bpLoc ' + blVal.slice(0, 60) + ' persist=' + !!blPer + ' id=' + blId + ' row=' + JSON.stringify(blRow && { loc: blRow.c_location_id, bp: blRow.c_bpartner_id, name: blRow.name }) +
       ' | after: ' + (pos ? pos.val.slice(0, 60) + ' persist=' + !!pos.per + ' c_bpartner_location_id=' + derivedLoc : '-'));
@@ -352,7 +360,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await clickNew(page);
     if (negProd) {   // NEGATIVE CONTROL first: a product with NO row in the price-list version must derive no price
       n0 = PAGELOG.length; await setSel(page, 'm_product_id', negProd);
-      r.negCallout = last(n0, /§CRUD-CALLOUT table=c_orderline col=m_product_id/); r.negPrice = last(n0, /§FS6-PRICE/);
+      r.negPriceBox = await page.evaluate(() => { const e = document.querySelector('#idmp-inline-mount [data-col="priceentered"]'); return e ? e.value : null; });
     }
     n0 = PAGELOG.length;
     await setSel(page, 'm_product_id', prod); await fillBlur(page, 'qtyentered', qty);
@@ -401,7 +409,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     // iDempiere fact (spec §FS2j): MSetup's list is NOT a sales list (MPriceList.setInitialDefaults IsSOPriceList=N), so the
     // SO window's validated lookup (val rule 271) drops the #M_PriceList_ID default (GridTable.dataNew → validateValueNoDirect)
     // and the order has no price list. The user's step — as in iDempiere — is to tick "Sales Price list" on it once.
-    await openWin(page, base, ADMIN, 146);
+    await openWin(page, base, ADMIN, 146); await showAllRows(page);
     await page.evaluate((i) => { const tr = [...document.querySelectorAll('.idmp-grid tbody tr[data-ad-record]')].find(x => Number(x.getAttribute('data-ad-record')) === i); if (tr) tr.click(); }, plN);
     await page.waitForTimeout(900);
     let n0 = PAGELOG.length;
@@ -447,17 +455,20 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       ' AND COALESCE(To_Country_ID,0) IN (0,' + to.c + ') AND COALESCE(To_Region_ID,0) IN (0,' + to.r + ") AND date(ValidFrom)<=date('now')" + ord)) : 0;
     if (!oTax) oTax = Number(await one(page, 'SELECT C_Tax_ID ' + taxBase + " AND IsDefault='Y'" + ord));
     const dj = (line) => { const m = /derived=(\{[^}]*\})/.exec(line || ''); try { return m ? JSON.parse(m[1]) : null; } catch (e) { return null; } };
-    const d = dj(SO.callout) || {}, dn = dj(SO.negCallout);
+    const sa = SO.autoFilled || {}, nz = v => v == null || v === '' ? undefined : Number(v), d = { PriceEntered: nz(sa.priceentered), C_UOM_ID: nz(sa.c_uom_id), C_Tax_ID: nz(sa.c_tax_id) };   // what the user sees in the line's boxes
     const okVal = d.PriceEntered === oPrice && d.C_UOM_ID === oUom && d.C_Tax_ID === oTax && oPrice > 0 && oUom > 0 && oTax > 0;
-    const okNeg = !!dn && dn.PriceEntered === undefined;      // no price row → no price, never a guess
-    step('S17', !SO.callout ? 'I' : (okVal && okNeg ? 'V' : 'G'), 'choosing the product fills price / UOM / tax on a NEW order\'s line (CalloutOrder.product + tax)',
+    const okNeg = SO.negPriceBox != null && !(Number(SO.negPriceBox) > 0);      // no price row → no price, never a guess
+    step('S17', !SO.autoFilled ? 'I' : (okVal && okNeg ? 'V' : 'G'), 'choosing the product fills price / UOM / tax on a NEW order\'s line (CalloutOrder.product + tax)',
       'derived={PriceEntered:' + d.PriceEntered + ',C_UOM_ID:' + d.C_UOM_ID + ',C_Tax_ID:' + d.C_Tax_ID + '} oracle={price:' + oPrice + ' (plv ' + plv + '),uom:' + oUom + ',tax:' + oTax +
-      '} negControl(product ' + negProd + ')=' + JSON.stringify(dn) + ' autoFilled=' + JSON.stringify(SO.autoFilled) + ' ' + SO.fs6.slice(0, 160));
+      '} negControl(product ' + negProd + ') price box=' + JSON.stringify(SO.negPriceBox) + ' autoFilled=' + JSON.stringify(SO.autoFilled) + ' ' + SO.fs6.slice(0, 160));
     step('S18', /verb=create ok/.test(SO.line) ? 'V' : 'G', 'the line saves once UOM, tax and price are typed', SO.line.slice(0, 160));
     step('S19', /to=CO verifyChain=ok/.test(SO.co) ? 'V' : 'G', 'Complete the order (signed)', 'actions=[' + SO.actions.join(',') + '] ' + SO.co.slice(0, 200));
     // S20 — two arms, both on orders typed THIS session (spec §FS2f). Expected doc counts come from the doc type
     // row by SQL through MOrder.completeIt's rule (MOrder.java:2178,2198-2200,2254-2259), not from the code under test.
-    const fanOf = (line) => { const m = /policy\(io,inv\)=([YN]),([YN]).*engineOps=(\d+)/.exec(line || ''); return m ? { io: m[1], inv: m[2], ops: Number(m[3]) } : null; };
+    // what the completion MADE is read from the records: the shipments and invoices that carry this order, their lines and tax rows (the order model makes them itself, model_order.js; no log line says how many)
+    const docsOf = (id) => page.evaluate((id) => { const c = window.__crud, db = c.kernelDb(), g = t => ((c.core.listTip(db, t, t + '_id', [], null) || {}).rows || []), of = (t, k, v) => g(t).filter(r => Number(r[k]) === Number(v));
+      const io = of('m_inout', 'c_order_id', id), inv = of('c_invoice', 'c_order_id', id), tax = inv.length ? of('c_invoicetax', 'c_invoice_id', inv[0].c_invoice_id) : [];
+      return { io: io.map(r => [Number(r.m_inout_id), r.docstatus, of('m_inoutline', 'm_inout_id', r.m_inout_id).length]), inv: inv.map(r => [Number(r.c_invoice_id), r.docstatus, of('c_invoiceline', 'c_invoice_id', r.c_invoice_id).length]), tax: tax.length }; }, id);
     const expectFor = async (name) => {
       const r = await q(page, "SELECT DocSubTypeSO, IsAutoGenerateInout, IsAutoGenerateInvoice FROM C_DocType WHERE AD_Client_ID=11 AND Name='" + name + "'");
       if (!Array.isArray(r) || !r.length) return null;
@@ -465,9 +476,10 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       return { io: io ? 'Y' : 'N', inv: inv ? 'Y' : 'N', perDoc: 2 };   // 1 header + 1 line (each arm types ONE line)
     };
     const coOps = (line) => { const m = /ops=(\d+)/.exec(line || ''); return m ? Number(m[1]) : null; };
-    const eSO = await expectFor('Standard Order'), fSO = fanOf(SO.fanout);
+    const eSO = await expectFor('Standard Order'), dSO = await docsOf(SO.id);
     // arm (a) NEGATIVE CONTROL: Standard Order must generate NOTHING (iDempiere: Generate Shipments/Invoices later)
-    const armA = !!(eSO && fSO && fSO.io === eSO.io && fSO.inv === eSO.inv && fSO.ops === 0 && coOps(SO.co) === 1);
+    const made = (e, d) => !!(e && d && d.io.length === (e.io === 'Y' ? 1 : 0) && d.inv.length === (e.inv === 'Y' ? 1 : 0) && d.io.concat(d.inv).every(x => x[1] === 'CO' && x[2] === 1));   // one line was typed
+    const armA = made(eSO, dSO) && eSO.io === 'N' && eSO.inv === 'N';
     const POS = await newOrder(143, 118, /^POS Order/, 'Order Line', 123, 1, 61.75, null, null, true);
     // §GT S16b/S16c — the 2nd order of the session: header typed, NOT saved, Line tab clicked; then its Line tab counted per row
     step('S16b', /verdict=saved/.test(POS.autosave || '') && /verb=create ok/.test(POS.hdr) && POS.id ? 'V' : 'G', 'an unsaved order header is saved when the user clicks the Line tab',
@@ -477,29 +489,21 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     step('S16c', !POS.snap0 || !POS.snap1 ? 'I' : (okC ? 'V' : 'G'), 'the Line tab shows only this order\'s lines (after another order got a line this session)',
       'firstOrder=' + (SO && SO.id) + ' thisOrder=' + POS.id + ' before={rows:' + (POS.snap0 ? POS.snap0.rows.length : '?') + ',link:' + (POS.snap0 ? POS.snap0.linkColumn + '=' + POS.snap0.linkValue : '?') + '}' +
       ' after={rows:' + (POS.snap1 ? POS.snap1.rows.length : '?') + ',own:' + own(POS.snap1) + ',ids:' + (POS.snap1 ? JSON.stringify(POS.snap1.rows.map(x => x.pk + '→' + x.link)) : '?') + '}');
-    const ePOS = await expectFor('POS Order'), fPOS = fanOf(POS.fanout);
-    const wantPOS = ePOS ? (ePOS.io === 'Y' ? ePOS.perDoc : 0) + (ePOS.inv === 'Y' ? ePOS.perDoc : 0) : null;
-    // arm (b): POS Order (WR) → shipment + invoice, and the signed group carries them: ops = 1 status + engine ops
-    // FS-15 (§FS2m): the commit now carries the BUILT documents: per doc 1 header + 1 line, + 1 C_InvoiceTax for the one
-    // tax of the one line typed → crudOps = wantPOS + (inv ? 1 : 0); the engine's decision count (engineOps) is unchanged.
-    const crudOf = (line) => { const m = /crudOps=(\d+)/.exec(line || ''); return m ? Number(m[1]) : null; };
-    const wantCrud = ePOS ? wantPOS + (ePOS.inv === 'Y' ? 1 : 0) : null;
-    const armB = !!(ePOS && fPOS && fPOS.io === ePOS.io && fPOS.inv === ePOS.inv && wantPOS > 0 && fPOS.ops === wantPOS && crudOf(POS.fanout) === wantCrud && coOps(POS.co) === 1 + wantCrud);
-    step('S20', !fSO && !fPOS ? (/not in bundle|not found/.test(SO.fan) ? 'G' : 'I') : (armA && armB ? 'V' : 'G'),
+    const ePOS = await expectFor('POS Order'), dPOS = await docsOf(POS.id);
+    const armB = made(ePOS, dPOS) && ePOS.io === 'Y' && ePOS.inv === 'Y' && dPOS.tax === 1;   // the one tax of the one line
+    step('S20', !SO.id || !POS.id || !eSO || !ePOS ? 'I' : (armA && armB ? 'V' : 'G'),
       'Complete on a NEW order runs iDempiere\'s completeIt fan-out (Standard Order: none; POS Order: shipment + invoice)',
-      'SO: expect=' + JSON.stringify(eSO) + ' got=' + JSON.stringify(fSO) + ' commitOps=' + coOps(SO.co) + ' | POS: expect=' + JSON.stringify(ePOS) + ' wantOps=' + wantPOS +
-      ' got=' + JSON.stringify(fPOS) + ' commitOps=' + coOps(POS.co) + ' | ' + (POS.fanout || SO.fan).slice(0, 140) + ' | ' + POS.fan.slice(0, 90));
+      'SO ' + SO.id + ': expect=' + JSON.stringify(eSO) + ' made=' + JSON.stringify(dSO) + ' | POS ' + POS.id + ': expect=' + JSON.stringify(ePOS) + ' made=' + JSON.stringify(dPOS) + ' (id, status, lines)');
     // ── S20b (FS-15 §FS2m) the POS order's new invoice + shipment are readable documents and are posted — BY VALUE against an
     //    oracle computed here by SQL: accounts from the acct tables Doc_* reads (C_BP_Customer_Acct, M_Product_Acct, C_Tax_Acct →
     //    C_ValidCombination.Account_ID), amounts from the typed qty × price, the tax rate, and M_Cost (schema costing method).
     try {
       for (let i = 0; i < 30 && !since(0, /§GL-POST-COMMIT/).length; i++) await page.waitForTimeout(300);
       const glLines = since(0, /§GL-POST /), glCommit = last(0, /§GL-POST-COMMIT/);
-      const inv = glLines.map(l => /table=c_invoice id=(-?\d+)/.exec(l)).filter(Boolean).map(m => Number(m[1])).pop();
-      const shp = glLines.map(l => /table=m_inout id=(-?\d+)/.exec(l)).filter(Boolean).map(m => Number(m[1])).pop();
+      const inv = (dPOS.inv[0] || [])[0], shp = (dPOS.io[0] || [])[0];
       const ih = inv ? await tipRow('c_invoice', inv) : null, sh = shp ? await tipRow('m_inout', shp) : null;
       const facts = await page.evaluate(() => { const c = window.__crud; const sdb = c.kernelDb(); const r = c.core.listTip(sdb, 'fact_acct', 'fact_acct_id', [], null); return (r && r.rows) || []; });
-      const fx = (tbl, id) => facts.filter(f => Number(f.ad_table_id) === tbl && Number(f.record_id) === id).map(f => [Number(f.account_id), Number(f.amtacctdr), Number(f.amtacctcr)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const fx = (tbl, id) => facts.filter(f => Number(f.ad_table_id) === tbl && Number(f.record_id) === id && Number(f.c_acctschema_id) === 101).map(f => [Number(f.account_id), Number(f.amtacctdr), Number(f.amtacctcr)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const vc = async (sql) => Number(await one(page, 'SELECT vc.Account_ID FROM C_ValidCombination vc WHERE vc.C_ValidCombination_ID=(' + sql + ')'));
       const AS = 101, price = 61.75, qty = 1;
       const rate = Number(await one(page, 'SELECT Rate FROM C_Tax WHERE C_Tax_ID=104')), tax = Math.round(price * qty * rate) / 100;
@@ -514,16 +518,19 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       const oInv = [[aRcv, gt, 0], [aRev, 0, price * qty]].concat(tax ? [[aTax, 0, tax]] : []).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const oShp = [[aCogs, Math.round(cost * qty * 100) / 100, 0], [aAsset, 0, Math.round(cost * qty * 100) / 100]].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const fInv = inv ? fx(318, inv) : [], fShp = shp ? fx(319, shp) : [];
+      // the demo company keeps a second set of books in euro: each amount is the dollar one times the one active rate, rounded to the cent
+      const eur = Number(await one(page, "SELECT MultiplyRate FROM C_Conversion_Rate WHERE IsActive='Y' AND C_Currency_ID=100 AND C_Currency_ID_To=102 AND AD_Client_ID=11")), sum2 = (tbl, id) => facts.filter(f => Number(f.ad_table_id) === tbl && Number(f.record_id) === id && Number(f.c_acctschema_id) === 200000).map(f => Number(f.amtacctdr) + Number(f.amtacctcr)).sort((a, b) => a - b);
+      const inEur = o => o.map(x => Math.round((x[1] + x[2]) * eur * 100) / 100).sort((a, b) => a - b);
       const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const bal = (f) => Math.abs(f.reduce((x, r) => x + r[1] - r[2], 0)) < 0.005;
       const dtInv = Number(await one(page, "SELECT C_DocTypeInvoice_ID FROM C_DocType WHERE AD_Client_ID=11 AND Name='POS Order'"));
       const readable = !!ih && Number(ih.c_bpartner_id) === 118 && Number(ih.c_doctype_id) === dtInv && Math.abs(Number(ih.grandtotal) - gt) < 0.005 && !!sh && Number(sh.c_bpartner_id) === 118;
       const posted = ih && ih.posted === 'Y' && sh && sh.posted === 'Y';
       say('§S20b-DETAIL inv=' + JSON.stringify(ih) + ' shp=' + JSON.stringify(sh) + ' factsInv=' + JSON.stringify(fInv) + ' oracleInv=' + JSON.stringify(oInv) + ' factsShp=' + JSON.stringify(fShp) + ' oracleShp=' + JSON.stringify(oShp) + ' cost=' + cost);
-      step('S20b', !inv && !shp ? 'G' : (readable && posted && fInv.length && fShp.length && eq(fInv, oInv) && eq(fShp, oShp) && bal(fInv) && bal(fShp) && cost > 0 ? 'V' : 'G'),
+      step('S20b', !inv && !shp ? 'G' : (readable && posted && fInv.length && fShp.length && eq(fInv, oInv) && eq(fShp, oShp) && bal(fInv) && bal(fShp) && eur > 0 && eq(sum2(318, inv), inEur(oInv)) && eq(sum2(319, shp), inEur(oShp)) && cost > 0 ? 'V' : 'G'),
         'the invoice + shipment Complete creates are readable documents and are posted (fact_acct == oracle, balanced)',
         'invoice=' + inv + ' gt=' + (ih && ih.grandtotal) + ' posted=' + (ih && ih.posted) + ' facts=' + JSON.stringify(fInv) + ' oracle=' + JSON.stringify(oInv) +
-        ' | shipment=' + shp + ' posted=' + (sh && sh.posted) + ' facts=' + JSON.stringify(fShp) + ' oracle=' + JSON.stringify(oShp) + ' | ' + glCommit.slice(0, 90));
+        ' | shipment=' + shp + ' posted=' + (sh && sh.posted) + ' facts=' + JSON.stringify(fShp) + ' oracle=' + JSON.stringify(oShp) + ' | euro books (x' + eur + ')=' + JSON.stringify([sum2(318, inv), sum2(319, shp)]) + ' oracle=' + JSON.stringify([inEur(oInv), inEur(oShp)]));
     } catch (e) { step('S20b', 'I', 'posting of Complete-created docs', 'harness: ' + e.message); }
     await page.goto(base + '/idempiere.html?login=GardenAdmin&window=143', { waitUntil: 'load' }); await page.waitForTimeout(2000);
     const tip = await tipOf(page, 'c_order', SO.id);
@@ -539,7 +546,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
 
   // ── S23 posting preview on a seeded invoice ─────────────────────────────────────────────────────────────────
   try {
-    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=167', { waitUntil: 'load' }); await page.waitForTimeout(1500);
+    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=167', { waitUntil: 'load' }); await page.waitForTimeout(1500); await showAllRows(page);
     const n0 = PAGELOG.length;
     await page.evaluate(() => { if (window.IdmpPosting) window.IdmpPosting.preview(); }); await page.waitForTimeout(1500);
     const pv = last(n0, /§PREVIEW-LIVE/);
@@ -561,14 +568,24 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await page.waitForTimeout(2500);
     const disp = last(n0, /§AD-PROC-LIVE proc=310 /);
     const shown = await page.evaluate(() => {
-      const t = document.querySelector('.idmp-procresult table'); if (!t) return null;
-      const rows = [...t.querySelectorAll('tr')].filter(tr => tr.querySelector('td')).map(tr => [...tr.cells].map(c => c.textContent.trim()));
-      const num = s => Number(String(s).replace(/,/g, '')) || 0;
-      return { n: rows.length, dr: rows.reduce((a, r) => a + num(r[2]), 0), cr: rows.reduce((a, r) => a + num(r[3]), 0) };
+      const t = document.querySelector('#reportPanel table.rptbl'); if (!t) return null;   // the report opens in the report viewer; its columns are found by their headings
+      const head = [...t.rows[0].cells].map(c => c.textContent.trim()), D = head.indexOf('Acct Debit'), C = head.indexOf('Acct Credit'); if (D < 0 || C < 0) return null;
+      const rows = [...t.querySelectorAll('tr')].filter(tr => tr.querySelector('td')).map(tr => [...tr.cells].map(c => c.textContent.trim())), num = s => Number(String(s).replace(/,/g, '')) || 0;
+      return { n: rows.length, dr: rows.reduce((a, r) => a + num(r[D]), 0), cr: rows.reduce((a, r) => a + num(r[C]), 0) };
     });
-    const orc = await q(page, 'SELECT COUNT(DISTINCT Account_ID), ROUND(SUM(AmtAcctDr),2), ROUND(SUM(AmtAcctCr),2) FROM Fact_Acct WHERE AD_Client_ID=11 AND C_AcctSchema_ID=' + Number(asId));
-    const o = Array.isArray(orc) && orc.length ? { n: orc[0][0], dr: orc[0][1], cr: orc[0][2] } : null;
-    const match = shown && o && shown.n === o.n && Math.abs(shown.dr - o.dr) < 0.005 && Math.abs(shown.cr - o.cr) < 0.005;
+    // the ledger's own rows, account by account: the seeded ones AND the ones this run's own documents posted a moment ago (the op-log's rows). Per account: its facts before this month in one line,
+    // each fact of this month a line of its own; an account whose earlier balance is 0 and that did not move this month is dropped (TrialBalance.java doIt :284-290).
+    const o = await page.evaluate((as) => new Promise(res => { const c = window.__crud; c.withSidecar(sdb => {
+      const seed = window.__idmpDb.exec("SELECT Fact_Acct_ID, Account_ID, AmtAcctDr, AmtAcctCr, DateAcct, AD_Client_ID, C_AcctSchema_ID, PostingType FROM Fact_Acct"), K = ['fact_acct_id', 'account_id', 'amtacctdr', 'amtacctcr', 'dateacct', 'ad_client_id', 'c_acctschema_id', 'postingtype'], all = new Map();
+      (seed.length ? seed[0].values : []).forEach(v => all.set(String(v[0]), Object.fromEntries(K.map((k, i) => [k, v[i]]))));
+      const nSeed = all.size; (((sdb && c.core.listTip(sdb, 'fact_acct', 'fact_acct_id', [], null)) || {}).rows || []).forEach(r => all.set(String(r.fact_acct_id), r));
+      const d = new Date(), from = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-01', acc = {};
+      all.forEach(r => { if (Number(r.ad_client_id) !== 11 || Number(r.c_acctschema_id) !== as || String(r.postingtype) !== 'A') return;
+        const a = acc[r.account_id] = acc[r.account_id] || { od: 0, oc: 0, on: 0, dd: 0, dc: 0, dn: 0 }, x = Number(r.amtacctdr) || 0, y = Number(r.amtacctcr) || 0;
+        if (String(r.dateacct).slice(0, 10) < from) { a.od += x; a.oc += y; a.on++; } else { a.dd += x; a.dc += y; a.dn++; } });
+      const kept = Object.values(acc).filter(a => a.dn || Math.abs(a.od - a.oc) >= 0.005), R = v => Math.round(v * 100) / 100;
+      res({ n: kept.reduce((t, a) => t + (a.on ? 1 : 0) + a.dn, 0), dr: R(kept.reduce((t, a) => t + a.od + a.dd, 0)), cr: R(kept.reduce((t, a) => t + a.oc + a.dc, 0)), posted: all.size - nSeed }); }); }), Number(asId));
+    const match = shown && o && shown.n === o.n && Math.abs(shown.dr - o.dr) < 0.005 && Math.abs(shown.cr - o.cr) < 0.005 && Math.abs(shown.dr - shown.cr) < 0.005;
     step('S24', !disp ? 'I' : (match ? 'V' : 'G'), 'Trial Balance = this company\'s facts in the chosen accounting schema (TrialBalance.java:161,400)',
       open.slice(0, 60) + ' | ' + disp.slice(0, 90) + ' | shown=' + JSON.stringify(shown && { n: shown.n, dr: +shown.dr.toFixed(2), cr: +shown.cr.toFixed(2) }) +
       ' oracle(client=11,schema=' + asId + ')=' + JSON.stringify(o));
@@ -651,12 +668,12 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       if (qd) { if (ch === '"' && l[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') qd = false; else cur += ch; }
       else if (ch === '"') qd = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
     const WANT = CSV.map(l => { const f = csvSplit(l); return { value: f[0], contact: f[1], address1: f[2], city: f[3], region: f[4], postal: f[5] }; });
-    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500);
+    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500); await showAllRows(page);
     const st0 = await status(page), before = recCount(st0);
     let n0 = PAGELOG.length;
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(1500);
-    await page.evaluate(() => document.querySelectorAll('#idmp-tree .idmp-row:not(.leaf)').forEach(r => { if (!r.parentElement.classList.contains('open')) r.click(); }));
-    await page.click("#idmp-tree .idmp-row.leaf:has(.nm:text-is('Import File Loader'))", { timeout: 6000 });
+    await page.click('#idmp-search'); await page.keyboard.type('import file loader', { delay: 20 }); await page.waitForTimeout(900);   // found by name, as a person does; the menu tree folds
+    await page.click('#idmp-gpop .gs-row[data-menu-id="223"] .nm', { timeout: 6000 });   // AD_Menu 223 = Import File Loader (the row marks the typed letters, so its name is in pieces)
     await page.waitForSelector('[data-imp-file]', { timeout: 8000 });
     await page.selectOption('[data-imp-format]', { label: 'Example BPartner → I_BPartner' }).catch(() => {});
     await page.setInputFiles('[data-imp-file]', { name: 'bp.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV.join('\n') + '\n') });
@@ -664,7 +681,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const preview = last(n0, /§IMPLOADER preview/);
     await page.click('[data-imp-save]'); await page.waitForTimeout(1800);
     const saved = last(n0, /§IMPLOADER saved/);
-    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500);
+    await page.goto(base + '/idempiere.html?login=GardenAdmin&window=172', { waitUntil: 'load' }); await page.waitForTimeout(1500); await showAllRows(page);
     const after = recCount(await status(page));
     n0 = PAGELOG.length;
     const runImport = async () => {
@@ -703,26 +720,27 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   // FS-17 (§FS2o): Backup through the UI → the file's ops == the live kernel_ops; WIPE the sidecar (proven: 0 ops); a TAMPERED copy
   //   is rejected and adopts nothing (negative control); Restore through the UI → same op count, same tip, same session BPs.
   const sideState = () => page.evaluate(() => new Promise(res => { const c = window.__crud; if (!c || !c.withSidecar) return res(null);
-    c.withSidecar(async (db) => { if (!db) return res({ ops: 0, tip: null, bps: [] }); const n = db.exec('SELECT COUNT(*) FROM kernel_ops'); let tip = null;
+    c.withSidecar(async (db) => { if (!db) return res({ ops: 0, tip: null, tips: [], bps: [] }); const n = db.exec('SELECT COUNT(*) FROM kernel_ops'); let tip = null, tips = []; try { tips = db.exec('SELECT op_hash FROM kernel_ops ORDER BY id DESC LIMIT 6')[0].values.map(x => x[0]); } catch (e) {}   // the last rows' seals: a sign-in after a reload adds a row or two on top of the restored ones
       try { const v = await window.KernelOps.verifyChain(db); tip = v && v.tip; } catch (e) {}
-      const r = c.core.listTip(db, 'c_bpartner', 'c_bpartner_id', [], null); res({ ops: n.length ? n[0].values[0][0] : 0, tip, bps: ((r && r.rows) || []).map(x => x.c_bpartner_id).sort() }); }); }));
+      const r = c.core.listTip(db, 'c_bpartner', 'c_bpartner_id', [], null); res({ ops: n.length ? n[0].values[0][0] : 0, tip, tips, bps: ((r && r.rows) || []).map(x => x.c_bpartner_id).sort() }); }); }));
   const openDiy = async () => { await page.evaluate(() => window.AboutDIY && window.AboutDIY.open()); await page.waitForTimeout(400);
     await page.click('.adq-segb[data-tab="diy"]').catch(() => {}); await page.waitForTimeout(600); };
   try {
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(2500);
     const has = await page.evaluate(() => !!(window.ErpPersist && window.ErpPersist.backup));
-    const S0 = await sideState();
+    let S0 = await sideState();
     await openDiy();
     const mounted = await page.$$eval('[data-erp-backup] .persist-ctl', e => e.length).catch(() => 0);
     let n0 = PAGELOG.length;
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('[data-erp-backup] .persist-btn')]);
     const snapTxt = fs.readFileSync(await dl.path(), 'utf8'), snap = JSON.parse(snapTxt);
     const bLine = last(n0, /§INTEG-WIRE-B backup/);
+    const S0b = await sideState(); if (S0b && S0b.tip === snap.tip) S0 = S0b;   // the page may write a row of its own (sign-in) between the reading and the backup: the state judged is the one the file was made from, or none
     // WIPE — delete the sidecar store from a same-origin page with no ERP loaded, then prove it is empty.
     await page.goto(base + '/manifest.json', { waitUntil: 'load' });
     const wiped = await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('glassbowl_kernel_ops'); q.onsuccess = () => r('ok'); q.onerror = () => r('err'); q.onblocked = () => r('blocked'); }));
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(2500);
-    const S1 = await sideState();
+    const S1 = await sideState();   // a sign-in writes rows of its own now (session, preferences), so an emptied browser is not at 0: none of MY work may be in it
     // NEGATIVE CONTROL — one op's parameters altered: restore must REJECT and adopt nothing.
     const bad = JSON.parse(snapTxt); const k = bad.ops.findIndex(o => o.op_type === 'CRUD_CREATE');
     if (k >= 0) { const prm = JSON.parse(bad.ops[k].parameters); prm.fields = Object.assign({}, prm.fields, { name: 'TAMPERED' }); bad.ops[k].parameters = JSON.stringify(prm); }
@@ -737,8 +755,8 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await page.waitForTimeout(800);                                             // let the restore's persist() land
     await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
     const S3 = await sideState();                                               // the restored books survive a reload
-    const ok = S3 && S3.ops === S0.ops && S3.tip === S0.tip && JSON.stringify(S3.bps) === JSON.stringify(S0.bps) && has && mounted === 1 && snap.ops.length === S0.ops && snap.tip === S0.tip && S0.ops > 0 && wiped === 'ok' && S1.ops === 0 &&
-      neg && neg.ok === false && S1b.ops === 0 && /tipMatch=true sigValid=true/.test(rLine) && !!restored && S2.ops === S0.ops && S2.tip === S0.tip &&
+    const ok = S3 && S3.ops >= S0.ops && S3.tips.includes(S0.tip) && JSON.stringify(S3.bps) === JSON.stringify(S0.bps) && has && mounted === 1 && snap.ops.length === S0.ops && snap.tip === S0.tip && S0.ops > 0 && wiped === 'ok' && S1.tip !== S0.tip && S1.bps.length === 0 &&
+      neg && neg.ok === false && S1b.tip === S1.tip && S1b.bps.length === 0 && /tipMatch=true sigValid=true/.test(rLine) && !!restored && S2.ops === S0.ops && S2.tip === S0.tip &&
       JSON.stringify(S2.bps) === JSON.stringify(S0.bps) && S0.bps.length > 0;
     say('§S26-DETAIL before=' + JSON.stringify({ ops: S0.ops, tip: S0.tip && S0.tip.slice(0, 12), bps: S0.bps.length }) + ' file={ops:' + snap.ops.length + ',tip:' + String(snap.tip).slice(0, 12) + ',fp:' + snap.fp + '} wipe=' + wiped +
       ' afterWipe=' + S1.ops + ' tampered=' + JSON.stringify(neg) + ' afterTamper=' + S1b.ops + ' | ' + rLine.slice(0, 120) + ' | after=' + JSON.stringify({ ops: S2.ops, tip: S2.tip && S2.tip.slice(0, 12), bps: S2.bps.length }) + ' | afterReload=' + JSON.stringify(S3 && { ops: S3.ops, tip: S3.tip && S3.tip.slice(0, 12), bps: S3.bps.length }));
@@ -809,6 +827,14 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   const ok = !drift.length && !missing.length;
   say(ok ? '🟢 W-ERP-FIRST-SETUP PASS — every step matches the spec\'s pinned verdict (' + cnt.V + ' verified, ' + cnt.G + ' named gaps)'
          : '🔴 W-ERP-FIRST-SETUP DRIFT — ' + (drift.length + missing.length) + ' step(s) differ from the spec; read the lines above');
+  if (site) {   // the sheet's rows, each from the steps that do it; a step not run or not judged is never a pass
+    const ROWS = { E1: ['S02'], E2: ['S03', 'S05', 'S06', 'S07'], E3: ['S10', 'S11', 'S11b'], E4: ['S16', 'S19', 'S21'], E5: ['S22'], E6: ['S23', 'S24'], E7: ['S26'] };
+    for (const row of Object.keys(ROWS)) {
+      const got = ROWS[row].map(id => { const r = RES.filter(x => x.id === id).pop(); return [id, r ? r.verdict : 'I']; });
+      const v = got.some(g => g[1] === 'G') ? 'FAIL' : got.some(g => g[1] === 'I') || !site.ok ? 'INCONCLUSIVE' : 'PASS';
+      say('§BETA_' + row + ' verdict=' + v + ' steps=' + got.map(g => g[0] + ':' + { V: 'VERIFIED', G: 'GAP', I: 'INCONCLUSIVE' }[g[1]]).join(',') + ' site=live cache=' + site.cache + ' commit=' + site.sha);
+    }
+  }
   fs.writeFileSync(LOGF, OUT.join('\n') + '\n'); fs.writeFileSync(PAGELOGF, PAGELOG.join('\n') + '\n');
   await browser.close(); server.close();
   process.exit(ok ? 0 : 1);

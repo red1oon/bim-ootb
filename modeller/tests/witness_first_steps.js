@@ -11,12 +11,15 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const { runE2E } = require('./e2e_harness');
+const { watchSite } = require('../../witness_kit/live');
 const URL = process.env.E2E_URL || 'https://red1oon.github.io/bim-ootb/modeller/modeller.html';
 const OUT = process.env.OUT || path.join(__dirname, 'first_steps_shots');
 fs.mkdirSync(OUT, { recursive: true });
 const HOSTED = !!process.env.FIRST_STEPS_HOSTED;   // FIRST_STEPS_HOSTED=1: the SAME flow on a wall that HOSTS a door/window (finding #1 regression: one Ctrl+Z must undo the whole gesture)
 const verdict = [];
 const V = (n, name, state, detail) => { verdict.push([n, state]); console.log('§FIRST_STEPS step=' + n + ' ' + name + ' ' + detail + ' => ' + state); };
+
+const say = watchSite('modeller', URL);   // read the version before the run
 
 runE2E('W-FIRST-STEPS', async (t) => {
   const pg = t.pg;
@@ -157,8 +160,9 @@ runE2E('W-FIRST-STEPS', async (t) => {
     saveLog.forEach(l => console.log('  ' + l.slice(0, 200)));
     V(9, 'SAVE', !enabled ? 'FAIL' : (bytes > 0 ? 'PASS' : 'FAIL'), 'saveEnabled=' + enabled + ' snapshotBytes=' + bytes + ' status="' + st.slice(0, 80) + '" tookMs=' + (Date.now() - t1));
   }
-}, { width: 1200, height: 800, dpr: 2, url: URL, noExit: true }).then(r => {
+}, { width: 1200, height: 800, dpr: 2, url: URL, noExit: true }).then(async r => {
   const c = s => verdict.filter(v => v[1] === s).length;
   console.log('§FIRST_STEPS SUMMARY ' + c('PASS') + ' PASS / ' + c('FAIL') + ' FAIL / ' + c('INCONCLUSIVE') + ' INCONCLUSIVE  (harness: ' + JSON.stringify(r) + ')');
+  await say('BETA_M1M2M3', { pass: c('PASS'), fail: c('FAIL'), inconclusive: c('INCONCLUSIVE') + r.fail });   // a harness failure (page error, a call that timed out) judged no step: never PASS, not a FAIL of the row
   process.exit(c('FAIL') || r.fail ? 1 : 0);
 });
