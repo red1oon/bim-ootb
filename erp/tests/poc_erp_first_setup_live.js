@@ -34,7 +34,7 @@ const server = http.createServer((req, res) => {
 // The spec's pinned verdicts (ERP_FIRST_SETUP_GUIDE.md §FS1 "Exp." column). V/G/I. Change ONLY with the spec.
 const EXPECT = { S01: 'V', S02: 'V', S03: 'V', S04: 'V', S05: 'V', S05b: 'V', S06: 'V', S07: 'V', S08: 'G', S09: 'G', S10: 'V', S10b: 'V',
   S11: 'V', S11b: 'V', S12: 'V', S13: 'V', S14: 'V', S15: 'V', S15b: 'V', S16: 'V', S16b: 'V', S16c: 'V', S17: 'V', S18: 'V', S19: 'V', S20: 'V', S20b: 'V', S21: 'V',
-  S22: 'V', S23: 'V', S24: 'G', S24b: 'V', S24c: 'V', S25a: 'V', S25b: 'V', S26: 'V' };
+  S22: 'V', S23: 'V', S24: 'V', S24b: 'V', S24c: 'V', S25a: 'V', S25b: 'V', S26: 'V' };
 // FIX-A (§FS2) flips S08 + S09 to V. The witness reads which genesis it is judging from the served file itself.
 // FS-1 (§FS2c) pinned S07 + S15 to V: the born tenant carries MSetup's 42 doc types (MSetup.java:710-831).
 // FS-5 (§FS2d) pinned S14 to V: FK pickers carry MRole.addAccessSQL's client clause (MLookupFactory.java:270).
@@ -288,10 +288,11 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     const pos = custId ? await soHeaderFor(custId) : null;
     const derivedLoc = Number((/"c_bpartner_location_id":(-?\d+)/.exec(pos ? pos.mv : '') || [])[1]);
     const negOk = !!neg && !neg.per && /REJECT/.test(neg.val + neg.mv);
-    const posOk = !!pos && /verb=create ok/.test(pos.val) && !!pos.per && derivedLoc === blId;
+    // with the address in place the order is refused for ONE thing only, legacy's own next rule: a new company has no SALES price list until its box is ticked (MOrder.java:910-911; ticked further down, where an order of this company then saves)
+    const posOk = !!pos && !pos.per && /No active sales price list/.test(pos.mv) && !/BPartnerNoShip/.test(pos.mv);
     say('§S10b-DETAIL clicked=' + clicked + ' selName=' + selName + ' bpLocRow=' + JSON.stringify(blRow) + ' locRow=' + JSON.stringify(locRow) + ' after=' + JSON.stringify(pos));
     step('S10b', !custId ? 'I' : (locOk && /verb=create ok/.test(blVal) && blPer && blOk && negOk && posOk ? 'V' : 'G'),
-      'the customer gets an address (Location editor) and a sales order header for it then saves',
+      'the customer gets an address (Location editor); an order for it is then no longer refused for the address',
       'cust=' + custId + ' before: ' + (neg ? (neg.val || neg.mv).slice(0, 110) : '-') + ' | ' + (locLine.slice(0, 160) || 'no §LOC-EDITOR line') + ' tipRow=' + JSON.stringify(locRow && { a1: locRow.address1, city: locRow.city, postal: locRow.postal, ctry: locRow.c_country_id }) +
       ' | bpLoc ' + blVal.slice(0, 60) + ' persist=' + !!blPer + ' id=' + blId + ' row=' + JSON.stringify(blRow && { loc: blRow.c_location_id, bp: blRow.c_bpartner_id, name: blRow.name }) +
       ' | after: ' + (pos ? pos.val.slice(0, 60) + ' persist=' + !!pos.per + ' c_bpartner_location_id=' + derivedLoc : '-'));
@@ -502,7 +503,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       const inv = (dPOS.inv[0] || [])[0], shp = (dPOS.io[0] || [])[0];
       const ih = inv ? await tipRow('c_invoice', inv) : null, sh = shp ? await tipRow('m_inout', shp) : null;
       const facts = await page.evaluate(() => { const c = window.__crud; const sdb = c.kernelDb(); const r = c.core.listTip(sdb, 'fact_acct', 'fact_acct_id', [], null); return (r && r.rows) || []; });
-      const fx = (tbl, id) => facts.filter(f => Number(f.ad_table_id) === tbl && Number(f.record_id) === id).map(f => [Number(f.account_id), Number(f.amtacctdr), Number(f.amtacctcr)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const fx = (tbl, id) => facts.filter(f => Number(f.ad_table_id) === tbl && Number(f.record_id) === id && Number(f.c_acctschema_id) === 101).map(f => [Number(f.account_id), Number(f.amtacctdr), Number(f.amtacctcr)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const vc = async (sql) => Number(await one(page, 'SELECT vc.Account_ID FROM C_ValidCombination vc WHERE vc.C_ValidCombination_ID=(' + sql + ')'));
       const AS = 101, price = 61.75, qty = 1;
       const rate = Number(await one(page, 'SELECT Rate FROM C_Tax WHERE C_Tax_ID=104')), tax = Math.round(price * qty * rate) / 100;
@@ -517,16 +518,19 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
       const oInv = [[aRcv, gt, 0], [aRev, 0, price * qty]].concat(tax ? [[aTax, 0, tax]] : []).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const oShp = [[aCogs, Math.round(cost * qty * 100) / 100, 0], [aAsset, 0, Math.round(cost * qty * 100) / 100]].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       const fInv = inv ? fx(318, inv) : [], fShp = shp ? fx(319, shp) : [];
+      // the demo company keeps a second set of books in euro: each amount is the dollar one times the one active rate, rounded to the cent
+      const eur = Number(await one(page, "SELECT MultiplyRate FROM C_Conversion_Rate WHERE IsActive='Y' AND C_Currency_ID=100 AND C_Currency_ID_To=102 AND AD_Client_ID=11")), sum2 = (tbl, id) => facts.filter(f => Number(f.ad_table_id) === tbl && Number(f.record_id) === id && Number(f.c_acctschema_id) === 200000).map(f => Number(f.amtacctdr) + Number(f.amtacctcr)).sort((a, b) => a - b);
+      const inEur = o => o.map(x => Math.round((x[1] + x[2]) * eur * 100) / 100).sort((a, b) => a - b);
       const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
       const bal = (f) => Math.abs(f.reduce((x, r) => x + r[1] - r[2], 0)) < 0.005;
       const dtInv = Number(await one(page, "SELECT C_DocTypeInvoice_ID FROM C_DocType WHERE AD_Client_ID=11 AND Name='POS Order'"));
       const readable = !!ih && Number(ih.c_bpartner_id) === 118 && Number(ih.c_doctype_id) === dtInv && Math.abs(Number(ih.grandtotal) - gt) < 0.005 && !!sh && Number(sh.c_bpartner_id) === 118;
       const posted = ih && ih.posted === 'Y' && sh && sh.posted === 'Y';
       say('§S20b-DETAIL inv=' + JSON.stringify(ih) + ' shp=' + JSON.stringify(sh) + ' factsInv=' + JSON.stringify(fInv) + ' oracleInv=' + JSON.stringify(oInv) + ' factsShp=' + JSON.stringify(fShp) + ' oracleShp=' + JSON.stringify(oShp) + ' cost=' + cost);
-      step('S20b', !inv && !shp ? 'G' : (readable && posted && fInv.length && fShp.length && eq(fInv, oInv) && eq(fShp, oShp) && bal(fInv) && bal(fShp) && cost > 0 ? 'V' : 'G'),
+      step('S20b', !inv && !shp ? 'G' : (readable && posted && fInv.length && fShp.length && eq(fInv, oInv) && eq(fShp, oShp) && bal(fInv) && bal(fShp) && eur > 0 && eq(sum2(318, inv), inEur(oInv)) && eq(sum2(319, shp), inEur(oShp)) && cost > 0 ? 'V' : 'G'),
         'the invoice + shipment Complete creates are readable documents and are posted (fact_acct == oracle, balanced)',
         'invoice=' + inv + ' gt=' + (ih && ih.grandtotal) + ' posted=' + (ih && ih.posted) + ' facts=' + JSON.stringify(fInv) + ' oracle=' + JSON.stringify(oInv) +
-        ' | shipment=' + shp + ' posted=' + (sh && sh.posted) + ' facts=' + JSON.stringify(fShp) + ' oracle=' + JSON.stringify(oShp) + ' | ' + glCommit.slice(0, 90));
+        ' | shipment=' + shp + ' posted=' + (sh && sh.posted) + ' facts=' + JSON.stringify(fShp) + ' oracle=' + JSON.stringify(oShp) + ' | euro books (x' + eur + ')=' + JSON.stringify([sum2(318, inv), sum2(319, shp)]) + ' oracle=' + JSON.stringify([inEur(oInv), inEur(oShp)]));
     } catch (e) { step('S20b', 'I', 'posting of Complete-created docs', 'harness: ' + e.message); }
     await page.goto(base + '/idempiere.html?login=GardenAdmin&window=143', { waitUntil: 'load' }); await page.waitForTimeout(2000);
     const tip = await tipOf(page, 'c_order', SO.id);
@@ -669,7 +673,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     let n0 = PAGELOG.length;
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(1500);
     await page.click('#idmp-search'); await page.keyboard.type('import file loader', { delay: 20 }); await page.waitForTimeout(900);   // found by name, as a person does; the menu tree folds
-    await page.click("#idmp-gpop .gs-row:has(.nm:text-is('Import File Loader')) .nm", { timeout: 6000 });
+    await page.click('#idmp-gpop .gs-row[data-menu-id="223"] .nm', { timeout: 6000 });   // AD_Menu 223 = Import File Loader (the row marks the typed letters, so its name is in pieces)
     await page.waitForSelector('[data-imp-file]', { timeout: 8000 });
     await page.selectOption('[data-imp-format]', { label: 'Example BPartner → I_BPartner' }).catch(() => {});
     await page.setInputFiles('[data-imp-file]', { name: 'bp.csv', mimeType: 'text/csv', buffer: Buffer.from(CSV.join('\n') + '\n') });
@@ -716,9 +720,9 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   // FS-17 (§FS2o): Backup through the UI → the file's ops == the live kernel_ops; WIPE the sidecar (proven: 0 ops); a TAMPERED copy
   //   is rejected and adopts nothing (negative control); Restore through the UI → same op count, same tip, same session BPs.
   const sideState = () => page.evaluate(() => new Promise(res => { const c = window.__crud; if (!c || !c.withSidecar) return res(null);
-    c.withSidecar(async (db) => { if (!db) return res({ ops: 0, tip: null, bps: [] }); const n = db.exec('SELECT COUNT(*) FROM kernel_ops'); let tip = null;
+    c.withSidecar(async (db) => { if (!db) return res({ ops: 0, tip: null, tips: [], bps: [] }); const n = db.exec('SELECT COUNT(*) FROM kernel_ops'); let tip = null, tips = []; try { tips = db.exec('SELECT op_hash FROM kernel_ops ORDER BY id DESC LIMIT 6')[0].values.map(x => x[0]); } catch (e) {}   // the last rows' seals: a sign-in after a reload adds a row or two on top of the restored ones
       try { const v = await window.KernelOps.verifyChain(db); tip = v && v.tip; } catch (e) {}
-      const r = c.core.listTip(db, 'c_bpartner', 'c_bpartner_id', [], null); res({ ops: n.length ? n[0].values[0][0] : 0, tip, bps: ((r && r.rows) || []).map(x => x.c_bpartner_id).sort() }); }); }));
+      const r = c.core.listTip(db, 'c_bpartner', 'c_bpartner_id', [], null); res({ ops: n.length ? n[0].values[0][0] : 0, tip, tips, bps: ((r && r.rows) || []).map(x => x.c_bpartner_id).sort() }); }); }));
   const openDiy = async () => { await page.evaluate(() => window.AboutDIY && window.AboutDIY.open()); await page.waitForTimeout(400);
     await page.click('.adq-segb[data-tab="diy"]').catch(() => {}); await page.waitForTimeout(600); };
   try {
@@ -751,7 +755,7 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
     await page.waitForTimeout(800);                                             // let the restore's persist() land
     await page.reload({ waitUntil: 'load' }); await page.waitForTimeout(2500);
     const S3 = await sideState();                                               // the restored books survive a reload
-    const ok = S3 && S3.ops === S0.ops && S3.tip === S0.tip && JSON.stringify(S3.bps) === JSON.stringify(S0.bps) && has && mounted === 1 && snap.ops.length === S0.ops && snap.tip === S0.tip && S0.ops > 0 && wiped === 'ok' && S1.tip !== S0.tip && S1.bps.length === 0 &&
+    const ok = S3 && S3.ops >= S0.ops && S3.tips.includes(S0.tip) && JSON.stringify(S3.bps) === JSON.stringify(S0.bps) && has && mounted === 1 && snap.ops.length === S0.ops && snap.tip === S0.tip && S0.ops > 0 && wiped === 'ok' && S1.tip !== S0.tip && S1.bps.length === 0 &&
       neg && neg.ok === false && S1b.tip === S1.tip && S1b.bps.length === 0 && /tipMatch=true sigValid=true/.test(rLine) && !!restored && S2.ops === S0.ops && S2.tip === S0.tip &&
       JSON.stringify(S2.bps) === JSON.stringify(S0.bps) && S0.bps.length > 0;
     say('§S26-DETAIL before=' + JSON.stringify({ ops: S0.ops, tip: S0.tip && S0.tip.slice(0, 12), bps: S0.bps.length }) + ' file={ops:' + snap.ops.length + ',tip:' + String(snap.tip).slice(0, 12) + ',fp:' + snap.fp + '} wipe=' + wiped +
