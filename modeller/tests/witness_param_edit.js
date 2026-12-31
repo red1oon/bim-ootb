@@ -282,13 +282,20 @@ runE2E('W-PARAM-EDIT', async (t) => {
   await refuse('base-z-with-openings', A, atA, 'z=0.5');
   await refuse('filling-outside-host', A, atA, 't=0.02');
   await refuse('value-unchanged', A, atA, 'h=3.2');
-  { // thickness-fixed-cut: wall B cut with the Cut tool (a fixed box, no through), then t=0.3
-    const okB = await selectAt(B, gx + 4.5, gy + 7, 3);
+  { // the Opening tool's hole goes through its host whatever its thickness (prompts/SPEC_REVIT_LENS.md §10.3): t=0.3 is allowed and the hole is still open right through. Read with rays, not from the row
+    await selectAt(B, gx + 4.5, gy + 7, 3);
     const mark = t.slog.length, n0 = await pg.evaluate(() => window.__pe.len());
     await t.cutOpening(); await waitLine(/§OPLOG commit rowId=\d+ op=GEOM_CUT/, mark, 30000); await t.foldSettled(mark, 60000);
-    const added = await pg.evaluate(n => window.__pe.rows(n), n0);
-    console.log('§PE P5 wall B selected=' + okB + ' cut rows=' + JSON.stringify(added.map(o => [o.op_type, o.p && o.p.void && o.p.void.through || null])));
-    await refuse('thickness-fixed-cut', B, [gx + 1.5, gy + 7, 3], 't=0.3');
+    const cut = (await pg.evaluate(n => window.__pe.rows(n), n0)).filter(o => o.op_type === 'GEOM_CUT').pop(), v = cut && cut.p.void;
+    // rays across the wall (it runs along x) at the middle of the hole, and beside it: [hits in the hole, hits beside it, the wall's depth]
+    const across = () => pg.evaluate((fid, v) => { const m = window.Bonsai.meshFor(fid), T = window.THREE; m.updateMatrixWorld(true); const b = new T.Box3().setFromObject(m), z = (v.c1[2] + v.c2[2]) / 2;
+      const n = x => new T.Raycaster(new T.Vector3(x, b.min.y - 1, z), new T.Vector3(0, 1, 0), 0, 5).intersectObject(m, false).length; return [n((v.c1[0] + v.c2[0]) / 2), n(v.c1[0] - 0.2), +(b.max.y - b.min.y).toFixed(3)]; }, B, v);
+    const h0 = v ? await across() : null, m2 = t.slog.length; await selectAt(B, gx + 1.5, gy + 7, 3); const r = await edit('t=0.3'); await t.foldSettled(m2, 60000); const h1 = v ? await across() : null;
+    console.log('§PE P5 opening through=' + (v && v.through) + ' before=' + JSON.stringify(h0) + ' after t=0.3 ' + JSON.stringify(h1) + ' rows=' + r.rows.length);
+    t.assert('P5 ALLOW thickness of a wall with the Opening tool\'s hole (typed "t=0.3"; the hole stays open right through)', !!h1 && r.rows.length === 1 && h0[0] === 0 && h0[1] > 0 && h0[2] === 0.2 && h1[0] === 0 && h1[1] > 0 && h1[2] === 0.3, JSON.stringify([h0, h1]) + ' rows=' + r.rows.length);
+    // thickness-fixed-cut: a hole made as a fixed box (logs of before, a drawn wall at an angle): the row is written straight into the log, no button makes it in this wall
+    const m3 = t.slog.length; await pg.evaluate((fid, v) => window.Bonsai.oplog.commit({ op_type: 'GEOM_CUT', parameters: { parent: fid, void: { c1: [v.c1[0] - 1.2, v.c1[1], v.c1[2]], c2: [v.c1[0] - 0.6, v.c2[1], v.c2[2]] } } }, {}), B, v); await t.foldSettled(m3, 60000);
+    await refuse('thickness-fixed-cut', B, [gx + 1.5, gy + 7, 3], 't=0.25');
   }
   // layered-thickness (reachable since §4 types): a wall drawn with a NEW layered type (the Wall tool's type list), then t=0.3 on it → refused.
   // Before §4 there is no type list: printed INCONCLUSIVE and not tallied (a claim that judges nothing is never PASS)
