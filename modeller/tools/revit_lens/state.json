@@ -1403,6 +1403,155 @@
   "analyze/structural-analysis/results-manager": {
    "state": "none",
    "does": "Not built: no analysis is run here. The structural file export hands the frame to another program."
+  },
+  "collaborate/coordinate/coordination-settings": {
+   "state": "none",
+   "does": "Not built: there are no linked models to follow or check against."
+  },
+  "collaborate/coordinate/reconcile-hosting": {
+   "state": "none",
+   "does": "Not built: there are no linked models to follow or check against."
+  },
+  "collaborate/coordinate/coordination-review/select-link": {
+   "state": "none",
+   "does": "Not built: there are no linked models to follow or check against."
+  },
+  "collaborate/coordinate/copy-monitor/select-link": {
+   "state": "none",
+   "does": "Not built: there are no linked models to follow or check against."
+  },
+  "collaborate/coordinate/copy-monitor/use-current-project": {
+   "state": "none",
+   "does": "Not built: there are no linked models to follow or check against."
+  },
+  "collaborate/coordinate/interference-check/run-interference-check": {
+   "state": "none",
+   "does": "Not built: no check you can run over the building. Only new overlaps made by your own edits are flagged; the Viewer checks a whole building."
+  },
+  "collaborate/coordinate/interference-check/show-last-report": {
+   "state": "none",
+   "does": "Not built: no clash report is kept to open again."
+  },
+  "collaborate/manage-collaboration/collaborate": {
+   "state": "partly",
+   "does": "A team shares newly placed parts and moves. Walls, floors, roofs, deletes and other edits stay on your own machine.",
+   "ours": {
+    "button": "b-teams"
+   },
+   "witness": "modeller/tests/witness_team_modeller.js"
+  },
+  "collaborate/manage-collaboration/gray-inactive-worksets": {
+   "state": "none",
+   "does": "Not built: the model is not divided into worksets."
+  },
+  "collaborate/manage-collaboration/show-worksharing-make-editable-controls": {
+   "state": "none",
+   "does": "Not built: the model is not divided into worksets."
+  },
+  "collaborate/manage-collaboration/worksets": {
+   "state": "none",
+   "does": "Not built: the model is not divided into worksets."
+  },
+  "collaborate/manage-models/publish-settings": {
+   "state": "none",
+   "does": "Not built: nothing is published to a cloud service."
+  },
+  "collaborate/manage-models/restore-backup": {
+   "state": "partly",
+   "does": "Go back to any earlier edit with the history bar. A saved version is not opened from here.",
+   "ours": {
+    "focus": "hist-slider"
+   },
+   "witness": "modeller/tests/witness_modeller_git_history.js"
+  },
+  "collaborate/manage-models/show-history": {
+   "state": "partly",
+   "does": "Your edits stand on a history bar. It lists no saves and no people.",
+   "ours": {
+    "focus": "hist-slider"
+   },
+   "witness": "modeller/tests/witness_modeller_git_history.js"
+  },
+  "collaborate/manage-models/manage-models/repair-central-model": {
+   "state": "none",
+   "does": "Not built: there is no central file to repair."
+  },
+  "collaborate/share/shared-views": {
+   "state": "none",
+   "does": "Not built: no shared web view. Export can write an issue file with your view and selection."
+  },
+  "collaborate/synchronize/editing-requests": {
+   "state": "none",
+   "does": "Not built: nobody holds elements, so there is nothing to ask for or give back."
+  },
+  "collaborate/synchronize/relinquish-all-mine": {
+   "state": "none",
+   "does": "Not built: nobody holds elements, so there is nothing to ask for or give back."
+  },
+  "collaborate/synchronize/reload-latest": {
+   "state": "partly",
+   "does": "Visit brings in the others' newly placed parts and moves. Their other edits do not arrive.",
+   "ours": {
+    "button": "team-visit",
+    "needs": "Join a team first."
+   },
+   "witness": "modeller/tests/witness_team_modeller.js"
+  },
+  "collaborate/synchronize/reload-latest-in-the": {
+   "state": "partly",
+   "does": "Visit brings in the others' newly placed parts and moves. Their other edits do not arrive.",
+   "ours": {
+    "button": "team-visit",
+    "needs": "Join a team first."
+   },
+   "witness": "modeller/tests/witness_team_modeller.js"
+  },
+  "collaborate/synchronize/restore-backup": {
+   "state": "partly",
+   "does": "Go back to any earlier edit with the history bar. A saved version is not opened from here.",
+   "ours": {
+    "focus": "hist-slider"
+   },
+   "witness": "modeller/tests/witness_modeller_git_history.js"
+  },
+  "collaborate/synchronize/synchronize-with-central": {
+   "state": "partly",
+   "does": "Visit sends and brings newly placed parts and moves only.",
+   "ours": {
+    "button": "team-visit",
+    "needs": "Join a team first."
+   },
+   "witness": "modeller/tests/witness_team_modeller.js"
+  },
+  "collaborate/synchronize/worksharing-monitor": {
+   "state": "partly",
+   "does": "Team shows who is in and what each is working on. It does not show who is saving.",
+   "ours": {
+    "button": "b-teams"
+   },
+   "witness": "modeller/tests/witness_people_modeller.js"
+  },
+  "collaborate/synchronize/synchronize-with-central/synchronize": {
+   "state": "partly",
+   "does": "Visit sends and brings newly placed parts and moves only.",
+   "ours": {
+    "button": "team-visit",
+    "needs": "Join a team first."
+   },
+   "witness": "modeller/tests/witness_team_modeller.js"
+  },
+  "collaborate/synchronize/synchronize-with-central/synchronize-and-modify-settings": {
+   "state": "none",
+   "does": "Not built: there is nothing to set before you share."
+  },
+  "collaborate/synchronize/synchronize-with-central/synchronize-now": {
+   "state": "partly",
+   "does": "Visit sends and brings newly placed parts and moves only.",
+   "ours": {
+    "button": "team-visit",
+    "needs": "Join a team first."
+   },
+   "witness": "modeller/tests/witness_team_modeller.js"
   }
  }
 }
