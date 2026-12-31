@@ -76,12 +76,13 @@ function table() {
     if (face.faces[r.tab] && !s && !away) err.push('no state for ' + r.id); if ((r.state === 'have' || r.state === 'partly') && !(r.ours && r.witness)) err.push(r.id + ' is lit with no tool or no witness');
     if (r.witness && !fs.existsSync(path.join(__dirname, '..', '..', r.witness))) err.push(r.id + ': no such witness ' + r.witness); }
   for (const id of Object.keys(st.rows)) if (!by.has(id)) err.push('state.json holds ' + id + ', which is no command');
-  const n = s => rows.filter(r => r.state === s).length, icons = read('lucide.json').icons, L = rows.filter(r => r.state !== 'unjudged');
+  // A tab with a verdict and no face is counted here and not drawn: its rows stay out of the page's table (no icon; a lit one would take its tool out of our box, which the tab does not show).
+  const n = s => rows.filter(r => r.state === s).length, icons = read('lucide.json').icons, L = rows.filter(r => r.state !== 'unjudged' && face.faces[r.tab]);
   L.forEach(r => { if (!icons[r.icon]) err.push(r.id + ': no icon ' + r.icon); });
-  // the page gets the judged tabs' rows without their source pages, and only the number of the others (help_2024.json holds every row and its pages)
+  // the page gets the rows of the tabs that have a face, without their source pages, and only the number of the others (help_2024.json holds every row and its pages)
   const lean = L.map(r => { const q = Object.assign({}, r); delete q.pages; delete q.stated; for (const k of ['drop', 'big']) if (!q[k]) delete q[k]; return q; });
   return { err, rows, out: { release: help.release, source: help.source, tabs: face.tabs.map(t => ({ name: t, judged: !!face.faces[t], n: rows.filter(r => r.tab === t).length })), panels: Object.fromEntries(Object.entries(face.faces).map(([t, F]) => [t, F.map(P => P.panel)])), icons: Object.fromEntries([...new Set(L.map(r => r.icon).concat('undo-2', 'redo-2'))].sort().map(k => [k, icons[k]])), rows: lean },
-    line: 'commands=' + rows.length + ' tabs=' + face.tabs.length + ' judged=' + (rows.length - n('unjudged')) + ' have=' + n('have') + ' partly=' + n('partly') + ' none=' + n('none') + ' not_planned=' + n('not-planned') + ' unjudged=' + n('unjudged') };
+    line: 'commands=' + rows.length + ' tabs=' + face.tabs.length + ' judged=' + (rows.length - n('unjudged')) + ' have=' + n('have') + ' partly=' + n('partly') + ' none=' + n('none') + ' not_planned=' + n('not-planned') + ' unjudged=' + n('unjudged') + ' drawn=' + L.length };
 }
 const text = o => JSON.stringify(o).replace(/\{"tab"/g, '\n{"tab"') + '\n';
 
