@@ -22,6 +22,7 @@ const CONCEPTS = require('./lib/code_concepts.js');   // JASAD U1: a lane's conc
 const ERP = require('./lib/erp_schema.js');   // JASAD V1b: the ERP's reference schema = the started kernel's own database
 const EngineLit = require('./lib/engine_literals.js');   // §AD-ALIGN J2: table names compared or listed in a file of layer engine (CF_EngineLiteral)
 const CA = require('./lib/code_answers.js');   // JASAD T1: @answers tags and fact rows (CF_Answer, CF_Fact, CF_FactData)
+const CROSS = require('./lib/cross_app.js');   // §SOC S1: the files one app folder takes from another (CF_CrossApp; the lines "takes <file>" of questions.json)
 const UN = require('./lib/unproven_names.js');   // JASAD T4: witness names cited in app headers, files a test needs that are not there
 const DictSave = require('../common/dict_save.js');   // JASAD G2a: the ONE save engine; its sqlOf() is the text of a DictSave call (no second builder here)
 
@@ -170,7 +171,7 @@ function listFiles(root, app) {
     if (fs.existsSync(path.join(root, app))) walk(app);
   }
   // JASAD R1b: a file under lib/ is OURS (read like any other) when its app's modules.json names its owner; a shared one, when any app's does. Else it is a bundled library
-  let mf = null; const ours = f => { mf = mf || manifests(root); return (app === 'common' ? PAGE_APPS : [app]).some(a => { const m = mf.entry(a, f); return !!m && !!m.owner && m.owner.length > 0; }); };
+  let mf = null; const ours = f => { mf = mf || manifests(root); return (PAGE_APPS.includes(app) ? [app] : PAGE_APPS).some(a => { const m = mf.entry(a, f); return !!m && !!m.owner && m.owner.length > 0; }); };
   return files.filter(f => /\.(?:js|mjs)$/.test(f) && !/(?:^|\/)(?:tests|node_modules|locales|sqljs|vendor)\//.test(f) && (!/(?:^|\/)lib\//.test(f) || ours(f)) && !/\.min\.js$/.test(f)).sort();   // bundled libraries (sqljs/, *.min.js) are not our code: the same rule as scripts/gen_global_types.js NOT_PROD
 }
 function fnName(node, parent) {
@@ -613,6 +614,7 @@ async function buildAll(o) {
   const proof = proofRows(path.resolve(o.root), parts);
   if (apps.includes('erp')) proof.engine = await EngineLit.build(path.resolve(o.root));
   proof.unproven = UN.unproven(path.resolve(o.root), parts.flatMap(p => p.modules.map(m => m.file)));   // JASAD T4
+  proof.crossApp = CROSS.judge(path.resolve(o.root));   // §SOC S1: of the whole tree, whatever apps were asked for
   if (parts.length === 1) return Object.assign(parts[0], proof);
   const tables = new Map(), stats = { unknown_by: {} };
   for (const p of parts) {
@@ -626,7 +628,7 @@ async function buildAll(o) {
     outlineStats: parts.reduce((m, p) => { for (const [k, v] of Object.entries(p.outlineStats)) m[k] = (m[k] || 0) + v; return m; }, {}),
     engine: proof.engine,
     globals: (() => { const m = new Map(); for (const p of parts) for (const g of p.globals) m.set(g.name, [...new Set((m.get(g.name) || []).concat(g.files))]); return [...m].map(([name, files]) => ({ name, files })); })(),
-    unproven: proof.unproven,
+    unproven: proof.unproven, crossApp: proof.crossApp,
     witnesses: proof.witnesses, proofs: proof.proofs, witnessStats: proof.witnessStats, badProofs: proof.badProofs,
     stateStats: (() => { const fa = cat('fieldAccess'), ts = cat('tagSites'), gu = cat('globalUses'), gn = new Set(parts.flatMap(p => p.globals.map(g => g.name))); return { fields: new Set(fa.map(a => a.field)).size, field_sites: fa.length, tags: new Set(ts.map(a => a.tag)).size, tag_sites: ts.length, globals: gn.size, global_uses: gu.length, surface: parts[0].stateStats.surface }; })() };
 }
@@ -675,11 +677,11 @@ function tablesOf(res) {
   const CF_EngineLiteral = EngineLit.tableRows(res.engine, modId);
   const un = UN.rowsOf(res.unproven, modId, witId);   // JASAD T4
   const CF_Port = PORTS.table(res.ports, modId);   // JASAD R6: where a Java class and line is cited, and the function the citation is tied to
-  return { CF_EngineLiteral, CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof, CF_DataName, ...CA.tables(res, modId), CF_WitnessName: un.CF_WitnessName, CF_TestNeed: un.CF_TestNeed, CF_Port, CF_Says: SAYS.table(res.says, modId), CF_Concept: CONCEPTS.table(res.concepts || (res.concepts = CONCEPTS.read(res.root)), modId) };
+  return { CF_EngineLiteral, CF_CrossApp: CROSS.table(res.crossApp), CF_App: apps.map((a, i) => ({ CF_App_ID: i + 1, Name: a })), CF_Module, CF_Table, CF_Function, CF_TableAccess, CF_ModuleTable, CF_Field, CF_FieldAccess, CF_Tag, CF_TagSite, CF_Global, CF_GlobalUse, CF_Step, CF_Call, CF_Witness, CF_WitnessProof, CF_DataName, ...CA.tables(res, modId), CF_WitnessName: un.CF_WitnessName, CF_TestNeed: un.CF_TestNeed, CF_Port, CF_Says: SAYS.table(res.says, modId), CF_Concept: CONCEPTS.table(res.concepts || (res.concepts = CONCEPTS.read(res.root)), modId) };
 }
-const NUMERIC = /(_ID|Line|Lines|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth|Gate|Stmt)$/;
+const NUMERIC = /(_ID|Line|Lines|Count|Readers|Writers|Sites|Uses|Publishers|Seq|Depth|Gate|Stmt|Places)$/;
 // the columns of a table that may hold no row (an app with no shared-object field), so the view over them can always be made
-const EMPTY_COLS = { CF_Port: PORTS.COLS, CF_Says: SAYS.COLS, CF_Concept: CONCEPTS.COLS, ...UN.COLS, CF_EngineLiteral: EngineLit.COLS, ...CA.EMPTY_COLS, CF_DataName: ['CF_DataName_ID', 'CF_Module_ID', 'Name', 'Kind', 'Of', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Role', 'Certainty', 'Form', 'Gate', 'Stmt', 'TableName'], CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
+const EMPTY_COLS = { CF_Port: PORTS.COLS, CF_CrossApp: CROSS.COLS, CF_Says: SAYS.COLS, CF_Concept: CONCEPTS.COLS, ...UN.COLS, CF_EngineLiteral: EngineLit.COLS, ...CA.EMPTY_COLS, CF_DataName: ['CF_DataName_ID', 'CF_Module_ID', 'Name', 'Kind', 'Of', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Role', 'Certainty', 'Form', 'Gate', 'Stmt', 'TableName'], CF_Witness: ['CF_Witness_ID', 'Name', 'App', 'ProvesLines', 'InFastTier'], CF_WitnessProof: ['CF_WitnessProof_ID', 'CF_Witness_ID', 'CF_Module_ID', 'Name', 'WitnessFile', 'File', 'Rules', 'Strength'], CF_Call: ['CF_Call_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Callee', 'How', 'Certainty', 'TargetFile', 'TargetFunction', 'TargetLine'], CF_Step: ['CF_Step_ID', 'CF_Function_ID', 'CF_Module_ID', 'Name', 'File', 'FunctionName', 'FunctionLine', 'Seq', 'Depth', 'Line', 'EndLine', 'Kind', 'Step', 'Calls', 'Touches'], CF_Field: ['CF_Field_ID', 'Name', 'Apps', 'Kind', 'Writers', 'Readers'], CF_FieldAccess: ['CF_FieldAccess_ID', 'CF_Field_ID', 'CF_Module_ID', 'Name', 'FieldName', 'Mode', 'File', 'Line', 'FunctionName', 'FunctionLine', 'Certainty'], CF_Tag: ['CF_Tag_ID', 'Name', 'Apps', 'Sites'], CF_TagSite: ['CF_TagSite_ID', 'CF_Tag_ID', 'CF_Module_ID', 'Name', 'TagName', 'File', 'Line', 'FunctionName', 'FunctionLine'], CF_Global: ['CF_Global_ID', 'Name', 'PublishedBy', 'Publishers', 'Apps', 'Uses'], CF_GlobalUse: ['CF_GlobalUse_ID', 'CF_Global_ID', 'CF_Module_ID', 'Name', 'GlobalName', 'Member', 'Mode', 'Via', 'File', 'Line', 'FunctionName', 'FunctionLine'] };
 function headOf(res) { try { return cp.execFileSync('git', ['-C', res.root, 'rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } }
 
 /** Write the rows as a SQLite file. Table and column names follow the iDempiere way. */
@@ -833,7 +835,7 @@ function contractLines(root, access, apps) {
 /** The ONE way <app>/questions.json is written (one question per line, sorted): --declare and `code-facts new writer` (JASAD E1). */
 function questionsText(doc, app) {
   doc.questions.sort((a, b) => a.question < b.question ? -1 : a.question > b.question ? 1 : 0);
-  const head = { app: doc.app || app, schema: doc.schema || 1, note: doc.note || 'Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). "writes <table>": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).' };
+  const head = { app: doc.app || app, schema: doc.schema || 1, note: doc.note || 'Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). "writes <table>": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. "takes <file>": a file of another app this one loads; a new one fails scripts/tests/witness_cross_app.js, and common/ is its better home. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).' };
   const text = '{\n' + Object.entries(head).map(([k, v]) => ' ' + JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + ',\n "questions": [\n' + doc.questions.map(q => '  ' + JSON.stringify(q)).join(',\n') + '\n ]\n}\n';
   return text;
 }
@@ -847,6 +849,14 @@ function declare(res, app) {
   return { file, questions: doc.questions.length, addedQ, addedO, had: have.size };
 }
 
+/** --declare for the files one app takes from another (§SOC S1): ADD the line of each one that is not declared; never remove. An app folder with no questions.json yet gets one. */
+function declareTakes(root, judged, apps) {
+  const out = [];
+  for (const app of apps || CROSS.FOLDERS) { const mine = judged.pairs.filter(p => p.app === app && !p.declared); if (!mine.length) continue;
+    const { file, doc } = readQuestions(root, app); mine.forEach(p => CROSS.declareTake(doc, p.file)); fs.writeFileSync(file, questionsText(doc, app)); out.push({ app, file, added: mine.map(p => p.file) }); }
+  return out;
+}
+
 function stateLine(res) { const t = res.stateStats || {}; return `§CODE_DICT_STATE app=${res.app} fields=${t.fields} field_sites=${t.field_sites} tags=${t.tags} tag_sites=${t.tag_sites} globals=${t.globals} global_uses=${t.global_uses}`; }
 function outlineLine(res) { const t = res.outlineStats || {}; return `§CODE_DICT_OUTLINE app=${res.app} functions=${t.functions} outlined=${t.outlined} empty=${t.empty} steps=${t.steps} touches=${t.touches} placed=${t.touches - t.own_line - t.unplaced} own_line=${t.own_line} unplaced=${t.unplaced} untouched_outlined=${t.untouched_outlined}`; }
 function callsLine(res) { const t = res.callStats || {}; return `§CODE_DICT_CALLS app=${res.app} calls=${t.calls} resolved=${t.resolved} rows=${t.rows} (same_file=${t.same_file} module=${t.module} shared_object=${t.shared} this=${t.this_} global_function=${t.global_fn}; ambiguous=${t.ambiguous}) not_followed=${t.calls - t.resolved} (a_local_or_parameter=${t.un_local} method_on_an_object=${t.un_method} built_in_or_unknown_name=${t.un_unknown} computed_or_chained=${t.un_other} no_function_of_that_name=${t.un_no_target} more_than_4_candidates=${t.un_too_many})`; }
@@ -858,11 +868,14 @@ function statLine(res) {
     ` diff=${s.diff} dynamic=${s.dynamic} unknown=${s.unknown} (${Object.entries(s.unknown_by).map(([k, v]) => k + '=' + v).join(' ') || '-'}) control=${s.control} not_sql=${s.not_sql} app_functions=${s.app_functions} tables=${tablesN} functions=${res.functions.length} access_rows=${res.access.length} handles=${new Set(res.access.map(a => a.handle).filter(Boolean)).size} hand_row_saves=${res.access.filter(isHandRowSave).length}`;   // handles: distinct DbHandle names (JASAD C2: a new name is a new shape); hand_row_saves: JASAD G2b, viewer + modeller
 }
 
-module.exports = { contractLines, START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, fnName, listFiles, manifests, isRowSave, isHandRowSave, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
+module.exports = { contractLines, crossLines: root => CROSS.lines(CROSS.judge(root)), declareTakes, START, SHEET, questionsText, build, buildAll, proofRows, witnessLine, APPS, appSurface, stateLine, outlineLine, callsLine, dataLine, outlineOf, placeTouches, fnName, listFiles, manifests, isRowSave, isHandRowSave, writeDb, writeBundle, bundleParts, tablesOf, writersOf, readQuestions, declaredWriters, declare, questionOf, addOwner, judgeWriters, tokenize, scrub, splitStatements, statLine, defaultRefs, MARK };
 
 if (require.main === module) (async () => {
   const arg = n => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
-  const apps = (arg('--app') || APPS.join(',')).split(',').filter(Boolean), root = arg('--root') || paths.ootb();
+  const asked = (arg('--app') || APPS.join(',')).split(',').filter(Boolean), apps = asked.filter(a => APPS.includes(a)), root = arg('--root') || paths.ootb();
+  const sayTakes = judged => { for (const d of declareTakes(root, judged, arg('--app') ? asked : null)) console.log(`§CODE_DICT_DECLARE_TAKES file=${d.file} added=${d.added.length} (${d.added.join(', ')}): common/ is the better home`); };
+  if (!apps.length) {   // capex/, nl/, pdf/, sql/: app folders the dictionary does not read; the files they take from another app are all there is to say of them
+    const j = CROSS.judge(root); CROSS.lines(j).forEach(l => console.log(l)); if (process.argv.includes('--declare')) sayTakes(j); return; }
   // JASAD B1 / B1b: the file the add-on and `code-facts q` read for THIS tree (lib/code_dict.js dictFile(root): $CODE_FACTS_DICT, else the checkout's own file), or --out.
   const CD = require(path.join(__dirname, '..', 'devtools', 'vscode', 'code-facts', 'lib', 'code_dict.js'));
   const own = !arg('--out') && !process.env.CODE_FACTS_DICT, out = path.resolve(arg('--out') || CD.dictFile(root));
@@ -883,7 +896,9 @@ if (require.main === module) (async () => {
   for (const b of res.badProofs || []) console.log(`§CODE_DICT_WITNESS_BAD witness=${b.witness} names=${b.file} (no such file)`);
   for (const u of (res.unplaced || []).slice(0, 40)) console.log('§CODE_DICT_OUTLINE_UNPLACED ' + u);
   console.log(`§CODE_DICT_OUT file=${out} bytes=${fs.statSync(out).size}`);
+  for (const l of CROSS.lines(res.crossApp)) console.log(l);
   if (process.argv.includes('--declare')) for (const a of res.apps) { const d = declare(res, a); console.log(`§CODE_DICT_DECLARE file=${d.file} questions=${d.questions} added_questions=${d.addedQ} added_owners=${d.addedO} had=${d.had}`); }
+  if (process.argv.includes('--declare')) sayTakes(res.crossApp);
   if (process.argv.includes('--bundle')) {
     const b = arg('--bundle'), file = b && !/^--/.test(b) ? path.resolve(b) : path.join(root, 'devtools', 'code-facts', 'code_dictionary.bundle.mjs'), w = writeBundle(res, file);
     console.log(`§CODE_DICT_BUNDLE_OUT file=${file} tables=${w.tables} rows=${w.rows} bytes=${w.bytes} · install: Plugins pill > Install > http://localhost:<port>/devtools/code-facts/code_dictionary.bundle.mjs`);
