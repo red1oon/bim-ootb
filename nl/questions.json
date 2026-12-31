@@ -1,0 +1,11 @@
+{
+ "app": "nl",
+ "schema": 1,
+ "note": "Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). \"writes <table>\": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. \"takes <file>\": a file of another app this one loads; a new one fails scripts/tests/witness_cross_app.js, and common/ is its better home. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).",
+ "questions": [
+  {"question":"takes viewer/decoder.js"},
+  {"question":"takes viewer/help/index/en_GB.json"},
+  {"question":"takes viewer/mesh_volume.js"},
+  {"question":"takes viewer/provisional_totals.js"}
+ ]
+}

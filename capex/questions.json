@@ -1,0 +1,29 @@
+{
+ "app": "capex",
+ "schema": 1,
+ "note": "Who answers what in this app (CODE_ARCHITECTURE_DESIGN.md PART D / PART G, G3). \"writes <table>\": the files allowed to write that table. A writer not listed here fails scripts/tests/witness_table_contract.js. \"takes <file>\": a file of another app this one loads; a new one fails scripts/tests/witness_cross_app.js, and common/ is its better home. Add a line by hand, or: node scripts/gen_code_dict.js --declare (adds, never removes).",
+ "questions": [
+  {"question":"takes erp/ad_callout.js"},
+  {"question":"takes erp/ad_seed.db"},
+  {"question":"takes erp/bigdecimal.js"},
+  {"question":"takes erp/callouts/sqlfn.js"},
+  {"question":"takes erp/db_export_safe.js"},
+  {"question":"takes erp/goal_engine.js"},
+  {"question":"takes erp/layered_registry.js"},
+  {"question":"takes erp/pipo_packin.js"},
+  {"question":"takes erp/pipo_packout.js"},
+  {"question":"takes erp/plugins/bim_document.mjs"},
+  {"question":"takes erp/tests/dd_common.js"},
+  {"question":"takes modeller/dxf2bim/dxf2marks.js"},
+  {"question":"takes modeller/lib/dxf-parser.js"},
+  {"question":"takes viewer/erp_push_plan.js"},
+  {"question":"takes viewer/erp_rest_push.js"},
+  {"question":"takes viewer/proj_fold.js"},
+  {"question":"takes viewer/proj_order_state.js"},
+  {"question":"takes viewer/rates.js"},
+  {"question":"takes viewer/rates/4D_template.json"},
+  {"question":"takes viewer/rates/ifc_schema_hierarchy.json"},
+  {"question":"takes viewer/rates/pwd2024_bd.json"},
+  {"question":"takes viewer/rates/sequence_rules.json"}
+ ]
+}

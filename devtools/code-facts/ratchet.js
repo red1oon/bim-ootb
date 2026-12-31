@@ -69,11 +69,12 @@ function whereOf(o, r, dir, out, SQL) {
   if (W === 'undeclared') for (const l of text.split('\n')) { const m = /UNDECLARED writer: (\S+) writes (\S+)/.exec(l); if (m) rows.push({ File: m[1], Line: null, Function: '', What: 'writes ' + m[2] + ', not on its line in questions.json' }); }
   if (W === 'phantom' || W === 'untied') { let idx = null; try { idx = require(path.join(__dirname, '..', 'vscode', 'code-facts', 'lib', 'app_surface_index.js')).parseSurface(fs.readFileSync(path.join(dir, 'APP_SURFACE.md'), 'utf8')); } catch (e) { /* no index */ }
     if (idx) for (const f of idx.fields.values()) { const at = W === 'untied' ? f.untied : f.phantom ? f.firstRead : null; if (at && onChanged(at.file, at.line)) rows.push({ File: at.file, Line: at.line, Function: '', What: (W === 'untied' ? 'a use of the shared object the index cannot tie: ' : 'read, set nowhere: ') + f.name }); } }
-  if (['dynamic', 'handles', 'hand_row_saves', 'ambiguous', 'outline', 'engine_literals', 'engine_uncited'].includes(W)) {
+  if (['cross_app', 'dynamic', 'handles', 'hand_row_saves', 'ambiguous', 'outline', 'engine_literals', 'engine_uncited'].includes(W)) {
     let db = null; try { db = SQL ? new SQL.Database(fs.readFileSync(path.join(dir, 'code_facts.db'))) : null; } catch (e) { db = null; }
     const all = (q, p) => { const x = db.exec(q, p || [])[0]; return x ? x.values.map(v => Object.fromEntries(x.columns.map((c, i) => [c, v[i]]))) : []; };
     if (!db) rows.push({ File: '', Line: null, Function: '', What: 'the dictionary of this run could not be read: the new rows cannot be named' });
     else {
+      if (W === 'cross_app') all('SELECT File, Line, Name, App, TakesFrom, TakenBy FROM CF_CrossApp ORDER BY File, Line').filter(x => onChanged(x.File, x.Line)).forEach(x => rows.push({ File: x.File, Line: x.Line, Function: '', What: x.App + '/ takes ' + x.Name + ' from ' + x.TakesFrom + '/ (' + x.TakenBy + '): common/ is the home of what two apps use' }));
       if (W === 'dynamic') all("SELECT File, Line, FunctionName, SqlText FROM CF_TableAccess WHERE Certainty='DYNAMIC' ORDER BY File, Line").filter(x => onChanged(x.File, x.Line)).forEach(x => rows.push({ File: x.File, Line: x.Line, Function: x.FunctionName, What: 'a table name built at run time: ' + String(x.SqlText).slice(0, 80) }));
       if (W === 'handles') { const by = new Map(); all("SELECT DbHandle, File, Line, FunctionName FROM CF_TableAccess WHERE DbHandle <> '' ORDER BY File, Line").forEach(x => { (by.get(x.DbHandle) || by.set(x.DbHandle, []).get(x.DbHandle)).push(x); });
         for (const [h, xs] of by) if (xs.every(x => onChanged(x.File, x.Line))) rows.push({ File: xs[0].File, Line: xs[0].Line, Function: xs[0].FunctionName, What: 'a new database handle name: ' + h }); }
