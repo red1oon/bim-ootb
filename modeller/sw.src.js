@@ -242,6 +242,7 @@ const PRECACHE_ASSETS = [
   'section_plane.js',
   'structural_mark.js',
   'wall_opening.js',
+  'door_flip.js',
   'clipboard.js',        // the ONE copy path (Ctrl+C / Ctrl+V, the bay copy)
   '../viewer/dxf_sheet_view.js',   // §D82 its renderer (shared with the Viewer's 2D wing)
   'lod/lod_rules.js', 'lod/lod_registry.js', 'lod/lod_ops.js', 'lod/lod_reader.js', 'lod/lod_ui.js', 'lod/lod_ifc.js', 'lod/lod_schedule.js', 'lod/rebar_pack.js', 'lod/weld_pack.js', 'lod/layer_pack.js', 'lod/joint_pack.js', 'lod/gusset_pack.js', 'lod/beambar_pack.js', 'lod/packs.json', 'lod/rules/rebar_defaults.json',   // LOD Upgrade pill (lazy, first press)

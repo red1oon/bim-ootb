@@ -28,9 +28,9 @@ function hands(t) {
   const H = {
     until: async (f, ms) => { const e = Date.now() + (ms || 20000); while (Date.now() < e) { const v = await f(); if (v) return v; await sleep(80); } return null; },
     still: () => H.until(() => pg.evaluate(() => !window.__flyLive), 15000),
-    /** Look straight down on (x, y) from a height. */
-    plan: async (x, y, h) => { await H.still(); await pg.evaluate((x, y, h) => { const c = A.camera, k = A.controls; c.up.set(0, 1, 0); c.position.set(x, y, h); k.target.set(x, y, 0); k.update(); c.updateMatrixWorld(true); if (A.requestRender) A.requestRender(); }, x, y, h); await sleep(250); },
-    look: async (from, at) => { await H.still(); await pg.evaluate((p, q) => { const c = A.camera, k = A.controls; c.up.set(0, 0, 1); c.position.set(...p); k.target.set(...q); k.update(); c.updateMatrixWorld(true); if (A.requestRender) A.requestRender(); }, from, at); await sleep(250); },
+    /** Look straight down on (x, y) from a height. (lookFrom first: it ends a flight to the last selection, which on a loaded machine lasts long and would pull the view back.) */
+    plan: async (x, y, h) => { await pg.evaluate((x, y, h) => { Bonsai.lookFrom('Top'); const c = A.camera, k = A.controls; c.up.set(0, 1, 0); c.position.set(x, y, h); k.target.set(x, y, 0); k.update(); c.updateMatrixWorld(true); if (A.requestRender) A.requestRender(); }, x, y, h); await sleep(250); },
+    look: async (from, at) => { await pg.evaluate((p, q) => { Bonsai.lookFrom('Iso'); const c = A.camera, k = A.controls; c.up.set(0, 0, 1); c.position.set(...p); k.target.set(...q); k.update(); c.updateMatrixWorld(true); if (A.requestRender) A.requestRender(); }, from, at); await sleep(250); },
     px: p => pg.evaluate(p => { const v = new THREE.Vector3(...p).project(A.camera), r = A.renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, p),
     /** A real press at a point of the model, once nothing of the page lies over it. */
     click: async p => { const q = await H.px(p); const free = await H.until(() => pg.evaluate(q => { const e = document.elementFromPoint(q[0], q[1]); return e === A.renderer.domElement; }, q), 9000); if (!free) console.log('  the click at ' + q.map(Math.round) + ' is covered');

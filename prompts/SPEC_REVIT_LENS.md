@@ -301,3 +301,14 @@ not fit), and an orange line starts at the end it is measured from: the one with
 What is no wall is cut in its middle as before.
 **Witness W-WALL-OPENING** (`modeller/tests/witness_wall_opening.js`): drawn walls straight, at an angle and curved, and a wall of the opened Duplex: the hole is measured with rays through the wall and as the IfcOpeningElement of the exported file; the refusals; undo.
 Red control `WALL_OPENING_BREAK=1`: the typed place is thrown away.
+
+### §10.4 A door turned over: its hinges, or the side it opens to
+**Issue:** a door set down the wrong way round could not be corrected (the fourth lack of §9's list); it had to be deleted and another found.
+**A person** selects a door, placed here or of an opened building: two buttons stand beside its sizes, Swap hinges and Swap side. A press turns it over in its hole; a second press, or one Ctrl+Z, turns it back.
+A door whose shape looks the same turned over (a plain leaf, to 2 mm) and of which no file says how it opens is not turned: the status line says so. If the file does say it, the door is turned and the line says that only the plan and the IFC show it.
+**The row:** one `GEOM_PARAM {parent, path: 'flipHand' | 'flipSide', value}`: the upright plane its shape is mirrored in, in the door's own frame. The plane goes through the middle of the hole for the hinges and the middle of the wall for the side, both
+measured on the wall's own mesh (`host_hole.js`), so the door stays in its hole; with no such hole, through the door's own middle. `null` turns it back. One owner: `modeller/door_flip.js`.
+**In the IFC:** the mirrored shape, and what the opened file states about the swing: its operation (IfcDoor.OperationType) with the door's own axes, turned the same way. Until now every door left as NOTDEFINED; now each door of an opened file that states its
+swing keeps it, turned over or not. The 2D plan is drawn from that file, so its arcs follow. A door of the library or of a building that states no operation still leaves as NOTDEFINED, and its plan shows the default: nothing is read into its shape.
+**Not done:** Copy into wall and the Palette take a door as it was before it was turned over; the space bar, Revit's key for this, is not taken.
+**Witness W-DOOR-FLIP** (`modeller/tests/witness_door_flip.js`): by real presses, every corner of the door against its own mirror image; its hole; undo; a reload; the exported file read by our extractor and by the plan writer (`std2d.js`), hinge and swing. Red control `DOOR_FLIP_BREAK=1`.

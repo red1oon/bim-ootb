@@ -40,12 +40,12 @@
   },
   "architecture/build/door": {
    "state": "partly",
-   "does": "From the Palette: a door of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole. It cannot be turned to open the other way yet.",
+   "does": "From the Palette: a door of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole. Two buttons turn it over: its hinges, or the side it opens to. Most library doors do not show which side they hinge on: those keep their hinges, and the 2D plan does not know how they open.",
    "ours": {
     "button": "b-palette",
     "panel": "palette-panel"
    },
-   "witness": "modeller/tests/witness_palette.js"
+   "witness": "modeller/tests/witness_door_flip.js"
   },
   "architecture/build/window": {
    "state": "partly",

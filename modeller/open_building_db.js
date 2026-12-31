@@ -22,6 +22,8 @@
   }
   /** One standard property for the whole building: guid → its text, the element's own over its type's. {} when the DB stores no sets. */
   function statedOf(db, name) { var out = {}; if (db && has(db, 'element_pset_common')) q(db, "SELECT guid, value FROM element_pset_common WHERE name = ? ORDER BY CASE source WHEN 'occurrence' THEN 1 ELSE 0 END", [name]).forEach(function (r) { out[r.guid] = r.value; }); return out; }
+  /** What the file states about how a door opens: its operation, its axes, its width. null when it states none. */
+  function doorOf(db, guid) { return db && has(db, 'door_operation') ? q(db, 'SELECT * FROM door_operation WHERE guid = ?', [guid])[0] || null : null; }
   // ---- browser only below ----
   async function sql() { return window.SQL || await window.initSqlJs({ locateFile: function (f) { return new URL((f === 'sql-wasm.wasm' ? '../common/lib/' : 'lib/') + f, location.href).href; } }); }
   async function get() {
@@ -30,5 +32,5 @@
   }
   // the element's facts: the open building's DB (resident, local .db or a raw .ifc — all made by the shared extractor)
   async function partFor(guid) { return { part: partOf(await get(), guid) }; }
-  return { get: get, partOf: partOf, partFor: partFor, statedOf: statedOf, has: has };
+  return { get: get, partOf: partOf, partFor: partFor, statedOf: statedOf, doorOf: doorOf, has: has };
 });

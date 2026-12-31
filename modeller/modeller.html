@@ -1239,6 +1239,10 @@ window.Bonsai.markLib = function () {
     .then(() => window.StructuralMark.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, syncHistory, refresh: () => _propsPanel() })).then(() => window.StructuralMark);
   return _markP;
 };
+// §FLIP (§10.4 — Witness: W-DOOR-FLIP): the two buttons of a selected door, at the first door selected
+let _flipOn = false;
+window.addEventListener('dagevu:select', () => { if (_flipOn || selectedId == null || _classOf(selectedId) !== 'IfcDoor') return; _flipOn = true;
+  window.Bonsai.flipLib().then(F => F.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, toast, syncHistory, audioCue })).catch(e => { _flipOn = false; console.warn('§FLIP ' + e.message); }); });
 window.addEventListener('dagevu:select', () => { if (!_markP && selectedId != null) window.Bonsai.markLib().catch(e => console.warn('§MARK ' + e.message)); });
 let _wallP = null;
 function _wallTool() {

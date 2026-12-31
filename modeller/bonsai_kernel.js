@@ -144,7 +144,14 @@
       return out.concat(late);
     },
     // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
-    async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); await this._needCatalogMeshes(ops); },
+    // §FLIP (prompts/SPEC_REVIT_LENS.md §10.4 — Witness: W-DOOR-FLIP): door_flip.js, before the first fold of a log with a door turned over, and at the first door selected
+    _flP: null,
+    flipLib() {
+      if (!this._flP) this._flP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('door_flip.js?v=00000000', _self).href; s.onload = () => res(window.DoorFlip); s.onerror = () => { this._flP = null; rej(new Error('load failed door_flip.js')); }; document.head.appendChild(s); });
+      return this._flP;
+    },
+    _needsFlip(ops) { return !window.DoorFlip && (ops || []).some(o => { if (!o || o.op_type !== 'GEOM_PARAM') return false; const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}); return P.path === 'flipHand' || P.path === 'flipSide'; }); },
+    async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsFlip(ops)) await this.flipLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); await this._needCatalogMeshes(ops); },
     // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): a catalog insert draws its real mesh at once, so the catalog's mesh
     // store is loaded BEFORE a fold that holds one (it used to fold a box and refine later); a component with no mesh is refused per op by meshArrays
     async _needCatalogMeshes(ops) {

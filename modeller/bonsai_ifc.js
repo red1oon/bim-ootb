@@ -144,8 +144,8 @@
       const pos1 = v => api.CreateIfcType(mID, T.IFCPOSITIVEINTEGER, v);   // §IFC-EXPORT-SEED: 1-based tessellation index
       const z3 = () => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(0), real(0), real(1)]);
       const x3 = () => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(1), real(0), real(0)]);
-      const place3 = (o) => api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D,
-        api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(o[0]), len(o[1]), len(o[2])]), z3(), x3());
+      const place3 = (o, x) => api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D,
+        api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(o[0]), len(o[1]), len(o[2])]), z3(), x ? api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(x[0]), real(x[1]), real(0)]) : x3());
 
       // §IFC-SPATIAL (prompts/DXF2BIM_MODELLER_LANE.md L3): IfcProject > IfcSite > IfcBuilding > IfcBuildingStorey, every
       // product contained. Until 2026-10-16 the file had NO spatial structure at all (no IfcProject), so it was not a valid IFC4
@@ -419,7 +419,7 @@
       // why an opened element with a source row still leaves as triangles (null = it takes the source shape)
       const _srcWhy = (op, fid, g, mesh) => {
         if (window.__ifcForceTri != null && (String(window.__ifcForceTri) === String(op.id) || String(window.__ifcForceTri) === String(fid))) return 'forced';   // the C10 red control's switch, no UI
-        if (_isEd(op.id, g) || _isEd(fid, null) || _src.openingsOf(g).some(o => o.filling && _isEd(null, o.filling))) return 'edited';
+        if ((op.parameters && op.parameters.flip) || _isEd(op.id, g) || _isEd(fid, null) || _src.openingsOf(g).some(o => o.filling && _isEd(null, o.filling))) return 'edited';
         if (!_SS.unchangedBox(_meshBox(mesh), _src.bbox[g])) return 'bboxMoved';
         return null; };
       // ifc_class -> IFC4 entity. EXTRACTED from the residents, never invented; an unmapped real class
@@ -453,11 +453,11 @@
       // One IfcTriangulatedFaceSet from a mesh's WORLD-space position/index buffers (IFC4 native
       // triangle form — no tessellation, no approximation, no box standing in for authored geometry).
       const _arrMesh = (p, ix) => ({ geometry: { attributes: { position: { count: p.length / 3, getX: i => p[3 * i], getY: i => p[3 * i + 1], getZ: i => p[3 * i + 2] } }, index: ix ? { count: ix.length, getX: i => ix[i] } : null } });
-      const triFaceSet = (mesh) => {
+      const triFaceSet = (mesh, F) => {   // F = {o, x, y}: written in that upright frame (a door with its own placement), else in world metres
         const pos = mesh.geometry && mesh.geometry.attributes && mesh.geometry.attributes.position;
         if (!pos || !pos.count) return null;
         const coords = [];
-        for (let i = 0; i < pos.count; i++) coords.push([len(pos.getX(i)), len(pos.getY(i)), len(pos.getZ(i))]);
+        for (let i = 0; i < pos.count; i++) { let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); if (F) { const a = x - F.o[0], b = y - F.o[1]; x = a * F.x[0] + b * F.x[1]; y = a * F.y[0] + b * F.y[1]; z -= F.o[2]; } coords.push([len(x), len(y), len(z)]); }
         const ptList = api.CreateIfcEntity(mID, T.IFCCARTESIANPOINTLIST3D, coords, null);
         const idx = mesh.geometry.index;
         const tris = [];
@@ -475,6 +475,9 @@
       const walkSets = new Map(), WALK_SET = 'BIMOOTB_Walk';
       const AP = window.Dxf2Ifc ? window.Dxf2Ifc.appearance({ api, T, mID, enumOf, label, gid: spatialGid }) : null;   // §L26 colours + the evidence set Dxf2Bim_Evidence from the body's typing
       let seedColoured = 0, seedPsets = 0, seedGlass = 0;
+      // the file's own word on its doors, read once: guid → row, turned as each door stands (door_flip.js, the one owner)
+      let _swings = null; if (window.__dwBuf && window.OpenBuildingDb && window.Bonsai.flipLib) { const db = await window.OpenBuildingDb.get(); if (db && window.OpenBuildingDb.has(db, 'door_operation')) { const DF = await window.Bonsai.flipLib(), net = window.Bonsai._netMaps(ops).moveBy;
+        _swings = (op, g) => { const r = g ? window.OpenBuildingDb.doorOf(db, g) : null, m = net.get(op.id), s = r ? DF.swing(r, op.parameters.flip, m && m.drot) : null; return s && Object.assign(s, { width: op.parameters.flex && op.parameters.flex.w ? null : +r.overall_width || null }); }; } }
       const mark = _mk ? await _mk.writer(_mkOps, { api, T, mID, label, gid: n => spatialGid(5500000 + n) }) : { add() {}, write() {} };
       let derivedSkipped = 0, carriedIns = 0, carriedCuts = 0, carriedCutNoHost = 0;
       for (const op of ops) {
@@ -502,7 +505,10 @@
             if (why) srcStat[why]++;
             else { try { srcRep = _srcW.rep(_srow); srcPl = _srcW.placement(_srow); srcStat.shaped++; } catch (e) { srcRep = null; srcPl = null; if (++srcStat.failed <= 3) console.log(TAG + ' §IFC-SRC-SHAPE write failed ' + _sg + ': ' + (e.stack || e.message).split('\n').slice(0, 4).join(' <- ')); } } }
           else if (_src && !P._dw) srcStat.noRow++;
-          const fs = srcRep ? null : triFaceSet(mesh);
+          // §FLIP (SPEC_REVIT_LENS.md §10.4 — Witness: W-DOOR-FLIP): what the opened file states about how this door opens, as it stands now (moved round, turned over): its operation needs its own axes, so it takes a placement of its own
+          const _sw = _swings && P.ifc_class === 'IfcDoor' ? _swings(op, op.carried ? op.carried.guid : _guidByFid[op.id]) : null; let _swF = null;
+          if (_sw && !srcRep) { const b = _meshBox(mesh); _swF = { o: [(b[0] + b[3]) / 2, (b[1] + b[4]) / 2, b[2]], x: _sw.x, y: _sw.y }; srcPl = api.CreateIfcEntity(mID, T.IFCLOCALPLACEMENT, null, place3(_swF.o, _sw.x)); }
+          const fs = srcRep ? null : triFaceSet(mesh, _swF);
           if (!srcRep && !fs) { seedNoMesh++; continue; }
           // §M3-WALKED-CLASS: an ARC-seed row carries params.ifc_class; a WALKED fixture (modeller.html _commitDiscWalk) carries its class in params._dw.ifc
           // (+ _dw.disc) and no params.ifc_class. Read what the op already carries; the discipline is the extractor's own class->discipline rule (ifc_extract_core DISC_MAP).
@@ -520,6 +526,7 @@
           if ((ent === 'IFCDOOR' || ent === 'IFCWINDOW') && window.Dxf2Ifc) {   // §F1: five attributes after Tag, from the body's own bounding box (see dxf2ifc.js openingAttrs)
             const gp = mesh.geometry.attributes.position, vv = []; for (let i = 0; i < gp.count; i++) vv.push([gp.getX(i), gp.getY(i), gp.getZ(i)]);
             pdx = window.Dxf2Ifc.openingAttrs(ent, window.Dxf2Ifc.bboxOf(vv), { api, T, mID, enumOf }, tp && tp.PredefinedType);
+            if (_sw) { pdx[3] = enumOf('IfcDoorTypeOperationEnum', _sw.op); if (_sw.width) pdx[1] = api.CreateIfcType(mID, T.IFCPOSITIVELENGTHMEASURE, _sw.width); }
           }
           // §OWN-ID (prompts/SPEC_MOVE_GRID.md §5): an element of the opened file leaves as itself: its own GlobalId and Name, edited or not (each once)
           const _og = op.carried ? null : _guidByFid[op.id], _ownId = _og && /^[0-9A-Za-z_$]{22}$/.test(_og) && !_own.used.has(_og) ? _og : null; if (_ownId) _own.used.add(_ownId);
