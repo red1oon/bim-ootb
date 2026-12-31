@@ -23,10 +23,11 @@ const rows = [];
 [['viewer', viewer], ['modeller', modeller]].forEach(([app, f]) => Object.keys(HEAD).forEach(h => NAMES.forEach(([n, words]) => { const mine = /^(reader|reader_old|page)$/.test(h);
   rows.push({ app, head: h, cls: 'IfcFlowTerminal', name: n, got: f(HEAD[h], 'IfcFlowTerminal', n), want: mine ? 'PLB' : words }); if (n === 'Floor Trap') rows.push({ app, head: h, cls: 'IfcFireSuppressionTerminal', name: n, got: f(HEAD[h], 'IfcFireSuppressionTerminal', n), want: f(HEAD.revit, 'IfcFireSuppressionTerminal', n) }); })));
 const bad = rs => rs.filter(r => r.got !== r.want), by = (rs, t) => bad(rs.filter(t)).length === 0;
-Witness('RVT_PLUMBING_DISC').population(() => rows)
+const out = Witness('RVT_PLUMBING_DISC').population(() => rows)
   .schema({ type: 'object', required: ['app', 'head', 'name', 'got', 'want'], properties: { app: { enum: ['viewer', 'modeller'] }, got: { type: 'string', minLength: 2 }, want: { type: 'string', minLength: 2 } } })
   .invariant('a file our reader wrote: its IfcFlowTerminal is plumbing, whatever its name', rs => by(rs, r => r.want === 'PLB' && r.head !== 'revit' && r.head !== 'other'))
   .invariant('a file of any other maker: by its words, as before', rs => by(rs, r => r.head === 'revit' || r.head === 'other'))
   .invariant('no other class is touched, and both apps answer alike', rs => by(rs, r => r.cls !== 'IfcFlowTerminal') && rs.filter(r => r.app === 'viewer').every(v => rs.some(m => m.app === 'modeller' && m.head === v.head && m.cls === v.cls && m.name === v.name && m.got === v.got)))
   .redControl(rs => rs.map(r => r.want === 'PLB' && r.name === 'Floor Trap' ? Object.assign({}, r, { got: 'MEP' }) : r))   // the rule as it stood until 2026-12-31
   .run();
+console.log('§W_RVT_PLUMBING_DISC_VERDICT rows=' + out.ran + ' pass=' + out.pass + ' fail=' + out.fail + ' verdict=' + (!out.ran ? 'INCONCLUSIVE' : out.fail ? 'FAIL' : 'PASS'));
