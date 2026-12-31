@@ -727,13 +727,14 @@ const tipOf = (page, table, id) => page.evaluate(([t, i]) => new Promise(res => 
   try {
     await page.goto(base + '/idempiere.html?login=GardenAdmin', { waitUntil: 'load' }); await page.waitForTimeout(2500);
     const has = await page.evaluate(() => !!(window.ErpPersist && window.ErpPersist.backup));
-    const S0 = await sideState();
+    let S0 = await sideState();
     await openDiy();
     const mounted = await page.$$eval('[data-erp-backup] .persist-ctl', e => e.length).catch(() => 0);
     let n0 = PAGELOG.length;
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click('[data-erp-backup] .persist-btn')]);
     const snapTxt = fs.readFileSync(await dl.path(), 'utf8'), snap = JSON.parse(snapTxt);
     const bLine = last(n0, /§INTEG-WIRE-B backup/);
+    const S0b = await sideState(); if (S0b && S0b.tip === snap.tip) S0 = S0b;   // the page may write a row of its own (sign-in) between the reading and the backup: the state judged is the one the file was made from, or none
     // WIPE — delete the sidecar store from a same-origin page with no ERP loaded, then prove it is empty.
     await page.goto(base + '/manifest.json', { waitUntil: 'load' });
     const wiped = await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('glassbowl_kernel_ops'); q.onsuccess = () => r('ok'); q.onerror = () => r('err'); q.onblocked = () => r('blocked'); }));
