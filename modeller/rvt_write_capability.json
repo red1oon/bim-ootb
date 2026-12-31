@@ -590,7 +590,7 @@
      "date": "2026-12-31"
     }
    ],
-   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
+   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. An insulated one is refused by name (the insulation would stay behind). A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
    "since": "2026-12-31"
   },
   {
@@ -613,7 +613,7 @@
      "date": "2026-12-31"
     }
    ],
-   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
+   "note": "A straight pipe or duct, moved alone: what it is joined to stays where it was, and the joints are closed in Revit. An insulated one is refused by name (the insulation would stay behind). A flexible one, and one at the project's zero, are refused by the instrument. Not yet opened in Revit.",
    "since": "2026-12-31"
   },
   {

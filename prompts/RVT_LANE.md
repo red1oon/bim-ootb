@@ -209,7 +209,7 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-FINER-THAN-REVIT · §RVT-JUDGE-REVIT-ITSELF | rule FR withdrawn · ours nearer Revit's own solid than its export on 2,016 of 2,411 |
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
-| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -W8-FITTINGS · -W8-STRETCH · -RVTIO-0110 · -DOOR-MARK · -ONE-WRITE | gap, queue and each step, by name |
+| §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -W8-FITTINGS · -W8-STRETCH · -W8-INSULATION · -RVTIO-0110 · -DOOR-MARK · -ONE-WRITE | gap, queue, each step |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |

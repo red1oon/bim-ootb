@@ -10,6 +10,8 @@
 // already exists in the file; no creation). Everything else is listed, never guessed. Log tag §RVTDELTA.
 // §RVT-W8-STRETCH (bim-ootb prompts/RVT_LANE_LOG.md; Witness: W-RVT-PIPE-STRETCH): a GEOM_SCALE of a straight pipe or duct on ONE axis → {kind:'stretch',
 // value:{kind:'axis_factor', axis, factor}, expect:{length_m: the opened part's box on that axis}}: the low end stays. A turned part or two axes are listed, not written.
+// §RVT-W8-INSULATION (bim-ootb prompts/RVT_LANE_LOG.md; Witness: W-RVT-INSULATED-SAVEBACK): o.covers = { partTag: [insulationTag, …] } (RvtParams.typesOf). The instrument moves
+// or lengthens the part alone, so its insulation would be left behind: such an edit is listed with a plain sentence, not written. The add-in route is Revit's own move: not asked.
 // engine 'rvt-vault' (§RVT-ONE-APPLY, the instrument's one apply path): the table is asked with engine 'rvtio' for set_param and 'rvt-vault' for move / delete / retype.
 // engine 'rvtio' (the local write route): what it may write is the CONTROL TABLE's call (§RVT-PARITY step 2, o.capability); a refused op lands in not_applied_here with the table's reason (capability:<status>).
 // Input ops = the LIVE op-log: rows of `Bonsai.oplog._geomOps()` ({id, op_type, parameters}) or raw kernel_ops rows (parameters as a JSON string,
@@ -191,10 +193,18 @@
         skip(op, 'v1_kind_not_mapped:' + t, g[p.parent] || null);
       }
     });
+    // the insulation of a part whose move or length the instrument would write → the sentence for not_applied_here, or null
+    function leftBehind(t, stretch) {
+      var by = o.engine === 'rvt-vault' && o.covers && o.covers[String(t.element_id)]; if (!by || !by.length) return null;
+      var part = t.class === 'IfcPipeSegment' ? 'pipe' : t.class === 'IfcDuctSegment' ? 'duct' : 'element';
+      return 'insulated: ' + part + ' ' + t.element_id + ' carries insulation (element ' + by.join(', ') + ') that would ' + (stretch ? 'keep its old length' : 'stay at the old place') + ', so this ' + (stretch ? 'change of length' : 'move') + ' is not written into the .rvt. Make it in Revit.';
+    }
     order.forEach(function (guid) {
       var m = moves[guid];
       if (deleted[guid]) return;   // moved, then deleted: the delete stands alone
       if (!m.d[0] && !m.d[1] && !m.d[2]) return;   // moves that cancel out change nothing
+      var left = leftBehind(m.target, false);
+      if (left) return skip({ op_type: 'GEOM_MOVE', id: m.from[m.from.length - 1] }, left, guid);
       var c = centre(db, guid);
       ops.push({ kind: 'move', target: m.target, value: { kind: 'vector_m', dx: r6(m.d[0]), dy: r6(m.d[1]), dz: r6(m.d[2]) },
         expect: { location_m: c ? c.map(r6) : null, tolerance_m: SANITY_M, check: 'sanity' },
@@ -205,6 +215,8 @@
       if (deleted[guid] || !on.length) return;   // stretched, then deleted: the delete stands alone; scales that cancel out change nothing
       if (askew[guid]) return skip(at, 'stretch_on_a_turned_part', guid);
       if (on.length > 1) return skip(at, 'stretch_on_more_than_one_axis', guid);
+      var left = leftBehind(s.target, true);
+      if (left) return skip(at, left, guid);
       var ext = extent(db, guid);
       if (!ext) return skip(at, 'stretch_no_box', guid);
       ops.push({ kind: 'stretch', target: s.target, value: { kind: 'axis_factor', axis: 'xyz'[on[0]], factor: +s.f[on[0]].toFixed(9) }, expect: { length_m: r6(ext[on[0]]), tolerance_m: 0.005 },

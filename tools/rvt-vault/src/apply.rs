@@ -107,7 +107,7 @@ fn traced(text: &str) -> Vec<(u32, u32, u64, usize)> {
 fn geom_op(nonet: &str, rvtmove: Option<&str>, dir: &Path, cur: &str, out: &str, k: usize, o: &Value, verdict: &mut String) -> Result<Value, String> {
     o["target"]["element_id"].as_u64().ok_or("no_element_id")?;
     let kind = o["kind"].as_str().unwrap_or("");
-    let doc = open_doc(&dir.join(cur), kind == "delete")?;
+    let doc = open_doc(&dir.join(cur), kind == "delete" || kind == "move")?;
     let plan = plan_op(&doc, o)?;
     drop(doc);
     write_plans(nonet, rvtmove, dir, cur, out, &k.to_string(), kind, &[plan], verdict).map(|mut d| d.remove(0))
@@ -499,7 +499,7 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
                     }
                 }
                 if doc.is_none() {
-                    match open_doc(&dir.join(&cur), false) { Ok(d) => doc = Some(d), Err(e) => { done(nonet, i, &ops, Err(e), "", &mut res, &mut result); continue; } }
+                    match open_doc(&dir.join(&cur), true) { Ok(d) => doc = Some(d), Err(e) => { done(nonet, i, &ops, Err(e), "", &mut res, &mut result); continue; } }
                 }
                 match doc.as_ref().ok_or_else(|| "reader: no file".to_string()).and_then(|d| plan_op(d, o)) {
                     Ok(p) => { held.extend(p.edits.iter().map(|e| e.owner)); group.push((k, i, p)); }

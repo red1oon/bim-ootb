@@ -346,13 +346,13 @@ fn plan_run(doc: &Doc, eid: u64, run: &Run, d: [f64; 3]) -> Result<Plan, String>
 
 /// §RVT-W8-STRETCH: pipe insulation, duct insulation, duct lining (Revit's own category numbers; the first is measured: 768 of 768 pipe insulations hold it).
 pub const COVERING_CATEGORIES: [i64; 3] = [-2008122, -2008123, -2008124];
-/// The element ids of Global/ElemTable ([u16][u32 count][count x 40-byte rows, u64 id at row + 20]).
-fn table_ids(doc: &Doc) -> Option<BTreeSet<u64>> {
+/// (element id, the id of the element it belongs to) of each row of Global/ElemTable ([u16][u32 count][count x 40-byte rows, u64 id at row + 20, u64 owner at row + 28]).
+fn table_rows(doc: &Doc) -> Option<Vec<(u64, u64)>> {
     let d = doc.elemtable.as_ref()?;
     if d.len() < 6 { return None; }
     let n = u32le(d, 2) as usize;
     if 6 + n * 40 > d.len() { return None; }
-    Some((0..n).map(|k| u64le(d, 6 + k * 40 + 20)).collect())
+    Some((0..n).map(|k| (u64le(d, 6 + k * 40 + 20), u64le(d, 6 + k * 40 + 28))).collect())
 }
 /// Every element whose CHAIN record holds one of those numbers: measured, each of 768 coverings holds it once, there (a record of a few hundred bytes).
 /// An owner must be a row of the element table: eight bytes in front of a length that happens to fit are not an element.
@@ -375,18 +375,13 @@ fn covering_owners(doc: &Doc, ids: &BTreeSet<u64>) -> BTreeSet<u64> {
     }
     out
 }
-fn names(doc: &Doc, of: u64, other: u64) -> bool {
-    let key = other.to_le_bytes();
-    doc.parts.iter().any(|(_, _, b)| { let b = b.bytes(); frames(b, of).into_iter().any(|(ch, p, s)| { let (a, n) = if ch == 102 { (p + 16, s) } else { (p + 12, s) }; memchr::memmem::find(&b[a..a + n], &key).is_some() }) })
-}
-/// The insulation or lining of a part: an element of one of those categories that the part's records name and that names the part back.
+/// §RVT-W8-INSULATION: the insulation or lining of a part = an element of one of those categories whose row in the element table belongs to the part
+/// (measured: the 412 straight pipes Revit's own export marks as insulated, and no other).
 /// Err when the file's element table was not read: then it cannot be told, and nothing may be assumed.
 pub fn covered_by(doc: &Doc, eid: u64) -> Result<Option<u64>, String> {
-    let Some(ids) = table_ids(doc) else { return Err("insulation_unchecked (the file's element table was not read)".into()) };
-    let all = doc.coverings.get_or_init(|| covering_owners(doc, &ids));
-    let mut mine: Vec<&[u8]> = Vec::new();
-    for (_, _, b) in &doc.parts { let b = b.bytes(); for (ch, p, s) in frames(b, eid) { let a = if ch == 102 { p + 16 } else { p + 12 }; mine.push(&b[a..a + s]); } }
-    Ok(all.iter().copied().filter(|&c| c != eid).find(|&c| { let key = c.to_le_bytes(); mine.iter().any(|m| memchr::memmem::find(m, &key).is_some()) && names(doc, c, eid) }))
+    let Some(rows) = table_rows(doc) else { return Err("insulation_unchecked (the file's element table was not read)".into()) };
+    let all = doc.coverings.get_or_init(|| covering_owners(doc, &rows.iter().map(|r| r.0).collect()));
+    Ok(rows.iter().find(|(id, owner)| *owner == eid && all.contains(id)).map(|r| r.0))
 }
 
 /// The numbers a length could be taken for in the part's own records (its sizes, the coordinates of its round section, 1, 2, pi).
@@ -556,6 +551,10 @@ pub fn hosted_by(doc: &Doc, eid: u64) -> Vec<u64> {
 }
 /// Move an element WITH everything it hosts by d (feet), as one set of edits: all of them or none (a wall and its doors / windows, as Revit's own move does).
 pub fn plan_move_group(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
+    // §RVT-W8-INSULATION: a pipe or duct moves alone, so what covers it would be left at the old place
+    if doc.els.iter().any(|e| e.id == eid && (e.class == "Pipe" || e.class == "Duct")) {
+        if let Some(c) = covered_by(doc, eid)? { return Err(format!("insulated_or_lined (element {c} covers it and would stay at the old place)")); }
+    }
     let with = hosted_by(doc, eid);
     let mut plan = plan_one(doc, eid, d)?;
     for &h in &with {

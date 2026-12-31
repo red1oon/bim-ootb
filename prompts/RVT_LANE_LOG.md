@@ -2615,3 +2615,43 @@ W-RVT-HANDBACK-UI, -DOOR-MARK, -WALK-SAVEBACK, -FEEDBACK, -PIPE-MOVE, -HOST-MOVE
 `cd ~/.cache/rvt_bridge/runs/w8_stretch && bash dump.sh gn25 jpm25 && python3 -E -P twins_f_guard.py gn25` (then `jpm25`), each through `jobq` with a memory cap. The places: Golden Nugget duct fitting 2,687 bytes at 0x751, 0x759 and accessory chain record 1,413 at 0x498 to 0x4b8;
 Japanese pipe fitting 2,172 at 0x2ca, duct fitting 2,641 at 0x72b and 2,188 at 0x864, 0x68f; and 4 numbers shifted alone that both twins keep (Japanese duct fittings, `fit_alone.py jpm25 DuctFitting`). Fix on those, then judge on a sample not opened yet.
 **Open for the owner or the next job:** the released lone MOVE leaves a part's insulation where it was and does not say so; `covered_by` could refuse or name it there.
+
+## §RVT-W8-INSULATION — SPEC 2026-12-31, written before the code (the released lone move of a pipe or duct leaves its insulation behind and says nothing; §RVT-W8-PIPE-DUCT, §RVT-W8-STRETCH)
+**Issue:** Save back moves a straight pipe or duct in the `.rvt`. If insulation or lining covers it, that element stays at the old place, and no line tells the person. The live app does this today.
+**Measured first (no product change; private `runs/w8_insul/`):**
+| file | straight pipes, ducts | insulation elements | what they cover | straight parts insulated by our link | by Revit's own mark ('Insulation Type' in its export) | in both |
+|---|---|---|---|---|---|---|
+| Golden Nugget services (public, 2025) | 2,381, 163 | 768 | pipes 412, fittings 328, valves 28 | 412 | 412 | **412** |
+| a private set | 1,511, 0 | 110 | pipes 61, fittings 49 | 61 | 61 | **61** |
+| Snowdon HVAC, plumbing; Japanese equipment; the two 2023 MEP samples; the school (0 pipes) | 8,923 pipe and duct segments together | 0 | - | 0 | not compared | - |
+- **The link is stored, and our reader already gives it.** The owner id of the insulation's row in `Global/ElemTable` is the part it covers; the reader states it (`m_insulation_host`) and its IFC carries it as one `IfcRelCoversBldgElements` an element. The page holds that IFC at open. No geometry is used.
+- **Correction of §RVT-W8-STRETCH:** "768 pipe insulations, which our reader does not read" is wrong: it reads all 768, the same ids as Revit's export. The instrument's own test there (the category, and the two records naming each other) finds 415 straight pipes: 3 that Revit does not mark.
+- **Not measurable here:** no file we hold has a duct insulation or a duct lining. The reader reads duct insulation by the same code; a **lining it does not read at all** (Revit's category -2008124, one it names as not read), so the page cannot see one.
+**Rule: refuse, by name.** The lane's own pattern where the rest of a part would be left behind and it is no joint a person closes: a hosted door that cannot move with its wall refuses the wall (`tools/rvt-vault/src/geom.rs` `plan_move_group`, "all or none"), and an insulated part's length is refused (`plan_stretch`, `insulated_or_lined`).
+The warning is the pattern for a JOINT only (`modeller/rvt_params.js` `whatOf`, "close the joints in Revit"). Nothing proves the insulation's own records after a move, so the move is not written.
+1. **Page** (`modeller/rvt_params.js` `typesOf`, `modeller/rvt_delta.js` `build`): the covers read in the same pass as the types; a move or a length change of a covered part, for the instrument, goes to `not_applied_here` with a plain sentence naming the part and what covers it. The add-in route (Revit itself moves the part) is not touched. This works with the released instrument.
+2. **Instrument** (`geom.rs`): the same refusal on a move, for a change file that did not come through the page, and for a lining. Its test becomes the stored link: an element of an insulation or lining category whose row in the element table is owned by the part. It ships with the length change.
+**Not done here:** moving the insulation too.
+**Witness W-RVT-INSULATED-SAVEBACK** (page, headless, Golden Nugget services): an insulated pipe moved, a plain pipe moved, an insulated pipe made longer, ONE Save back.
+- IS1 the parts the page holds as covered are the reader's own, by id; none = INCONCLUSIVE. IS2 both insulated edits are refused, each line naming the pipe and its insulation; the plain one is written. IS3 in the downloaded file the insulated pipe and its insulation read as before, the plain pipe is off by the vector, nothing else changed.
+- RED the covers withheld from the page: with the released instrument the insulated pipe is written, its insulation stays, no line says so (today's fault, shown in the file); with the new one the instrument refuses it by name. And the witness as a whole on the page code of `main`: it must FAIL.
+- Instrument alone: moves asked for every insulated straight pipe of that file and for a sample of the others: refused = the 412 Revit marks, no other for that reason. The six recorded change files give the same bytes.
+
+### §RVT-W8-INSULATION — RESULT 2026-12-31: an insulated pipe's move or change of length is refused by name; the page alone closes the live fault (`revit=not_opened`)
+**What the person reads at Save back** (the ids are the public sample's): "GEOM_MOVE on 3iu3OMb_ — not applied: insulated: pipe 2581194 carries insulation (element 4524025) that would stay at the old place, so this move is not written into the .rvt. Make it in Revit."
+A change of length: "... that would keep its old length, so this change of length is not written into the .rvt. Make it in Revit." Every other edit of the same save is written as before.
+**Witnesses** (private logs `runs/w8_insul/`; each names its log in `all.log`):
+| what | verdict |
+|---|---|
+| W-RVT-INSULATED-SAVEBACK, this page + the RELEASED instrument 0.5.4 (`page_released.log`) | PASS judged=4: 768 covered parts held by the page = the reader's; the plain pipe off the vector by 4e-15 ft, 0 of 6,426 others changed. RED: covers withheld, the pipe is written, its insulation stays, no line says so |
+| the same, this page + this tree's instrument (`page_new.log`) | PASS judged=4: with the covers withheld the instrument refuses: "insulated_or_lined (element 4524025 covers it and would stay at the old place)" |
+| the same on the page code of `main` (`page_old.log`) | FAIL IS1, IS2, IS3, as it must: the fault of the live app |
+| the instrument alone, every straight pipe of that file asked (`moves.log`) | 2,381 asked; refused as insulated 412 = the 412 Revit marks; wrongly refused 0, missed 0 |
+| W-RVT-PIPE-SAVEBACK, W-RVT-STRETCH-SAVEBACK (page, HVAC 2025) | PASS judged=5, PASS judged=4 |
+| W-RVT-PIPE-MOVE, W-RVT-PIPE-STRETCH (HVAC 2025) | PASS parts=14, PASS parts=10 |
+| W-RVT-PIPE-STRETCH (Golden Nugget, 7 insulated ones asked) | PASS parts=9 refusals_judged=10 |
+| the six recorded change files | 6 of 6 the same bytes |
+| W-RVT-CAPABILITY, W-RVTDELTA-MAKE, instrument unit tests | PASS; PASS_WITH_INCONCLUSIVE (D7, as before); 11 of 11 |
+**How the page run fits 5 GB:** the sample's IFC is 100 MB and its import alone passes the cap (three runs killed). The witness keeps the tab reader's own output in the app's convert-once store without the bodies of 4,022 products that are no pipes (18 MB; every element, link and property stays). The `.rvt` written into is the whole file.
+**To land:** page part = `rvt_params.js` + `rvt_delta.js`; right with the released instrument, no vault release needed. The instrument part (a lining, a change file not made by the page) goes with the next release, with the length change. `bump.js --changed --write` is not run: without it a live page keeps the old files.
+**Open:** a **duct lining** is not said to the person while the released instrument is used (our reader does not read linings, and no file we hold has one: neither side is proven on a real one). Duct insulation: same code as pipes, no file to prove it on. 10 plain pipes of the sample are refused with a sentence about a wall (`hosted_element_not_movable`): wrong words, right refusal.
