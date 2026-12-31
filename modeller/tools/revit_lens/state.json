@@ -15,18 +15,20 @@
    "does": "Draw walls by line, polyline, rectangle or arc, with a type or a typed thickness and height, up to a level.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": false
    },
    "witness": "modeller/tests/witness_wall_draw.js"
   },
   "architecture/build/wall/wall-structural": {
-   "state": "partly",
-   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "state": "have",
+   "does": "Draws the wall marked as load-bearing; the mark goes into the IFC. A tick beside the sizes changes it on any wall.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_wall_draw.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "architecture/build/wall/wall-sweep": {
    "state": "none",
@@ -73,10 +75,11 @@
   },
   "architecture/build/column/structural-column": {
    "state": "have",
-   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level; marked as load-bearing.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": true
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
@@ -85,7 +88,8 @@
    "does": "The same column; it does not take on the finish of the wall it touches.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": false
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
@@ -130,19 +134,21 @@
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": false
    },
    "witness": "modeller/tests/witness_classed_ops.js"
   },
   "architecture/build/floor/floor-structural": {
    "state": "partly",
-   "does": "Draws the same floor; it is not marked as structural and has no span direction.",
+   "does": "Draws the floor marked as load-bearing; the mark goes into the IFC. It has no span direction.",
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_classed_ops.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "architecture/build/floor/floor-slab-edge": {
    "state": "none",
@@ -720,19 +726,21 @@
   },
   "structure/structure/column": {
    "state": "have",
-   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level; marked as load-bearing.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": true
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
   "structure/structure/structural-column": {
    "state": "have",
-   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level; marked as load-bearing.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": true
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
@@ -746,28 +754,31 @@
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": false
    },
    "witness": "modeller/tests/witness_classed_ops.js"
   },
   "structure/structure/floor/floor-structural": {
    "state": "partly",
-   "does": "Draws the same floor; it is not marked as structural and has no span direction.",
+   "does": "Draws the floor marked as load-bearing; the mark goes into the IFC. It has no span direction.",
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_classed_ops.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "structure/structure/wall/structural-wall": {
-   "state": "partly",
-   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "state": "have",
+   "does": "Draws the wall marked as load-bearing; the mark goes into the IFC. A tick beside the sizes changes it on any wall.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_wall_draw.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "structure/structure/wall/wall-architectural": {
    "state": "have",
@@ -783,13 +794,14 @@
    "does": "Not built: no groove along a wall."
   },
   "structure/structure/wall/wall-structural": {
-   "state": "partly",
-   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "state": "have",
+   "does": "Draws the wall marked as load-bearing; the mark goes into the IFC. A tick beside the sizes changes it on any wall.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_wall_draw.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "structure/work-plane/ref-plane": {
    "state": "none",

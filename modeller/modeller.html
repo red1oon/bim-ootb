@@ -1232,6 +1232,14 @@ bSketch.onclick = () => sketching ? exitSketch() : enterSketch();
 // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 — Witness: W-WALL-DRAW): the Wall tool is designer_wall.js, loaded on the first click (BROWSER_BOOT_WEIGHT rule 4,
 // the bay_add.js loader copied); wall_geom.js (the footprint owner) comes with it through Bonsai.wallGeom(). The page hands the tool its own helpers once.
 const bWall = document.getElementById('b-wall');
+// §MARK (prompts/SPEC_REVIT_LENS.md §10.2 — Witness: W-STRUCTURAL-MARK): "Load-bearing" is structural_mark.js, loaded at the first selection, drawing tool or export
+let _markP = null;
+window.Bonsai.markLib = function () {
+  if (!_markP) _markP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'structural_mark.js?v=00000000'; s.onload = res; s.onerror = () => { _markP = null; rej(new Error('structural_mark.js did not load')); }; document.head.appendChild(s); })
+    .then(() => window.StructuralMark.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, syncHistory, refresh: () => _propsPanel() })).then(() => window.StructuralMark);
+  return _markP;
+};
+window.addEventListener('dagevu:select', () => { if (!_markP && selectedId != null) window.Bonsai.markLib().catch(e => console.warn('§MARK ' + e.message)); });
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
@@ -1243,7 +1251,7 @@ function _wallTool() {
 const bSlab = document.getElementById('b-slab'), bRoof = document.getElementById('b-roof'), bColumn = document.getElementById('b-column'), bBeam = document.getElementById('b-beam'), bStair = document.getElementById('b-stair');
 const _drawTool = (tool, label) => async () => {
   setStat('loading the ' + label + ' tool…');
-  let W; try { W = await _wallTool(); } catch (e) { setStat(label + ' tool did not load: ' + e.message); return; }
+  let W; try { W = (await Promise.all([_wallTool(), window.Bonsai.markLib()]))[0]; } catch (e) { setStat(label + ' tool did not load: ' + e.message); return; }
   if (sketching) exitSketch();
   W.toggle(null, { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, btns: { wall: bWall, slab: bSlab, roof: bRoof, column: bColumn, beam: bBeam, stair: bStair }, clearSelection: () => highlight(null), showSnapMarker, clearSnapMarker }, tool);   // §1b WALL-SNAP: Move's snap marker
 };
@@ -1603,6 +1611,7 @@ function _propsPanel() {
       ifcClassOf: fid => { const p = _connectSelPayload(fid); if (p && p.ifcClass) return p.ifcClass; const op = window.Bonsai.oplog && window.Bonsai.oplog._geomOps().find(o => o.id === fid); return (op && op.parameters && op.parameters.ifc_class) || null; } };
     // §PARAM (SPEC_DESIGNER_PARITY.md §3): each editable value with its source (row / override), from Bonsai.params (the one owner, lazy)
     ctx.params = fid => { const R = window.Bonsai.params ? window.Bonsai.params.rows(fid) : null, c = R && _classOf(fid); return R && R.map(r => Object.assign({}, r, { label: _sizeName(r.path, c) || r.label })); };   // the same words as the size boxes
+    ctx.bearing = fid => { const v = window.StructuralMark ? window.StructuralMark.now(fid) : null; return v && window.StructuralMark.text(v); };
     ctx.typeOf = fid => (window.Bonsai.types ? window.Bonsai.types.typeOf(fid) : null);   // §TYPE: its type and how many elements share it
     // §2 THE YELLOW LADDER (prompts/SPEC_PARAMETRIC_FAMILY.md §2.2 — Witness: W-FAMILY-YELLOW): how a placed component resizes, each rule with its evidence
     // level (DEFAULT / CONVENTION yellow, the 2D editor's look) and a switch = one signed row. The ladder loads on first use and repaints the panel.

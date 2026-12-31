@@ -58,6 +58,7 @@
       if (o.toggle || (o.tool ? !(D && D.active && D.tool === o.tool) : o.stay ? !b.classList.contains('on') : !shown)) await b.onclick();                 // a second press keeps the tool on, as the ribbon's user expects
       D = window.DesignerWall; if (o.tool && !(D && D.active && D.tool === o.tool)) { console.warn(TAG + ' FAIL id=' + r.id + ' tool=' + o.tool + ' did not start'); return 'fail'; }
       if (o.kind && D.kind !== o.kind) D.cycleKind(o.kind);
+      if (o.mark !== undefined) { D.bearing = o.mark; window.StructuralMark.paint(); }   // the structural command draws marked, the architectural one unmarked
       if (o.level) { var s = $('dim-level'); s.value = 'new'; s.dispatchEvent(new Event('change')); var n = $('dim-level-name'); if (n) n.focus(); }
     }
     console.log(TAG + ' run id=' + r.id + ' button=' + (o.button || 'none') + (o.key ? ' key=' + o.key : '') + (o.focus ? ' field=' + o.focus : '') + (o.tool ? ' tool=' + o.tool : '') + (o.kind ? ' kind=' + D.kind : '')); return 'run';

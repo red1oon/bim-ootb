@@ -785,7 +785,7 @@
         }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
         case 'GEOM_MIRROR': return (P.members || []).concat((P.riders || []).map(r => r && r.fid)).filter(f => f != null);   // §3b.1 MIRROR: its members (worker solids) + its riders (host meshes)
-        case 'GEOM_PARAM': return P.parent == null ? null : (window.DesignerParam && ops && (P.path === 'w' || P.path === 'h') ? window.DesignerParam.paramTouch(o, ops) : [P.parent]);   // §FAMILY: + the host of each opening tied to a flexed insert   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
+        case 'GEOM_PARAM': return P.parent == null ? null : P.path === 'loadBearing' ? [] : (window.DesignerParam && ops && (P.path === 'w' || P.path === 'h') ? window.DesignerParam.paramTouch(o, ops) : [P.parent]);   // §FAMILY: + the host of each opening tied to a flexed insert   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
         // §TYPE (SPEC_DESIGNER_PARITY.md §4): a type row touches every instance of its type (Bonsai.types — the types' own index, never a ride);
         // a retype touches its element. Read by designer_param.js touchOf; not loaded → null → the full replay (§3.1 fallback rule)
         case 'GEOM_TYPE': case 'GEOM_TYPE_OVERRIDE': case 'GEOM_RETYPE': return window.DesignerParam && ops ? window.DesignerParam.touchOf(o, ops) : null;

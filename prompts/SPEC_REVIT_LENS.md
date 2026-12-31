@@ -282,3 +282,12 @@ finishing got the older one's last frame and hand-over; the older one now stops 
 Both are lit while shown, both choices are kept on this machine. The small button at the top left also brings the list back. A panel closed by its × comes back by one press. With the ribbon on, Modify ▸ Properties is the same switch.
 The two rows on the View tab (User Interface) hold the same buttons; that tab has no face yet (§6 point 6), so it is counted and not drawn, and Browser stands in our own box until then.
 **Witness W-PANEL-SWITCH** (`modeller/tests/witness_panel_switch.js`): by real clicks, what lies at the panel's own place on the screen, with and without the ribbon, and after a reload; the log's length does not change. Red control `PANEL_SWITCH_BREAK=1`.
+
+### §10.2 Load-bearing: a wall, a floor, a column carries the mark
+**Issue:** the ribbon's structural wall and structural floor drew an unmarked wall and floor; no element could say that it carries load, and the export dropped what an opened file says about it.
+**A person** ticks "Load-bearing" beside the sizes: while the Wall, Slab or Column tool runs it is what the next one is drawn with; with walls, floors or columns selected it is theirs, all at once. The Properties panel says which and by whom: marked here, or stated by the file.
+Nothing said stays "not stated": an unmarked drawn wall is not written as "no". The ribbon's structural wall, floor and column start their tool with the tick on, the architectural ones with it off.
+**The row:** a drawn element's own row carries `loadBearing: true`; a later change is one `GEOM_PARAM {parent, path: 'loadBearing', value}`, the existing kind, which moves no shape. The file's own value (`element_pset_common`) is read and never written over: a person's tick stands beside it and wins.
+**In the IFC:** `LoadBearing` (IfcBoolean) in Pset_WallCommon, Pset_SlabCommon or Pset_ColumnCommon, the standard's names; the person's value, else the file's own; nothing when neither says.
+One owner: `modeller/structural_mark.js` (what the value is, the tick, what the export writes).
+**Witness W-STRUCTURAL-MARK** (`modeller/tests/witness_structural_mark.js`): drawn and ticked by real clicks; the exported file read again by our own extractor; undo; a reload; the opened Duplex `.ifc`, whose walls state it. Red control `STRUCTURAL_MARK_BREAK=1`.

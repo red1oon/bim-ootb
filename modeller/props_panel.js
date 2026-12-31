@@ -32,6 +32,7 @@
   function rowsFor(fid, ctx) {
     var m = rowsFor0(fid, ctx), pr = ctx && ctx.params ? ctx.params(fid) : null, ty = ctx && ctx.typeOf ? ctx.typeOf(fid) : null;
     if (pr && pr.length) m.params = pr;
+    var lb = ctx && ctx.bearing ? ctx.bearing(fid) : null; if (lb) m.head.push(['Load-bearing', lb]);   // §MARK (structural_mark.js, the one owner)
     var fr = ctx && ctx.familyRules ? ctx.familyRules(fid) : null; if (fr && fr.rules && fr.rules.length) m.rules = fr.rules;   // §2 THE YELLOW LADDER
     if (ty && !ty.missing) m.type = { key: ty.key, name: ty.name, n: ty.n, layers: ty.layers ? ty.layers.map(function (l) { return (l.material || '') + ' ' + (+l.thickness); }).join(' | ') : null };
     return m;

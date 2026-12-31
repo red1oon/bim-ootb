@@ -95,7 +95,7 @@
       byId.set(String(o.id), o);
       var t = o.op_type;
       if (t === 'GEOM_PARAM') {
-        var P = par(o); if (P.parent == null || !P.path) continue;
+        var P = par(o); if (P.parent == null || !P.path) continue; if (P.path === 'loadBearing') { rows++; continue; }   // §MARK (structural_mark.js): a fact, not a dimension: no shape is made again for it
         var k = String(P.parent), a = by.get(k); if (!a) by.set(k, a = []);
         a.push({ id: o.id, path: P.path, value: P.value, mesh: P.mesh || null }); rows++; continue;
       }

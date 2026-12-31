@@ -44,7 +44,7 @@
   const LABEL = { line: 'Line', polyline: 'Polyline', rect: 'Rectangle', arc: 'Arc', polygon: 'Outline', pick: 'Pick walls', point: 'Point' };
   const KINDS = ['floor', 'ceiling', 'flatroof', 'room'], KLABEL = { floor: 'Floor', ceiling: 'Ceiling', flatroof: 'Flat roof', room: 'Room' };   // §ROOM (§9b): a room is the 4th kind
   const W = {
-    active: false, tool: 'wall', mode: 'line', kind: 'floor', pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect', column: 'point', beam: 'line', stair: 'line' }, rot: 0,
+    active: false, tool: 'wall', mode: 'line', kind: 'floor', bearing: false, pts: [], edges: null, ctx: null, _ui: null, _grp: null, _modeOf: { wall: 'line', slab: 'rect', roof: 'rect', column: 'point', beam: 'line', stair: 'line' }, rot: 0,
     get WG() { return window.WallGeom; },
     get RG() { return window.RoofGeom; },
     get TAG() { return TAGS[this.tool]; },
@@ -197,6 +197,7 @@
       u.cs.placeholder = T === 'stair' ? '0.2x0.25' : '0.3x0.5'; u.cs.title = T === 'stair' ? 'Stair (m): highest riser x tread, or with the width: 0.2x0.25x0.9; empty = the values of the defaults table' : 'Section of the column or beam (m, width x depth): 0.3x0.5, 0.4 (square) or d0.4 (round); or pick one from the list';
       Object.keys(vis).forEach(k => { u[k].style.display = vis[k] ? '' : 'none'; });
       if (on) this._paintLevel();
+      if (window.StructuralMark) window.StructuralMark.paint();   // §MARK: the tick "Load-bearing" of what is drawn next
       if (on && this._typeCls()) this._paintType();   // §TYPE: a chosen type hides t (and h when it has a default); "new type…" shows its name + layers
     },
 
@@ -209,7 +210,7 @@
       if (on == null && this.active && tool !== this.tool) on = true;
       else on = on == null ? !this.active : !!on;
       if (tool !== this.tool) { this._modeOf[this.tool] = this.mode; this.tool = tool; this.mode = this._modeOf[tool]; this._ui.ty.value = ''; }   // a wall type is not a slab type
-      this.active = on;
+      this.active = on; this.bearing = false;   // §MARK: every start of a tool begins unmarked; the tick or the ribbon's structural command sets it
       const B = this.ctx.btns || { wall: this.ctx.btn };
       Object.keys(B).forEach(k => { if (B[k]) B[k].classList.toggle('on', this.active && k === this.tool); });
       this.pts = []; this.edges = null; this._preview(); this._show();
@@ -538,6 +539,8 @@
       if (o.newType.source && o.newType.source.palette) console.log('§PALETTE-USE entry=' + o.newType.source.palette + ' name=' + JSON.stringify(o.newType.name) + ' from=' + o.newType.source.model + ' type=#' + got + ' thickness=' + (o.newType.params.layers ? window.DesignerParam.sumLayers(o.newType.params.layers) : o.newType.params.thickness) + ' height=' + (o.newType.params.height || 'typed') + ' walls=' + n + ' (first use: the type row written with its walls)');
       if (this._ui) { this._fillTypes(); this._ui.ty.value = String(got); this._ui.tname.value = ''; this._ui.tlay.value = ''; this._paintType(); }
     },
+    // §MARK (SPEC_REVIT_LENS.md §10.2): the tick on → the row says so; off → it says nothing
+    _marked(P) { const M = window.StructuralMark; return this.bearing && M && M.PSET[P.ifc_class || 'IfcWall'] ? Object.assign({}, P, { loadBearing: true }) : P; },
     async _commit(rows, kind, o) {
       const O = window.Bonsai.oplog, t0 = performance.now();
       o = o || {};
@@ -547,7 +550,7 @@
       const next = (o.newType || this._pendingLevels(o).length) ? await this._nextId(rows.length) : null; let nx = next;
       if (o.newType) { typeAt = nx++; key = typeAt; }
       const lk = this._levelKeys(o, nx);   // §LEVEL: the model storeys first used here are written LAST, keys predicted the same way
-      const wrows = this._leveled(this._typed(rows, o, key), lk), ops = wrows.map(P => ({ op_type: 'GEOM_WALL', params: P }));
+      const wrows = this._leveled(this._typed(rows, o, key), lk), ops = wrows.map(P => ({ op_type: 'GEOM_WALL', params: this._marked(P) }));
       if (o.newType) ops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: typeAt }, o.newType) });
       lk.rows.forEach(R => ops.push(R));
       const r = await O.commitGesture(ops);
@@ -787,7 +790,7 @@
       const lo = opType === 'GEOM_COLUMN' || opType === 'GEOM_STAIR' ? null : this._levelOpts(o); if (lo) return this._refuse(lo.reason, lo.why);   // §LEVEL: the floor / roof records the active level (a column's are read already)
       // §P1: the type's row after the element, then the level rows; keys predicted as in _commit
       let nx = o.newType || this._pendingLevels(o).length ? await this._nextId(1) : null; const typeAt = o.newType ? nx++ : null, key = typeAt != null ? typeAt : o.typeKey != null ? (isNaN(+o.typeKey) ? o.typeKey : +o.typeKey) : null;
-      const lk = this._levelKeys(o, nx), ops = [{ op_type: opType, params: this._leveled(this._typed([P], o, key), lk)[0] }];
+      const lk = this._levelKeys(o, nx), ops = [{ op_type: opType, params: this._marked(this._leveled(this._typed([P], o, key), lk)[0]) }];
       if (o.newType) ops.push({ op_type: 'GEOM_TYPE', params: Object.assign({ key: typeAt }, o.newType) });
       lk.rows.forEach(R => ops.push(R));
       const sid = o.after ? await this._nextId(0) : null, tail = o.after ? o.after(sid) : []; tail.forEach(R => ops.push(R));   // §STAIR-HOLE: last, so the keys above stand

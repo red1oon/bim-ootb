@@ -113,6 +113,7 @@
       // from its EFFECTIVE parameters (Bonsai.params, the one owner; a wall changed 3 → 3.2 m leaves as Depth 3.2), GEOM_PARAM rows are not products
       // §TYPE (SPEC_DESIGNER_PARITY.md §4 — Witness: W-TYPE-EDIT T4): a typed element is written from the same effective parameters (its type's values),
       // and its type leaves as one IfcWallType (+ layer set) per USED type, related to its instances by one IfcRelDefinesByType (written after the products)
+      const _mk = window.Bonsai.markLib ? await window.Bonsai.markLib() : null, _mkOps = ops;   // §MARK (SPEC_REVIT_LENS.md §10.2): read from the log as it is, before its GEOM_PARAM rows are folded in
       let _types = null;
       if (ops.some(o => o.op_type === 'GEOM_PARAM' || o.op_type === 'GEOM_TYPE' || o.op_type === 'GEOM_TYPE_OVERRIDE' || o.op_type === 'GEOM_RETYPE' || o.op_type === 'GEOM_LEVEL_SET' || window.Bonsai._isSplit(o))) {   // §LEVEL: a wall up to a level is written at its effective height · §3b.2: a split wall at its effective end
         const DP = await window.Bonsai.paramLib(), n0 = ops.length, all = ops, I = DP.index(all);
@@ -474,6 +475,7 @@
       const walkSets = new Map(), WALK_SET = 'BIMOOTB_Walk';
       const AP = window.Dxf2Ifc ? window.Dxf2Ifc.appearance({ api, T, mID, enumOf, label, gid: spatialGid }) : null;   // §L26 colours + the evidence set Dxf2Bim_Evidence from the body's typing
       let seedColoured = 0, seedPsets = 0, seedGlass = 0;
+      const mark = _mk ? await _mk.writer(_mkOps, { api, T, mID, label, gid: n => spatialGid(5500000 + n) }) : { add() {}, write() {} };
       let derivedSkipped = 0, carriedIns = 0, carriedCuts = 0, carriedCutNoHost = 0;
       for (const op of ops) {
         _curOp = op;
@@ -527,6 +529,7 @@
           if (tp) seedTyped++;
           if (P._dw && P._dw.ifc && !window.__ifcNoWalkSet) { const wk = [!!P._dw.provisional, String(P._dw.prov || ''), String(P._dw.hostState || ''), String(P._dw.heightBasis || '')].join('|'); (walkSets.get(wk) || walkSets.set(wk, []).get(wk)).push(prodE); }
           productByFeature.set(op.id, prodE); if (fid !== op.id) productByFeature.set(fid, prodE);
+          mark.add(op, cls, prodE, op.carried ? op.carried.guid : _og);
           if (tp && tp.material) (matProducts[tp.material] = matProducts[tp.material] || []).push(prodE);   // §L13.3 material dress
           if (AP && fs && P.glass && P.color != null && P.opacity > 0 && P.opacity < 1) {   // §L45 a glazed body of the DXF import: its glass colour + Transparency (synthetic_ref.json glass)
             if (AP.style(fs, [((P.color >> 16) & 255) / 255, ((P.color >> 8) & 255) / 255, (P.color & 255) / 255], Math.round((1 - P.opacity) * 1e6) / 1e6)) { seedColoured++; seedGlass++; }
@@ -537,11 +540,11 @@
         }
         if (op.op_type === 'GEOM_SLAB' || op.op_type === 'GEOM_ROOF' || op.op_type === 'GEOM_COLUMN' || op.op_type === 'GEOM_BEAM' || op.op_type === 'GEOM_STAIR') {   // §SLAB/§ROOF: a product a cut can void (productByFeature), not a wall
           const pe = drawnProduct(op);
-          if (pe) productByFeature.set(op.id, pe);
+          if (pe) { productByFeature.set(op.id, pe); mark.add(op, op.parameters.ifc_class, pe); }
           else console.log(TAG + ' §SLAB-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
         } else if (op.op_type === 'GEOM_WALL') {
           const wall = wallProduct(op);
-          if (wall) { wallByFeature.set(op.id, wall); walls++; }
+          if (wall) { wallByFeature.set(op.id, wall); walls++; mark.add(op, 'IfcWall', wall); }
           else console.log(TAG + ' §WALL-EXPORT fid=' + op.id + ' skipped reason=no-folded-mesh (non-rigid edit and nothing on screen to write)');
         } else if (op.op_type === 'GEOM_SWEEP') {   // §ROUTE-EXPORT (prompts/MODELLER_EXPORT_ROUNDTRIP.md — Witness: W-ROUTE-IFC-EXPORT): a run a person drew with the Route tool is written as one IfcFlowSegment
           if (op.parameters._dw || op.parameters._rw) { walkerRuns++; continue; }   // a walker's or a building drop's run: not written here, counted in §IFC-SWEEP
@@ -701,6 +704,7 @@
         console.log(TAG + ' §TYPE-IFC types=' + tst.types + ' instances=' + tst.instances + ' layerSets=' + tst.layerSets + ' layers=' + tst.layers + ' usages=' + tst.usages + ' materials=' + matByName.size + ' skipped=' + tst.skipped + ' doorWindowTypes=' + tst.components + ' sourceGuids=' + tst.sourceGuids + ' (IfcRelDefinesByType one per type)');
       }
 
+      mark.write();
       // §11 the walk sets, written once each.
       const _ws0 = Date.now(), _wsHeap0 = (typeof performance !== 'undefined' && performance.memory) ? performance.memory.usedJSHeapSize : 0;
       let walkFixtures = 0, walkProvisional = 0, wsN = 0;
