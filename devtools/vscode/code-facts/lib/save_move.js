@@ -87,7 +87,7 @@ async function prove(vscode, out, root, diag) {
     out.appendLine('§SAVE_PROVE stopped exit=' + r.code + ' why=' + p.why.trim()); tail.forEach(l => out.appendLine('  | ' + l.slice(0, 300)));
     vscode.window.showErrorMessage('Code Facts: the save test stopped before its verdict: ' + p.why.trim().slice(0, 200)); return p;
   }
-  const line = 'moved_proved=' + p.moved + ' text_same=' + p.same + ' verdict=' + (p.verdict || 'NO-VERDICT'); out.appendLine('§SAVE_PROVE ' + line);
+  const line = 'verdict=' + p.verdict + ' moved_proved=' + p.moved + ' text_same=' + p.same;   /* the verdict first: VS Code cuts a long message at its end */ out.appendLine('§SAVE_PROVE ' + line);
   if (p.verdict === 'PASS') vscode.window.showInformationMessage('Code Facts: ' + line); else vscode.window.showWarningMessage('Code Facts: ' + line + (by.size ? ' · see Problems' : ''));
   return p;
 }
