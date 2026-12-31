@@ -2665,7 +2665,10 @@ So the LIVE page has refused this edit since 2026-12-26. Nothing wrong was writt
 **Mended:** the row names both classes (`modeller/rvt_write_capability.json`): one kind of element, two names. The page alone closes it.
 **So that a pin move cannot do it again:** W-RVT-CAPABILITY K8: every proven row must name a class the pinned reader gives by itself (`RVT_RS_SRC=<reader source>`, its `category_map.rs`). RED R6: the row as it stood fails it, by name. **Run it at every pin move, and W-RVT-WALK-SAVEBACK with it:**
 the pin move of 12-26 was judged on shapes and classes against Revit, and both had become better; no test asked who else reads the class.
-**Result of the page run:** @@WALK@@
+**A second loss from the same cause, found by U4 of that witness** (11 fixtures found again, the plumbing count grew by 8 only): the import guessed the discipline of an `IfcFlowTerminal` from words in its name. "Floor trap", "Badewanne", "Ablution spray" hold none of ours, so 405 of 788 plumbing fixtures on the models in hand stood under MEP, not Plumbing, in Find and in the walk's own count (the school: 399 before, 228 since).
+Revit's own table says all 788 are Plumbing Fixtures, and the reader writes that class for nothing else. So in a file our reader wrote, that class is plumbing: `viewer/import_worker.js`, `modeller/dxf2bim/ifc_extract_core.js`. **Any other IFC file is judged by its words, as before.** W-RVT-PLUMBING-DISC, red on the old code.
+**And a third:** the import knew our reader's file by the words 'rvt-rs STEP writer'; the reader writes 'rvt-rs 0.31.0' now. Harmless in the app (its route adds a mark of its own), but a file read by the bare reader was taken for a stranger's. The test takes both.
+**Result of the page run, on the final code:** W-RVT-WALK-SAVEBACK PASS fail=0 inconclusive=0: 25 walked, 11 written, the other 14 named (no like family in the file), 11 found again in the reopened file at the asked place (worst 0.0000 m), plumbing terminals 399 -> 410. `revit=not_opened`.
 
 ## §RVT-LAST-STAY — 2026-12-31: the public outline of the last stay in Revit (the plan itself is private, `RVT_LANE.md` §1 item 0)
 Owner, verbatim: *"we shall be in Revit partition as long as it takes. We shall use 'resume rvt' prepare for it. … fulfil as much for whatever Modeller needs too. Avoid returning again"*.
@@ -2681,14 +2684,17 @@ Tool (private, it goes on the trip): `~/rvt_luggage/next_revit_days/check/gap_vi
 **Red control in every run:** a wall that Revit's picture shows under a roof is made to stand through it; it must be named first, else the verdict is BLIND. A model with no such wall says `PASS_BUT_ROOFS`: walls through roofs were not judged there.
 **A wrong reading, corrected the same hour:** the first run said 61 % of a public sample was missing in ours. It was a concept Mass (Revit exports it and hides it in its views) and ground that ours carries on the IfcSite. Both are set aside by Revit's own category table now; with that, 98.4 % agrees. **An export is not what a person sees: only a picture taken in Revit settles that.**
 **Why the board did not show these:** it counts elements, and a wall that is one of 5,000 weighs nothing there. A picture weighs by what is seen.
-**The work list it gives (public samples; to be mended HERE, before the trip):**
-| sample | what | measured |
-|---|---|---|
-| R23_05 | an inside partition under a sloped roof is not cut by it: **the wall through the roof** | wall 430859: ours 2.81 m3, Revit 2.21; same top; drawn from our own centreline solid (`partition_wall_centreline_layer_joins`), not from the saved shape. 14 of the 273 walls off (§RVT-GAPLIST) follow a roof |
-| R23_05 | plants of another shape than Revit's, hiding what is behind | 15 of 16 `Planting` off; most of the 10.5 % in front |
-| S07 | toposolids not drawn (paving, grass) | 35.6 % of the picture; 2 of 10 are drawn |
-| S06 | brick walls with bands: 4 of another shape, one 22 cm too tall | 2.8 % |
-| S08 | a curtain wall's own body stands before its panes; railings | 1.15 % |
+**Then every wall against Revit's OWN figure** (its facts tables, `wallvol.py`; no camera): 3,706 walls: 2,714 within 1 %, 690 within 5 %, 302 further off (189 of ours larger, 113 smaller); 153 without a figure. **The export is not the judge here:** a wall it cut to 1.94 m3 is 6.50 in Revit and 6.59 in ours: ours is right.
+**The work list (to be mended HERE, before the stay, in this order):**
+| # | what | measured | where to look |
+|---|---|---|---|
+| 1 | **A wall drawn as the box around it.** The source `partition_element_record_join_trimmed` takes the element's box for the wall: right for a straight wall along the axes, wrong for a curved, bent or slanted one | 107 walls: 95 within 1 %, 12 wrong (10 by more than half): S12 243 m3 for 5.0, 57.6 for 0.86; S11 95.7 for 24.6, 73 for 20. These are the walls through the roofs of S11 and S12 | rvt-rs `src/research/element_record_wall_joins.rs`, `src/ifc/export_content.rs`: accept it only where the box is as thin as the wall's own type (its width is known), else the next source or a refusal by name |
+| 2 | **A wall whose top follows a roof is not cut by it**, the wall through the roof | R23_05 430859: 2.81 m3 for 2.22, same top; S12 1165369: 9.7 for 6.4. From our own solid (`partition_wall_centreline_layer_joins`) | is the saved shape in the file, whole and right, and why is ours preferred? 14 of the 273 of §RVT-GAPLIST follow a roof |
+| 3 | The same source, 5 to 50 % off | 207 of 2,270; S11 alone 109, ours larger | layers at the joins |
+| 4 | Toposolids not drawn (paving, grass) | S07: 35.6 % of the picture; 2 of 10 drawn | the reader's ground path is for older files only |
+| 5 | Plants of another shape than Revit's, hiding what is behind | R23_05: 15 of 16 off, 10.5 % in front | |
+| 6 | Banded brick walls smaller than Revit's | S06: 20.1 for 29.7, 16.9 for 25.1 | |
+**The models as they stand** (`final.log`): of 27, 5 fail for what a person sees (R23_05, S06, S07, LC, S11, each above), S12 for its walls, the great architecture model for one wall 39 cm too tall and 1 % refused; the rest agree on 96.6 to 99.98 % of Revit's pixels.
 **Not judged by it:** the Viewer's own canvas (this draws the bodies by itself: a fault of the canvas is not seen), colours, ground on the site, the school (Revit never exported it).
-**Next:** the partition first: does the file hold its saved shape, whole and right, and why is ours preferred? Then the plants, the toposolids. After each patch: `run_all.sh`, and the board (lost must stay 0). Then the same cameras on the Viewer's canvas.
+**Next:** row 1, then 2. After each patch: `run_all.sh`, and the board (lost must stay 0). Then the same cameras on the Viewer's canvas.
 

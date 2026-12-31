@@ -48,13 +48,14 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
 | 20 | *"Always release early, update often. The rest admin work u can handle"*: no question before a release or its upkeep | 2026-12-30 |
 
 **QUALIFY a fix before any upstream text is drafted** (owner, 2026-12-31: *"make a note to qualify a real fix next time in our rvt lane"*). One "no" = it is not offered; it stays here or is dropped.
-1. **Do we use it ourselves?** It runs in our own reader or instrument, and has for a while. (RvtIO #568 improved a message on an edit our table marks `engine_refuses`: none of our users could ever meet it.)
-2. **Does it make something right that was wrong, or possible that was not?** Counted on public files: before, after, lost. Better words alone are a remark, not a fix.
+1. **What does a user of THEIRS gain?** Said in one sentence, with a public example and counts: before, after, lost. (Corrected 2026-12-31: "do we use it ourselves" and "better words are a remark, not a fix" stood here. They would have stopped #568, which the maintainer calls useful.)
+2. **Is it whole?** The same result on their newest commit, their test form, nothing else changed.
 3. **Is it new to them?** Said in one sentence: what they learn that their own code, tracker and newest commit do not show.
 4. **Could our proof have failed?** Old and new run on the same inputs, by value, on data that CAN show the harm (count those cases; 0 proves nothing), two reasons at once included, with a red control.
 5. **Has someone who did not hear our reasoning read the change against every sentence of the text?**
-6. **Is it worth the maintainer's hour?** If unsure, no.
-**The case:** #568, sent and closed by us the same day with thanks. "Refusal codes unchanged" was untrue for grouped walls; our like-for-like run was on a file without one. By this list it fails 1, 2, 3 and 4. After we closed it, a second look found four more faults of the same kind in it (a railing would have been called "other walls"; energy spaces called rooms; two guessed types). The repair is local and unproven: RvtIO-help `b54469c`, not to be sent. **Next to be judged by it:** the beam fix 0022 for rvt-rs (1 and 2 look like yes: 288 of 300 beams right on a public sample; 4 and 5 are to be done).
+6. **Worth their time? They say, not we.** Small and clear: send it. A review with small points is answered with the fixes, the same day; a pull request is closed only when it is wrong at its root, or on their word.
+**The case:** #568. Three faults in it, all found by its review: "refusal codes unchanged" was untrue for grouped walls (4 above: we had not tested one), two messages claimed more than the check proves (5). We closed it as noise. The maintainer took it over as #571, our commit kept, and wrote: *"there was no noise here. The code was useful to the project, and the review points were small fixes."*
+**Sending it was right, closing it was the mistake.** Pulled and tried here the same night: 273 questions on 91 walls of two public files, no refusal code changed, 205 answers say why now; their 63 wall height tests pass (`runs/rvtio_help/pr571/`). Unproven, by our second look: a railing may be called "other walls". **Next to be judged by this list:** the beam fix 0022 for rvt-rs (288 of 300 beams right on a public sample; 4 and 5 to be done).
 
 Full wording of each: the full archive (⚖ blocks at its top, and the ⚖ blocks inside its resume block).
 
@@ -221,6 +222,7 @@ the file's own points on a tiny arc (§RVT-CYL-ROUND rule B not taken); no post 
 | §RVT-DETAIL-COUNT · §RVT-IMPORT-SYMBOL | a site's roads are one imported CAD drawing, in neither export · 4,168 of 4,168 faces reached; spec |
 | §RVT-TAKEOVER-MAP | census of 153 Revit classes in 19 models against what we carry: holds for the model, not the drawing set |
 | §RVT-SAVE-BACK-GAP · -WRITE-QUEUE · -W6-WALL-WITH-OPENINGS · -W8-PIPE-DUCT · -W8-FITTINGS · -W8-STRETCH · -W8-INSULATION · -RVTIO-0110 · -DOOR-MARK · -ONE-WRITE | gap, queue, each step |
+| **§RVT-GAP-VIEWS** · §RVT-CLASS-RENAMED · §RVT-LAST-STAY | the work list found without Revit, a wall drawn as its box first · walked fixtures and plumbing mended · the stay, outline |
 | §RVT-GAPLIST · §RVT-DECISION-LOG | walls are the gap · decisions logged by class, tab = native |
 | §RVT-PICTURE · §RVT-ROOF-RUNAWAY · §RVT-MATERIAL-TWICE · §RVT-POINTED-FACE | Revit's pictures measured: four elements were 60 % · 0025 · 0024 · 0026 |
 | §RVT-ONE-KNOT · §RVT-BALANCED-SPLINE · §RVT-IMPORT-DRAW · -DEFAULT-GREY · -EDGE-LINES · -OLD-INSTRUMENT · -SITE-LINES-MODELLER · -FILM-HARD-SHAPES | 0027 to 0030 · edges · notice · site · film |
