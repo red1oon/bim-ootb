@@ -266,3 +266,12 @@ W-SCHEDULE-EDIT 9/0, W-PROJECT-BROWSER 14/0, W-BEAM-PAGE 3/0, W-E2E-MOVE 7/0, th
 | 9 | A duct or pipe cannot be drawn | Systems ▸ Duct, Pipe, Conduit, Cable Tray | moving a bathroom or kitchen leaves its pipes behind |
 | 10 | A face cannot be given another finish | Modify ▸ Paint, Split Face | a change of finish means changing the whole element's type |
 Outside this ranking (one person), and worth knowing: a team shares only newly placed parts, plain solids and moves; drawn walls, floors, roofs and deletes do not reach the others (Collaborate).
+
+## §10 Easy gaps, first batch (owner 2026-12-31: *"Go for easy gaps"*)
+One part per item: the issue, what a person does and sees, the proof. Every edit is a signed row of the one log and one Ctrl+Z takes it back. The witnesses share one frame, `modeller/tests/gap_rig.js`
+(the page by `e2e_harness.js`, the judging by `witness_kit/contract.js`): measured rows against what was said beforehand, a red control in each, INCONCLUSIVE when nothing was judged.
+
+### §10.0 The 2D set stands out of frame after its play (nightly red, W-ARRANGE A13)
+Cause, read off the page on unchanged main: the play's last frame is fitted to the space beside the panels after a fixed wait of 280 ms, but on a loaded machine the panels have not begun to unfold by then (right edge 682 when framed, 902 half a
+second later). So 43 % of the drawing's points were in sight, not 86 %. The app was wrong, not the test. Now the wait is for the slide itself (`panelsStill`: the panels' own running animations). And a play begun while an older one was still
+finishing got the older one's last frame and hand-over; the older one now stops there.
