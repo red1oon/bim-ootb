@@ -1462,7 +1462,7 @@
    "ours": {
     "focus": "hist-slider"
    },
-   "witness": "modeller/tests/witness_modeller_git_history.js"
+   "witness": "modeller/tests/witness_e2e_move.js"
   },
   "collaborate/manage-models/show-history": {
    "state": "partly",
@@ -1470,7 +1470,7 @@
    "ours": {
     "focus": "hist-slider"
    },
-   "witness": "modeller/tests/witness_modeller_git_history.js"
+   "witness": "modeller/tests/witness_e2e_move.js"
   },
   "collaborate/manage-models/manage-models/repair-central-model": {
    "state": "none",
@@ -1512,7 +1512,7 @@
    "ours": {
     "focus": "hist-slider"
    },
-   "witness": "modeller/tests/witness_modeller_git_history.js"
+   "witness": "modeller/tests/witness_e2e_move.js"
   },
   "collaborate/synchronize/synchronize-with-central": {
    "state": "partly",

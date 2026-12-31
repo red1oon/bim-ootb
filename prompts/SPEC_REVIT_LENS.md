@@ -248,6 +248,10 @@ the two `default-3d-view` · `schedules-quantities` = `schedule-quantities` · `
 **Seen while judging, by a throwaway run on the opened Duplex (not a witness):** Insert's search sets down sprinklers, sanitary ware, a diffuser, a panel board, fittings and valves with their real shapes, and the IFC export carries them · **Route's bar is NOT in the IFC export** (same counts before and after it) ·
 Walk places fixtures there and no duct or pipe run · the eye beside a group hides its parts and brings them back · the arrow folds the left panel.
 
+**The witnesses the new rows name, run 2026-12-31** (a row names a witness; these are what it said). PASS: W-INSERT-NO-BOX 5/0, W-SECTION-CUT 7/0, W-E2E-SHEET 7/0, W-E2E-DXF-EXPORT 14/0, W-TEAM-MODELLER (33 judged), W-PEOPLE-MODELLER (22 judged), W-HELP-DOCK-M, W-E2E-INSTHIDE 17/0, W-PALETTE 21/0 (1 inconclusive),
+W-SCHEDULE-EDIT 9/0, W-PROJECT-BROWSER 14/0, W-BEAM-PAGE 3/0, W-E2E-MOVE 7/0, the bill's M checks. **Judged nothing or only in part on this machine:** W-DXF-CONVERT and W-PD3 (their drawings are not on this disk), W-VIEWERDB (the same), W-LODUP-REBAR (a made-up fixture; no comparison with the reference run).
+**Red:** W-MODELLER-GIT-HISTORY 5/3 (G3, G5, G6), on app files equal to main's; as its log reads, the building's rows now arrive after the test's own edits, so what it expects as "active" is out of date. The history rows name W-E2E-MOVE instead. Not mended (not this job).
+
 ### The ten lacks that matter most to a person changing an ordinary building (a PROPOSAL for the order of work, not a decision; ranked by "can a person change a building with it")
 | # | lack | rows | why it matters |
 |---|---|---|---|
