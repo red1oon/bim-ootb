@@ -282,7 +282,7 @@
       var discs = Object.keys(byDisc);
       // §BBOX_GHOST_ALL — envelope-first, ALL-elements fallback (IFC_LARGE_PRIVATE_STRESS_TEST.md
       // §KUL002 — Witness: W-BBOX-GHOST-NOENVELOPE). _isEnvelope() matches only Wall|Slab|Roof|
-      // CurtainWall|Covering|Plate. A plant/MEP model has NONE of those — KUL070 is 8 walls + 1 slab
+      // CurtainWall|Covering|Plate. A plant/MEP model has NONE of those — a private data centre is 8 walls + 1 slab
       // in 25,029 elements — so this returned null, Alt+Z's bbox state drew nothing, and the
       // large-building shell path silently fell through to x-ray dim (that IS the "why is it
       // translucent" report). Do NOT widen _isEnvelope itself: for models that DO have an envelope
@@ -291,12 +291,12 @@
       // Falling back only when the envelope set is EMPTY changes nothing for those models and gives
       // an envelope-less model the boxes it does have. Cost is unchanged: instanced wireframe boxes
       // from element_transforms.bbox_*, one BoxGeometry + N instances (project_altx_ghost.md).
-      // Threshold, not just empty: KUL070 has 9 envelope elements in 25,033 (0.04%) — non-zero, so an
+      // Threshold, not just empty: that data centre has 9 envelope elements in 25,033 (0.04%) — non-zero, so an
       // "if empty" test misses it and the ghost still draws 9 boxes = visually nothing. Fire when the
       // envelope is absent OR negligible: <2% of elements AND <200 of them (BOTH, so a small building
       // with a genuinely thin envelope isn't caught by the ratio alone). Measured margin against the
       // fleet — nearest real case is Hospital at 4,518/63,415 = 7.1%, well clear of 2%:
-      //   KUL070 9/25,033=0.04% → FALLBACK · Hospital 7.1% · JKR 12.1% · LTU 22.7% · Terminal 71.1% → unchanged.
+      //   data centre 9/25,033=0.04% → FALLBACK · Hospital 7.1% · JKR 12.1% · LTU 22.7% · Terminal 71.1% → unchanged.
       var _envN = 0;
       for (var k in byDisc) _envN += byDisc[k].length;
       // §BBOX_GHOST_PER_BLD (bim-compiler prompts/CIVIL_HIGHWAY_JELAPANG.md §MERGED_DB, 2026-10-06): in a MERGED scene the
