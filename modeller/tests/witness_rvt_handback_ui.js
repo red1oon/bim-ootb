@@ -57,7 +57,7 @@ const freePort = () => new Promise(r => { const s = net.createServer(); s.listen
   const vport = await freePort(), vlog = fs.openSync(path.join(OUT, 'vault.log'), 'w');
   const vault = cp.spawn(VAULT, ['--port', String(vport), '--rvtio-nonet', NONET].concat(fs.existsSync(RVTMOVE) ? ['--rvtmove', RVTMOVE] : []), { stdio: ['ignore', vlog, vlog] });
   await new Promise(r => server.listen(0, '127.0.0.1', r)); const port = server.address().port;
-  const br = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--js-flags=--max-old-space-size=' + (process.env.HB_HEAP_MB || 8192), '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const br = await puppeteer.launch({ headless: 'new', protocolTimeout: 900000, args: ['--no-sandbox', '--js-flags=--max-old-space-size=' + (process.env.HB_HEAP_MB || 8192), '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await br.newPage(); const logs = [];
   await pg.evaluateOnNewDocument(h => { try { localStorage.setItem('bimootb_rvt_affirm_v1', JSON.stringify({ v: 1, textHash: h, at: 'witness' })); } catch (e) { } }, require('../../common/rvt_affirm.js').TEXT_HASH);   // §RVT-AFFIRM: this witness tests the open / hand-back, not the box (W-RVT-AFFIRM does)
   pg.on('console', m => { const t = m.text(); if (/§RVT|§RVTDELTA|§EXPORT-MENU|PAGEERROR/.test(t)) logs.push(t); });
