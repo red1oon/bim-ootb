@@ -64,14 +64,20 @@
     var ids = t.fids.concat(t.guids.filter(function (g) { return by[g] != null && !(held && held.has(g)); }).map(function (g) { return +by[g]; })), n = t.fids.length + t.guids.length;
     B().selectMany(ids); say(t.name + ': ' + ids.length + ' selected' + (ids.length < n ? ', ' + (n - ids.length) + ' cannot be selected here' : '')); console.log(TAG + ' type=' + t.name + ' selected=' + ids.length + ' of ' + n);
   }
-  async function schedule() { var S = await B().scheduleLib(); if (!S.open) await S.show(); console.log(TAG + ' schedule open=' + S.open); }
+  /** 's|all' = the whole building's list; 's|c|Doors' = one category (SPEC_REVIT_LENS.md §14). */
+  async function schedule(id) { var S = await B().scheduleLib(), c = id.indexOf('s|c|') === 0 ? id.slice(4) : null; if (!S.open || S.category !== c) await S.show(c); console.log(TAG + ' schedule open=' + S.open + ' category=' + (c || 'all')); }
+  function schedules() {
+    var SC = window.ScheduleCategory, L = [{ id: 's|all', kind: 'nav', label: 'Doors, windows and walls', sub: '' }]; if (!SC) return L;
+    if (!SC.ready) { SC.load().then(function () { if (on) O().refresh(); }, function (e) { console.warn(TAG + ' categories not read: ' + e.message); }); return L; }   // another building was opened
+    return L.concat(SC.categories().map(function (c) { return { id: 's|c|' + c.name, kind: 'nav', label: c.name, sub: '(' + c.n + ')' }; }));
+  }
   function drawings() { var U = window.DxfImportUI; if (U.state.closed) U.togglePanel(); console.log(TAG + ' drawings shown=' + !U.state.closed); }
 
   var byGroup = function (V) { var G = []; V.forEach(function (v) { var g = G.find(function (x) { return x.label === v.group; }); if (!g) G.push(g = { id: 'v|' + v.group, kind: 'nav', label: v.group, sub: '', children: [] }); g.children.push({ id: v.id, kind: 'nav', label: v.name, sub: isOpen(v) ? 'open' : '' }); }); return G; };
   var open = function (f) { return function (id) { Promise.resolve(f(id)).catch(function (e) { say('Did not open: ' + e.message); console.warn(TAG + ' FAIL id=' + id + ' ' + e.message); }); }; };
   var VIEWS = { key: 'views', label: 'Views', nav: true, tree: function () { return byGroup(views()); }, onOpen: open(look) };
   var AFTER = [
-    { key: 'schedules', label: 'Schedules', nav: true, tree: function () { return [{ id: 's|all', kind: 'nav', label: 'Doors, windows and walls', sub: '' }]; }, onOpen: open(schedule) },
+    { key: 'schedules', label: 'Schedules', nav: true, tree: schedules, onOpen: open(schedule) },
     { key: 'sheets', label: 'Sheets', nav: true, hideWhenEmpty: true, tree: function () { return sheets().map(function (s, i) { return { id: 'd|' + i, kind: 'nav', label: s.name, sub: s.role || '' }; }); }, onOpen: open(drawings) },
     { key: 'families', label: 'Families', nav: true, hideWhenEmpty: true, tree: function () { return families().nodes; }, onOpen: open(pick) }];
 
@@ -80,7 +86,7 @@
   /** Put the branches in, or take them out: the Outliner's own list, in its own order. */
   async function show(v, stat) {
     if (stat) say = stat; if (v === on) return; on = v;
-    if (v) await Promise.all([B().wallGeom(), B().paramLib()]).catch(function (e) { console.warn(TAG + ' levels not read: ' + e.message); });   // who reads a level's height
+    if (v) await Promise.all([B().wallGeom(), B().paramLib(), B().scheduleLib()]).catch(function (e) { console.warn(TAG + ' levels or categories not read: ' + e.message); });   // who reads a level's height, who counts a category
     if (on !== v) return;
     var cats = O()._categories.filter(function (c) { return !c.nav; }), tree = cats.find(function (c) { return c.key === 'bomtree'; });
     if (tree) { tree.ownLabel = tree.ownLabel || tree.label; tree.label = v ? 'Levels' : tree.ownLabel; }

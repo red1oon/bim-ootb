@@ -358,8 +358,8 @@ A door turned over and then copied stands a little off (the same reader's sevent
 ### §10.8 A panel never stands over the tool tray (2027-01-01)
 **What went wrong:** the Cabling panel stood at a fixed place in the top right corner, over the tray's right edge: with it open, the tools of a group there (Clear, and Open when File is open) could not be clicked. The Schedule panel had the same fault once and got a measure of its own (`schedule_panel.js _place`); a third panel would have needed a third copy.
 **The rule now:** the tray owns the place beside it. `ToolRail.keepFree(el)` is asked once by a panel: the tray puts it below its top row and to the left of its right edge, and again whenever the tray is laid out (a group opened or closed, the window resized, the ribbon switched). The place comes from the tray's own numbers, not from a reading of the screen. A panel that is gone is forgotten.
-**Who asks:** the Cabling panel. The Schedule panel keeps its own measure until §14 lands (the same file is being changed there: it takes the tray's rule with that change, and its measure and resize listener go). Prior art: our own `schedule_panel.js _place` (W-DESIGNER-CHAIN PART=4); none looked for outside.
-**Proof:** W-CABLE-WALKER W13: with the panel open and each group opened in turn, the middle of every tool and head in sight is that button itself, not the panel. Red without the rule: the panel at its old fixed place (`CW_BREAK=overtray`). W12's red of the ninth close was the test's own: on a 25 mm pipe its click, 4 pixels inside the corner, lay at the far corner; the click now stays within a quarter of the part's width.
+**Who asks:** the Cabling panel and the Schedule panel, each once, when it is made. The Schedule panel's own measure and its resize listener are gone; the place in its style is the fallback where the tray is not there. Prior art: that measure, `schedule_panel.js _place` (W-DESIGNER-CHAIN PART=4); none looked for outside.
+**Proof:** W-SCHEDULE-CATEGORY C12 is the same row for the Schedule panel (red: `SCHEDULE_BREAK=overtray`). W-CABLE-WALKER W13: with the panel open and each group opened in turn, the middle of every tool and head in sight is that button itself, not the panel. Red without the rule: the panel at its old fixed place (`CW_BREAK=overtray`). W12's red of the ninth close was the test's own: on a 25 mm pipe its click, 4 pixels inside the corner, lay at the far corner; the click now stays within a quarter of the part's width.
 
 ## §11 Copies of drawn floors, roofs and stairs; a row of copies
 Lack 7 of §9's list. One copy path: `modeller/clipboard.js build()`. Nothing about the source changes, a copy is made of ordinary rows of the log, and one Ctrl+Z takes the whole press back.
@@ -408,3 +408,38 @@ Boxes of light show where the copies will stand. Enter makes them; Escape leaves
 **Next:** K1's comparison; then the merge with `modeller/door-swing`, which also changes `clipboard.js`; after it W-COPY-DRAWN and W-ROW-OF-COPIES once more.
 
 **Not done:** a mirrored wall, column or beam still refuses a copy · copies up keep the level of the source, so they follow that level's height and stand in that storey in the file · a stair moved, mirrored or turned under another floor opens nothing there (only a copy does) · no copies round a centre.
+
+## §14 A schedule for one category (§4e named it "not in this slice"; specified before the code, 2027-01-01)
+**Issue:** Schedules held one list for the whole building, of doors, windows and drawn walls. Who wants the doors with their sizes, or the rooms, could not get them.
+
+### §14.1 One line for each category
+**A person** sees under Schedules, after "Doors, windows and walls", one line for each category the open building holds, with its count: Walls (57), Doors (14), Rooms (21). A click opens the schedule panel with that category only.
+**Where the lines come from:** the classes of the open building's elements (`elements_meta`), its spaces (`spatial_structure`), and what was drawn or placed here (the live rows of the log). No list of categories is kept.
+A class is read as its words: `IfcWall` and `IfcWallStandardCase` are Walls, `IfcStairFlight` is Stair Flights; `IfcSpace` is Rooms, as in the rest of the app. Floors are under Slabs, the file's word. A hole (`IfcOpeningElement`) is no category.
+**Columns:** number, name or type, level, host, and the sizes. A column no row has a value for is left out; a cell with no value is empty.
+| column | read from |
+|---|---|
+| number, type, level | the element's name in the file (`BOMTree.partName`), the type given here or the file's `element_type`, `elements_meta.storey` or the level it was drawn on |
+| Length / Width, Height, Thickness | the Properties panel's own rows (`DesignerParam.rows`), under the size boxes' own words; what the panel does not offer for change is read from the part's own shape and stands as text. A part that stands at an angle to its own axes gives no length and no thickness: empty |
+| host | what fills an opening of what: `Bonsai.relations.hostOf`. A host the model has no row for (the roof a skylight stands in, when the file gives that roof no shape of its own) is read from the file's own relation (`swXEdges.fills`) |
+| area of a room | drawn here: the area of its outline, as the IFC export states it. Of a file: **"Area of its box"**, length × width of the box, for the opened building holds no outline. In Duplex it is the room's area for 13 of 21; for the 8 that are not rectangles it is too large. So the column says what it is |
+One owner: `modeller/schedule_category.js` (which elements, which columns, which values). The panel draws them.
+
+### §14.2 A row, and an edit
+A click on a row selects the element, as the whole list does. An element that the model shows without its own row in the log (a beam of an opened building) and a room are looked at, not selected. A size is changed in its cell by the same call as before: one signed row, one Ctrl+Z.
+Lines, counts and rows are read again after every change of the log, so a deletion takes one off and an undo puts it back. A long category shows its first 500 rows and a button for the next.
+
+### §14.3 Leaving as a file
+The panel has no way out to a file today, neither CSV nor another. None is added here.
+
+**Witness W-SCHEDULE-CATEGORY** (`modeller/tests/witness_schedule_category.js`), ISSUE: "no schedule of one category". On the real page, by real clicks: every line against a count by SQL over the opened file (X of N categories); every row's sizes against the corners of its own mesh on the screen; level and host against the file;
+a click selects; an edit in a cell is one row and one Ctrl+Z (a door whose hole is part of its wall's own shape is refused there as in the size box, SPEC_PARAMETRIC_FAMILY §3, and nothing is written); a deletion and its undo move the count. `KEY=<resident>` picks the building: Duplex and SampleHouse. Red control `SCHEDULE_BREAK=1`: one element is left out of every category and sizes are read 1 cm off.
+Red control `SCHEDULE_BREAK=overtray`, for the panel's place (C12, §10.8): the panel stays at the default place of its style.
+
+### §14.4 State (2027-01-01)
+**Proven,** W-SCHEDULE-CATEGORY on the real page: Duplex 14 of 14 categories, 239 rows, 604 sizes, 38 of 38 hosts; SampleHouse 11 of 11, 64 rows, 159 sizes, 7 of 7 hosts. Both red controls fail: `1` on C1, C2, C6, C7 and C10, `overtray` on C12 alone.
+Its first run found one fault: the two skylights of Duplex had no host, for their roof has no row in the log. The host is now read from the file's own relation.
+The panel's place is the tray's (§10.8): 81 tools looked at, none under the panel. W-DESIGNER-CHAIN PART=4 SCHEDULE is green, its button closes the panel.
+**Not proven:** C7 (the undo of a typed size) on SampleHouse, where the door's hole is part of its wall; the button for the next 500 rows, for no category of the two buildings has that many; a building larger than these two; the size of a part given though it stands at an angle is right on the 4 and 7 cases there, no more.
+**Seen, not this section's:** W-DESIGNER-CHAIN PART=4 A4 SECTION is red in the same way without this work. W-SCHEDULE-EDIT E6 (the type cell) was red once in three runs (load 13) and green in the two after it on the same page code; without this work it was green in one run. The cause was not looked for.
+**Next:** nothing more in this section until the owner asks. A way out to a file is §14.3.
