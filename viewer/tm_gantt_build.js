@@ -149,7 +149,7 @@
       var realQty = (_frag.fragmented[cls] && guid != null && _frag.area[guid] != null) ? _frag.area[guid] : null;
       var hasGeom = bx > 0 || by > 0 || bz > 0;
       var clsAvgLen = _lin.avgLength[cls];
-      var lengthRatio = (realQty == null && hasGeom && clsAvgLen > 0) ? Math.max(bx, by, bz) / clsAvgLen : null;
+      var lengthRatio = (realQty == null && hasGeom && clsAvgLen > 0) ? (_lin.length[guid] || Math.max(bx, by, bz)) / clsAvgLen : null;   // as schedule_author.js _buildScheduleElements
       var clsAvgArea = _area.avgArea[cls];
       var areaRatio = (realQty == null && lengthRatio == null && hasGeom && clsAvgArea > 0 &&
                        _area.area[guid] > 0) ? _area.area[guid] / clsAvgArea : null;

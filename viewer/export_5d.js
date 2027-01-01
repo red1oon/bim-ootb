@@ -381,7 +381,7 @@ async function save5D() {
   // ── S224: Variance Order sheets (when diff data exists) ──
   if (diffResult && diffDb) {
     const VO_CFG = { addFactor: 1.0, removeFactor: 0.3, changeFactor: 1.3, overheadPct: 0.10, markupPct: 0.15, disruptionPct: 0.05 };
-    function voRate(cls) { var r = RATES[cls]; return (r && r.rate) ? r.rate : 500; }
+    function voRate(cls) { var r = RATES[cls]; return (r && r.rate) ? r.rate : r && r.rate == null ? 0 : 500; }   // rate not set: no price is made up for it
     function voPhase(cls) {
       const P = { IfcFooting:'Substructure', IfcPile:'Substructure', IfcColumn:'Superstructure', IfcBeam:'Superstructure', IfcSlab:'Superstructure',
         IfcWall:'Architecture', IfcWallStandardCase:'Architecture', IfcDoor:'Architecture', IfcWindow:'Architecture', IfcRoof:'Architecture',

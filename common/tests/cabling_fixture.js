@@ -30,7 +30,7 @@ function build(SQL) {
   m.ends.forEach((e) => db.run('INSERT INTO port_elements VALUES (?,?,NULL,?,?,?,?,?,?)', [e.id, e.part, ...e.p, ...e.o])); m.joints.forEach((j) => db.run('INSERT INTO port_connections VALUES (?,?)', j));
   // made up, as a list states them: a run is one to three cables (every fifth: the number is missing), pulled and terminated; the last run states no step at all
   runs.forEach((r, i) => { r.n = i % 5 === 4 ? null : 1 + i % 3; r.od = i % 7 ? 20 + i : null; r.steps = i === runs.length - 1 ? [] : [['Pulling', 20, (r.L || 0) * (r.n || 1), 'M', i % 2 ? r.L * (r.n || 1) : 0, '2026-05-0' + (1 + i % 9), null], ['Termination', 30, 2 * (r.n || 1), 'EA', i % 4 ? null : 1, null, null]];
-    db.run('INSERT INTO cable_runs VALUES (?,?,?,?,?,?,?,?,?)', [r.id, r.A, r.B, r.A, r.B, r.L, r.n, r.od, 'made-up cable']); r.steps.forEach((t) => db.run('INSERT INTO cable_steps VALUES (?,?,?,?,?,?,?,?)', [r.id, ...t])); }); db.run('COMMIT');
+    db.run('INSERT INTO cable_runs VALUES (?,?,?,?,?,?,?,?,?)', [r.id, r.A, r.B, r.A, r.B, r.L, r.n, r.od, 'made-up cable']); r.steps.forEach((t) => db.run('INSERT INTO cable_steps VALUES (?,?,?,?,?,?,?,?)', [r.id, ...t])); }); db.run("ALTER TABLE elements_meta ADD COLUMN building TEXT"); db.run("UPDATE elements_meta SET building = 'Made-up house'"); db.run('COMMIT');
   const bytes = db.export(); db.close(); return { bytes, runs, LEFT, parts: new Set(m.ends.map((e) => e.part)).size };
 }
 module.exports = { build, LEFT };

@@ -40,11 +40,9 @@
     }
     return b;
   }
-  // Mesh vertices placed in the world: the local cloud re-centred on its own box, then on the element's centre.
+  // Mesh vertices as the viewer draws them: as they stand, at center_*, which is the placement origin and not always the middle (schedule_gate.js §ELEMENT_BOX).
   function _world(v, cx, cy, cz) {
-    var lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], i, a;
-    for (i = 0; i < v.length; i += 3) for (a = 0; a < 3; a++) { if (v[i + a] < lo[a]) lo[a] = v[i + a]; if (v[i + a] > hi[a]) hi[a] = v[i + a]; }
-    var o = new Float64Array(v.length), m = [cx - (lo[0] + hi[0]) / 2, cy - (lo[1] + hi[1]) / 2, cz - (lo[2] + hi[2]) / 2];
+    var o = new Float64Array(v.length), m = [cx, cy, cz], i, a;
     for (i = 0; i < v.length; i += 3) for (a = 0; a < 3; a++) o[i + a] = v[i + a] + m[a];
     return o;
   }

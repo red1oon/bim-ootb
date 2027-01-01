@@ -143,6 +143,18 @@ function _scalar(db, sql, params) {
     if (ap == null) ap = _scalar(db, "SELECT v_liability_acct FROM C_AcctSchema_Default WHERE C_AcctSchema_ID=?", [as]);
     return { acctSchemaId: as, drWip: wip, drExpense: exp, ap: ap };
   }
+  // What legacy's Project window puts into a New record by itself, from the login (GridField.getDefault step 5, "#"+column): the signed-in user, the login's warehouse, the default payment term.
+  // Generate PO refuses a project without them (bim-compiler prompts/datacentre_cabling.md §B7.4; W-FOLD-ITEMS H). One of the three there = a person's hand: none is touched.
+  function _fillHeader(db, projId, CL, OG, U, opts, notes) {
+    function one(sql, p) { try { return _scalar(db, sql, p); } catch (e) { return null; } }   // a store without the table
+    if (one("SELECT COALESCE(SalesRep_ID, M_Warehouse_ID, C_PaymentTerm_ID) FROM C_Project WHERE C_Project_ID=?", [projId]) != null) return;
+    var wh = opts.warehouseId != null ? opts.warehouseId : one("SELECT M_Warehouse_ID FROM AD_OrgInfo WHERE AD_Org_ID=?", [OG]);
+    if (wh == null) wh = one("SELECT M_Warehouse_ID FROM M_Warehouse WHERE AD_Org_ID=? AND IsActive='Y' AND COALESCE(IsInTransit,'N')='N' ORDER BY Name", [OG]);   // Login.getWarehouses :382
+    var pt = opts.paymentTermId != null ? opts.paymentTermId   // Login.loadDefault :701-734
+      : one("SELECT C_PaymentTerm_ID FROM C_PaymentTerm WHERE IsDefault='Y' AND IsActive='Y' AND AD_Client_ID IN (0,?) ORDER BY AD_Client_ID DESC, AD_Org_ID DESC, C_PaymentTerm_ID", [CL]);
+    DictSave.update(db, 'c_project', { salesrep_id: opts.salesRepId != null ? opts.salesRepId : U, m_warehouse_id: wh, c_paymentterm_id: pt }, { c_project_id: projId });
+    if (wh == null || pt == null) notes.push('NO_HEADER_DEFAULT' + (wh == null ? ' warehouse of organisation ' + OG : '') + (pt == null ? ' default payment term' : '') + ': Generate PO will ask for it');
+  }
   // the primary accounting-schema currency + the conversion (multiply) rate from curId to it.
   // rate '1' when already the acct currency; null when a rate is genuinely absent (→ honest gap note).
   function _convRateToAcct(db, curId) {
@@ -155,6 +167,8 @@ function _scalar(db, sql, params) {
 
   // ── the fold ──────────────────────────────────────────────────────────────────────────────────
   // priced: [{disc,cls,storey,count,unit,qty,rate,cost}]  (apply5DRates output, already scoped)
+  //   two optional fields (bim-compiler prompts/datacentre_cabling.md B7 part 2; Witness: W-FOLD-ITEMS): `product` {value, name, type, stocked} = the line's own product in place of the class's
+  //   (a contractor's step: type 'S'), and `item` = a tag (a cable's name): one line a tag, its description IS the tag, so an order line can be told by it. Without them: a line a class, as before.
   // opts: { seqRules, packCurrencyISO, now, clientId=11, orgId=11, user=100, bpartnerId=null, schedule=null }
   // opts.schedule = the 4D OWNER's programme (prompts/CAPEX_DASHBOARD.md §5.1 R1): { start:'YYYY-MM-DD',
   //   tasks:[{id, phase, storey, sDays, eDays, guids}] (= schedule_author.js materializeZones(...).tasks), phaseSeq:{phase→template sequence} }.
@@ -165,7 +179,7 @@ function _scalar(db, sql, params) {
   //   a changed model -> a new tag -> the project's old phases/tasks/lines are REPLACED (alpha: no baseline kept). opts.modelVersion overrides it (e.g. a source-file hash once the extraction stores one).
   function _fnv(str, seed) { var h = BigInt(seed), P = BigInt('1099511628211'), M = (BigInt(1) << BigInt(64)) - BigInt(1); for (var i = 0; i < str.length; i++) { h = ((h ^ BigInt(str.charCodeAt(i))) * P) & M; } return h.toString(16).padStart(16, '0'); }
   function _modelTag(priced, SCH) {
-    var rows = (priced || []).map(function (r) { return [r.cls, r.disc || '', r.storey || '', r.count || 0, r.unit || '', Math.round((r.qty || 0) * 1000), r.rate, r.taskId == null ? '' : r.taskId, (r.guids || []).slice().sort().join(',')].join('|'); }).sort();
+    var rows = (priced || []).map(function (r) { return [r.cls, r.disc || '', r.storey || '', r.count || 0, r.unit || '', Math.round((r.qty || 0) * 1000), r.rate, r.taskId == null ? '' : r.taskId, (r.guids || []).slice().sort().join(',')].join('|') + (r.product || _item(r) != null ? '|' + JSON.stringify([productKey(r), _item(r)]) : ''); }).sort();
     var tasks = SCH ? SCH.tasks.map(function (t) { return [t.id, t.phase, t.storey, t.sDays, t.eDays].join('|'); }).sort() : [];
     var canon = JSON.stringify([rows, tasks, SCH ? SCH.start : null]);
     return _fnv(canon, '14695981039346656037').slice(0, 12);
@@ -190,7 +204,9 @@ function _scalar(db, sql, params) {
       return t;
     }
     // day offset → date, the owner's rule (schedule_author.js _addDays: UTC days from the start)
-    function dayDate(d) { return new Date(Date.parse(SCH.start + 'T00:00:00Z') + d * 86400000).toISOString().slice(0, 10) + ' 00:00:00'; }
+    //   a task without a day has no date, never the schedule's start; a window holds only the days that are there
+    function widen(w, t) { if (t.sDays != null && t.sDays < w.s) w.s = t.sDays; if (t.eDays != null && t.eDays > w.e) w.e = t.eDays; }
+    function dayDate(d) { return d === Infinity || d === -Infinity ? null : new Date(Date.parse(SCH.start + 'T00:00:00Z') + d * 86400000).toISOString().slice(0, 10) + ' 00:00:00'; }
     var HIER = opts.hierarchy || (typeof window !== 'undefined' ? window.IFC_SCHEMA_HIERARCHY : null) || {};
     // §EXACT_LOOKUP_BLINDSPOT P2 — was a raw SR[cls] dict lookup, missing tier 2 (schema-hierarchy
     // inheritance) and tier 3's §CLASS_UNMATCHED visibility. classify() always returns a rule object
@@ -218,6 +234,9 @@ function _scalar(db, sql, params) {
     var id = _allocator(db);
     var created = { projects: 0, phases: 0, tasks: 0, lines: 0, products: 0, categories: 0, order: 0 };
     var notes = [];
+    // tags on some rows of a product only: its untagged line could not be told from a tagged one
+    var tagged = {}; priced.forEach(function (r) { if (_item(r) != null) tagged[productKey(r)] = 1; });
+    priced.forEach(function (r) { if (_item(r) == null && tagged[productKey(r)]) throw new Error('product ' + productKey(r) + ' has a tag on some rows and none on others'); });
     if (!SCH) notes.push('NO_4D_SCHEDULE phases carry no dates — the programme is the 4D owner\'s (pass opts.schedule)');
 
     // currency (§F1): resolve the pack currency by ISO_Code OR CurSymbol; carry it onto C_Project/C_Order.
@@ -246,7 +265,11 @@ function _scalar(db, sql, params) {
         if (version.previous === tag) version.state = 'same';
         else {
           var actuals = 0; try { actuals = Number(_scalar(db, "SELECT COUNT(*) FROM C_ProjectIssue WHERE C_Project_ID=?", [projId]) || 0); } catch (e) { actuals = 0; }
-          if (actuals > 0) { version.state = 'refused'; notes.push('VERSION_REPLACE_REFUSED project=' + building + ' has ' + actuals + ' Project Issue(s) (actuals): the old rows stay, nothing is replaced'); }
+          // a line Generate PO ordered (ProjectGenPO.java:206 setC_OrderPO_ID) would come back without its order, and be ordered a second time
+          var ordered = Number(_scalar(db, "SELECT COUNT(*) FROM C_ProjectLine WHERE C_Project_ID=? AND COALESCE(C_OrderPO_ID,0)>0", [projId]) || 0);
+          if (actuals > 0 || ordered > 0) { version.state = 'refused'; version.refused = { issued: actuals, ordered: ordered };
+            if (actuals > 0) notes.push('VERSION_REPLACE_REFUSED project=' + building + ' has ' + actuals + ' Project Issue(s) (actuals): the old rows stay, nothing is replaced');
+            if (ordered > 0) notes.push('VERSION_REPLACE_REFUSED project=' + building + ' has ' + ordered + ' line(s) already ordered (C_OrderPO_ID): the old rows stay, nothing is replaced'); }
           else {
             // burn one id per table first, so a re-created row never reuses the id of one just deleted (a signed tombstone would hide it)
             id('C_ProjectPhase', 'C_ProjectPhase_ID'); id('C_ProjectTask', 'C_ProjectTask_ID'); id('C_ProjectLine', 'c_projectline_id');
@@ -265,10 +288,11 @@ function _scalar(db, sql, params) {
       } else if (cur == null || String(cur) === '') { DictSave.update(db, 'C_Project', { Description: VPFX + tag }, { C_Project_ID: projId }); version.state = 'adopted'; }
       else { version.state = 'untagged'; notes.push('VERSION_UNTAGGED project=' + building + ' has its own description: no tag stored, no replacement (find-or-create as before)'); }
     }
-    if (version.state === 'refused') {   // actuals exist: the old order stands whole; folding the new model beside it would mix two models
+    if (version.state === 'refused') {   // actuals or ordered lines exist: the old order stands whole; folding the new model beside it would mix two models
       return { projectId: projId, version: version, created: created, plannedAmt: String(_scalar(db, "SELECT PlannedAmt FROM C_Project WHERE C_Project_ID=?", [projId]) || '0'), plannedQty: Number(_scalar(db, "SELECT PlannedQty FROM C_Project WHERE C_Project_ID=?", [projId]) || 0),
         orderId: null, seqLog: [], notes: notes, currencyId: curId, acctCurrencyId: conv.acctCurId, convRateToAcct: conv.rate, glMap: _glMap(db, opts.bpartnerId) };
     }
+    _fillHeader(db, projId, CL, OG, U, opts, notes);
     notes.push('§PROJ_VERSION project=' + building + ' tag=' + tag + ' state=' + version.state + (version.previous ? ' previous=' + version.previous : '') + (version.replaced ? ' replaced=' + JSON.stringify(version.replaced) : ''));
 
     // canonical phase→seqno from the FULL sequence_rules (min sequence over ALL classes of a phase) —
@@ -302,12 +326,11 @@ function _scalar(db, sql, params) {
     // a phase's window = min start / max end over ALL the owner's tasks of that phase (not only the ones this selection touches)
     var phWin = {};
     if (SCH) SCH.tasks.forEach(function (t) {
-      var w = phWin[t.phase] || (phWin[t.phase] = { s: Infinity, e: -Infinity });
-      if (t.sDays < w.s) w.s = t.sDays; if (t.eDays > w.e) w.e = t.eDays;
+      widen(phWin[t.phase] || (phWin[t.phase] = { s: Infinity, e: -Infinity }), t);
     });
 
     var projAmt = BD.ZERO, projQty = 0;
-    var seqLog = [];
+    var seqLog = [], tagNoRate = 0;
 
     phaseNames.forEach(function (ph) {
       var P = phases[ph];
@@ -324,6 +347,9 @@ function _scalar(db, sql, params) {
           [phId, projId, CL, OG, now, U, now, U, ph, P.seqno, sDate, eDate, _uu()]);
         created.phases++;
       } else {
+        if (w && !sDate && !eDate) {   // the programme has no day for this phase: the dates a person gave it stay
+          sDate = _scalar(db, "SELECT StartDate FROM C_ProjectPhase WHERE C_ProjectPhase_ID=?", [phId]); eDate = _scalar(db, "SELECT EndDate FROM C_ProjectPhase WHERE C_ProjectPhase_ID=?", [phId]);
+        }
         DictSave.update(db, 'C_ProjectPhase', { SeqNo: P.seqno, StartDate: sDate, EndDate: eDate }, { C_ProjectPhase_ID: phId });
       }
       seqLog.push({ phase: ph, seqno: P.seqno, start: sDate ? sDate.slice(0, 10) : null, end: eDate ? eDate.slice(0, 10) : null });
@@ -341,11 +367,12 @@ function _scalar(db, sql, params) {
         }
         return tId;
       }
-      if (SCH) Object.keys(P.tasks).sort(function (a, b) { return P.tasks[a].t.sDays - P.tasks[b].t.sDays || (a < b ? -1 : 1); })
+      var startOf = function (k) { var d = P.tasks[k].t.sDays; return d == null ? Infinity : d; };   // undated tasks after the dated ones
+      if (SCH) Object.keys(P.tasks).sort(function (a, b) { return startOf(a) - startOf(b) || (a < b ? -1 : 1); })
         .forEach(function (k) { var t = P.tasks[k].t; taskBy4D[k] = _task(t.phase + ' \u2014 ' + t.storey);
           // §5.58: the task row carries min start / max end of the 4D task(s) folded into it (same dayDate as the phase window); columns absent = noted once, never guessed
-          var tw = taskWin[taskBy4D[k]] || (taskWin[taskBy4D[k]] = { s: Infinity, e: -Infinity }); if (t.sDays < tw.s) tw.s = t.sDays; if (t.eDays > tw.e) tw.e = t.eDays; });
-      if (SCH) { if (_hasTaskDateCols(db)) Object.keys(taskWin).forEach(function (tid) { db.run("UPDATE C_ProjectTask SET BIM_StartDate=?, BIM_EndDate=? WHERE C_ProjectTask_ID=?", [dayDate(taskWin[tid].s), dayDate(taskWin[tid].e), tid]); });
+          widen(taskWin[taskBy4D[k]] || (taskWin[taskBy4D[k]] = { s: Infinity, e: -Infinity }), t); });
+      if (SCH) { if (_hasTaskDateCols(db)) Object.keys(taskWin).forEach(function (tid) { var s = dayDate(taskWin[tid].s), e = dayDate(taskWin[tid].e); if (s || e) db.run("UPDATE C_ProjectTask SET BIM_StartDate=?, BIM_EndDate=? WHERE C_ProjectTask_ID=?", [s, e, tid]); });
         else if (notes.indexOf('NO_TASK_DATE_COLUMNS') < 0) notes.push('NO_TASK_DATE_COLUMNS C_ProjectTask has no BIM_StartDate/BIM_EndDate (BIM Document plugin not started): task rows carry no dates'); }
       else Object.keys(P.resources).forEach(function (res) { taskByRes[res] = _task(res); });
 
@@ -361,9 +388,9 @@ function _scalar(db, sql, params) {
       Object.keys(byCls).forEach(function (key) {
         var rows = byCls[key];
         var t4 = SCH ? taskOfRow.get(rows[0]) : null;
-        key = _lineKey(rows[0]);
-        var cls = rows[0].cls, byDisc = key !== cls;
-        var pName = byDisc ? rows[0].disc.charAt(0) + rows[0].disc.slice(1).toLowerCase() : cls;
+        key = productKey(rows[0]);   // from here on the product's Value; the tag goes into the lookup and the description
+        var cls = rows[0].cls, own = rows[0].product || null, item = _item(rows[0]), byDisc = !own && key !== cls;
+        var pName = own ? own.name || key : byDisc ? rows[0].disc.charAt(0) + rows[0].disc.slice(1).toLowerCase() : cls;
         var unpriced = rows.some(function (r) { return r.unpriced; });
         var unit = rows[0].unit, rate = rows[0].rate, disc = rows[0].disc, res = classifyCls(cls).resource || 'GENERAL';
         var qty = 0, amt = BD.ZERO, cnt = 0;
@@ -374,7 +401,7 @@ function _scalar(db, sql, params) {
         });
         phAmt = phAmt.add(amt);
 
-        // find-or-create M_Product_Category (by discipline) + M_Product (by Value=cls)
+        // find-or-create M_Product_Category (by discipline) + M_Product (by Value = the class, or the row's own product)
         var catId = _scalar(db, "SELECT M_Product_Category_ID FROM M_Product_Category WHERE Value=?", ['BIM-' + disc]);
         if (catId == null) {
           catId = id('M_Product_Category', 'M_Product_Category_ID');
@@ -393,18 +420,19 @@ function _scalar(db, sql, params) {
           //   (Login.loadDefault :701-734 + GridField system preference). Without it legacy refuses the product on push (prompts/CAPEX_DASHBOARD.md §12.1 D5).
           var taxCat = null; try { taxCat = _scalar(db, "SELECT C_TaxCategory_ID FROM C_TaxCategory WHERE IsDefault='Y' AND IsActive='Y' AND AD_Client_ID IN (0,?) ORDER BY AD_Client_ID DESC, AD_Org_ID DESC", [CL]); } catch (e) { taxCat = null; }
           if (taxCat == null) notes.push('NO_DEFAULT_TAXCATEGORY ' + key + ' — legacy will refuse this product (C_TaxCategory_ID mandatory)');
+          var pType = own && own.type || 'I', stocked = pType === 'I' && !(own && (own.stocked === false || own.stocked === 'N')) ? 'Y' : 'N';   // MProduct.java:706-708: only an Item is stocked
           db.run("INSERT INTO M_Product (M_Product_ID,AD_Client_ID,AD_Org_ID,IsActive,Created,CreatedBy,Updated,UpdatedBy," +
             "Value,Name,Description,M_Product_Category_ID,C_UOM_ID,ProductType,IsSummary,IsStocked,IsSold,IsPurchased,M_Product_UU,C_TaxCategory_ID) " +
-            "VALUES (?,?,?,'Y',?,?,?,?,?,?,?,?,?,'I','N','Y','Y','Y',?,?)",
-            [prodId, CL, OG, now, U, now, U, key, pName + ' (BIM)', 'BIM type · billed per ' + unit, catId, uomId, _uu(), taxCat]);
+            "VALUES (?,?,?,'Y',?,?,?,?,?,?,?,?,?,?,'N',?,'Y','Y',?,?)",
+            [prodId, CL, OG, now, U, now, U, key, own ? pName : pName + ' (BIM)', 'BIM type · billed per ' + unit, catId, uomId, pType, stocked, _uu(), taxCat]);
           created.products++;
         }
 
-        // find-or-create C_ProjectLine: (Project + Product) — with a programme (Project + Product + Phase + 4D task)
+        // find-or-create C_ProjectLine: (Project + Product) — with a programme (Project + Product + Phase + 4D task); a tagged line also by its tag
         var lnTask = SCH ? (t4 ? taskBy4D[t4.id] : null) : taskByRes[res];
         var lnId = SCH
-          ? _scalar(db, "SELECT c_projectline_id FROM C_ProjectLine WHERE c_project_id=? AND m_product_id=? AND c_projectphase_id=? AND COALESCE(c_projecttask_id,-1)=?", [projId, prodId, phId, lnTask == null ? -1 : lnTask])
-          : _scalar(db, "SELECT c_projectline_id FROM C_ProjectLine WHERE c_project_id=? AND m_product_id=?", [projId, prodId]);
+          ? _scalar(db, "SELECT c_projectline_id FROM C_ProjectLine WHERE c_project_id=? AND m_product_id=? AND c_projectphase_id=? AND COALESCE(c_projecttask_id,-1)=? AND (? IS NULL OR description=?)", [projId, prodId, phId, lnTask == null ? -1 : lnTask, item, item])
+          : _scalar(db, "SELECT c_projectline_id FROM C_ProjectLine WHERE c_project_id=? AND m_product_id=? AND (? IS NULL OR description=?)", [projId, prodId, item, item]);
         var amtStr = amt.toString(), qtyStr = String(lineQty(qty)), rateStr = String(rate);
         if (lnId == null) {
           lnId = id('C_ProjectLine', 'c_projectline_id');
@@ -412,9 +440,9 @@ function _scalar(db, sql, params) {
             "line,description,plannedqty,plannedprice,plannedamt,m_product_id,m_product_category_id,c_projectphase_id,c_projecttask_id," +
             "isprinted,processed,dopricing,c_projectline_uu) VALUES (?,?,?,?,'Y',?,?,?,?,?,?,?,?,?,?,?,?,?,'Y','N','Y',?)",
             [lnId, projId, CL, OG, now, U, now, U, lineNo,
-             byDisc ? cnt + ' ea · discipline ' + disc + (unpriced ? ' · rate not set' : '') : cls + ' · ' + cnt + ' ea · per ' + unit,
+             item != null ? item : byDisc ? cnt + ' ea · discipline ' + disc + (unpriced ? ' · rate not set' : '') : (own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : ''),
              qtyStr, rateStr, amtStr, prodId, catId, phId, lnTask, _uu()]);
-          created.lines++;
+          created.lines++; if (item != null && unpriced) tagNoRate++;
         } else {
           DictSave.update(db, 'C_ProjectLine', { plannedqty: qtyStr, plannedprice: rateStr, plannedamt: amtStr, c_projectphase_id: phId, c_projecttask_id: lnTask }, { c_projectline_id: lnId });
         }
@@ -426,6 +454,7 @@ function _scalar(db, sql, params) {
       DictSave.update(db, 'C_ProjectPhase', { PlannedAmt: phAmt.toString() }, { C_ProjectPhase_ID: phId });
       projAmt = projAmt.add(phAmt);
     });
+    if (tagNoRate) notes.push('RATE_NOT_SET lines=' + tagNoRate + ' (their description is the tag, so it is said here)');
 
     // §S13.2 (bim-compiler prompts/TM_4D5D_VARIANCE_LANE.md): the header's line level must say where the lines are. Legacy shows the Project Line tab only
     // on level P (and never a line with a phase or task), Phase only on A|T, Task / Task Line only on T (AD_Tab.DisplayLogic): a fold left on the default P
@@ -490,6 +519,7 @@ function _scalar(db, sql, params) {
         "VALUES (?,?,?,'Y',?,?,?,?,?,?,'N',?,0,0,'N','-','P','N','N',?)",
         [projId, CL, OG, now, U, now, U, building, 'BIM: ' + building, curId, _uu()]);
       created.projects = 1;
+      _fillHeader(db, projId, CL, OG, U, opts, []);
     }
 
     (phases || []).forEach(function (p, i) {
@@ -573,19 +603,24 @@ function _scalar(db, sql, params) {
   // ── the order's line rule, ONE owner (bim-compiler prompts/CLI_ERP_IVR.md §29.6 CENTS K1; Witness: W-RED1-COST C2, W-POST-FOLD F3) ──
   // A line is (class — class:discipline for a proxy, §PROXY_BY_DISC — × 4D task): PlannedQty = lineQty(Σ qty) (3 dp), and the twin's legacy line rule makes
   // PlannedAmt = PlannedQty × PlannedPrice, exact (MProjectLine.beforeSave, _legacyProjectRules). foldProjectOrder groups its lines with the same lineKey/lineQty.
-  function lineKey(r) { return (r.cls === 'IfcBuildingElementProxy' && r.disc && r.disc.charAt(0) !== '_') ? r.cls + ':' + r.disc : r.cls; }
+  // With `product` / `item` on a row (B7 part 2) the line is (product — its own, else the class's — × tag × 4D task). U+001F closes the tag, so no tag can run into a task id.
+  function _item(r) { return r.item == null || r.item === '' ? null : String(r.item); }
+  function productKey(r) { return r.product ? String(r.product.value) : (r.cls === 'IfcBuildingElementProxy' && r.disc && r.disc.charAt(0) !== '_') ? r.cls + ':' + r.disc : r.cls; }
+  function lineKey(r) { var it = _item(r); return productKey(r) + (it == null ? '' : '\u001f' + it + '\u001f'); }
+  // a stored line's description: a tag, or the text the fold writes for a class ("… · 12 ea · per M2", "12 ea · discipline ROAD"), which changes with the count
+  function isTag(description) { return !!description && !/(^| · )\d+ ea · (discipline |per )/.test(String(description)); }
   function lineQty(q) { return Math.round(q * 1000) / 1000; }
-  // rows: pricedPerTask's rows (each with taskId when it is in a 4D task). Returns { lines:[{key, taskId, rate, qty, amount:BigDecimal, rows}], total:BigDecimal, share(row) -> BigDecimal }.
+  // rows: pricedPerTask's rows (each with taskId when it is in a 4D task). Returns { lines:[{key, product, taskId, rate, qty, amount:BigDecimal, rows}], total:BigDecimal, share(row) -> BigDecimal }.
   // share(row) = the row's part of its line, amount × qty_row / Σ qty_line (10 dp), so any grouping of rows adds up to the lines' exact total.
   function lineAmounts(rows) {
     var by = {}, order = [];
-    (rows || []).forEach(function (r) { var k = lineKey(r) + '#' + (r.taskId == null ? '' : r.taskId); if (!by[k]) { by[k] = { key: lineKey(r), taskId: r.taskId == null ? null : r.taskId, rate: r.rate, q: 0, rows: [] }; order.push(k); } by[k].q += r.qty; by[k].rows.push(r); });
+    (rows || []).forEach(function (r) { var k = lineKey(r) + '#' + (r.taskId == null ? '' : r.taskId); if (!by[k]) { by[k] = { key: lineKey(r), product: productKey(r), taskId: r.taskId == null ? null : r.taskId, rate: r.rate, q: 0, rows: [] }; order.push(k); } by[k].q += r.qty; by[k].rows.push(r); });
     var total = BD.ZERO, of = new Map(), lines = order.map(function (k) {
       var L = by[k], qty = lineQty(L.q), amount = BD.of(String(L.rate)).multiply(BD.of(String(qty)));
       total = total.add(amount);
       var given = BD.ZERO;   // each row's share = amount × qty_row / Σ qty (10 dp); the LAST row takes the remainder, so the shares of a line add up to its amount exactly
       L.rows.forEach(function (r, i) { var sh = i === L.rows.length - 1 ? amount.subtract(given) : (L.q ? amount.multiply(BD.of(String(r.qty))).divide(BD.of(String(L.q)), 10, HALF_UP) : BD.ZERO); given = given.add(sh); of.set(r, sh); });
-      return { key: L.key, taskId: L.taskId, rate: L.rate, qty: qty, amount: amount, rows: L.rows };
+      return { key: L.key, product: L.product, taskId: L.taskId, rate: L.rate, qty: qty, amount: amount, rows: L.rows };
     });
     function share(r) { return of.get(r) || BD.ZERO; }
     return { lines: lines, total: total, share: share };
@@ -604,7 +639,7 @@ function _scalar(db, sql, params) {
     return { rows: out, elements: elements, parts: order.length };
   }
 
-  var API = { _modelTag: _modelTag, _allocator: _allocator, foldProjectOrder: foldProjectOrder, foldAuthoredPhases: foldAuthoredPhases, scheduleFromDb: scheduleFromDb, scheduleFromRun: scheduleFromRun, pricedPerTask: pricedPerTask, lineKey: lineKey, lineQty: lineQty, lineAmounts: lineAmounts, BIM_BASE: BIM_BASE };
+  var API = { _modelTag: _modelTag, _allocator: _allocator, foldProjectOrder: foldProjectOrder, foldAuthoredPhases: foldAuthoredPhases, scheduleFromDb: scheduleFromDb, scheduleFromRun: scheduleFromRun, pricedPerTask: pricedPerTask, lineKey: lineKey, isTag: isTag, lineQty: lineQty, lineAmounts: lineAmounts, BIM_BASE: BIM_BASE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else global.ProjFold = API;
 })(typeof self !== 'undefined' ? self : this);

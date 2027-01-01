@@ -461,13 +461,14 @@
       for (var i = 0; i < guids.length; i += 900) {
         var chunk = guids.slice(i, i + 900);
         var ph = chunk.map(function () { return '?'; }).join(',');
-        var rows = A.dbQuery(
+        var text =
           "SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.count(A.db, 'm.guid', 'selcost.cnt') + " cnt, " +
           ProvTotals.sum(A.db, 'MAX(t.bbox_x,t.bbox_y,t.bbox_z)', 'm.guid', 'selcost.len') + " len, " + ProvTotals.sum(A.db, _AREA_EXPR_SC, 'm.guid', 'selcost.area') + " area, " +
           ProvTotals.sum(A.db, 't.bbox_x*t.bbox_y*t.bbox_z', 'm.guid', 'selcost.vol') + " vol " +
           "FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid " +
           "WHERE m.guid IN (" + ph + ") AND t.bbox_x IS NOT NULL AND t.bbox_x>0 " +
-          "GROUP BY m.discipline, m.ifc_class, m.storey", chunk) || [];
+          "GROUP BY m.discipline, m.ifc_class, m.storey";
+        var rows = A.dbQuery(StatedLen.sql(A.db, text), chunk) || [];
         rows.forEach(function (r) {
           var k = (r[0] || '_') + '|' + (r[1] || '_') + '|' + (r[2] || '_');
           var a = agg[k] || (agg[k] = { disc: r[0] || '_', cls: r[1] || '_', storey: r[2] || '_', cnt: 0, len: 0, area: 0, vol: 0 });
@@ -476,7 +477,7 @@
       }
       var priced = [], elements = 0;
       Object.keys(agg).forEach(function (k) {
-        var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty, unpriced = false;
+        var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', unpriced = !!rt && rt.rate == null, rate = rt && !unpriced ? rt.rate : 0, qty;   // a row of the rate table without a price (IfcCableSegment): its unit is known, its rate is not set
         // §CIVIL_RATES (re-landed; #1915 lost it in the ONE-cost refactor, W-CIVIL-FIND-ERP FAIL 9): a civil discipline prices by DISCIPLINE (rates.js civilPricing), never by the proxy class's building rate
         var cp = (typeof window !== 'undefined' && window.civilPricing) ? window.civilPricing(a.disc) : null;
         if (cp) { rt = null; unit = cp.unit; rate = cp.rate; unpriced = cp.unpriced; }
@@ -494,7 +495,7 @@
       var t0 = Date.now(), p = _erpPush && _erpPush.basisAmount ? _erpPush.basisAmount(set) : null;
       if (!p) return null;
       if (p.capped) { console.log('[RP-C] §FIND_COST_SKIP elems=' + p.elements + ' > cap=' + _SELCOST_CAP); return { capped: true, elements: p.elements, cost: 0, cur: _cur(), pack: _pack() }; }
-      return { capped: false, elements: p.elements, costExact: p.totalExact, lines: p.lines, tasks: p.tasks, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
+      return { capped: false, elements: p.elements, notSet: p.notSet, apart: p.apart, costExact: p.totalExact, lines: p.lines, tasks: p.tasks, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
     }
     // ── §COST_ONE_BASIS (owner 2026-11-22): the cost of a model is rate x quantity in the rate's own unit, ONE function. Every readout
     // that shows a model/selection cost (the Find bar, the > ERP push, Ask "total cost") goes through here: _pushBasis -> ProjFold.lineAmounts.
@@ -503,7 +504,7 @@
     A.costBasis = function (set) {
       var t0 = Date.now(), p = _erpPush && _erpPush.basisAmount ? _erpPush.basisAmount(set, { uncapped: true }) : null;
       if (!p) return null;
-      return { exact: p.totalExact, elements: p.elements, lines: p.lines, tasks: p.tasks, detail: p.detail, unpriced: p.unpriced, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
+      return { exact: p.totalExact, elements: p.elements, notSet: p.notSet, apart: p.apart, lines: p.lines, tasks: p.tasks, detail: p.detail, unpriced: p.unpriced, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
     };
     A.costText = function (cur, exact) {
       if (!_erpPush) return Promise.resolve(cur + ' ' + exact);
@@ -531,8 +532,10 @@
         el.title = 'Cost as the push would post it · ' + res.elements + ' elements · ' + res.lines + ' lines · ' + (res.tasks ? res.tasks + ' 4D tasks' : 'no 4D schedule') + ' · pack ' + res.pack;
         var paint = function (prec) {
           if (NF._lastSelSet !== set) return;   // the selection moved on while the precision was read
-          el.textContent = _erpPush.centsText(res.cur, res.costExact, prec);
-          console.log('[RP-C] §FIND_COST scope="' + (scopeLabel || '') + '" elements=' + res.elements + ' cost=' + el.textContent.replace(/^\S+\s/, '').replace(/,/g, '') +
+          var txt = _erpPush.centsText(res.cur, res.costExact, prec), ns = res.notSet;
+          el.textContent = ns && ns === res.elements ? 'rate not set' : txt + (ns ? ' · rate not set for ' + ns : '');   // never a silent 0
+          if (res.apart) el.textContent += ' · ' + res.apart.n + ' ' + res.apart.label + ' apart';   // ordered in a project of their own (find_erp_push.js _pushBasis)
+          console.log('[RP-C] §FIND_COST scope="' + (scopeLabel || '') + '" elements=' + res.elements + (ns ? ' rateNotSet=' + ns : '') + ' cost=' + txt.replace(/^\S+\s/, '').replace(/,/g, '') +
             ' costExact=' + res.costExact + ' basis=' + (res.tasks ? 'tasks:' + res.tasks : 'none') + ' lines=' + res.lines + ' precision=' + prec + ' cur=' + res.cur + ' pack=' + res.pack + ' ms=' + res.ms);
         };
         var known = _erpPush.precisionNow(res.cur);

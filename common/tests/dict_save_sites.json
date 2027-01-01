@@ -145,7 +145,9 @@
   {"file":"modeller/cable_elements.js","line":54,"commit":"ec8dc234b","fn":"write","table":"element_instances","verb":"insert","via":"run","cols":["guid","geometry_hash"],"where":[]},
   {"file":"modeller/cable_elements.js","line":56,"commit":"ec8dc234b","fn":"write","table":"component_geometries","verb":"insert","via":"run","cols":["geometry_hash","vertices","faces"],"where":[]},
   {"file":"modeller/cable_elements.js","line":43,"commit":"325719d03","fn":"write","table":"element_steps","verb":"remove","via":"run","cols":["guid"],"where":[]},
-  {"file":"modeller/cable_elements.js","line":56,"commit":"325719d03","fn":"write","table":"element_steps","verb":"insert","via":"run","cols":["guid","step","seq","qty","unit","done_qty","start","finish"],"where":[]}
+  {"file":"modeller/cable_elements.js","line":56,"commit":"325719d03","fn":"write","table":"element_steps","verb":"insert","via":"run","cols":["guid","step","seq","qty","unit","done_qty","start","finish"],"where":[]},
+  {"file":"modeller/cable_elements.js","line":53,"commit":"fc80eb819","fn":"write","table":"elements_meta","verb":"update","via":"run","cols":["building"],"where":["guid"]},
+  {"file":"viewer/proj_fold.js","line":155,"commit":"d88bc87a6","fn":"_fillHeader","table":"c_project","verb":"update","via":"run","cols":["salesrep_id","m_warehouse_id","c_paymentterm_id"],"where":["c_project_id"]}
  ],
  "stays": [
   {"file":"viewer/find_erp_push.js","line":496,"commit":"ac63bee2f","fn":"_pushToErpNow","table":"c_project","sql":"UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?","why":"no schema to prove against: the column BIM_ViewerURL is added at run time by erp/ad_bim_link_overlay.js, the ERP seed does not hold it"},

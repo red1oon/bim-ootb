@@ -15,6 +15,8 @@
 (function (global) {
   'use strict';
 
+  // the length an element states wins over its box (common/stated_length.js, one owner; the page loads it first). A file that states none: the query is unchanged.
+  var _SLEN = (typeof module !== 'undefined' && module.exports) ? require('../common/stated_length.js') : null;
   var DAY_SECS = 28800;   // owner default (_productivity_basis_secs); env.LABOR_RATES._productivity_basis_secs overrides
 
   function _params(op) { var p = op && op.parameters; return typeof p === 'string' ? JSON.parse(p) : (p || {}); }
@@ -58,10 +60,11 @@
 
   // readRecord(db, guid) -> {guid, cls, name, dims:[bx,by,bz]} | null — the element's RECORD (element_transforms ⋈ elements_meta).
   function readRecord(db, guid, fallback) {
-    var r;
+    var r, SL = global.StatedLen || _SLEN;
     try {
-      r = db.exec("SELECT m.ifc_class, m.element_name, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m " +
-        "JOIN element_transforms t ON m.guid=t.guid WHERE m.guid='" + _q(guid) + "' AND t.bbox_x IS NOT NULL");
+      var sql = "SELECT m.ifc_class, m.element_name, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m " +
+        "JOIN element_transforms t ON m.guid=t.guid WHERE m.guid='" + _q(guid) + "' AND t.bbox_x IS NOT NULL";
+      r = db.exec(SL ? SL.sql(db, sql) : sql);
     } catch (e) { r = []; }   // a DB without element_transforms (e.g. a user IFC opened directly) -> the op-log fallback below
     if (!r.length || !r[0].values.length) { var fb = fallback ? fallback(guid) : null; if (fb) { var q4 = function (x) { return Math.round((x || 0) * 1e4) / 1e4; }; return { guid: guid, cls: fb.cls, name: fb.name || null, dims: [q4(fb.dims[0]), q4(fb.dims[1]), q4(fb.dims[2])], source: 'oplog' }; } return null; }
     var v = r[0].values[0];
@@ -107,8 +110,8 @@
     var before = rec.dims.slice();
     var after = [before[0] * n.fx, before[1] * n.fy, before[2] * n.fz];
     var rt = env.RATES && env.RATES[rec.cls];
-    var unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0;
-    var priced = !!rt;
+    var priced = !!rt && rt.rate != null;   // a rate row without a price (IfcCableSegment) is a rate not set
+    var unit = rt ? rt.unit : 'EA', rate = priced ? rt.rate : 0;
     var qB = qtyOf(unit, before), qA = qtyOf(unit, after);
     var HU = _BD.RoundingMode.HALF_UP;
     // ONE PRICING BASIS (red1 2026-09-30, Q1): the Project Order line's basis (proj_fold: round(rate x qty) to 0 dp, HALF_UP). The hover Δ, a fresh fold and a VO are all

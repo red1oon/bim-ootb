@@ -119,7 +119,7 @@ var ICONS = {
 // swaps rendered text. Fixed list, unmapped code falls back to itself (never blank/invented).
 var DISC_LABELS = {
   ACMV: 'Air-Conditioning', ELEC: 'Electrical', PLB: 'Plumbing', PLMB: 'Plumbing',
-  FP: 'Fire Protection', STR: 'Structure', ARC: 'Architecture', MEP: 'Mechanical & Electrical'
+  FP: 'Fire Protection', STR: 'Structure', ARC: 'Architecture', MEP: 'Mechanical & Electrical', CABLE: 'Cabling'
 };
 function friendlyDisc(code) { return DISC_LABELS[code] || code; }
 
@@ -2422,7 +2422,11 @@ function setupPanels(A) {
       // 4D / 5D references a user edits to their own (the loaders read these keys: rates.js loadRateTemplate json_rates_<pack>,
       // tm_sched_xray.js json_4d_template, rates.js loadSequenceRules json_sequence_rules). The rate pack entry follows the active pack.
       { get id() { return 'rates_' + _activePack(); }, get label() { return '5D Rate Pack (' + _activePack() + ')'; },
-        get url() { return 'rates/' + _activePack() + '.json'; }, get storageKey() { return 'json_rates_' + _activePack(); } },
+        get url() { return 'rates/' + _activePack() + '.json'; }, get storageKey() { return 'json_rates_' + _activePack(); },
+        // the rates not set yet are listed first (common/work_steps.js withUnset)
+        fill: function(raw) {
+          return A.lazy('worksteps').then(function() { return window.WorkSteps.withUnset(raw, window.RATES, A.db, friendlyDisc); }).catch(function(e) { console.warn('§RATE_EDIT_UNSET ' + (e && e.message)); return raw; });
+        } },
       { id: '4d_template', label: '4D Schedule Template (phases, durations)', url: 'rates/4D_template.json', storageKey: 'json_4d_template' },
       { id: 'sequence_rules', label: '4D Sequence & Labour Rules', url: 'rates/sequence_rules.json', storageKey: 'json_sequence_rules' },
       { id: 'schedule',    label: '4D Schedule (this building)', source: 'db', storageKey: 'json_schedule',
@@ -2479,7 +2483,7 @@ function setupPanels(A) {
         try { rawP = Promise.resolve(entry.project()); } catch (e) { rawP = Promise.reject(e); }
       } else {
         if (typeof window.loadJsonWithOverrides !== 'function') return;
-        rawP = loadJsonWithOverrides(entry.url, entry.storageKey);
+        rawP = loadJsonWithOverrides(entry.url, entry.storageKey).then(function(raw) { return entry.fill ? entry.fill(raw) : raw; });
       }
 
       rawP.then(function(raw) {
@@ -2550,7 +2554,7 @@ function setupPanels(A) {
     // rows its cost came from (with ?rates=<pack>, the pack the Modeller priced with). The SAME editor the hub opens; nothing new is edited here.
     try { if (new URLSearchParams(location.search).get('edit') === 'rates') (function wait(n) {
       var pk = window.RATE_TEMPLATE_NAME, want = new URLSearchParams(location.search).get('rates');
-      if (!pk || (want && pk !== want)) { if (n < 240) setTimeout(function () { wait(n + 1); }, 250); else console.warn('§EDIT_RATES_LINK no pack loaded in 60 s (want ' + want + ')'); return; }
+      if (!pk || (want && pk !== want) || (!A.db && n < 60)) { if (n < 240) setTimeout(function () { wait(n + 1); }, 250); else console.warn('§EDIT_RATES_LINK no pack loaded in 60 s (want ' + want + ')'); return; }
       var e = _jsonRegistry.filter(function (x) { return /^rates_/.test(x.id); })[0];
       if (!e) { console.warn('§EDIT_RATES_LINK no rate-pack entry'); return; }
       _openJsonEditor(e); console.log('§EDIT_RATES_LINK opened pack=' + pk + ' entry=' + e.id + ' storage=' + e.storageKey);

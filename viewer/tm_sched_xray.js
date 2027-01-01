@@ -803,7 +803,7 @@
         var realQty = (frag.fragmented[cls] && frag.area[guid] != null) ? frag.area[guid] : null;
         var hasGeom = bx > 0 || by > 0 || bz > 0;
         var avgLen = lin.avgLength[cls];
-        var lengthRatio = (realQty == null && hasGeom && avgLen > 0) ? Math.max(bx, by, bz) / avgLen : null;
+        var lengthRatio = (realQty == null && hasGeom && avgLen > 0) ? ((lin.length && lin.length[guid]) || Math.max(bx, by, bz)) / avgLen : null;   // as schedule_author.js _buildScheduleElements
         var avgArea = area.avgArea[cls];
         var areaRatio = (realQty == null && lengthRatio == null && hasGeom && avgArea > 0 &&
                          area.area[guid] > 0) ? area.area[guid] / avgArea : null;

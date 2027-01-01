@@ -6,13 +6,14 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
+const StatedLen = require(path.join(ROOT, 'common', 'stated_length.js'));   // the length an element states wins over its box
 
 // per-element quantities (one row per element with a size) — grouped below, never re-measured
 function elementQty(db, building) {
   const blds = [].concat(building).map(b => "'" + String(b).replace(/'/g, "''") + "'").join(',');   // a DB may hold several buildings (disciplines of one set): all of them, never the first only (§5.40)
   const areaExpr = 'MAX(t.bbox_x,t.bbox_y,t.bbox_z) * CASE WHEN t.bbox_x>=t.bbox_y AND t.bbox_x>=t.bbox_z THEN MAX(t.bbox_y,t.bbox_z) WHEN t.bbox_y>=t.bbox_x AND t.bbox_y>=t.bbox_z THEN MAX(t.bbox_x,t.bbox_z) ELSE MAX(t.bbox_x,t.bbox_y) END';
   const sql = "SELECT m.guid, m.discipline, m.ifc_class, m.storey, MAX(t.bbox_x,t.bbox_y,t.bbox_z), " + areaExpr + ", t.bbox_x*t.bbox_y*t.bbox_z FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid WHERE m.building IN (" + blds + ") AND t.bbox_x IS NOT NULL AND t.bbox_x>0";
-  const res = db.exec(sql);
+  const res = db.exec(StatedLen.sql(db, sql));
   return (res.length ? res[0].values : []).map(r => ({ guid: r[0], disc: r[1], cls: r[2], storey: r[3], len: r[4] || 0, area: r[5] || 0, vol: r[6] || 0 }));
 }
 
@@ -34,9 +35,9 @@ function compute5D(db, building, schedule) {
 
 function apply5DRates(rows, RATES) {
   return rows.map(r => {
-    const rt = RATES[r.cls]; let unit = rt ? rt.unit : 'EA'; const rate = rt ? rt.rate : 0; let qty;
+    const rt = RATES[r.cls], unpriced = !!rt && rt.rate == null; let unit = rt ? rt.unit : 'EA'; const rate = rt && !unpriced ? rt.rate : 0; let qty;   // a rate row without a price: rate not set
     if (unit === 'M') qty = r.length_m; else if (unit === 'M2') qty = r.area_m2; else if (unit === 'M3') qty = r.vol_m3; else { unit = rt ? unit : 'EA'; qty = r.count; }
-    return { disc: r.disc, cls: r.cls, storey: r.storey, count: r.count, unit, qty, rate, cost: Math.round(rate * qty), guids: r.guids };
+    return { disc: r.disc, cls: r.cls, storey: r.storey, count: r.count, unit, qty, rate, cost: Math.round(rate * qty), guids: r.guids, ...(unpriced ? { unpriced } : {}) };
   });
 }
 

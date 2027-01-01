@@ -93,7 +93,8 @@ const INPUTS = ['schedule_gate.js', 'schedule_author.js', 'support_sweep.js', 'c
                 // §CACHE_PLAYED_LAYER: the played layer is produced by these — a change to any of
                 // them changes what the movie reveals, so it must change the cache key too.
                 'time_machine.js', 'gantt_model.js', 'location_axis.js',
-                'lib/room_walker.js', 'lib/level_deriver.js'];
+                'lib/room_walker.js', 'lib/level_deriver.js',
+                '../common/stated_length.js'];   // schedule_author.js weighs and prices a length through it
 
 // ── LAYERS — self-describing, so a judge can print what it judged without knowing this file ──────
 const LAYERS = {

@@ -574,7 +574,7 @@
     // invented mapping for a code outside it (unmapped code falls back to itself, never blank).
     var DISC_LABELS = {
       ACMV: 'Air-Conditioning', ELEC: 'Electrical', PLB: 'Plumbing', PLMB: 'Plumbing',
-      FP: 'Fire Protection', STR: 'Structure', ARC: 'Architecture', MEP: 'Mechanical & Electrical'
+      FP: 'Fire Protection', STR: 'Structure', ARC: 'Architecture', MEP: 'Mechanical & Electrical', CABLE: 'Cabling'
     };
     function friendlyDisc(code) { return DISC_LABELS[code] || code; }
 

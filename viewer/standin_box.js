@@ -10,11 +10,13 @@
   'use strict';
   var SHARE = 0.10, MIN_INSIDE = 20;
   // row layout = streaming.js stream query: 0 guid, 1 geometry_hash, 4-6 centre, 11 ifc_class, 12 element_name, 13-15 bbox extents
-  function find(rows, isBox) {
+  // off: guid -> the middle of its box from its centre columns (element_box_offset; none = 0)
+  function find(rows, isBox, off) {
     var t0 = Date.now(), n = rows.length, idx = [], i;
     for (i = 0; i < n; i++) idx.push(i);
-    idx.sort(function (a, b) { return rows[a][4] - rows[b][4]; });
-    var xs = idx.map(function (k) { return rows[k][4]; });
+    var at = rows.map(function (r) { var o = off && off[r[0]]; return o ? [r[4] + o[0], r[5] + o[1], r[6] + o[2]] : [r[4], r[5], r[6]]; });
+    idx.sort(function (a, b) { return at[a][0] - at[b][0]; });
+    var xs = idx.map(function (k) { return at[k][0]; });
     function lower(v) { var lo = 0, hi = xs.length; while (lo < hi) { var m = (lo + hi) >> 1; if (xs[m] < v) lo = m + 1; else hi = m; } return lo; }
     var judged = 0, out = [], shares = [];
     for (i = 0; i < n; i++) {
@@ -22,9 +24,9 @@
       if (r[13] == null || r[14] == null || r[15] == null || !isBox(r[1])) continue;
       judged++;
       var hx = r[13] / 2, hy = r[14] / 2, hz = r[15] / 2, inside = 0;
-      for (var j = lower(r[4] - hx); j < xs.length && xs[j] <= r[4] + hx; j++) {
-        var o = rows[idx[j]]; if (o === r) continue;
-        if (Math.abs(o[5] - r[5]) < hy && Math.abs(o[6] - r[6]) < hz) inside++;
+      for (var c = at[i], j = lower(c[0] - hx); j < xs.length && xs[j] <= c[0] + hx; j++) {
+        var o = at[idx[j]]; if (o === c) continue;
+        if (Math.abs(o[1] - c[1]) < hy && Math.abs(o[2] - c[2]) < hz) inside++;
       }
       var share = n > 1 ? inside / (n - 1) : 0, rec = { guid: r[0], cls: r[11], name: String(r[12] || '').split(':')[0], inside: inside, share: share };
       if (share >= SHARE && inside >= MIN_INSIDE) out.push(rec); else shares.push(share);
@@ -33,9 +35,10 @@
     return { standins: out, judged: judged, maxShareLeft: shares.length ? Math.max.apply(null, shares) : 0, ms: Date.now() - t0 };
   }
   /** Log the result and return rows without the stand-ins. isBox(hash) -> true when that mesh has <= 12 triangles. */
-  function filterRows(rows, isBox, label) {
+  function filterRows(rows, isBox, label, db) {
     if (!rows.length) { console.log('§RVT_STANDIN_BOXES bld=' + (label || '?') + ' elements=0 VACUOUS — nothing judged'); return rows; }
-    var r = find(rows, isBox), drop = {};
+    var off = {}; try { var q = db.exec('SELECT guid, ox, oy, oz FROM element_box_offset'); if (q.length) q[0].values.forEach(function (v) { off[v[0]] = v.slice(1); }); } catch (e) { /* no such table */ }
+    var r = find(rows, isBox, off), drop = {};
     r.standins.forEach(function (s) { drop[s.guid] = 1; });
     console.log('§RVT_STANDIN_BOXES bld=' + (label || '?') + ' elements=' + rows.length + ' box_shaped_judged=' + r.judged + ' standins=' + r.standins.length +
       ' top=[' + r.standins.slice(0, 8).map(function (s) { return s.cls + ':' + s.name.slice(0, 28) + ':' + (100 * s.share).toFixed(1) + '%'; }).join(' | ') + ']' +
