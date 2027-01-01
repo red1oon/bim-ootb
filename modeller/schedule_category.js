@@ -60,8 +60,13 @@
     var ends = [[Infinity, -Infinity], [Infinity, -Infinity]]; for (var i = 0; i < p.length; i += 3) [a.mn, a.mx].forEach(function (z, e) { if (Math.abs(p[i + a.k] - z) > 1e-3) return; var v = p[i + other.k]; ends[e] = [Math.min(ends[e][0], v), Math.max(ends[e][1], v)]; });
     var ok = ends.every(function (e) { return e[1] - e[0] >= other.ext / 2; }); flats.set(k, ok); return ok;
   }
+  /** What the element stands in, as { fid } or { guid }: a host without a row of its own is known by the file's relation only. null = nothing. */
+  function hostOf(e) {
+    var h = e.fid != null ? window.Bonsai.relations.hostOf(e.fid) : null, X = window.swXEdges, fidOf = window.__arcFidByGuid || {}; if (h != null) return { fid: +h };
+    var x = e.fid != null && e.guid && X && X.fills ? X.fills.find(function (r) { return r.filling_guid === e.guid && r.host_guid != null && fidOf[r.host_guid] == null; }) : null; return x ? { guid: x.host_guid } : null;
+  }
   /** The sizes of one element: { heading: { value, k, path, source } }; without k it is text. */
-  function sizes(e, ops) {
+  function sizes(e, ops, host) {
     var out = {}; if (e.fid == null) return out; var o = DP().rowOf(e.fid, ops), P = par(o), R = DP().rows(e.fid, ops) || [];
     R.forEach(function (r) { var h = ctx.sizeName(r.path, e.cls); if (h && isFinite(r.value)) out[h] = { value: r.value, k: r.path, path: r.path, source: r.source }; });
     if (o.op_type !== 'GEOM_INSERT') {
@@ -73,17 +78,17 @@
     var G = P.realGeomHash && !P.anchorOnly && window.Bonsai.library.realGeometryEntry(P.realGeomHash), a = G && window.FamilyFlex.planFor(P.realGeomHash, G.v, G.f).axes; if (!a) return out;
     var put = function (h, ax, other) { if (!out[h] && (!other || flat(P.realGeomHash, G.v, ax, other))) out[h] = { value: num(ax.ext) }; }, long = ctx.sizeName('w', e.cls);
     put(ctx.sizeName('h', e.cls), a.h); put(long, a.w, a.d);
-    if (window.Bonsai.relations.hostOf(e.fid) == null) put(long === 'Width' ? 'Depth' : ctx.sizeName('h', e.cls) === 'Thickness' ? 'Width' : 'Thickness', a.d, a.w);   // what fills an opening has its depth from its frame: not listed
+    if (!host) put(long === 'Width' ? 'Depth' : ctx.sizeName('h', e.cls) === 'Thickness' ? 'Width' : 'Thickness', a.d, a.w);   // what fills an opening has its depth from its frame: not listed
     return out;
   }
-  function nameOf(fid) { var hit = null; stand().forEach(function (L) { if (!hit) hit = L.find(function (e) { return e.fid === +fid; }); }); return hit ? (hit.type || label(hit.cls)) + ' ' + (/^#/.test(hit.no) ? hit.no : hit.no ? '#' + hit.no : '') : '#' + fid; }
+  function nameOf(h) { var hit = null; stand().forEach(function (L) { if (!hit) hit = L.find(function (e) { return h.fid != null ? e.fid === h.fid : e.guid === h.guid; }); }); return hit ? (hit.type || label(hit.cls)) + ' ' + (/^#/.test(hit.no) ? hit.no : hit.no ? '#' + hit.no : '') : h.fid != null ? '#' + h.fid : ''; }
   /** One category's table: { name, n, columns: [heading], rows: [{ fid, guid, op_type, cells: { heading: { value, k?, path?, source? } } }] }, from the first row to `upto`. */
   function table(name, upto) {
     var ops = DP().liveOps(), L = (stand().get(name) || []).slice(), hosts = {}, seen = {}, t = function (v) { return v == null ? '' : String(v); };
     var key = function (e) { return [t(e.level), t(e.type), t(e.no)]; }; L.sort(function (a, b) { var x = key(a), y = key(b); return x[0].localeCompare(y[0]) || x[1].localeCompare(y[1]) || x[2].localeCompare(y[2], 'en', { numeric: true }) || (t(a.guid) < t(b.guid) ? -1 : 1); });
     var rows = L.slice(0, upto || L.length).map(function (e) {
-      var T = e.fid != null ? DP().typeOf(e.fid, ops) : null, h = e.fid != null ? window.Bonsai.relations.hostOf(e.fid) : null, C = sizes(e, ops), set = function (k, v) { if (v != null && v !== '') C[k] = { value: v }; };
-      set('Number', e.no); set('Type', T && !T.missing ? T.name : e.type || file.types[e.guid]); set('Level', e.level); set('Area of its box', e.box ? num(e.box) : null); if (h != null) set('Host', hosts[h] || (hosts[h] = nameOf(h).trim()));
+      var T = e.fid != null ? DP().typeOf(e.fid, ops) : null, h = hostOf(e), hk = h && (h.fid != null ? h.fid : h.guid), C = sizes(e, ops, h), set = function (k, v) { if (v != null && v !== '') C[k] = { value: v }; };
+      set('Number', e.no); set('Type', T && !T.missing ? T.name : e.type || file.types[e.guid]); set('Level', e.level); set('Area of its box', e.box ? num(e.box) : null); if (h) set('Host', hosts[hk] || (hosts[hk] = nameOf(h).trim()));
       Object.keys(C).forEach(function (k) { seen[k] = 1; }); return { fid: e.fid != null ? e.fid : null, guid: e.guid, type: T && !T.missing ? { key: T.key, name: T.name } : null, op_type: e.fid != null ? DP().rowOf(e.fid, ops).op_type : null, cells: C }; });
     var has = function (k) { return seen[k]; }, mid = Object.keys(seen).filter(function (k) { return ORDER.indexOf(k) < 0 && LAST.indexOf(k) < 0; });
     return { name: name, n: L.length, columns: ORDER.filter(has).concat(mid, LAST.filter(has)), rows: rows };

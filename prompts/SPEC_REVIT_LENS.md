@@ -373,7 +373,7 @@ A class is read as its words: `IfcWall` and `IfcWallStandardCase` are Walls, `If
 |---|---|
 | number, type, level | the element's name in the file (`BOMTree.partName`), the type given here or the file's `element_type`, `elements_meta.storey` or the level it was drawn on |
 | Length / Width, Height, Thickness | the Properties panel's own rows (`DesignerParam.rows`), under the size boxes' own words; what the panel does not offer for change is read from the part's own shape and stands as text. A part that stands at an angle to its own axes gives no length and no thickness: empty |
-| host | what fills an opening of what: `Bonsai.relations.hostOf` |
+| host | what fills an opening of what: `Bonsai.relations.hostOf`. A host the model has no row for (the roof a skylight stands in, when the file gives that roof no shape of its own) is read from the file's own relation (`swXEdges.fills`) |
 | area of a room | drawn here: the area of its outline, as the IFC export states it. Of a file: **"Area of its box"**, length × width of the box, for the opened building holds no outline. In Duplex it is the room's area for 13 of 21; for the 8 that are not rectangles it is too large. So the column says what it is |
 One owner: `modeller/schedule_category.js` (which elements, which columns, which values). The panel draws them.
 
