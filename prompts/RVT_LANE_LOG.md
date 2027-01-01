@@ -2792,3 +2792,14 @@ The set holds an edge's heights on its two sides, not which face it lies on. The
 | advanced, basic (2026) | 146, 51 | 0, 0 | 0, 0 |
 The School's refusals: joined walls whose order would change 106 · a wall of the run refused 99 · geometry not reached 78 · edges on a face not known 55 · slanted faces 37 · top not at level plus offset 31 · the top cut 19 · others 13.
 **Not proven:** a write on a file of 2023, 2024 or 2025 · on the School · that the counts of the base offset equal those of the top · the length, not begun · what Revit does on opening: does it accept the file, does it keep the neighbours and the room's area.
+
+## §RVT-BOX-WALL — SPEC 2027-01-01, written before any code (row 1 of §RVT-GAP-VIEWS: a wall drawn as the box around it)
+**Issue:** a straight wall that stands at an angle is drawn as the box of its record, many times too big, through the roof, and its `Thickness` is stated as the box's: 3.50 m on a wall of 0.62 m (public Snowdon sample saved by 2026, S11).
+**Measured before the spec** (S11, 82 walls drawn from the trimmed box; Revit's own volume): 8 of the 9 whose box is thicker than their type are wrong, 2 of the 73 others. S12: 2 walls of 50 mm drawn 2.6 m thick.
+Each of the S11 eight states its own straight line in its record (RvtIO's schema reader walks it: direction -0.91, 0.41), so the data is in the file.
+**Question 1:** which condition keeps such a wall from being drawn along its own line? Named per wall by a log line of our reader, not guessed.
+**Question 2:** where the line or the layers cannot be had, is the saved shape whole?
+**What is built, in this order:** (a) the condition found in question 1 mended, if what it guards against can be told apart; (b) a wall whose trimmed box is thicker than its type is never called its body: it takes its saved shape where that is whole, else it stays a box and SAYS so (`partition_element_record_bbox`, the mark rvt-rs already gives such boxes, #2369), and its box's depth is not stated as its thickness.
+**Done =** on the 27 models: lost 0 against rows `k4` by the board and by Revit's own volumes (`wallvol.py`); the ten walls of S11 and the two of S12 right or marked; every other wall's body the same bytes or nearer to Revit's own figure; the walls through the roofs of S11 and S12 gone from `gap_views`.
+**RED:** the condition of (b) turned round must break right walls; a wall made thicker than its type in a unit test must be caught.
+**Credit:** rvt-rs (Apache-2.0, DrunkOnJava) reads the file; the mark of (b) is its own.
