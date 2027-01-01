@@ -148,7 +148,7 @@
       if (fl) fl.ad_org_id = k; });
   };
   var LBL_BREAK = (typeof process !== 'undefined' && process.env && process.env.LBL_BREAK) || '';   // witness negative controls only (W-ASI-BATCHREV): nofind = findReversalCostDetailAmt finds nothing; norevmas = the reversal line's MA rows are not read
-  var RCPT_BREAK = (typeof process !== 'undefined' && process.env && process.env.RCPT_BREAK) || '';   // witness negative controls only (W-RECEIPT-REVERSAL): noback = no back-date process; ownbooks = a receipt's reversal does not take the original's posted lines
+  var RCPT_BREAK = (typeof process !== 'undefined' && process.env && process.env.RCPT_BREAK) || '';   // witness negative controls only (W-RECEIPT-REVERSAL): noback = no back-date process; ownbooks = a receipt's reversal does not take the original's posted lines; origrev = a reversed document posted again is taken for its reversal (W-VOID-REVERSAL)
   var BREAK_SEG = (typeof process !== 'undefined' && process.env && process.env.LMV_BREAK) === 'nosegments';   // witness negative control only (W-POST-MOVEMENT)
 
   // ══ Doc / DocLine / FactLine — the faithful framework (acct/Doc.java, DocLine.java, Fact.java :112-170, FactLine.java) ══
@@ -248,6 +248,8 @@
     if (f.qty != null) { var q = D(f.qty).multiply(mult).negate(); if (nz(fl.c_uom_id)) { var u = trx.get('c_uom', fl.c_uom_id); q = q.setScale(u ? Number(u.stdprecision) : 0, HU); } fl.qty = N(q); }
     return true;
   }
+  // Doc_InOut / Doc_Movement / Doc_Inventory.isReversal(line): the document has a Reversal_ID AND the line a ReversalLine_ID. The document that WAS reversed has the first only: posted again, it books as it did
+  function reversalLine(revId, l) { return !!revId && (nz(l.reversalLine_ID) || RCPT_BREAK === 'origrev'); }
   // MMatchPO.isReversal :1431-1438 / MMatchInv.isReversal :459-466 (and Doc_Invoice :611): the LATER of the two rows that point at each other
   function isReversalMatch(table, m) { return nz(m.reversal_id) && mc().seqCmp(m[table + '_id'], m.reversal_id) > 0; }
   function productAcct(trx, productId, col, as) { return vc(trx, 'm_product_acct', col, 'm_product_id', productId, as.c_acctschema_id); }
@@ -300,7 +302,7 @@
     var lines = trx.find('m_inoutline', { m_inout_id: io.m_inout_id }, ['line']).filter(function (l) { return !(Y(l.isdescription) || !nz(l.m_product_id) || D(l.movementqty).signum() === 0); })
       .map(function (l) { var dl = DocLine(trx, 'm_inoutline', l); dl.qty = dbt === 'MMS' ? D(l.movementqty).negate() : D(l.movementqty); dl.pcQty = D(l.movementqty); dl.reversalLine_ID = l.reversalline_id; return dl; });   // setQty(Qty, isShipment)
     var revId = nz(io.reversal_id) ? io.reversal_id : 0;
-    function isReversalLine(l) { return !!revId && nz(l.reversalLine_ID) !== 0; }               // Doc_InOut.isReversal(line) :1143-1145
+    function isReversalLine(l) { return reversalLine(revId, l); }                              // Doc_InOut.isReversal(line) :1143-1145
     // :389/:417 `line.get_ID() > line.getReversalLine_ID()` (a line created in this Trx is '#new:i' — later than every stored id)
     function laterThan(a, b) { var na = ML.isNewId(a) ? 1e15 + Number(String(a).slice(5)) : Number(a), nb = ML.isNewId(b) ? 1e15 + Number(String(b).slice(5)) : Number(b); return na > nb; }
     if (dbt === 'MMS' && so) {                                                               // *** Sales - Shipment :198-450
@@ -857,7 +859,7 @@
     var locOrg = function (id) { return locatorOrg(trx, id); };                                                           // FactLine.getAD_Org_ID :944-976 (the locator's org once the locator is set)
     var signed = function (dl, acct, amt) { return amt.signum() < 0 ? createLine(F, ctx, dl, acct, as.c_currency_id, null, amt.abs()) : createLine(F, ctx, dl, acct, as.c_currency_id, amt, null); };   // Fact.createLine(docLine, account, cur, Amt) :200-211
     for (var i = 0; i < lines.length; i++) {
-      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, rev = !!revId && nz(line.reversalLine_ID) !== 0, ml = line.row;   // isReversal(line) :310-312
+      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, rev = reversalLine(revId, line), ml = line.row;   // isReversal(line) :310-312
       if (!p) { F.err = 'Doc_Movement line without product - named'; return false; }
       if (!rev) {
         if (M.costingLevel(trx, p, as) === 'B' && !nz(line.m_attributesetinstance_id)) {                                   // :146-169 batch-lot without ASI: the MA rows' cost
@@ -920,7 +922,7 @@
     var cur = docCur, costMap = {}, docMethod = inv.costingmethod;
     var signed = function (dl, acct, amt) { return amt.signum() < 0 ? createLine(F, ctx, dl, acct, cur, null, amt.abs()) : createLine(F, ctx, dl, acct, cur, amt, null); };   // Fact.createLine(docLine, account, cur, Amt) :205-211
     for (var i = 0; i < lines.length; i++) {
-      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, adjustmentDiff = null, doPosting = true, level = null, rev = !!revId && nz(line.reversalLine_ID) !== 0, batch = p && M.costingLevel(trx, p, as) === 'B';   // isReversal(line) :519-521
+      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, adjustmentDiff = null, doPosting = true, level = null, rev = reversalLine(revId, line), batch = p && M.costingLevel(trx, p, as) === 'B';   // isReversal(line) :519-521
       if (CA) {                                                                                                                                              // :224-247
         if (!T.isStocked(p)) doPosting = false; else { level = M.costingLevel(trx, p, as); if (docMethod !== M.costingMethod(trx, p, as)) doPosting = false; }
         var org = line.ad_org_id, asiId = line.m_attributesetinstance_id || 0; if (level === 'C') { org = 0; asiId = 0; } else if (level === 'O') asiId = 0; else if (level === 'B') org = 0;
