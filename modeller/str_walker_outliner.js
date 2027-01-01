@@ -198,6 +198,7 @@
       // Same rule as ensureRooms' 'zero' state: only when the db has NO IfcSpace at all (real or curated RM_ are never
       // touched), compile from walls/doors with the SAME shared walker, into this handle AND the stashed buffer below.
       buf = _injectRoomsIfNone(db, buf, name, opts && opts.roomsFrom);
+      if (window.CableWalker) window.CableWalker.close();   // its panel belongs to the building it read
       window.__dwBuf = buf; window.__dwName = name;
       // §NOGEO_COMPOSE (Modeller trigger — see the function's own doc above): compose geometry-less
       // aggregate-parents from their real IfcRelAggregates children NOW, so swbInit, the BOM-graph
@@ -788,7 +789,7 @@
   function _showFileServices(db, gdb, key) {
     var go = function () { try { window.FileServices.show(db, gdb, key, window.__arcFidByGuid || {}); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh(); } catch (e) { console.error(TAG + ' §FILE-SERVICES FAIL ' + (e && e.message) + ' building=' + key); } };
     if (window.FileServices) { go(); return Promise.resolve(); }
-    return new Promise(function (res) { var s = document.createElement('script'); s.src = 'file_services.js?v=66f554f0'; s.onload = function () { go(); res(); }; s.onerror = function () { console.warn(TAG + ' §FILE-SERVICES FAIL file_services.js did not load: the file\'s services are not shown'); res(); }; document.head.appendChild(s); });
+    return new Promise(function (res) { var s = document.createElement('script'); s.src = 'file_services.js?v=cde4d8b6'; s.onload = function () { go(); res(); }; s.onerror = function () { console.warn(TAG + ' §FILE-SERVICES FAIL file_services.js did not load: the file\'s services are not shown'); res(); }; document.head.appendChild(s); });
   }
   // §CABLING (bim-compiler prompts/datacentre_cabling.md §B5): a .db that states its trays' ends is opened to be walked, so its own services are seen as a raw file's are
   // and "Cabling" stands in the Walk list (modeller.html reads window.__dwCabling: how many cables its list holds, null = nothing to walk)
@@ -1257,6 +1258,7 @@
   // `__arcFidByGuid` bridge and could silently exclude/misjudge a clash using stale-building adjacency.
   function onClear() {
     ready = false; lastEx = [];
+    if (window.CableWalker) window.CableWalker.close();
     window.__dwBuf = null; window.__dwName = null;
     window.swXEdges = null;
     // §GRIDSCOPE-FIX (2026-07-09, same §GRID-CLEAR-LEAK family): __arcGuidByFid/__arcFidByGuid (arc_editable.js

@@ -82,7 +82,7 @@
     if (!best) return null;
     var at = best.faceIndex * 3, P = best.object.userData.parts, lo = 0, hi = P.length - 1;
     while (lo < hi) { var mid = (lo + hi + 1) >> 1; if (P[mid].at <= at) lo = mid; else hi = mid - 1; }
-    return S.by[P[lo].guid] ? { guid: P[lo].guid, distance: best.distance, point: best.point } : null;
+    return S.by[P[lo].guid] ? { guid: P[lo].guid, distance: best.distance, point: best.point, face: best.face, object: best.object, ix: S.by[P[lo].guid].ix } : null;   // ix = its own triangles in the shape it shares
   }
   // take hold of one part: its seed op as one row in a group of its own, its shape registered, the bridge told, this file's copy gone. Returns its feature id, or null (said in the log).
   async function hold(guid) {

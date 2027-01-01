@@ -995,11 +995,17 @@
       if (NF.elSelected) NF.elSelected.style.display = 'flex';
       try { NF._updateSelCost(set, label); } catch (e) { console.log('§ZOOM-SCOPE_BAR_ERR ' + e.message); }
     }
+    // One element by its own name; without a drawn shape (a cable nobody could follow) the bar says so instead of an empty picture.
+    function _oneName(guid, lit) {
+      var n = ''; try { var r = A.db.exec('SELECT element_name FROM elements_meta WHERE guid=?', [guid]); n = r.length ? String(r[0].values[0][0] || '') : ''; } catch (e) { console.log('§ZOOM-SCOPE name err=' + e.message); }
+      return (n || 'Zoom Across · 1 item') + (lit ? '' : ' · ' + NF._t('ui_no_shape', 'no shape in this model'));
+    }
     // The ERP "Zoom Across" pill cold-opens the viewer with ?find=<scope>; we run the INCUMBENT Find on it and
     // light the matches with the SAME highlighter a pick/Find-zoom uses (A.focusElement). NO parallel highlighter.
     //   scope = a comma-separated guid set  → focus those elements directly.
+    //   scope = the keys of ERP lines (class keys joined by ';', or a JSON list when a line names one element) → the elements those lines stand for, among opts.within = the elements the project was made of
     //   scope = a single IFC class (default) → drive the Find panel (elName→class) and focus the result set.
-    A.applyFindScope = function (scope) {
+    A.applyFindScope = function (scope, opts) {
       scope = String(scope || '').trim();
       if (!scope) { console.log('§ZOOM-SCOPE skip=empty'); return 0; }
       // §ARCH-OWNERSHIP (FUSED_4D5D_WEDGE_LANE): if the Time Machine is OPEN it is the OWNER/consumer —
@@ -1008,12 +1014,21 @@
       var _tmSt = null; try { _tmSt = window.tmGetState && window.tmGetState(); } catch (e) {}
       var tmOpen = !!(_tmSt && _tmSt.active && typeof window.tmJumpToElement === 'function');
 
+      var _ids = function (t) { return String(t || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }, within = _ids(opts && opts.within), keys = null, guids = null;
+      // ERP lines (bim-compiler prompts/datacentre_cabling.md §B7.6; Witness: W-ZOOM-LINE). None of their elements in this model = said, nothing lit: never the whole class instead.
+      if (scope.charAt(0) === '[') { try { keys = JSON.parse(scope); } catch (e) { keys = []; } }
+      else if (/^ifc[a-z]\w*(:[\w-]+)?(;ifc[a-z]\w*(:[\w-]+)?)*$/i.test(scope) && (within.length || /[;:]/.test(scope))) keys = scope.split(';');
+      if (keys) {
+        guids = window.ProjFold.elementsOf(A.db, keys, within);
+        console.log('§ZOOM-LINES keys=' + keys.length + ' pushed=' + within.length + ' matched=' + guids.length);
+        if (!guids.length) { document.getElementById('status').textContent = _trl('pick_label_unknown', null, 'That label is not in this model.'); return 0; }
+        if (keys.length === 1 && /^ifc/i.test(keys[0])) { try { NF._showClassCost(keys[0].split(':')[0], guids.length, guids.length === 1 ? guids[0] : undefined); } catch (e) { console.log('§ZOOM-COST wire_err=' + e.message); } }
       // guid-set: has a comma OR isn't an Ifc* class token → treat as explicit element ids.
-      if (scope.indexOf(',') >= 0 || !/^ifc[a-z]/i.test(scope)) {
-        var guids = scope.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+      } else if (scope.indexOf(',') >= 0 || !/^ifc[a-z]/i.test(scope)) guids = _ids(scope);
+      if (guids) {
         var guidSet = new Set(guids);
         var lit = A.focusElement(guidSet, { item: guids.length === 1 });
-        _revealSelectedBar(guidSet, guids.length === 1 ? ('Zoom Across · 1 item') : ('Zoom Across · ' + guids.length + ' items'));
+        _revealSelectedBar(guidSet, guids.length === 1 ? _oneName(guids[0], lit) : ('Zoom Across · ' + guids.length + ' items'));
         if (tmOpen && guids.length) {
           try { window.tmJumpToElement(guids[0]); } catch (e) {}   // TM consumes: jump to its construction moment
           console.log('§ZOOM-SCOPE route=tm kind=guids n=' + guids.length + ' moment=' + guids[0]);

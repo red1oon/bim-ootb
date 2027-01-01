@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * # ⚠ DO NOT REMOVE — W-STRUCTURAL-MARK (prompts/SPEC_REVIT_LENS.md §10.2). Read the log after every run.
- * PROVES: modeller/structural_mark.js set; modeller/structural_mark.js writer; modeller/structural_mark.js marks; modeller/open_building_db.js statedOf; modeller/designer_wall.js _marked
+ * PROVES: modeller/structural_mark.js set; modeller/structural_mark.js writer; modeller/structural_mark.js marks; modeller/structural_mark.js reader; modeller/modeller.html commitSplit; modeller/open_building_db.js statedOf; modeller/designer_wall.js _marked
  * ISSUE: the ribbon's structural wall and floor drew an unmarked wall and floor; nothing in the model or in the exported IFC said what carries load, and an opened file's own word on it was dropped.
  * Real clicks and ticks; the values are read from the log, the Properties panel and the exported IFC (web-ifc in Node, and our own extractor in the page). Two runs: an empty page, then the opened Duplex .ifc, whose elements state it.
  * STRUCTURAL_MARK_BREAK=1: the export's writer writes nothing and the tick is not kept. usage: [PART=drawn|opened] node modeller/tests/witness_structural_mark.js
@@ -36,6 +36,14 @@ gap('W-STRUCTURAL-MARK', async (t, row) => {
     await H.select(W[0].id); await pg.click('#dim-bearing input'); await t.sleep(900); const f2 = await bearing(H, await H.ifc()); row('S9', 'unticked, the first wall is written as a no', f2.IfcWall && f2.IfcWall.map(v => v.slice(0, 2)), [['Pset_WallCommon', false]]);
     await pg.reload({ waitUntil: 'load' }); await pg.waitForFunction('window.__sceneReady===true && !!window.Bonsai', { timeout: 60000 }); await H.until(async () => (await H.count()) >= n1, 20000); await t.sleep(1500);
     await H.select(D[0].id); const k = await props(); await H.select(W[0].id); row('S10', 'kept over a reload', [k, await props()], ['Yes, marked here', 'No, marked here']);
+    // §10.7: the wall drawn with the tick and unticked is split by its keys; then one piece is ticked
+    await H.plan(2, 0, 14); await H.select(W[0].id); await H.plan(2, 0, 14); const n3 = await H.count(), two = async () => { const F = await bearing(H, await H.ifc()), o = []; for (const f of [W[0].id, P2]) { await H.select(f); o.push(await props()); } return [o, (F.IfcWall || []).map(v => v[1]).sort()]; };
+    await H.blur(); await pg.keyboard.down('Shift'); await pg.keyboard.press('S'); await pg.keyboard.up('Shift'); await t.sleep(300); await H.click([2, 0, 0]); await H.until(async () => (await H.count()) > n3, 8000); await t.sleep(900); const P2 = ((await H.rows(n3)).find(r => r.op === 'GEOM_WALL') || {}).id;
+    row('S16', 'split: both pieces say what the wall said then, in the IFC too', P2 && await two(), [['No, marked here', 'No, marked here'], [false, false]]);
+    await H.select(W[0].id); await pg.click('#dim-bearing input'); await t.sleep(900); row('S17', 'one piece ticked: the other keeps its own', P2 && await two(), [['Yes, marked here', 'No, marked here'], [false, true]]);
+    const look = await pg.evaluate(async () => { const r = await Bonsai.oplog.commitGesture(Array.from({ length: 40 }, (_, i) => ({ op_type: 'GEOM_WALL', params: { axis: { line: [[20, i], [22, i]] }, thickness: 0.2, height: 3, base: { z: 0 }, justify: 'centre' } }))); Bonsai.selectMany(r.ids); await new Promise(f => setTimeout(f, 1500));
+      const O = Bonsai.oplog, real = O._geomOps; let reads = 0, n = 0; O._geomOps = function () { const L = real.apply(this, arguments); n = L.length; return L.map(o => { const p = o.parameters; return Object.defineProperty(Object.assign({}, o), 'parameters', { get() { reads++; return p; } }); }); }; try { StructuralMark.paint(); } finally { O._geomOps = real; } return { reads, n, sel: Bonsai._selSet.size }; });
+    console.log('  one look at ' + look.sel + ' selected walls: ' + look.reads + ' rows read of a log of ' + look.n); row('S18', 'forty walls selected: one look reads the log three times over at most', [look.sel, look.reads > 0 && look.reads <= 3 * look.n], [40, true]);
     await pg.evaluate(() => { Bonsai.oplog.clear(); localStorage.setItem('dagevu_modeller_ribbon', '0'); }); await t.sleep(300); await pg.reload({ waitUntil: 'load' }); await pg.waitForFunction('window.__sceneReady===true && !!window.Bonsai', { timeout: 60000 });
   }
   if (part('opened')) {

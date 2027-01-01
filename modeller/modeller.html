@@ -169,6 +169,7 @@
   <button id="b-props" data-group="view" class="on" title="Properties: show or hide the panel of the selected element"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span>Properties</span></button>
   <button id="b-extrude" data-group="build" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
   <button id="b-constrain" data-group="build" data-ctx="1" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
+  <button id="b-row" data-group="change" title="Row: repeat the selected elements in a line. Type how many and how far apart, or click where the second one goes; Enter makes them, one Ctrl+Z takes them all back"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="9" width="5" height="6" rx="1"/><rect x="9.5" y="9" width="5" height="6" rx="1"/><rect x="17" y="9" width="5" height="6" rx="1"/></svg><span>Row</span></button>
   <button id="b-cut" data-group="change" disabled title="Opening: cut a hole in the selected wall, of a width, a height and at a place you type"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
   <button id="b-insopen" data-group="change" disabled title="Copy into wall — place a copy of the selected door/window into a wall you click, cutting its own opening (one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="9" y="9" width="6" height="11"/><path d="M12 2v4"/></svg><span>Copy into wall</span></button>
   <button id="b-route" data-group="fill" disabled title="Sweep a profile along a route (MEP run)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Route</span></button>
@@ -245,7 +246,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=fdee66f3" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=e8a80d93" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -285,16 +286,16 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="modeller_history.js?v=65b96ca9" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
-<script src="open_building_db.js?v=16997048" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
-<script src="tool_rail.js?v=4b76eb3c" onerror="console.warn('§TOOL_GROUPS LOAD_FAIL tool_rail.js')"></script>
+<script src="open_building_db.js?v=643aa2bc" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
+<script src="tool_rail.js?v=8c3b885b" onerror="console.warn('§TOOL_GROUPS LOAD_FAIL tool_rail.js')"></script>
 <script src="props_panel.js?v=ebf5a022" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=6ab2bb9b" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=f1b69fb6" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=0bd0e13c" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="viewer_db_export.js?v=01ff2d11" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=3e970791" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
@@ -316,7 +317,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../viewer/standin_box.js?v=d8c5113a" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
 <script src="arc_editable.js?v=5bb85695" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=69171377" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=153ab97c" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="clipboard.js?v=83c068f6" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=e49b76c1" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
@@ -337,7 +338,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=4115ad0f" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=fe93171f" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=ddf40700" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -352,7 +353,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/sw_backfill.js?v=48804f3a"></script>
 <script src="edit_delta_ui.js?v=9fc9a90e" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
 <!-- §S9 (TM_4D5D_VARIANCE_LANE §S9): "ERP ▸ Project Order" for the selected parts. Lazy: the Viewer-side ERP owners load only when the button is clicked. -->
-<script src="proj_order_ui.js?v=c909ea23" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
+<script src="proj_order_ui.js?v=78474b73" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
 <!-- Real-placement gate (WalkerDoctrine.md §10): the ONE shared resolveRealPlacement() every leaf placement
      (fixture, pipe, future component) must route through instead of inventing a bbox constant. Loaded BEFORE
      routewalker.js, whose _rwPlaceFromBOM (Path B fixture placement) is its first wired call site. -->
@@ -363,7 +364,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=d60bf7e5" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=2d5a389c" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=370a9d3b" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=29a2d33e" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -1236,8 +1237,8 @@ const bWall = document.getElementById('b-wall');
 // §MARK (prompts/SPEC_REVIT_LENS.md §10.2 — Witness: W-STRUCTURAL-MARK): "Load-bearing" is structural_mark.js, loaded at the first selection, drawing tool or export
 let _markP = null;
 window.Bonsai.markLib = function () {
-  if (!_markP) _markP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'structural_mark.js?v=0ed2ac2e'; s.onload = res; s.onerror = () => { _markP = null; rej(new Error('structural_mark.js did not load')); }; document.head.appendChild(s); })
-    .then(() => window.StructuralMark.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, syncHistory, refresh: () => _propsPanel() })).then(() => window.StructuralMark);
+  if (!_markP) _markP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'structural_mark.js?v=1e0dd01a'; s.onload = res; s.onerror = () => { _markP = null; rej(new Error('structural_mark.js did not load')); }; document.head.appendChild(s); })
+    .then(() => window.StructuralMark.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, syncHistory, refresh: () => _propsPanel() })).then(() => window.StructuralMark).catch(e => { _markP = null; throw e; });   // the next press tries again
   return _markP;
 };
 // §FLIP (§10.4 — Witness: W-DOOR-FLIP): the two buttons of a selected door, at the first door selected
@@ -1258,7 +1259,7 @@ const _drawCtx = () => ({ canvas, camera, scene, THREE, setStat, syncHistory, au
 const _drawTool = (tool, label) => async () => {
   setStat('loading the ' + label + ' tool…');
   let W; try { W = (await Promise.all([_wallTool(), window.Bonsai.markLib()]))[0]; } catch (e) { setStat(label + ' tool did not load: ' + e.message); return; }
-  if (sketching) exitSketch(); if (window.MeasureTool && window.MeasureTool.active) window.MeasureTool.toggle(false);
+  if (sketching) exitSketch();
   W.toggle(null, _drawCtx(), tool);   // §1b WALL-SNAP: Move's snap marker
 };
 bWall.onclick = _drawTool('wall', 'Wall');
@@ -1272,12 +1273,24 @@ const bMeasure = document.getElementById('b-measure');
 let _measP = null;
 bMeasure.onclick = async () => {
   try {
-    if (!_measP) _measP = Promise.all([_wallTool(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'measure_tool.js?v=edd48c0e'; s.onload = res; s.onerror = () => rej(new Error('measure_tool.js did not load')); document.head.appendChild(s); })]).then(([W]) => { if (!W.ctx) W.toggle(false, _drawCtx());
-      window.MeasureTool.init(Object.assign({ row: document.getElementById('dim-row'), controls, pickAt }, _drawCtx(), { btn: bMeasure })); });
+    if (!_measP) _measP = Promise.all([_wallTool(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'measure_tool.js?v=67ff4039'; s.onload = res; s.onerror = () => rej(new Error('measure_tool.js did not load')); document.head.appendChild(s); })]).then(([W]) => { if (!W.ctx) W.toggle(false, _drawCtx());
+      window.MeasureTool.init(Object.assign({ row: document.getElementById('dim-row'), controls, pickAt: (x, y) => { const h = pickAt(x, y); return _ownHit(h) || h; } }, _drawCtx(), { btn: bMeasure })); });
     await _measP;
   } catch (e) { _measP = null; setStat('The measure tool did not load: ' + e.message); return; }
-  if (!window.MeasureTool.active) { if (window.DesignerWall.active) window.DesignerWall.toggle(false); if (moving) exitMove(); }
+  if (!window.MeasureTool.active) _leaveTools();   // one tool has the hand at a time
   window.MeasureTool.toggle();
+};
+// §ROW (prompts/SPEC_REVIT_LENS.md §11.3 — Witness: W-ROW-OF-COPIES): copy_row.js, loaded on the first press; the copies are the clipboard's own paste, all in one gesture
+const bRow = document.getElementById('b-row');
+let _rowP = null;
+bRow.onclick = async () => {
+  try {
+    if (!_rowP) _rowP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'copy_row.js?v=42affb4a'; s.onload = res; s.onerror = () => rej(new Error('copy_row.js did not load')); document.head.appendChild(s); }).then(() => window.CopyRow.init(Object.assign({ row: document.getElementById('dim-row'), toast, metres: _metres, ghostOf: _copyGhost, planAt: _planAt,
+      paste: (f, s) => window.Bonsai.clipboard.pasteRow(f, s), selected: () => selectedIds.size ? Array.from(selectedIds) : selectedId != null ? [selectedId] : [] }, _drawCtx(), { btn: bRow })));
+    await _rowP;
+  } catch (e) { _rowP = null; setStat('The row tool did not load: ' + e.message); return; }
+  if (!window.CopyRow.active) _leaveTools();   // Measure goes away by itself (applyModeCursor)
+  window.CopyRow.toggle();
 };
 // §SECTION (prompts/SPEC_DESIGNER_PARITY.md §9a — Witness: W-SECTION-CUT): the section cut is section_plane.js, loaded on the first click (BROWSER_BOOT_WEIGHT
 // rule 4). A view, not an edit: no row. #b-section cycles Off → Plan → Section X → Section Y; #dim-section + Enter moves the plane.
@@ -1310,7 +1323,7 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=2df703ff'; s.onload = () => { window.DesignerPalette.libSrc = 'library/palette_library.json?v=3a9a06d4'; res(window.DesignerPalette); }; s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=1a8045ce'; s.onload = () => { window.DesignerPalette.libSrc = 'library/palette_library.json?v=8401ca92'; res(window.DesignerPalette); }; s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
 // §HOST_HOLE (SPEC_PALETTE_LIBRARY.md §2a A): the opening read from the hole in a wall's own mesh, loaded when a model's types are added
@@ -1332,7 +1345,7 @@ const _ribbonLib = () => {
   if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=19c9f159')]).then(() => window.RevitLens);
   return _ribP;
 };
-bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=cbc5388e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=1a3f129a' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -1771,13 +1784,13 @@ window.__cornerJoin = cornerJoin;
 // plane = the mirror line → ONE GEOM_MIRROR row: the worker reflects each member's solid (its holes with it); its hosted doors / windows (the ONE relation
 // index's ride closure) take the rigid motion that puts them into the mirrored hole with their swing side kept (a mesh is never reflected). One Ctrl+Z.
 var _mirror = null;   // var: read by inSelectCtx / modeCursor, which may run before this line on a slow boot (no TDZ)
-const _DRAWN_T = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1 };
+const _DRAWN_T = { GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1, GEOM_STAIR: 1 };   // the stair: SPEC_REVIT_LENS.md §11.2
 function _mirrorRefuse(reason, why, ids) { console.log('§MIRROR-REFUSE reason=' + reason + ' ids=' + (ids || []).join(',') + ' — ' + why + ' (nothing committed)'); setStat('mirror refused: ' + why); toast('⛔ ' + why, 'error'); _mirror = null; applyModeCursor(); return { ok: false, reason }; }
 function mirrorArm() {
   const ids = Array.from(selectedIds), ops = window.Bonsai.oplog._geomOps(), byId = new Map(ops.map(o => [o.id, o]));
-  if (!ids.length) return _mirrorRefuse('nothing-selected', 'select the drawn walls, floors or roofs to mirror, then Shift+M', ids);
+  if (!ids.length) return _mirrorRefuse('nothing-selected', 'select the drawn walls, floors, roofs or stairs to mirror, then Shift+M', ids);
   const bad = ids.filter(f => !(byId.get(f) && _DRAWN_T[byId.get(f).op_type]));
-  if (bad.length) return _mirrorRefuse('not-drawn', '#' + bad[0] + ' is not a drawn wall, slab or roof (a mesh of the opened model is never mirrored)', ids);
+  if (bad.length) return _mirrorRefuse('not-drawn', '#' + bad[0] + ' is not a drawn wall, floor, roof or stair (a mesh of the opened model is never mirrored)', ids);
   if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);   // its clicks would take the line's points
   _mirror = { ids, pts: [] }; applyModeCursor();
   console.log('§MIRROR armed ids=' + ids.join(',') + ' — click two points of the mirror line (Escape cancels)');
@@ -1812,9 +1825,9 @@ function _mirrorRider(fid, hostFid, L, ops, net) {
 }
 async function commitMirror(ids, L) {
   const O = window.Bonsai.oplog, ops = O._geomOps(), byId = new Map(ops.map(o => [o.id, o]));
-  if (!ids || !ids.length) return _mirrorRefuse('nothing-selected', 'select the drawn walls, floors or roofs to mirror, then Shift+M', ids);
+  if (!ids || !ids.length) return _mirrorRefuse('nothing-selected', 'select the drawn walls, floors, roofs or stairs to mirror, then Shift+M', ids);
   const bad = ids.filter(f => !(byId.get(f) && _DRAWN_T[byId.get(f).op_type]));
-  if (bad.length) return _mirrorRefuse('not-drawn', '#' + bad[0] + ' is not a drawn wall, slab or roof (a mesh of the opened model is never mirrored)', ids);
+  if (bad.length) return _mirrorRefuse('not-drawn', '#' + bad[0] + ' is not a drawn wall, floor, roof or stair (a mesh of the opened model is never mirrored)', ids);
   if (!L || Math.hypot(L[1][0] - L[0][0], L[1][1] - L[0][1]) < 1e-3) return _mirrorRefuse('line-too-short', 'the two points of the mirror line are closer than 1 mm', ids);
   await window.Bonsai.wallGeom(); if (window.Bonsai._needLibs) await window.Bonsai._needLibs(ops);
   const members = ids.slice(), riders = [], R = window.Bonsai.relations, net = window.Bonsai._netMaps(ops).moveBy;
@@ -1867,7 +1880,8 @@ async function commitSplit(fid, pt) {
     if ((lo + hi) / 2 > s) { cuts.push(c.id); const fill = c.parameters.slide && c.parameters.slide.fillingFid; if (fill != null && idx && idx.hostOf[fill] === fid) riders.push({ fid: fill, via: c.id }); }
   }
   const P = JSON.parse(JSON.stringify(o.parameters));
-  delete P.split; delete P.copyOf; delete P.join;
+  delete P.split; delete P.copyOf; delete P.join; delete P.loadBearing;
+  const mark = (await window.Bonsai.markLib()).marks(ops).get(String(fid)); if (mark) P.loadBearing = mark.value;   // §MARK: what its wall says now, not what it was drawn with
   Object.keys(E.overrides || {}).forEach(k => { if (k !== 'axis' && k !== 'join') DP.setPath(P, k, E.overrides[k]); });   // instance overrides become the piece's own values
   P.axis = { line: [[+(ax[0][0] + u[0] * s + d[0]).toFixed(9), +(ax[0][1] + u[1] * s + d[1]).toFixed(9)], [+(ax[1][0] + d[0]).toFixed(9), +(ax[1][1] + d[1]).toFixed(9)]] };
   if (d[2]) P.base = Object.assign({}, P.base || {}, { z: +(((P.base && +P.base.z) || 0) + d[2]).toFixed(9) });
@@ -2223,7 +2237,9 @@ window.Bonsai.selectByGuid = (guid) => {
   if (fid != null && !anchor) { const sel = window.Bonsai.select(fid); if (window.Bonsai.frameFeature) window.Bonsai.frameFeature(fid); window.__lastGuidSelect = { guid, fid, sel, via: 'feature' }; return true; }
   const ok = !!window.Bonsai.frameElementByGuid(guid); window.__lastGuidSelect = { guid, fid: null, via: ok ? 'frame' : 'none' }; return ok;
 };
-function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.MeasureTool && window.MeasureTool.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
+/** A tool other than Measure has the hand. */
+function _toolOn() { return !!(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || _split || (window.CopyRow && window.CopyRow.active) || (window.DesignerWall && window.DesignerWall.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
+function inSelectCtx() { return !(_toolOn() || (window.MeasureTool && window.MeasureTool.active)); }
 // §Q2 (RESUME_MODELLER_POLISH2.md — Witness: W-E2E-INSTPICK): walked fixtures live as InstancedMesh buckets
 // under dwRoot (NOT direct children of g), so the old non-recursive intersect never even raycast them — a
 // canvas click on a walked fixture was a silent miss, instanceId or not. Include the buckets; THREE populates
@@ -2319,11 +2335,12 @@ window.addEventListener('pointerup', (e) => {
   const d = _ownDown; _ownDown = null; if (!d || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4 || !window.FileServices) return;
   window.FileServices.hold(d.guid).then(fid => { if (fid == null) return; clearInstPick(); window.Bonsai.select(fid); setStat('selected feature #' + fid + ' · taken from the file: move it, price it, undo it'); });
 });
+/** The part of the opened file's own services the last ray (pickAt's) meets before `hit`, or null. */
+function _ownHit(hit) { const S = window.SectionPlane && window.SectionPlane.plane ? window.SectionPlane : null; return window.FileServices ? window.FileServices.hitBy(raycaster, hit ? hit.distance : null, S ? p => S.kept(p) : null) : null; }
 canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pick → replace-select
   if (!inSelectCtx() || e.button !== 0 || e.shiftKey) return;
   const hit = pickAt(e.clientX, e.clientY);
-  // §RVT-SERVICE-HELD: a part of the opened file nearer than anything the scene holds is taken hold of, then selected like any part (pickAt has just set the ray)
-  const SPc = window.SectionPlane && window.SectionPlane.plane ? window.SectionPlane : null, own = window.FileServices && window.FileServices.hitBy(raycaster, hit ? hit.distance : null, SPc ? p => SPc.kept(p) : null);
+  const own = _ownHit(hit);   // §RVT-SERVICE-HELD: a part of the opened file nearer than anything the scene holds is taken hold of, then selected like any part
   if (own) { _ownDown = { guid: own.guid, x: e.clientX, y: e.clientY }; return; }   // held on the release, and only if the pointer stayed: a drag that starts on a pipe is the orbit, never a hold
   if (hit && hit.object.isInstancedMesh) { pickInstance(hit.object, hit.instanceId); return; }   // §Q2: walked fixture → identify
   _emptyDown = hit ? null : { x: e.clientX, y: e.clientY };   // each press starts afresh: a press whose release was elsewhere must not undo the next click
@@ -2339,7 +2356,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
 // object still shows 'pointer'. One mode is active at a time, but the order is defensive. Pure CSS cursor, no deps.
 function modeCursor() {
   if (inserting || pasting || insOpening || (window.DesignerPalette && window.DesignerPalette.placing)) return 'copy';   // … / a palette door into a wall   // dropping a new component / a pasted copy / a door copy into a wall
-  if (sketching || routing || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.MeasureTool && window.MeasureTool.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
+  if (sketching || routing || _mirror || _split || (window.CopyRow && window.CopyRow.active) || (window.DesignerWall && window.DesignerWall.active) || (window.MeasureTool && window.MeasureTool.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
   if (edgePicking) return 'crosshair';          // picking edges to fillet
   if (gridMoving) return 'grab';                // grabbing a gridline to drag
   if (roomMoving) return 'grab';                // room armed via the Outliner — drag anywhere on canvas
@@ -2347,7 +2364,8 @@ function modeCursor() {
   if (moving) return 'move';                    // dragging the transform gizmo
   return null;                                  // default browsing → hover decides
 }
-function applyModeCursor() { canvas.style.cursor = modeCursor() || ''; }
+/** Every tool calls this as it starts and ends: one that starts puts Measure away. */
+function applyModeCursor() { const M = window.MeasureTool; if (M && M.active && _toolOn()) M.toggle(false); canvas.style.cursor = modeCursor() || ''; }
 let _hoverMesh = null, _hoverId = null;
 function setHover(mesh) {
   const hid = mesh ? mesh.userData.featureId : null;
@@ -2467,7 +2485,7 @@ function pickInstance(im, i) {
 // thinnest axis, centred 40% on the other two), commit as a GEOM_CUT child of the selected feature.
 let _openingP = null;
 window.Bonsai.openingLib = function () {
-  if (!_openingP) _openingP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'wall_opening.js?v=ac4f587e'; s.onload = () => res(window.WallOpening); s.onerror = () => { _openingP = null; rej(new Error('wall_opening.js did not load')); }; document.head.appendChild(s); });
+  if (!_openingP) _openingP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'wall_opening.js?v=441c4eb7'; s.onload = () => res(window.WallOpening); s.onerror = () => { _openingP = null; rej(new Error('wall_opening.js did not load')); }; document.head.appendChild(s); });
   return _openingP;
 };
 bCut.onclick = async () => {
@@ -3285,10 +3303,26 @@ window.Bonsai.copyCtx = async () => { await _swingsReady(); return { build: wind
 // anchored at their box centre and snapped by the grid (the Insert tool's snap); a click commits paste(shift) = ONE gesture (one undo) built from the CURRENT op log; Esc cancels.
 let _clip = null, pasting = false, _paste = null;
 const _heldBox = (B, fids) => { let b = null; fids.forEach(f => { const q = B[f]; if (!q) return; if (!b) b = q.slice(); else for (let k = 0; k < 6; k++) b[k] = k % 2 ? Math.max(b[k], q[k]) : Math.min(b[k], q[k]); }); return b; };
-function _pasteTarget(clientX, clientY) {
+function _planAt(clientX, clientY, z) {   // the point of the level plane at z under the pointer, snapped as Insert snaps
   const r = canvas.getBoundingClientRect(), ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1), hit = new THREE.Vector3();
-  raycaster.setFromCamera(ndc, camera); if (!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -_paste.z), hit)) return null;
-  const s = window.Bonsai.grid.snap(hit.x, hit.y); return [s.x - _paste.anchor[0], s.y - _paste.anchor[1], 0];
+  raycaster.setFromCamera(ndc, camera); if (!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), hit)) return null;
+  const s = window.Bonsai.grid.snap(hit.x, hit.y); return [s.x, s.y];
+}
+function _pasteTarget(clientX, clientY) { const q = _planAt(clientX, clientY, _paste.z); return q && [q[0] - _paste.anchor[0], q[1] - _paste.anchor[1], 0]; }
+/** The boxes of light of a copy: { ghost, n boxes, held: the box round them } or null when the elements are gone. */
+function _copyGhost(fids) {
+  const B = _gateBoxes(), hb = _heldBox(B, fids); if (!hb) return null;
+  const boxes = fids.map(f => B[f]).filter(Boolean), cap = boxes.length > 2000 ? [hb] : boxes, P = new Float32Array(cap.length * 24), I = new Uint32Array(cap.length * 36);
+  const F = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
+  cap.forEach((q, n) => { for (let c = 0; c < 8; c++) { P.set([c & 1 ? q[1] : q[0], c & 2 ? q[3] : q[2], c & 4 ? q[5] : q[4]], n * 24 + c * 3); } F.forEach((v, j) => { I[n * 36 + j] = n * 8 + v; }); });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingSphere();
+  const ghost = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.32, depthWrite: false })); ghost.name = 'PasteGhost'; ghost.renderOrder = 999;
+  return { ghost, n: cap.length, held: hb };
+}
+// what the COPY of a stair opens over itself (prompts/SPEC_REVIT_LENS.md §11.1 — Witness: W-COPY-DRAWN): the floors and ceilings over its new place, judged by the Stair tool's own fit
+function _stairOpenings(fid, shift, copied) {
+  const N = window.Bonsai.stairStood(fid, shift, _activeOps()), F = N && window.DesignerWall._stairFit(null, N.S, true); if (!F) return null;
+  const over = F.over.filter(q => !copied[q.fid]); return { void: N.hole, cuts: over.filter(q => q.cuttable), uncut: over.filter(q => !q.cuttable) };
 }
 canvas.addEventListener('pointermove', (e) => { if (!pasting || !_paste) return; const sh = _pasteTarget(e.clientX, e.clientY); if (!sh) return; _paste.shift = sh; _paste.ghost.position.set(sh[0], sh[1], 0); if (window.A && A.requestRender) A.requestRender(); });
 canvas.addEventListener('pointerdown', async (e) => {
@@ -3355,14 +3389,10 @@ window.Bonsai.clipboard = {
   // Ctrl+V: the placement mode (a ghost of the held boxes at the pointer)
   place() {
     if (!_clip) { setStat('paste: nothing copied'); return null; }
-    const B = _gateBoxes(), hb = _heldBox(B, _clip.fids); if (!hb) { setStat('paste: the copied elements are gone'); return null; }
-    const boxes = _clip.fids.map(f => B[f]).filter(Boolean), cap = boxes.length > 2000 ? [hb] : boxes, P = new Float32Array(cap.length * 24), I = new Uint32Array(cap.length * 36);
-    const F = [0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3];
-    cap.forEach((q, n) => { for (let c = 0; c < 8; c++) { P.set([c & 1 ? q[1] : q[0], c & 2 ? q[3] : q[2], c & 4 ? q[5] : q[4]], n * 24 + c * 3); } F.forEach((v, j) => { I[n * 36 + j] = n * 8 + v; }); });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setIndex(new THREE.BufferAttribute(I, 1)); geo.computeBoundingSphere();
-    const ghost = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.32, depthWrite: false })); ghost.name = 'PasteGhost'; ghost.renderOrder = 999; scene.add(ghost);
+    const G = _copyGhost(_clip.fids); if (!G) { setStat('paste: the copied elements are gone'); return null; }
+    const hb = G.held, ghost = G.ghost; scene.add(ghost);
     _paste = { anchor: [(hb[0] + hb[1]) / 2, (hb[2] + hb[3]) / 2], z: hb[4], ghost, shift: null }; pasting = true; applyModeCursor(); if (window.A && A.requestRender) A.requestRender();
-    console.log('§CLIPBOARD place n=' + _clip.fids.length + ' anchor=' + _paste.anchor.map(v => v.toFixed(3)).join(',') + ' z=' + _paste.z.toFixed(3) + ' ghost_boxes=' + cap.length);
+    console.log('§CLIPBOARD place n=' + _clip.fids.length + ' anchor=' + _paste.anchor.map(v => v.toFixed(3)).join(',') + ' z=' + _paste.z.toFixed(3) + ' ghost_boxes=' + G.n);
     setStat('click where the copy goes (' + _clip.fids.length + ' element' + (_clip.fids.length > 1 ? 's' : '') + ', snapped to the grid) · Esc cancels'); return _paste;
   },
   cancel(placing) {
@@ -3376,18 +3406,28 @@ window.Bonsai.clipboard = {
     return this.pasteFids(_clip.fids, shift);
   },
   // the ONE paste: these elements (+ what they host) copied by `shift` as one gesture — Ctrl+V's placement and §3b.3 offset-as-copy (oc=) both call it
-  async pasteFids(fids, shift) {
+  pasteFids(fids, shift) { return this.pasteRow(fids, [shift]); },
+  /** The same elements once at every shift, all as ONE gesture (prompts/SPEC_REVIT_LENS.md §11.3: a row of copies). */
+  async pasteRow(fids, shifts) {
     if (!window.Clipboard) return { ok: false, why: 'clipboard.js not loaded' };
-    const before = _gateBoxes(); await _swingsReady();
-    const firstId = await _nextOpId(), B = window.Clipboard.build(fids, shift, _activeOps(), firstId, _copyCascade(), { nonce: 'p' + firstId, links: true });
-    if (!B.ok) { console.log('§CLIPBOARD paste refused: ' + B.why); setStat('paste refused: ' + B.why); return B; }
-    setStat('pasting ' + B.items.length + '…');
+    const ops = _activeOps(), stairs = ops.some(o => o.op_type === 'GEOM_STAIR' && fids.includes(o.id));
+    if (stairs) { const [W] = await Promise.all([_wallTool(), window.Bonsai.wallGeom(), window.Bonsai._needLibs(ops)]); if (!W.ctx) W.toggle(false, _drawCtx()); }
+    await _swingsReady();
+    const before = _gateBoxes(), firstId = await _nextOpId(), casc = _copyCascade(), copies = {}, B = { ok: true, ops: [], items: [], riders: [], cuts: 0, edges: [], links: 0, uncut: [], guidOf: {} };
+    for (let k = 0; k < shifts.length; k++) {
+      const C = window.Clipboard.build(fids, shifts[k], ops, firstId, casc, { nonce: 'p' + firstId + (k ? '.' + k : ''), links: true, at: B.ops.length, openings: stairs ? _stairOpenings : null });
+      if (!C.ok) { console.log('§CLIPBOARD paste refused: ' + C.why); setStat('paste refused: ' + C.why); return C; }
+      ['ops', 'items', 'riders', 'edges', 'uncut'].forEach(q => { B[q] = B[q].concat(C[q]); }); B.cuts += C.cuts; B.links += C.links || 0; Object.assign(B.guidOf, C.guidOf); if (!k) B.copyOf = C.copyOf;
+      C.items.forEach(it => { copies[it.to] = { src: it.from, shift: shifts[k] }; });
+    }
+    const shift = shifts[0]; setStat('pasting ' + B.items.length + '…');
     const r = await window.Bonsai.oplog.commitGesture(B.ops), pub = await _publishCopies(Object.assign({ firstId }, B), r);
     if (!pub.ok) { setStat('paste refused: ' + pub.why); return Object.assign(B, { ok: false, why: pub.why }); }
-    const copies = {}; B.items.forEach(it => { copies[it.to] = { src: it.from, shift }; });
     const gateMsg = _runGate(before, r.ids, { copies }); window.__lastGate = gateMsg;
-    console.log('§CLIPBOARD paste n=' + B.items.length + ' riders=' + B.riders.length + ' cuts=' + B.cuts + ' edges=' + pub.edges + ' links=' + (B.links || 0) + ' ops=' + B.ops.length + ' shift=' + shift.map(v => v.toFixed(3)).join(',') + ' gid=' + r.gid + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean'));
-    setStat('pasted ' + B.items.length + (B.riders.length ? ' (+' + B.riders.length + ' hosted)' : '') + ' Δ(' + shift[0].toFixed(2) + ',' + shift[1].toFixed(2) + ')  verify=' + r.verify + (gateMsg ? '  ' + gateMsg : ''));
+    console.log('§CLIPBOARD paste n=' + B.items.length + ' riders=' + B.riders.length + ' cuts=' + B.cuts + ' edges=' + pub.edges + ' links=' + (B.links || 0) + ' ops=' + B.ops.length + ' shift=' + shift.map(v => v.toFixed(3)).join(',') + (shifts.length > 1 ? ' copies=' + shifts.length : '') + (B.uncut.length ? ' not-cut=[' + B.uncut.map(q => q.fid) + ']' : '') + ' gid=' + r.gid + ' verify=' + r.verify + ' gate=' + (gateMsg || 'clean'));
+    if (B.uncut.length && window.__ensureElementNames) await window.__ensureElementNames();
+    const closed = B.uncut.length ? '  No opening for stair ' + B.uncut.map(q => '#' + q.stair + ' in ' + q.word + ' ' + window.DesignerWall._elName(q.fid)).join(', ') + ': it cannot be cut here' : '';
+    setStat('pasted ' + B.items.length + (B.riders.length ? ' (+' + B.riders.length + ' hosted)' : '') + ' Δ(' + shift[0].toFixed(2) + ',' + shift[1].toFixed(2) + ')  verify=' + r.verify + closed + (gateMsg ? '  ' + gateMsg : '')); if (closed) toast('⚠' + closed, 'warn');
     audioCue('commit'); syncHistory(); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh();
     window.Bonsai.selectMany(B.items.map(it => it.to));
     return Object.assign(B, { gid: r.gid, verify: r.verify, ids: r.ids, gate: gateMsg, shift });
@@ -5314,13 +5354,26 @@ async function deleteSelected() {
 }
 bDel.onclick = () => deleteSelected();
 window.__doUndo = doUndo; window.__deleteSelected = deleteSelected;   // test hooks (W-COMMIT-TAIL, SPEC_INCREMENTAL_FOLD.md §8): await the real Ctrl+Z / Delete paths end to end
+/** Puts one tool away, as Escape does. @returns {boolean} one was on */
+function _leaveMode() {
+  if (pasting) window.Bonsai.clipboard.cancel(); else if (sketching) exitSketch(); else if (routing) exitRoute(); else if (edgePicking) exitFillet();
+  else if (gridMoving) exitGridMove(); else if (roomMoving) exitRoomMove(); else if (itemDragging) exitItemDrag(); else if (insOpening) exitInsOpen();
+  else if (moving) exitMove(); else if (inserting) exitInsert(); else return false;
+  return true;
+}
+/** Puts away every tool that is on, those with an Escape of their own too. */
+function _leaveTools() {
+  for (let i = 0; i < 10 && _leaveMode(); i++);
+  if (_mirror || _split) { _mirror = _split = null; applyModeCursor(); }
+  if (window.DesignerWall && window.DesignerWall.active) window.DesignerWall.toggle(false);
+  if (window.DesignerPalette && window.DesignerPalette.placing) window.DesignerPalette.stopPlacing();
+  if (window.CopyRow && window.CopyRow.active) window.CopyRow.toggle(false);
+}
 window.addEventListener('keydown', (e) => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '');
   if (typing) return;
   if (e.key === 'Escape') {                                       // cancel whatever mode is active
-    if (pasting) window.Bonsai.clipboard.cancel(); else if (sketching) exitSketch(); else if (routing) exitRoute(); else if (edgePicking) exitFillet();
-    else if (gridMoving) exitGridMove(); else if (roomMoving) exitRoomMove(); else if (itemDragging) exitItemDrag(); else if (insOpening) exitInsOpen();
-    else if (moving) exitMove(); else if (inserting) exitInsert(); else { highlight(null); clearInstPick(); }
+    if (!_leaveMode()) { highlight(null); clearInstPick(); }
     return;
   }
   if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); (e.shiftKey ? doRedo : doUndo)(); }
@@ -7246,7 +7299,7 @@ function _registerDiscRoster() {
 var _cableLoad = null;
 function _cabling() {
   const load = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error(u + ' failed to load')); document.head.appendChild(s); });
-  _cableLoad = _cableLoad || load('../common/joint_walk.js?v=1f23a55a').then(() => load('../common/cable_route.js?v=a903c225')).then(() => load('../common/cabling_model.js?v=c1ae52a8')).then(() => load('cable_elements.js?v=4d9742ed')).then(() => load('cable_walker.js?v=93d62fdb'));
+  _cableLoad = _cableLoad || load('../common/joint_walk.js?v=6f7001b2').then(() => load('../common/cable_route.js?v=a903c225')).then(() => load('../common/cabling_model.js?v=c1ae52a8')).then(() => load('cable_elements.js?v=4d9742ed')).then(() => load('cable_walker.js?v=8108458b'));
   return _cableLoad.then(() => window.CableWalker.open()).catch(e => { _cableLoad = null; console.warn('§CABLE-WALK load failed ' + (e && e.message)); setStat('Cabling could not be loaded: ' + (e && e.message)); });
 }
 // BUILDING-CLASS → disc-rule standard (mirrors rules_meta.building_class in each *_rules.db):

@@ -16,7 +16,7 @@
   else root.ModelPost = factory(root.ModelLayer, root.ModelTrade, root.BigDecimal);
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML, T, BigDecimal) {
   var D = T.D, N = T.N, Y = T.Y, nz = T.nz, HU = T.HU, Z = T.Z;
-  var TABLE_ID = { c_order: 259, m_inout: 319, c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_matchinv: 472, m_movement: 323, m_inventory: 321, gl_journal: 224, c_bankstatement: 392, c_cash: 407, c_projectissue: 623, m_requisition: 702 };
+  var TABLE_ID = { c_order: 259, m_inout: 319, c_invoice: 318, c_payment: 335, c_allocationhdr: 735, m_matchinv: 472, m_matchpo: 473, m_movement: 323, m_inventory: 321, gl_journal: 224, c_bankstatement: 392, c_cash: 407, c_projectissue: 623, m_requisition: 702 };
 
   function schemas(trx) { return T.clientAcctSchemas(trx, trx.env.client); }              // MAcctSchema.getClientAcctSchema — primary first; an active schema without its GL or Default row is left out
   function vc(trx, table, col, keyCol, key, schema) {
@@ -148,6 +148,7 @@
       if (fl) fl.ad_org_id = k; });
   };
   var LBL_BREAK = (typeof process !== 'undefined' && process.env && process.env.LBL_BREAK) || '';   // witness negative controls only (W-ASI-BATCHREV): nofind = findReversalCostDetailAmt finds nothing; norevmas = the reversal line's MA rows are not read
+  var RCPT_BREAK = (typeof process !== 'undefined' && process.env && process.env.RCPT_BREAK) || '';   // witness negative controls only (W-RECEIPT-REVERSAL): noback = no back-date process; ownbooks = a receipt's reversal does not take the original's posted lines; origrev = a reversed document posted again is taken for its reversal (W-VOID-REVERSAL)
   var BREAK_SEG = (typeof process !== 'undefined' && process.env && process.env.LMV_BREAK) === 'nosegments';   // witness negative control only (W-POST-MOVEMENT)
 
   // ══ Doc / DocLine / FactLine — the faithful framework (acct/Doc.java, DocLine.java, Fact.java :112-170, FactLine.java) ══
@@ -247,6 +248,10 @@
     if (f.qty != null) { var q = D(f.qty).multiply(mult).negate(); if (nz(fl.c_uom_id)) { var u = trx.get('c_uom', fl.c_uom_id); q = q.setScale(u ? Number(u.stdprecision) : 0, HU); } fl.qty = N(q); }
     return true;
   }
+  // Doc_InOut / Doc_Movement / Doc_Inventory.isReversal(line): the document has a Reversal_ID AND the line a ReversalLine_ID. The document that WAS reversed has the first only: posted again, it books as it did
+  function reversalLine(revId, l) { return !!revId && (nz(l.reversalLine_ID) || RCPT_BREAK === 'origrev'); }
+  // MMatchPO.isReversal :1431-1438 / MMatchInv.isReversal :459-466 (and Doc_Invoice :611): the LATER of the two rows that point at each other
+  function isReversalMatch(table, m) { return nz(m.reversal_id) && mc().seqCmp(m[table + '_id'], m.reversal_id) > 0; }
   function productAcct(trx, productId, col, as) { return vc(trx, 'm_product_acct', col, 'm_product_id', productId, as.c_acctschema_id); }
   function isService(p) { return p && p.producttype !== 'I'; }                                         // MProduct.isService
 
@@ -254,7 +259,7 @@
   // DocLine.getProductCosts(as, org, zeroCostsOK, whereClause) :791-808 ∘ (…, costDetail) :827-838
   function lineProductCosts(trx, F, ctx, dl, zeroOK, byCd) {
     var as = F.as, p = T.product(trx, dl.m_product_id), M = mc();
-    function pc(cd) { var c = M.getProductCosts(trx, p, dl.pcAsi != null ? dl.pcAsi : (dl.m_attributesetinstance_id || 0), as, dl.ad_org_id, null, dl.pcQty, dl.c_orderline_id || 0, zeroOK, dl.dateAcct || ctx.dateAcct, cd, false); return c == null ? Z : c; }
+    function pc(cd) { var c = M.getProductCosts(trx, p, dl.pcAsi != null ? dl.pcAsi : (dl.m_attributesetinstance_id || 0), as, dl.ad_org_id, null, dl.pcQty, dl.c_orderline_id || 0, zeroOK, dl.dateAcct || ctx.dateAcct, cd, F.inBackDate); return c == null ? Z : c; }
     if (byCd && as.costingmethod !== 'S') {
       var cd = trx.find('m_costdetail', Object.assign({ m_attributesetinstance_id: dl.pcAsi != null ? dl.pcAsi : (dl.m_attributesetinstance_id || 0), c_acctschema_id: as.c_acctschema_id }, dl.cdKey || { m_inoutline_id: dl.id }))[0];   // dl.cdKey = the where clause of getProductCosts(as, org, zeroOK, "M_MovementLine_ID=? AND IsSOTrx='N'") :791-808
       if (cd) { var amt = D(cd.amt), pcost = pc(cd); if (amt.signum() !== 0 && pcost.signum() !== 0 && amt.signum() !== pcost.signum()) return amt.signum() > 0 ? pcost.negate() : pcost; return pcost; }
@@ -297,7 +302,7 @@
     var lines = trx.find('m_inoutline', { m_inout_id: io.m_inout_id }, ['line']).filter(function (l) { return !(Y(l.isdescription) || !nz(l.m_product_id) || D(l.movementqty).signum() === 0); })
       .map(function (l) { var dl = DocLine(trx, 'm_inoutline', l); dl.qty = dbt === 'MMS' ? D(l.movementqty).negate() : D(l.movementqty); dl.pcQty = D(l.movementqty); dl.reversalLine_ID = l.reversalline_id; return dl; });   // setQty(Qty, isShipment)
     var revId = nz(io.reversal_id) ? io.reversal_id : 0;
-    function isReversalLine(l) { return !!revId && nz(l.reversalLine_ID) !== 0; }               // Doc_InOut.isReversal(line) :1143-1145
+    function isReversalLine(l) { return reversalLine(revId, l); }                              // Doc_InOut.isReversal(line) :1143-1145
     // :389/:417 `line.get_ID() > line.getReversalLine_ID()` (a line created in this Trx is '#new:i' — later than every stored id)
     function laterThan(a, b) { var na = ML.isNewId(a) ? 1e15 + Number(String(a).slice(5)) : Number(a), nb = ML.isNewId(b) ? 1e15 + Number(String(b).slice(5)) : Number(b); return na > nb; }
     if (dbt === 'MMS' && so) {                                                               // *** Sales - Shipment :198-450
@@ -354,12 +359,13 @@
     }
     if (dbt === 'MMR' && !so) {                                                              // *** Purchasing - Receipt :676-920
       for (var k = 0; k < lines.length; k++) {
-        var ln = lines[k], C_Currency_ID = as.c_currency_id, pr = T.product(trx, ln.m_product_id), ol = null, landedCost = Z, cm = M.costingMethod(trx, pr, as), cst = null;
-        if (nz(ln.c_orderline_id)) {
+        var ln = lines[k], C_Currency_ID = as.c_currency_id, pr = T.product(trx, ln.m_product_id), ol = null, landedCost = Z, cm = M.costingMethod(trx, pr, as), cst = null, lrev = isReversalLine(ln) && RCPT_BREAK !== 'ownbooks';
+        if (!lrev && nz(ln.c_orderline_id)) {
           ol = trx.get('c_orderline', ln.c_orderline_id);
           trx.find('c_orderlandedcostallocation', { c_orderline_id: ln.c_orderline_id }).forEach(function (al) { landedCost = landedCost.add(D(al.amt).multiply(ln.qty).divide(D(al.qty), Math.max(D(al.amt).multiply(ln.qty).scale(), 0), HU)); });
         }
-        if (cm === 'A' || cm === 'I' || cm === 'p' || (cm === 'S' && M.costingLevel(trx, pr, as) === 'B')) {
+        if (lrev) cst = Z;                                                                     // :796-799 the original's posted lines below
+        else if (cm === 'A' || cm === 'I' || cm === 'p' || (cm === 'S' && M.costingLevel(trx, pr, as) === 'B')) {
           if (ol) {
             C_Currency_ID = ol.c_currency_id; cst = D(ol.pricecost);
             if (cst.signum() === 0) {
@@ -377,16 +383,25 @@
             cst = cst.multiply(ln.qty);
           } else { F.err = 'Resubmit - No Costs for ' + pr.name + ' (required order line)'; return false; }
         } else cst = lineProductCosts(trx, F, ctx, ln, false, false);
-        if (cst == null || cst.signum() === 0) { if (ol && D(ol.priceactual).signum() === 0) cst = Z; else { F.err = 'Resubmit - No Costs for ' + pr.name; return false; } }
+        if (!lrev && (cst == null || cst.signum() === 0)) { if (ol && D(ol.priceactual).signum() === 0) cst = Z; else { F.err = 'Resubmit - No Costs for ' + pr.name; return false; } }
         var assets = productAcct(trx, ln.m_product_id, 'p_asset_acct', as);
         if (isService(pr)) assets = nz(ol && ol.pp_cost_collector_id) ? productAcct(trx, ln.m_product_id, 'p_wip_acct', as) : productAcct(trx, ln.m_product_id, 'p_expense_acct', as);
         var drAsset = cst; if (landedCost.signum() !== 0 && (cm === 'I' || cm === 'A')) drAsset = drAsset.add(landedCost);
         var d1 = createLine(F, ctx, ln, assets, C_Currency_ID, drAsset, null);
         if (!d1) { F.err = 'DR not created: ' + ln.id; return false; }
         d1.m_locator_id = ln.m_locator_id; locFromBPartner(trx, d1, io.c_bpartner_location_id, true); locFromLocator(trx, d1, ln.m_locator_id, false);
+        if (lrev && !updateReverseLine(F, d1, TABLE_ID.m_inout, revId, ln.reversalLine_ID, 1)) {   // :835-850
+          if (!T.isStocked(pr)) { removeLine(F, d1); continue; }                                 // ignore service
+          F.err = 'Original Receipt not posted yet'; return false;
+        }
         var c1 = createLine(F, ctx, ln, ACCT.nir(trx, io.c_bpartner_id, as.c_acctschema_id), C_Currency_ID, null, cst);
         if (!c1) { F.err = 'CR not created: ' + ln.id; return false; }
         c1.m_locator_id = ln.m_locator_id; locFromBPartner(trx, c1, io.c_bpartner_location_id, true); locFromLocator(trx, c1, ln.m_locator_id, false); c1.qty = N(ln.qty.negate());
+        if (lrev && !updateReverseLine(F, c1, TABLE_ID.m_inout, revId, ln.reversalLine_ID, 1, d1)) { F.err = 'Original Receipt not posted yet'; return false; }   // :868-878
+        if (lrev && !isBalancedAcct(F)) {                                                      // :881-894 landed cost clearing
+          var dlc = createLine(F, ctx, ln, productAcct(trx, ln.m_product_id, 'p_landedcostclearing_acct', as), C_Currency_ID, D(1), null);
+          if (!dlc || !updateReverseLine(F, dlc, TABLE_ID.m_inout, revId, ln.reversalLine_ID, 1)) { F.err = 'Original Receipt not posted yet'; return false; }
+        }
         if (landedCost.signum() !== 0 && !isBalancedAcct(F)) {
           var c2 = createLine(F, ctx, ln, productAcct(trx, ln.m_product_id, 'p_landedcostclearing_acct', as), C_Currency_ID, null, landedCost);
           if (!c2) { F.err = 'CR not created: ' + ln.id; return false; }
@@ -481,10 +496,11 @@
   function Doc_InvoiceAPI(trx, inv, as, F, dt, base, hasDesc) {
     var cm = dt.docbasetype === 'APC', cur = inv.c_currency_id, sch = as.c_acctschema_id, named = function (m) { F.err = m + ' — named'; return false; };
     if (Y(inv.istaxincluded)) return named((cm ? 'APC ' : 'API ')+'tax-included invoice not ported (loadLines :213-300)');
-    if (nz(inv.reversal_id)) return named((cm ? 'APC ' : 'API ')+'invoice reversal not ported (updateReverseLine)');
+    if (isReversalMatch('c_invoice', inv)) return named((cm ? 'APC ' : 'API ')+'invoice reversal not ported (updateReverseLine)');   // the reversed one itself posts as it did (:611 Reversal_ID < C_Invoice_ID)
     if (nz(inv.chargeamt) && D(inv.chargeamt).signum() !== 0) return named((cm ? 'APC ' : 'API ')+'header charge not ported');
     if (Y(as.istradediscountposted)) return named((cm ? 'APC ' : 'API ')+'trade-discount posting not ported');
     var taxes = trx.find('c_invoicetax', { c_invoice_id: inv.c_invoice_id }), i;
+    var dims = function (l) { var o = {}; DIMCOLS.forEach(function (c) { var v = l && nz(l[c]) ? l[c] : inv[c]; if (c !== 'c_bpartner_id' && nz(v)) o[c] = v; }); return o; }; base = Object.assign({}, base, dims(null));   // FactLine.setDocumentInfo :433-497 the line's own project, phase, campaign ... else the invoice's
     for (i = 0; i < taxes.length; i++) { var tx = trx.get('c_tax', taxes[i].c_tax_id); if (tx && (Y(tx.issummary) || Y(tx.issalestax))) return named((cm ? 'APC ' : 'API ')+'summary / sales-expense tax not ported'); }
     taxes.forEach(function (t) { F.line(ACCT.taxCredit(trx, t.c_tax_id, sch), cur, cm ? null : t.taxamt, cm ? t.taxamt : null, Object.assign({ c_tax_id: t.c_tax_id, qty: 0 }, base)); });   // APC: the same account on the CR side (:775-)
     var lines = trx.find('c_invoiceline', { c_invoice_id: inv.c_invoice_id }, ['line']).filter(function (l) { return !Y(l.isdescription); });
@@ -492,12 +508,12 @@
       var l = lines[i], prod = nz(l.m_product_id) ? T.product(trx, l.m_product_id) : null, item = !!prod && T.isItem(prod), acct;
       var lc = []; try { lc = trx.q('SELECT 1 AS x FROM c_landedcost WHERE c_invoiceline_id=?', [l.c_invoiceline_id]); } catch (e) { lc = []; }
       if (lc.length) return named((cm ? 'APC ' : 'API ')+'landed cost not ported');
-      if (prod && !item) return named((cm ? 'APC ' : 'API ')+'service-product line (MCostDetail.createInvoice) not ported');
       if (item) acct = ACCT.inventoryClearing(trx, l.m_product_id, sch);
       else if (nz(l.c_charge_id)) acct = ACCT.chargeExpense(trx, l.c_charge_id, sch);
       else acct = ACCT.expense(trx, l.m_product_id, sch);
       F.line(acct, cur, cm ? null : l.linenetamt, cm ? l.linenetamt : null, Object.assign({}, base, { line_id: l.c_invoiceline_id, m_product_id: l.m_product_id, c_uom_id: l.c_uom_id, c_tax_id: l.c_tax_id, qty: N(cm ? D(l.qtyinvoiced).negate() : D(l.qtyinvoiced)),   // DocLine.setQty: credit memo negates, then a purchase keeps the sign
-        description: inv.documentno + ' #' + l.line + (hasDesc(l.description) ? ' (' + l.description + ')' : hasDesc(inv.description) ? ' (' + inv.description + ')' : '') }));
+        description: inv.documentno + ' #' + l.line + (hasDesc(l.description) ? ' (' + l.description + ')' : hasDesc(inv.description) ? ' (' + inv.description + ')' : '') }, dims(l)));
+      if (prod && !item) mc().createInvoice(trx, as, l.ad_org_id, l.m_product_id, l.m_attributesetinstance_id || 0, l.c_invoiceline_id, 0, cm ? D(l.linenetamt).negate() : D(l.linenetamt), cm ? D(l.qtyinvoiced).negate() : D(l.qtyinvoiced), l.description, inv.dateacct, 0);   // a service (:711-729, :839-857): its cost detail is made here, in the invoice's currency; its match turns it into the schema's
     }
     var gross = D(inv.grandtotal), liab = ACCT.liability(trx, inv.c_bpartner_id, sch);          // payables == payablesServices (Doc_Invoice :713-718): the whole GrandTotal on one account
     var crSide = !cm;                                                                          // APC: Liability DR (:~875) instead of CR
@@ -631,15 +647,15 @@
     if (!rl) { var idt = T.dt(trx, inv.c_doctype_id).docbasetype; if (idt === 'APC' || idt === 'ARC') return named('MatchInv credit memo (createCreditMemoFacts) not ported'); return true; }
     var rio = trx.get('m_inout', rl.m_inout_id), rdt = T.dt(trx, rio.c_doctype_id);
     if (rdt.docbasetype === 'MMS') return named('MatchInv shipment match (createMatShipmentFacts) not ported');
-    if (nz(mi.reversal_id)) return named('MatchInv reversal not ported');
     var fx = String(inv.c_currency_id) !== String(as.c_currency_id);
     if (!Y(as.isaccrual)) return named('MatchInv cash-basis schema not ported');
-    var prod = T.product(trx, mi.m_product_id), service = isService(prod), cur = as.c_currency_id;
+    var prod = T.product(trx, mi.m_product_id), service = isService(prod), cur = as.c_currency_id, rev = isReversalMatch('m_matchinv', mi);
     var mult = qty.divide(D(rl.movementqty), 12, HU);
     var dr = createLine(F, ctx, null, ACCT.nir(trx, inv.c_bpartner_id, as.c_acctschema_id), cur, D(1), null);                // NotInvoicedReceipts DR (amount 1, replaced by the receipt's posted line)
     if (!dr) { F.err = F.err || 'No Product Costs'; return false; }
     dr.qty = N(qty);
-    if (!updateReverseLine(F, dr, TABLE_ID.m_inout, rl.m_inout_id, rl.m_inoutline_id, mult)) { F.err = 'Mat.Receipt not posted yet'; return false; }
+    if (rev) { if (!updateReverseLine(F, dr, TABLE_ID.m_matchinv, mi.reversal_id, 0, 1)) { F.err = 'Failed to create reversal entry'; return false; } }   // :216-225
+    else if (!updateReverseLine(F, dr, TABLE_ID.m_inout, rl.m_inout_id, rl.m_inoutline_id, mult)) { F.err = 'Mat.Receipt not posted yet'; return false; }
     var expense = service ? productAcct(trx, mi.m_product_id, 'p_expense_acct', as) : productAcct(trx, mi.m_product_id, 'p_inventoryclearing_acct', as);
     var lineNet = D(il.linenetamt), mult2 = qty.divide(D(il.qtyinvoiced), 12, HU);
     if (mult2.compareTo(D(1)) !== 0) lineNet = lineNet.multiply(mult2);
@@ -647,12 +663,15 @@
     var cr = createLine(F, ctx, null, expense, cur, null, lineNet);
     if (!cr) { cr = createLine(F, ctx, null, expense, cur, null, D(1)); if (cr) { cr.amtacctcr = 0; cr.amtsourcecr = 0; } else { F.err = F.err || 'InventoryClearing line not created'; return false; } }
     cr.qty = N(qty.negate());
-    if (!updateReverseLine(F, cr, TABLE_ID.c_invoice, il.c_invoice_id, il.c_invoiceline_id, mult2)) { F.err = 'Invoice not posted yet'; return false; }
+    if (rev) { if (!updateReverseLine(F, cr, TABLE_ID.m_matchinv, mi.reversal_id, 0, 1, dr)) { F.err = 'Failed to create reversal entry'; return false; } }   // :265-274
+    else if (!updateReverseLine(F, cr, TABLE_ID.c_invoice, il.c_invoice_id, il.c_invoiceline_id, mult2)) { F.err = 'Invoice not posted yet'; return false; }
     ['c_activity_id', 'c_campaign_id', 'c_project_id', 'c_projectphase_id', 'c_projecttask_id', 'c_uom_id', 'c_charge_id', 'a_asset_id', 'user1_id', 'user2_id', 'c_costcenter_id', 'c_department_id', 'm_attributesetinstance_id']
       .forEach(function (c) { cr[c] = nz(il[c]) ? il[c] : null; });
+    if (rev) cr.qty = N(qty.negate());                                                                                         // :369-372
     var el = trx.q("SELECT isbalanced AS b FROM c_acctschema_element WHERE c_acctschema_id=? AND elementtype='OO'", [as.c_acctschema_id])[0], interOrg = !!el && Y(el.b) && String(rl.ad_org_id) !== String(il.ad_org_id);
     if (!Y(as.ispostifclearingequal) && dr.account_id === cr.account_id && !interOrg && D(dr.amtsourcedr).compareTo(D(cr.amtsourcecr)) === 0) { removeLine(F, dr); removeLine(F, cr); }   // :388-401
-    if (fx && !fxNoCorrection(trx, as, dr, cr, rl, il, mi)) return named('MatchInv foreign-currency gain/loss or rounding correction (createReceiptGainLoss / createInvoiceGainLoss / *RoundingCorrection) not ported');
+    if (fx && rev) reversedGainLoss(trx, F, ctx, as, il, mi, [[dr.account_id, /^InOut/], [cr.account_id, /^Invoice/]]);          // :317-355 the original's correction lines turned round
+    else if (fx && !fxNoCorrection(trx, as, dr, cr, rl, il, mi)) return named('MatchInv foreign-currency gain/loss or rounding correction (createReceiptGainLoss / createInvoiceGainLoss / *RoundingCorrection) not ported');
     var ipv = acctBalance(cr).add(acctBalance(dr)).negate();                                                                   // :404
     if (ipv.signum() !== 0 && !invoicePriceVariance(trx, F, as, mi, il, rl, ctx, prod, service, ipv, qty)) return false;
     if (!costDetailInvoice(trx, F, as, mi, il, rl, inv, qty, M)) return false;
@@ -668,28 +687,47 @@
     var r = sums(TABLE_ID.m_inout, rl.m_inout_id, dr.account_id), i = sums(TABLE_ID.c_invoice, il.c_invoice_id, cr.account_id);
     if (r && D(dr.amtsourcedr).compareTo(r.src) === 0 && D(dr.amtacctdr).abs().subtract(r.acct.abs()).signum() !== 0) return false;
     if (i && D(cr.amtsourcecr).compareTo(i.src) === 0 && D(cr.amtacctcr).abs().subtract(i.acct.abs()).signum() !== 0) return false;
-    return trx.find('m_matchinv', { m_inoutline_id: rl.m_inoutline_id }).length <= 1 && trx.find('m_matchinv', { c_invoiceline_id: il.c_invoiceline_id }).length <= 1;
+    var others = function (w) { return trx.find('m_matchinv', w).filter(function (m) { return String(m.m_matchinv_id) !== String(mi.m_matchinv_id) && !isReversalMatch('m_matchinv', m); }).length; };   // a reversal is left out of the sums (:1780, :2506)
+    return !others({ m_inoutline_id: rl.m_inoutline_id }) && !others({ c_invoiceline_id: il.c_invoiceline_id });
   }
-  // processInvoicePriceVariance :433-640 (the non-reversal path)
+  // createReversalReceiptGainLossRoundingCorrection :2359-2392 / createReversalInvoiceGainLossRoundingCorrection :1551-1582: every gain / loss / rounding line of the original match, Dr and Cr exchanged
+  function reversedGainLoss(trx, F, ctx, as, il, mi, parts) {
+    var d = trx.q('SELECT realizedgain_acct AS g, realizedloss_acct AS l FROM c_acctschema_default WHERE c_acctschema_id=?', [as.c_acctschema_id])[0] || {}, vcAcct = function (id) { var v = nz(id) ? trx.get('c_validcombination', id) : null; return v ? v.account_id : null; };
+    var fixed = [vcAcct(d.g), vcAcct(d.l), glAcct(trx, 'currencybalancing_acct', as.c_acctschema_id)];
+    parts.forEach(function (p) {
+      trx.find('fact_acct', { ad_table_id: TABLE_ID.m_matchinv, record_id: mi.reversal_id, c_acctschema_id: as.c_acctschema_id, postingtype: 'A' }, ['fact_acct_id']).forEach(function (f) {
+        if (!p[1].test(f.description || '') || fixed.concat(p[0]).map(String).indexOf(String(f.account_id)) < 0) return;
+        var fl = createLine(F, ctx, null, f.account_id, f.c_currency_id, f.amtacctcr, f.amtacctdr); if (fl) { fl.description = f.description; setInvoiceLineDims(fl, il, ctx); }
+      });
+    });
+  }
+  function setInvoiceLineDims(f, il, ctx) {                                                                                     // updateFactLine :655-671
+    ['c_activity_id', 'c_campaign_id', 'c_project_id', 'c_projectphase_id', 'c_projecttask_id', 'c_uom_id', 'c_charge_id', 'a_asset_id', 'user1_id', 'user2_id', 'm_product_id', 'c_costcenter_id', 'c_department_id', 'm_attributesetinstance_id']
+      .forEach(function (c) { f[c] = nz(il[c]) ? il[c] : null; }); f.qty = N(ctx.qty); return f;
+  }
+  // processInvoicePriceVariance :433-640
   function invoicePriceVariance(trx, F, as, mi, il, rl, ctx, prod, service, ipv, qty) {
     var M = mc(), method = M.costingMethod(trx, prod, as), amtVariance = Z, amtAsset = Z, stock = false, cur = as.c_currency_id;
-    if (method === 'A' && nz(il.m_product_id)) {                                                                                // AveragePO: stock coverage
+    var orig = isReversalMatch('m_matchinv', mi) ? trx.get('m_matchinv', mi.reversal_id) : null, need = orig ? qty.negate() : qty;   // a reversal covers the quantity it takes back
+    var ocd = orig ? M.getMatchInvoice(trx, as, mi.m_product_id, mi.m_attributesetinstance_id || 0, mi.reversal_id, 0) : null;
+    if (method === 'A' && nz(il.m_product_id) && orig && String(orig.dateacct).slice(0, 10) === String(mi.dateacct).slice(0, 10)) {   // :526-532 reverse-correct: the original's own share
+      stock = true; amtAsset = ocd ? D(ocd.amt).negate() : Z; amtVariance = ipv.subtract(amtAsset);
+    } else if (method === 'A' && nz(il.m_product_id)) {                                                                                // AveragePO: stock coverage
       stock = true;
       var org = rl.ad_org_id, asi = mi.m_attributesetinstance_id || 0, lvl = as.costinglevel;
       if (lvl === 'C') { org = 0; asi = 0; } else if (lvl === 'O') asi = 0; else if (lvl === 'B') org = 0;
       var ce = M.getMaterialCostElement(trx, as, method), cd = M.getMatchInvoice(trx, as, mi.m_product_id, asi, mi.m_matchinv_id, 0), qtyCost;
       if (cd) qtyCost = D(cd.currentqty);
       else { var c = M.getCostInfo(trx, org, il.m_product_id, as.m_costtype_id, as.c_acctschema_id, ce.m_costelement_id, asi, ctx.dateAcct, null); qtyCost = c ? D(c.currentqty) : Z; }
-      if (qtyCost.compareTo(qty) < 0) { amtAsset = qtyCost.multiply(ipv).divide(qty, M.costingPrecision(trx, as), HU); amtVariance = ipv.subtract(amtAsset); } else amtAsset = ipv;
+      if (qtyCost.compareTo(need) < 0) { amtAsset = qtyCost.multiply(ipv).divide(need, M.costingPrecision(trx, as), HU); amtVariance = ipv.subtract(amtAsset); } else amtAsset = ipv;
     }
+    var ocdL = orig ? M.getMatchInvoice(trx, as, il.m_product_id, il.m_attributesetinstance_id || 0, mi.reversal_id, 0) : null, refIpv = ocdL ? ocdL.m_costdetail_id : 0;   // :542-549 Ref_CostDetail_ID
     var sp = trx.setSavepoint(), zeroQty = false;                                                                               // Trx savepoint around createMatchInvoice
-    try { if (!M.createMatchInvoice(trx, as, il.ad_org_id, il.m_product_id, il.m_attributesetinstance_id || 0, mi.m_matchinv_id, 0, stock ? amtAsset : ipv, Z, 'Invoice Price Variance', ctx.dateAcct, 0)) { F.err = 'Failed to create cost detail record'; return false; } }
+    try { if (!M.createMatchInvoice(trx, as, il.ad_org_id, il.m_product_id, il.m_attributesetinstance_id || 0, mi.m_matchinv_id, 0, stock ? amtAsset : ipv, Z, 'Invoice Price Variance', ctx.dateAcct, refIpv)) { F.err = 'Failed to create cost detail record'; return false; } }
     catch (e) { if (e && e.jclass && /AverageCostingZeroQtyException/.test(e.jclass)) { zeroQty = true; trx.rollbackTo(sp); } else throw e; }
     var account = service ? productAcct(trx, mi.m_product_id, 'p_expense_acct', as) : productAcct(trx, mi.m_product_id, 'p_asset_acct', as);
     function book(acct, amt) {                                                                                                  // Fact.createLine(null, acct, cur, Balance): >= 0 DR, < 0 CR
-      var f = createLine(F, ctx, null, acct, cur, amt.signum() >= 0 ? amt : null, amt.signum() < 0 ? amt.negate() : null); if (!f) return null;
-      ['c_activity_id', 'c_campaign_id', 'c_project_id', 'c_projectphase_id', 'c_projecttask_id', 'c_uom_id', 'c_charge_id', 'a_asset_id', 'user1_id', 'user2_id', 'm_product_id', 'c_costcenter_id', 'c_department_id', 'm_attributesetinstance_id']
-        .forEach(function (c) { f[c] = nz(il[c]) ? il[c] : null; }); f.qty = N(ctx.qty); return f; }                           // updateFactLine :655-671
+      var f = createLine(F, ctx, null, acct, cur, amt.signum() >= 0 ? amt : null, amt.signum() < 0 ? amt.negate() : null); return f ? setInvoiceLineDims(f, il, ctx) : null; }
     if (method === 'A') {
       if (amtVariance.signum() !== 0) book(productAcct(trx, mi.m_product_id, 'p_averagecostvariance_acct', as), amtVariance);
       if (amtAsset.signum() !== 0) book(account, amtAsset);
@@ -713,7 +751,8 @@
     if (String(as.c_currency_id) !== String(inv.c_currency_id)) {                                                              // Doc_MatchInv.createMatchInvCostDetail :729-739 - a second schema books the cost in ITS currency
       tAmt = T.convert(trx, tAmt, inv.c_currency_id, as.c_currency_id, inv.dateacct, inv.c_conversiontype_id, inv.ad_org_id);
       if (tAmt == null) { F.err = 'AP Invoice not convertible - ' + as.name; return false; } }
-    if (!M.createInvoice(trx, as, mi.ad_org_id, mi.m_product_id, mi.m_attributesetinstance_id || 0, il.c_invoiceline_id, 0, tAmt, tQty, mi.description, mi.dateacct, 0)) { F.err = 'Failed to create cost detail record'; return false; }
+    var om = isReversalMatch('m_matchinv', mi) ? trx.get('m_matchinv', mi.reversal_id) : null, ocd = om ? M.getInvoice(trx, as, mi.m_product_id, mi.m_attributesetinstance_id || 0, om.c_invoiceline_id, 0, om.dateacct) : null;   // :750-758
+    if (!M.createInvoice(trx, as, mi.ad_org_id, mi.m_product_id, mi.m_attributesetinstance_id || 0, il.c_invoiceline_id, 0, tAmt, tQty, mi.description, mi.dateacct, ocd ? ocd.m_costdetail_id : 0)) { F.err = 'Failed to create cost detail record'; return false; }
     return !F.err;
   }
 
@@ -765,7 +804,6 @@
         if ((st === 'CO' || st === 'CL') && D(m.qty).compareTo(qty) <= 0) { iolId = Number(m.m_inoutline_id); return true; } } return false; });
     }
     if (!iolId) { if (nz(mp.ref_matchpo_id)) return true; F.err = 'NoPostingIfNotMatchedToShipment'; return false; }   // :273-279
-    if (nz(mp.reversal_id)) return named('Doc_MatchPO reversal (updateReverseLine) not ported');
     var lc = []; try { lc = trx.q('SELECT 1 AS x FROM c_orderlandedcostallocation WHERE c_orderline_id=?', [ol.c_orderline_id]); } catch (e) { lc = []; }
     if (lc.length) return named('Doc_MatchPO landed cost allocation not ported');
     var poCost = D(ol.pricecost || 0), tax = nz(ol.c_tax_id) ? trx.get('c_tax', ol.c_tax_id) : null, oh = trx.get('c_order', ol.c_order_id);
@@ -774,24 +812,31 @@
       if (tax && (Y(tax.issummary) || Y(tax.isdistributetaxwithlineitem) || (Y(oh.istaxincluded) && D(tax.rate).signum() !== 0))) return named('Doc_MatchPO tax-included / summary / distribute-with-line tax cost correction not ported');
     }
     var rl = trx.get('m_inoutline', iolId), io = trx.get('m_inout', rl.m_inout_id), isReturn = io.movementtype === 'V-';
-    var prec = Number(as.costingprecision);
+    var prec = Number(as.costingprecision), fx = null;
     if (String(ol.c_currency_id) !== String(as.c_currency_id)) {                                  // :383-399 Different currency: the order's rate on the receipt's DateAcct
-      var fx = rate(trx, oh.c_currency_id, as.c_currency_id, io.dateacct, oh.c_conversiontype_id, ol.ad_org_id);
+      fx = rate(trx, oh.c_currency_id, as.c_currency_id, io.dateacct, oh.c_conversiontype_id, ol.ad_org_id);
       if (fx == null) { F.err = 'PurchaseOrderNotConvertible ' + as.name; return false; }
       poCost = poCost.multiply(fx); if (poCost.scale() > prec) poCost = poCost.setScale(prec, HU);
     }
     // createMatchPOCostDetail :584-690 - total amount and qty of this order line's receipt matches on the same DateAcct + ASI
-    var tQty = Z, tAmt = Z;
+    var tQty = Z, tAmt = Z, rev = isReversalMatch('m_matchpo', mp), avgPO = fx != null && M.costingMethod(trx, T.product(trx, mp.m_product_id), as) === 'A';
+    var otherCost = function (m) {                                                                 // :608-632 another match under Average PO in a foreign currency: its own receipt's rate, not rounded (IDEMPIERE-3742)
+      if (!avgPO) return poCost;
+      var l = trx.get('m_inoutline', m.m_inoutline_id), o2 = nz(l.c_orderline_id) ? trx.get('c_orderline', l.c_orderline_id) : null, r2 = rate(trx, oh.c_currency_id, as.c_currency_id, trx.get('m_inout', l.m_inout_id).dateacct, oh.c_conversiontype_id, ol.ad_org_id);
+      return r2 == null ? poCost : D(o2 ? o2.priceactual : 0).multiply(r2);
+    };
     trx.find('m_matchpo', { c_orderline_id: ol.c_orderline_id }).forEach(function (m) {
       if (String(m.m_attributesetinstance_id || 0) === String(mp.m_attributesetinstance_id || 0) && String(m.m_matchpo_id) !== String(mp.m_matchpo_id) && String(m.dateacct).slice(0, 10) === String(mp.dateacct).slice(0, 10) && nz(m.m_inoutline_id)) {
-        var q2 = isReturn ? D(m.qty).negate() : D(m.qty); tQty = tQty.add(q2); tAmt = tAmt.add(poCost.multiply(q2)); } });
+        var q2 = isReturn ? D(m.qty).negate() : D(m.qty); tQty = tQty.add(q2); tAmt = tAmt.add(otherCost(m).multiply(q2)); } });
     var delivered = poCost.multiply(qty);
     tAmt = tAmt.add(isReturn ? delivered.negate() : delivered); tQty = tQty.add(isReturn ? qty.negate() : qty);
     if (tAmt.scale() > prec) tAmt = tAmt.setScale(prec, HU);
-    if (!M.createOrder(trx, as, ol.ad_org_id, mp.m_product_id, mp.m_attributesetinstance_id || 0, ol.c_orderline_id, 0, tAmt, tQty, ol.description, mp.dateacct, 0)) { F.err = 'SaveError'; return false; }
+    var om = rev ? trx.get('m_matchpo', mp.reversal_id) : null, ocd = om ? M.getOrder(trx, as, mp.m_product_id, mp.m_attributesetinstance_id || 0, om.c_orderline_id, 0, om.dateacct) : null;   // :655-663 Ref_CostDetail_ID = the detail the original match is in
+    if (!M.createOrder(trx, as, ol.ad_org_id, mp.m_product_id, mp.m_attributesetinstance_id || 0, ol.c_orderline_id, 0, tAmt, tQty, ol.description, mp.dateacct, ocd ? ocd.m_costdetail_id : 0)) { F.err = 'SaveError'; return false; }
     var totalCost = poCost.multiply(qty), prod = T.product(trx, mp.m_product_id);                 // :408-419
-    var costs = M.getProductCosts(trx, prod, mp.m_attributesetinstance_id || 0, as, mp.ad_org_id, 'S', qty, ol.c_orderline_id, false, mp.dateacct, null, false);
+    var costs = M.getProductCosts(trx, prod, mp.m_attributesetinstance_id || 0, as, mp.ad_org_id, 'S', qty, ol.c_orderline_id, false, mp.dateacct, null, F.inBackDate);
     if (M.costingMethod(trx, prod, as) !== 'S') return true;                                     // :421 / :549-552 no PPV
+    if (rev) return true;                                                                         // :436-462 legacy looks for the lines to turn round under the reversal's OWN id, finds none, and books nothing: the variance of the original stays
     if (costs == null || D(costs).signum() === 0) { if (D(ol.priceactual).signum() === 0) costs = Z; else { F.err = 'Resubmit - No Costs for ' + prod.name; return false; } }
     var diff = totalCost.subtract(D(costs)); if (diff.signum() === 0) return true;
     var dims = { c_bpartner_id: ol.c_bpartner_id, c_activity_id: ol.c_activity_id, c_campaign_id: ol.c_campaign_id, c_project_id: ol.c_project_id, c_projectphase_id: ol.c_projectphase_id, c_projecttask_id: ol.c_projecttask_id,
@@ -814,7 +859,7 @@
     var locOrg = function (id) { return locatorOrg(trx, id); };                                                           // FactLine.getAD_Org_ID :944-976 (the locator's org once the locator is set)
     var signed = function (dl, acct, amt) { return amt.signum() < 0 ? createLine(F, ctx, dl, acct, as.c_currency_id, null, amt.abs()) : createLine(F, ctx, dl, acct, as.c_currency_id, amt, null); };   // Fact.createLine(docLine, account, cur, Amt) :200-211
     for (var i = 0; i < lines.length; i++) {
-      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, rev = !!revId && nz(line.reversalLine_ID) !== 0, ml = line.row;   // isReversal(line) :310-312
+      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, rev = reversalLine(revId, line), ml = line.row;   // isReversal(line) :310-312
       if (!p) { F.err = 'Doc_Movement line without product - named'; return false; }
       if (!rev) {
         if (M.costingLevel(trx, p, as) === 'B' && !nz(line.m_attributesetinstance_id)) {                                   // :146-169 batch-lot without ASI: the MA rows' cost
@@ -877,7 +922,7 @@
     var cur = docCur, costMap = {}, docMethod = inv.costingmethod;
     var signed = function (dl, acct, amt) { return amt.signum() < 0 ? createLine(F, ctx, dl, acct, cur, null, amt.abs()) : createLine(F, ctx, dl, acct, cur, amt, null); };   // Fact.createLine(docLine, account, cur, Amt) :205-211
     for (var i = 0; i < lines.length; i++) {
-      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, adjustmentDiff = null, doPosting = true, level = null, rev = !!revId && nz(line.reversalLine_ID) !== 0, batch = p && M.costingLevel(trx, p, as) === 'B';   // isReversal(line) :519-521
+      var line = lines[i], p = T.product(trx, line.m_product_id), costs = null, adjustmentDiff = null, doPosting = true, level = null, rev = reversalLine(revId, line), batch = p && M.costingLevel(trx, p, as) === 'B';   // isReversal(line) :519-521
       if (CA) {                                                                                                                                              // :224-247
         if (!T.isStocked(p)) doPosting = false; else { level = M.costingLevel(trx, p, as); if (docMethod !== M.costingMethod(trx, p, as)) doPosting = false; }
         var org = line.ad_org_id, asiId = line.m_attributesetinstance_id || 0; if (level === 'C') { org = 0; asiId = 0; } else if (level === 'O') asiId = 0; else if (level === 'B') org = 0;
@@ -1305,12 +1350,12 @@
         var old = trx.find('fact_acct', { ad_table_id: tid, record_id: doc[key], c_acctschema_id: as.c_acctschema_id });
         if (old.length) {
           var hasHist = true; try { trx.q('SELECT 1 FROM t_fact_acct_history LIMIT 1'); } catch (e) { hasHist = false; }
-          old.forEach(function (f) { if (hasHist) { var h = Object.assign({}, f); trx.insert('t_fact_acct_history', h); } trx.del('fact_acct', f); });
+          old.forEach(function (f) { if (hasHist) { var h = Object.assign({}, f); if (ML.isNewId(h.fact_acct_id)) delete h.fact_acct_id;   /* booked and taken back in one transaction: that row never gets an id */ trx.insert('t_fact_acct_history', h); } trx.del('fact_acct', f); });
           if (!hasHist) trx.say('§MODEL-UNPORTED-DEP T_Fact_Acct_History table absent in this DB — repost backup of ' + old.length + ' facts not written');
           trx.say('§MODEL-POST repost table=' + table + ' id=' + doc[key] + ' schema=' + as.c_acctschema_id + ' deleted=' + old.length);
         }
       }
-      var F = new Fact(trx, table, doc, as, glcat);
+      var F = new Fact(trx, table, doc, as, glcat); F.inBackDate = !!(opts && opts.inBackDate);
       var ok;
       try { ok = fn(trx, doc, as, F); }
       catch (e) { if (!e || !e.jclass) throw e; exc = e; excAs = as; why = String(e); return; }   // Doc.post :680-686 - a Java exception from postLogic => status E, p_Error = e.toString() (a twin-side JS error is NOT one: it propagates)
@@ -1359,7 +1404,88 @@
     });
     trx.update(table, doc, { posted: 'Y' });
     trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' posted=Y facts=' + out.length);
+    var bdErr = (opts && (opts.inBackDate || opts.preview)) || RCPT_BREAK === 'noback' ? null : backDateProcess(trx, table, doc[key]);
+    if (bdErr) { trx.say('§MODEL-BACKDATE table=' + table + ' id=' + doc[key] + ' error="' + bdErr + '"'); return false; }   // DocManager.postDocument :465 the posting's answer is this error
     return true;
+  }
+  // ══ DocManager.startBackDateProcess (acct/DocManager.java:533-960), after every posting: a cost detail this document changed for a day that later cost details were already counted on (IsBackDate) makes those
+  //   later ones unprocessed and posts their documents again in cost order, so that their cost stands on the corrected one. Only inside the schema's BackDateDay (empty = today only).  → null, or the error.
+  var ACCT_DAY = { m_inventory: 'movementdate', m_movement: 'movementdate', m_production: 'movementdate', c_projectissue: 'movementdate', m_matchpo: 'dateacct', c_invoice: 'dateacct', m_inout: 'dateacct', m_matchinv: 'dateacct' };   // MCostDetail.getDateAcct :2083-2108
+  function backDateProcess(trx, table, id) {
+    var M = mc(), dayOf = function (v) { return String(v || '').slice(0, 10); }, doc = trx.get(table, id), at = dayOf(ACCT_DAY[table] && doc[ACCT_DAY[table]]); if (!at) return null;
+    if (unmatchedLine(trx, table, doc)) return null;
+    var seen = {}, as = {}, work = []; schemas(trx).forEach(function (s) { as[s.c_acctschema_id] = s; });
+    costDetailsOf(trx, table, doc).forEach(function (c) {
+      if (seen[c.m_costdetail_id] || c.isbackdate !== 'Y' || !Y(c.processed) || dayOf(c.dateacct) !== at || !as[c.c_acctschema_id]) return; seen[c.m_costdetail_id] = 1;
+      var first = new Date(dayOf(trx.env.date) + 'T00:00:00Z'); first.setUTCDate(first.getUTCDate() - Number(as[c.c_acctschema_id].backdateday || 0));
+      if (at >= first.toISOString().slice(0, 10)) work.push(c);
+    });
+    if (!work.length) return null;
+    work.sort(function (a, b) { return M.seqCmp(a.m_costdetail_id, b.m_costdetail_id); });
+    var refOf = function (c) { return nz(c.ref_costdetail_id) ? c.ref_costdetail_id : c.m_costdetail_id; };
+    var keyOf = function (c) { var r = nz(c.ref_costdetail_id) ? trx.get('m_costdetail', c.ref_costdetail_id) : null; return !r || dayOf(r.dateacct) === dayOf(c.dateacct) ? refOf(c) : c.m_costdetail_id; };
+    var n = 0; work.forEach(function (b) {                                                                  // every cost detail after it: unprocessed
+      trx.find('m_costdetail', { c_acctschema_id: b.c_acctschema_id, m_product_id: b.m_product_id, processed: 'Y' }).forEach(function (t) {
+        var d = dayOf(t.dateacct), k = M.seqCmp(refOf(t), keyOf(b));
+        if (d > at || (d === at && (k > 0 || (k === 0 && M.seqCmp(t.m_costdetail_id, b.m_costdetail_id) > 0)))) { trx.update('m_costdetail', t, { processed: 'N' }); n++; }
+      });
+    });
+    var products = {}, again = [], done = {}, err = null; work.forEach(function (b) { products[b.m_product_id] = 1; });
+    Object.keys(products).forEach(function (p) { again = again.concat(trx.find('m_costdetail', { m_product_id: p, processed: 'N' }).filter(function (c) { return as[c.c_acctschema_id] && dayOf(c.dateacct) >= at; })); });
+    again.sort(function (a, b) { return dayOf(a.dateacct) < dayOf(b.dateacct) ? -1 : dayOf(a.dateacct) > dayOf(b.dateacct) ? 1 : M.seqCmp(keyOf(a), keyOf(b)) || M.seqCmp(a.m_costdetail_id, b.m_costdetail_id); });
+    var repost = function (t, k) {
+      var mark = trx.log.length, ok = post(trx, t, trx.get(t, k), { repost: true, inBackDate: true });
+      if (ok !== true && trx.get(t, k).posted !== 'd') err = t + ' ' + k + ': ' + _refusal(trx.log.slice(mark));
+      return err == null;
+    };
+    again.every(function (c) {
+      return docsOfCostDetail(trx, c).every(function (x) {
+        if (c.isbackdate === 'Y') work.push(c);
+        if (done[x.t + ':' + x.id]) return true; done[x.t + ':' + x.id] = 1;
+        var r = trx.get(x.t, x.id), early = x.t === 'c_invoice' && !Y(r.issotrx) && dayOf(r.dateacct) < at;    // a vendor invoice of an earlier day is not posted again
+        if (!early && !repost(x.t, x.id)) return false;
+        if (x.t !== 'c_invoice') return true;
+        return invoiceMatches(trx, x.id, at).filter(function (m) { return table === 'm_matchinv' ? [m.m_matchinv_id, m.reversal_id].map(String).indexOf(String(id)) >= 0 : table !== 'm_matchpo' || String(m.m_product_id) === String(doc.m_product_id); })
+          .every(function (m) { return repost('m_matchinv', m.m_matchinv_id); });
+      });
+    });
+    trx.say('§MODEL-BACKDATE table=' + table + ' id=' + id + ' details=' + work.length + ' later=' + n + ' posted again=' + Object.keys(done).length);
+    if (err) return err;
+    work.forEach(function (b) { trx.update('m_costdetail', trx.get('m_costdetail', b.m_costdetail_id), { backdateprocessedon: trx.env.now }); });
+    return null;
+  }
+  // :546-633 a purchase document with a product line no posted match is on: nothing is run yet (the match's own posting does it)
+  function unmatchedLine(trx, table, doc) {
+    var side = table === 'm_inout' || table === 'm_matchpo' ? ['m_inout', 'm_inoutline'] : table === 'c_invoice' || table === 'm_matchinv' ? ['c_invoice', 'c_invoiceline'] : null; if (!side) return false;
+    if (table === side[0] && Y(doc.issotrx)) return false;
+    var key = side[1] + '_id', own = table === side[0] ? null : nz(doc[key]) ? trx.get(side[1], doc[key]) : null, h = table === side[0] ? doc[side[0] + '_id'] : own && own[side[0] + '_id']; if (h == null) return false;
+    return trx.find(side[1], where(side[0] + '_id', h)).some(function (l) { return nz(l.m_product_id) && !['m_matchpo', 'm_matchinv'].some(function (t) { return trx.find(t, where(key, l[key])).some(function (m) { return Y(m.posted); }); }); });
+  }
+  function where(col, v) { var w = {}; w[col] = v; return w; }
+  // :636-658 the cost details a document's posting touches
+  function costDetailsOf(trx, table, doc) {
+    var by = function (col, v) { return nz(v) ? trx.find('m_costdetail', where(col, v)) : []; }, id = doc[table + '_id'];
+    if (table === 'm_matchpo') return by('c_orderline_id', doc.c_orderline_id);
+    if (table === 'm_matchinv') return by('m_matchinv_id', id).concat(by('c_invoiceline_id', doc.c_invoiceline_id));
+    var child = table + 'line', out = []; if (ML.tableIdOf(trx, child) == null) return by(table + '_id', id);
+    trx.find(child, where(table + '_id', id)).forEach(function (l) {
+      out = out.concat(by(child + '_id', l[child + '_id']));
+      if (table === 'm_inout') trx.find('m_matchpo', { m_inoutline_id: l.m_inoutline_id }).forEach(function (m) { out = out.concat(by('c_orderline_id', m.c_orderline_id)); });
+    });
+    return out;
+  }
+  // :787-830 the document(s) a cost detail comes from: the first of the SELECT's columns that holds an id
+  function docsOfCostDetail(trx, c) {
+    if (nz(c.c_orderline_id)) { var ms = trx.find('m_matchpo', { c_orderline_id: c.c_orderline_id }).filter(function (m) { return String(m.dateacct).slice(0, 10) === String(c.dateacct).slice(0, 10); });
+      if (ms.length) return ms.sort(function (a, b) { return mc().seqCmp(a.m_matchpo_id, b.m_matchpo_id); }).map(function (m) { return { t: 'm_matchpo', id: m.m_matchpo_id }; }); }
+    var up = [['c_invoice', 'c_invoiceline'], ['m_inout', 'm_inoutline'], ['m_matchinv', null], ['m_inventory', 'm_inventoryline'], ['m_movement', 'm_movementline'], ['m_production', 'm_productionline'], ['c_projectissue', null]];
+    for (var i = 0; i < up.length; i++) { var v = c[(up[i][1] || up[i][0]) + '_id'], h = !nz(v) ? null : up[i][1] ? (trx.get(up[i][1], v) || {})[up[i][0] + '_id'] : v; if (nz(h)) return [{ t: up[i][0], id: h }]; }
+    return [];
+  }
+  function invoiceMatches(trx, invoiceId, at) {                                                             // MMatchInv.getInvoiceByDateAcct :148-181
+    var out = [], key = function (m) { var r = nz(m.reversal_id) ? trx.get('m_matchinv', m.reversal_id) : null; return r && String(r.dateacct).slice(0, 10) === String(m.dateacct).slice(0, 10) ? m.reversal_id : m.m_matchinv_id; };
+    trx.find('c_invoiceline', { c_invoice_id: invoiceId }).forEach(function (l) { out = out.concat(trx.find('m_matchinv', { c_invoiceline_id: l.c_invoiceline_id })); });
+    return out.filter(function (m) { return String(m.dateacct).slice(0, 10) >= at; }).sort(function (a, b) { var x = String(a.dateacct).slice(0, 10), y = String(b.dateacct).slice(0, 10); return x < y ? -1 : x > y ? 1 : mc().seqCmp(key(a), key(b)) || mc().seqCmp(a.m_matchinv_id, b.m_matchinv_id); });
   }
   // ── previewFacts — the Posting-Preview's data source (W-PREVIEW-IS-POSTING; replaces doc_poster.derivePostings in erp_preview.js): the REAL post() above, run on the
   //   caller's Trx, which is NEVER committed (the host seam crud_overlay.withModelTrx / a witness hands a Trx that is dropped afterwards - nothing reaches the db, no Posted flag,
@@ -1383,7 +1509,7 @@
     var doc = trx.get(table, id);
     if (!doc) return { state: 'absent', posted: false, facts: [], refusal: null, say: [] };
     var mark = trx.log.length, res = false, exc = null;
-    try { res = post(trx, table, doc, { repost: true }); } catch (e) { exc = String(e && e.message || e); }
+    try { res = post(trx, table, doc, { repost: true, preview: true }); } catch (e) { exc = String(e && e.message || e); }   // preview: this document's books alone, not those the back-date process would post again
     var say = trx.log.slice(mark), facts = [], refusal = null;
     if (res === true) trx.groupOps().forEach(function (o) { if (o && o.table === 'fact_acct' && o.op_type === 'CRUD_CREATE') facts.push(o.fields); });
     else {

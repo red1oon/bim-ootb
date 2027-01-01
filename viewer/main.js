@@ -238,9 +238,9 @@ async function initViewer() {
         // ERP-push block, extracted from navigate_find.js. Must load BEFORE navigate_find.js — its
         // init() calls FindErpPush.create() at closure-build time (honest §ERP_PUSH_MODULE_ABSENT
         // no-op if missing, but then every › ERP surface is inert).
-        '../common/work_steps.js?v=2699f9e2',
+        '../common/work_steps.js?v=130c4fb3',
         'erp_rest_push.js?v=601164eb',
-        'find_erp_push.js?v=d799f32d',
+        'find_erp_push.js?v=1d331469',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
@@ -256,7 +256,7 @@ async function initViewer() {
         'nf_trees.js?v=2b47ec78',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=d207a110',
-        'nf_panel_search.js?v=9dbf8e7e',
+        'nf_panel_search.js?v=c6833c6a',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=1d41ff5f',
         'navigate_grid.js?v=d1058f02',
@@ -1564,7 +1564,7 @@ async function initViewer() {
     // mission (viewer/task_mission.js loadMission), never for a pick mission
     tasks: { src: ['route_line.js?v=451335d6', 'task_mission.js?v=1e1e1c04'],
       init: function() { window.setupRouteLine(APP); window.setupTaskMission(APP); }, ready: function() { return !!(APP.loadMission && APP.drawRoutePoints); } },
-    worksteps: { src: ['../common/work_steps.js?v=2699f9e2'], ready: function() { return !!window.WorkSteps; } },
+    worksteps: { src: ['../common/work_steps.js?v=130c4fb3'], ready: function() { return !!window.WorkSteps; } },
     sitetasks: { src: ['task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead'], ready: function() { return !!(window.TaskArrival && window.TaskForm); } },
     // SHARD: the WAREHOUSE shard - the pick walk (route verb + lens). Boot keeps only its data gate (viewer/panels.js §WH_GATE, one query); loaded through APP.shard('warehouse', why) on the pill's tap,
     // a pick mission (task_mission.js / HQ's prepare, mission_processor.js) or the Menu's "Do you want to start picking?" yes. A model without bins never requests it.
@@ -1578,7 +1578,7 @@ async function initViewer() {
     // + the posting chain (model_post/doc_poster/model_cost/post_resolver): the Complete posts immediately where AD_SysConfig CLIENT_ACCOUNTING = 'I' (DocumentEngine.java:349), as the ERP page's Complete does.
     // Loaded after `missionproc` the first time a pick mission is prepared or a pick report is applied, never at boot
     // CONSTRUCTION CHAIN (NLP_GUIDED_CATEGORIES.md): + MProject / MProjectLine / MProjectIssue (erp/model_project.js, erp/model_projectissue.js) - the project from a storey's takeoff, the receipt, the pick as Issue to Project
-    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=33a4f0d0', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=967c5f04', '../erp/model_initial_defaults.js?v=6b32d6e4', '../erp/ad_callout.js?v=8f567b2f', '../erp/model_trade.js?v=cfaa753d', '../erp/model_asi.js?v=273cf1ae', '../erp/model_order.js?v=7a81ad86', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=aaea2d8d', '../erp/model_post.js?v=ebc32457'],
+    pickmodel: { src: ['../erp/layered_registry.js?v=f7c99fea', '../erp/ad_evaluator.js?v=8929f41d', '../erp/ad_modelval.js?v=33a4f0d0', '../erp/ad_workflow.js?v=833e0f7c', '../erp/fk_rules.js?v=1884583b', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/model_layer.js?v=0eb2675b', '../erp/model_initial_defaults.js?v=6b32d6e4', '../erp/ad_callout.js?v=8f567b2f', '../erp/model_trade.js?v=cfaa753d', '../erp/model_asi.js?v=273cf1ae', '../erp/model_order.js?v=8beb3c75', '../erp/model_movement.js?v=6e669378', '../erp/model_project.js?v=e3457624', '../erp/model_projectissue.js?v=7d97ffc0', '../erp/post_resolver.js?v=1f5ba26a', '../erp/doc_poster.js?v=0227e96f', '../erp/model_cost.js?v=8760236a', '../erp/model_post.js?v=ecb34c23'],
       ready: function() { return !!(window.ModelLayer && window.ModelMovement && window.ModelPost && window.DocPoster); } },
     // WO-26: the phone's "Missions" drawer row (viewer/panels.js) — the missions HQ sent, opened with the 'tasks' loader; never requested at boot
     missioninbox: { src: ['mission_inbox.js?v=ef68ea47'],

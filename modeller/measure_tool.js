@@ -20,14 +20,16 @@
   }
 
   // ---- browser only below ----
-  var ctx = null, on = false, from = null, last = null, grp = null, box = null, down = null, edges = new WeakMap();
+  var ctx = null, on = false, from = null, last = null, grp = null, box = null, down = null, edges = new WeakMap(), own = new WeakMap();
   /** The edges of a shape where two faces meet at an angle, in world metres. */
-  function edgesOf(m) { var g = m.geometry, e = edges.get(g); if (!e) { var E = new ctx.THREE.EdgesGeometry(g, 20); E.applyMatrix4(m.matrixWorld); e = E.attributes.position.array; edges.set(g, e); E.dispose(); } return e; }
+  function edgesOf(m, g) { var e = edges.get(g); if (!e) { var E = new ctx.THREE.EdgesGeometry(g, 20); E.applyMatrix4(m.matrixWorld); e = E.attributes.position.array; edges.set(g, e); E.dispose(); } return e; }
+  /** The shape a ray met, alone: a part of the opened file stands in one shape with others, so its own triangles are taken out of it. */
+  function shapeOf(h) { if (!h.ix) return h.object.geometry; var g = own.get(h.ix); if (!g) { g = new ctx.THREE.BufferGeometry(); g.setAttribute('position', h.object.geometry.attributes.position); g.setIndex(new ctx.THREE.BufferAttribute(h.ix, 1)); g = g.toNonIndexed(); own.set(h.ix, g); } return g; }
   /** The point a click at (x, y) means: { p, kind } or null. */
   function at(x, y) {
     var h = ctx.pickAt(x, y), T = ctx.THREE, W = window.DesignerWall; if (!h) { var g = W._ground(x, y), s = W._lastSnap; return g ? { p: [g[0], g[1], W._planeZ()], kind: s ? s.kind : 'ground' } : null; }
-    var p = h.point.toArray(), cv = ctx.canvas.getBoundingClientRect(), px = 2 * h.distance * Math.tan(ctx.camera.fov * Math.PI / 360) / cv.height, m = h.object, pos = m.geometry && m.geometry.attributes.position, n = null;
-    if (pos && !m.isInstancedMesh && pos.count <= BIG) { m.updateMatrixWorld(true); var v = new T.Vector3(), P = new Float32Array(pos.count * 3); for (var i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); P[3 * i] = v.x; P[3 * i + 1] = v.y; P[3 * i + 2] = v.z; } n = nearest(p, P, edgesOf(m), OFF.corner * px, OFF.edge * px); }
+    var p = h.point.toArray(), cv = ctx.canvas.getBoundingClientRect(), px = 2 * h.distance * Math.tan(ctx.camera.fov * Math.PI / 360) / cv.height, m = h.object, g = m.geometry && !m.isInstancedMesh ? shapeOf(h) : null, pos = g && g.attributes.position, n = null;
+    if (pos && pos.count <= BIG) { m.updateMatrixWorld(true); var v = new T.Vector3(), P = new Float32Array(pos.count * 3); for (var i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); P[3 * i] = v.x; P[3 * i + 1] = v.y; P[3 * i + 2] = v.z; } n = nearest(p, P, edgesOf(m, g), OFF.corner * px, OFF.edge * px); }
     if (n) return n; var up = h.face && !m.isInstancedMesh ? h.face.normal.clone().transformDirection(m.matrixWorld).z : 0;
     if (up > 0.99) { var q = W.WG.snapPlan(W._snapIndex(), p[0], p[1]); if (q) return { p: [q.x, q.y, p[2]], kind: q.kind }; } return { p: p, kind: 'face' };
   }

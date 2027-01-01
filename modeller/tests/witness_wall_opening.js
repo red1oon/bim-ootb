@@ -37,6 +37,8 @@ gap('W-WALL-OPENING', async (t, row) => {
     row('O8', 'a second one over it: refused', await bad({ w: '1', h: '1', at: '1.5', sill: '1' }, /There is already an opening at that place/), [0, true]);
     await press(ids[0]); const m8 = await H.count(), free = await pg.evaluate(() => [...document.querySelectorAll('#dim-open input')].map(i => +i.value)); await pg.keyboard.press('Enter'); await t.sleep(900);
     row('O8b', 'pressed on a wall whose middle is taken: a free place is offered, and Enter alone cuts it', [free[2] >= 2 || free[2] + free[0] <= 1, (await H.count()) - m8], [true, 1]); await H.undo();
+    await pg.evaluate(() => { const I = Bonsai.itemdrag, f = I._insCtx; window.__ctxReads = 0; I._insCtx = function () { window.__ctxReads++; return f.apply(this, arguments); }; }); await press(ids[0]); const r0 = await pg.evaluate(() => window.__ctxReads); await H.type('#dim-open [data-open="w"]', '1.35'); await H.type('#dim-open [data-open="h"]', '1.15'); const r1 = await pg.evaluate(() => window.__ctxReads); await pg.keyboard.press('Escape'); await t.sleep(200);
+    row('O14', 'eight keys typed: the log and the shapes are not read again', [r0 > 0, r1 - r0], [true, 0]);
     const u = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)]; await press(ids[1]); await fill(V); row('O9', 'the same in a wall at 30 degrees', await hole(ids[1], [0, 4], u, 1.15, 1.2), [0.6, 1.7, 0.15, 2.2], 0.002);
     await press(ids[2]); await fill(V); row('O10', 'and in one along y, from its lower end', await hole(ids[2], [8, 0], [0, 1], 1.15, 1.2), [0.6, 1.7, 0.15, 2.2], 0.002);
     await press(ids[3]); await fill({ w: '1', h: '2', at: '2', sill: '0.5' }); const c = (await cuts(m7)).pop(); // the curved wall: seen from the centre of the arc, where its middle stands
