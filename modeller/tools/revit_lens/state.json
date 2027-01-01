@@ -330,7 +330,7 @@
   },
   "modify/clipboard/paste/paste-from-clipboard": {
    "state": "partly",
-   "does": "Pastes what was copied where you click. Floors, roofs and stairs you drew are not copied.",
+   "does": "Pastes what was copied where you click.",
    "ours": {
     "key": "Control+v",
     "needs": "Copy an element first.",
@@ -352,7 +352,7 @@
   },
   "modify/clipboard/copy-to-clipboard": {
    "state": "partly",
-   "does": "Copies the selected elements; paste them with a click. Floors, roofs and stairs you drew are not copied.",
+   "does": "Copies the selected elements; paste them with a click.",
    "ours": {
     "key": "Control+c",
     "sel": true,
@@ -443,7 +443,7 @@
   },
   "modify/modify/copy": {
    "state": "partly",
-   "does": "Copies the selected elements; a click puts the copy down. No typed distance, no row of copies.",
+   "does": "Copies the selected elements; a click puts the copy down. No typed distance here (Row has one).",
    "ours": {
     "key": "Control+c",
     "sel": true,
@@ -468,7 +468,7 @@
   },
   "modify/modify/mirror-draw-axis": {
    "state": "partly",
-   "does": "Mirrors drawn walls, floors and roofs about a line of two clicks.",
+   "does": "Mirrors drawn walls, floors, roofs and stairs about a line of two clicks.",
    "ours": {
     "key": "Shift+M",
     "sel": true,
@@ -497,8 +497,13 @@
    "witness": "modeller/tests/witness_split.js"
   },
   "modify/modify/array": {
-   "state": "none",
-   "does": "Not built: no row or ring of copies."
+   "state": "partly",
+   "does": "A row of copies along X, Y or up: how many, and the step or the whole way. Not round a centre; the number cannot be changed afterwards.",
+   "ours": {
+    "button": "b-row",
+    "needs": "Select an element first."
+   },
+   "witness": "modeller/tests/witness_row_of_copies.js"
   },
   "modify/modify/trim-extend-single-element": {
    "state": "none",

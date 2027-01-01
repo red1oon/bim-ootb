@@ -49,6 +49,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await pg.waitForFunction('window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.ok', { timeout: 300000 }).catch(() => {});
     if (!await pg.evaluate(() => !!(window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.ok))) { console.log('§W-CLIPBOARD-KEYS INCONCLUSIVE: the set did not qualify (library?): nothing judged'); process.exit(1); }
     await pg.click('#dxf-convert'); await pg.waitForFunction('window.DxfImportUI.state.last && window.DxfImportUI.state.last.nInserts > 0', { timeout: 300000 }); await sleep(2500);
+    // the two panels of the drawings stand over the middle of the view and would take the click: a person closes them
+    for (const b of ['#dm-close', '#dxf-close']) { const h = await pg.$(b); if (h && await h.boundingBox()) { await h.click(); await sleep(400); } }
     // the page's own state readers
     await pg.evaluate(() => {
       const g = () => window.Bonsai.group(); window.__mesh = fid => g().children.find(m => m.isMesh && m.userData && m.userData.featureId === fid);
@@ -71,6 +73,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await pg.keyboard.press('Escape'); await sleep(800); const q5 = await pg.evaluate(() => ({ placing: window.Bonsai.clipboard.placing, n: window.Bonsai.oplog.length }));
     ok('K5 Ctrl+V then Esc: the placement mode is left, 0 ops committed', p5 === true && q5.placing === false && q5.n === n5, 'placing after Ctrl+V=' + p5 + ' after Esc=' + q5.placing + ' ops ' + n5 + '->' + q5.n);
     // K1 place with the pointer on empty ground beside the building
+    // the selection has flown the view to the wall: look straight down on the whole building, so the ground beside it is in sight
+    await pg.evaluate(() => { const bs = Object.values(window.__state().boxes), mid = k => (Math.min(...bs.map(b => b[k])) + Math.max(...bs.map(b => b[k + 3]))) / 2, x = mid(0), y = mid(1); window.Bonsai.lookFrom('Top'); const c = window.A.camera, k = window.A.controls; c.up.set(0, 1, 0); c.position.set(x, y, 70); k.target.set(x, y, 0); k.update(); c.updateMatrixWorld(true); if (window.A.requestRender) window.A.requestRender(); }); await sleep(400);
     const tgt = await pg.evaluate(f => { const st = window.__state(), bs = Object.values(st.boxes), B = [0, 1, 2, 3, 4, 5].map(k => k % 3 === k && k < 3 ? Math.min(...bs.map(b => b[k])) : Math.max(...bs.map(b => b[k])));
       const src = window.__bb(f), z = src[2], cx = (B[0] + B[3]) / 2, cy = (B[1] + B[4]) / 2;
       const hx = (src[3] - src[0]) / 2 + 1, hy = (src[4] - src[1]) / 2 + 1;   // clear of the building by half the copy's size + 1 m
@@ -86,8 +90,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const meta = await pg.evaluate(ids => { const ops = window.Bonsai.oplog._geomOps(); return ids.map(id => { const o = ops.find(q => q.id === id); return { id, cls: o.parameters.ifc_class, copyOf: o.parameters.copyOf }; }); }, added);
     const pw = (meta.find(m => m.copyOf === pick.wall) || {}).id, pd = (meta.find(m => m.copyOf === pick.door) || {}).id;
     const sh = pw != null ? [0, 1, 2].map(k => (S1.boxes[pw][k] - S0.boxes[pick.wall][k])) : [0, 0, 0];
-    const V1 = pw != null ? await pg.evaluate(f => window.__verts(f), pw) : [], shifted = new Set(V0.map(s => s.split(',').map((v, k) => (+v + sh[k]).toFixed(3)).join(',')));
-    const vOff = V1.filter(s => !shifted.has(s)).length + V0.length - V1.length;
+    // both lists are text rounded to 1 mm, so the same vertex may read up to 1 mm apart after the shift: judged by distance, never by comparing the rounded text (a shift of 1.6585 m turned every vertex "off")
+    const V1 = pw != null ? await pg.evaluate(f => window.__verts(f), pw) : [], P0 = V0.map(s => s.split(',').map((v, k) => +v + sh[k])), P1 = V1.map(s => s.split(',').map(Number)), vSame = (p, q) => p.every((v, k) => Math.abs(v - q[k]) <= 1.1 * MM);
+    const vOff = P1.filter(p => !P0.some(q => vSame(p, q))).length + P0.filter(q => !P1.some(p => vSame(p, q))).length;
     const hb0 = S0.boxes[pick.wall];   // the anchor = the held selection's box centre (the wall; its fillings ride)
     const landed = [(hb0[0] + hb0[3]) / 2 + sh[0], (hb0[1] + hb0[4]) / 2 + sh[1]], placeOff = Math.max(Math.abs(landed[0] - tgt.snapped[0]), Math.abs(landed[1] - tgt.snapped[1]));
     const dOk = pd != null && S1.boxes[pd].every((v, i) => Math.abs(v - (S0.boxes[pick.door][i] + sh[i % 3])) <= MM);
