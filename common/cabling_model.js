@@ -10,7 +10,7 @@
   'use strict';
   var J = typeof module !== 'undefined' && module.exports ? require('./joint_walk.js') : root.JointWalk;
   var C = typeof module !== 'undefined' && module.exports ? require('./cable_route.js') : root.CableRoute;
-  var S = typeof module !== 'undefined' && module.exports ? require('./dict_save.js') : root.DictSave;
+  var DictSave = root.DictSave || (typeof module !== 'undefined' && module.exports ? require('./dict_save.js') : null);
 
   // the settings of a walk, as the person sees them (§B3). slack is told apart and never in a length
   var SETTINGS = [
@@ -90,20 +90,27 @@
     return best;
   }
 
+  // the way as it is seen: from the middle of the one panel over the trays to the middle of the other. Two panels at one tray have no way between them but this (32 of 151 on the Data Centre)
+  function wayOf(model, run, route) {
+    var mid = function (g) { var b = model.box.get(g); return b ? [[0, 1, 2].map(function (k) { return (b.min[k] + b.max[k]) / 2; })] : []; };
+    return mid(run.from_guid).concat(route.points, mid(run.to_guid)).map(function (p) { return p.map(function (x) { return Math.round(x * 1e4) / 1e4; }); });
+  }
+
   // the result into a building file (a copy: the caller's). Every run of the list has a row: followed, or why not
   function write(db, model, routes, settings) {
     db.run('CREATE TABLE IF NOT EXISTS cable_routes (run_id TEXT PRIMARY KEY, metres REAL, tray_m REAL, drops_m REAL, joints_m REAL, inferred INTEGER, confirmed INTEGER, why TEXT, gap_m REAL, points TEXT)');
     db.run('CREATE TABLE IF NOT EXISTS cable_settings (key TEXT PRIMARY KEY, value TEXT)');
-    S.clear(db, 'cable_routes'); S.clear(db, 'cable_settings');
-    var st = S.prepare(db, 'insert', 'cable_routes', ['run_id', 'metres', 'tray_m', 'drops_m', 'joints_m', 'inferred', 'confirmed', 'why', 'gap_m', 'points']);
-    routes.forEach(function (r) { var v = function (x) { return x === undefined || x === Infinity ? null : x; };
-      st.run([r.id, v(r.metres), v(r.tray_m), v(r.drops_m), v(r.joints_m), r.why ? null : r.inferred, r.why ? null : r.confirmed, r.why || null, v(r.gap_m), r.points ? JSON.stringify(r.points.map(function (p) { return p.map(function (x) { return Math.round(x * 1e4) / 1e4; }); })) : null]); });
+    DictSave.clear(db, 'cable_routes');
+    DictSave.clear(db, 'cable_settings');
+    var st = DictSave.prepare(db, 'insert', 'cable_routes', ['run_id', 'metres', 'tray_m', 'drops_m', 'joints_m', 'inferred', 'confirmed', 'why', 'gap_m', 'points']);
+    routes.forEach(function (r, i) { var v = function (x) { return x === undefined || x === Infinity ? null : x; };
+      st.run([r.id, v(r.metres), v(r.tray_m), v(r.drops_m), v(r.joints_m), r.why ? null : r.inferred, r.why ? null : r.confirmed, r.why || null, v(r.gap_m), r.points ? JSON.stringify(wayOf(model, model.runs[i], r)) : null]); });
     st.free();
-    SETTINGS.forEach(function (s) { S.insert(db, 'cable_settings', { key: s.key, value: String(settings[s.key]) }); });
+    SETTINGS.forEach(function (s) { DictSave.insert(db, 'cable_settings', { key: s.key, value: String(settings[s.key]) }); });
     return routes.length;
   }
 
-  var API = { SETTINGS: SETTINGS, defaults: defaults, states: states, read: read, walk: walk, follow: follow, told: told, usual: usual, crossing: crossing, write: write };
+  var API = { SETTINGS: SETTINGS, defaults: defaults, states: states, read: read, walk: walk, follow: follow, told: told, usual: usual, crossing: crossing, write: write, wayOf: wayOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.CablingModel = API;
 })(typeof window !== 'undefined' ? window : this);

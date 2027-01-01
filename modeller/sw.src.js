@@ -83,6 +83,7 @@ const PRECACHE_ASSETS = [
   '../common/joint_walk.js',         // bim-compiler prompts/datacentre_cabling.md §B5 (lazy, first click of Cabling in the Walk list)
   '../common/cable_route.js',
   '../common/cabling_model.js',
+  'cable_elements.js',
   'cable_walker.js',
   '../common/drag.js',               // §14.5 THE drag helper (shared with the Viewer)
   '../common/help/help_panel.js',    // §14.5 THE help panel (shared with the Viewer); ? and Guide open it

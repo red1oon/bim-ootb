@@ -49,6 +49,7 @@ if a.neutral:
 for n, r in enumerate(runs, 1): db.execute('INSERT INTO cable_runs VALUES (?,?,?,?,?,?)', ((str(n), label.get(r['A']), label.get(r['B'])) if a.neutral else (str(r['id']), r['f'], r['t'])) + (r['A'], r['B'], r['length']))
 db.execute('CREATE TABLE cable_panels (element_guid TEXT PRIMARY KEY, minX REAL, minY REAL, minZ REAL, maxX REAL, maxY REAL, maxZ REAL)')
 db.execute('INSERT INTO cable_panels SELECT m.guid, r.minX, r.minY, r.minZ, r.maxX, r.maxY, r.maxZ FROM elements_meta m JOIN elements_rtree r ON r.id=m.id WHERE m.guid IN (SELECT from_guid FROM cable_runs UNION SELECT to_guid FROM cable_runs)')      # a plain table: the browser's sqlite is not asked for an rtree
+db.execute('ALTER TABLE base_geometries RENAME TO component_geometries')      # the name the apps' own extractor gives the same table: what is written into the file later (modeller/cable_elements.js) has one place
 db.commit(); db.execute('VACUUM')
 n = {t: db.execute('SELECT COUNT(*) FROM ' + t).fetchone()[0] for t in ('elements_meta', 'port_elements', 'port_connections', 'port_boxes', 'cable_runs', 'cable_panels')}
 both = db.execute('SELECT COUNT(*) FROM cable_runs c WHERE EXISTS (SELECT 1 FROM elements_meta WHERE guid=c.from_guid) AND EXISTS (SELECT 1 FROM elements_meta WHERE guid=c.to_guid)').fetchone()[0]
