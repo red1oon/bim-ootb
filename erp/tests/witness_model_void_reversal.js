@@ -15,6 +15,7 @@
 //     W-VOID-PAID       on-credit order whose invoice a payment settled — the payment allocation reversed (inactive, RE, ^), payment
 //                       unallocated, invoice-vs-reversal allocation (MInvoice.reverse :2785-2812, the O2C5 shape)
 //     W-VOID-ATOMIC     a validator refuses the shipment's reverse-correct mid-void → ok=false, ZERO ops, db unchanged
+//     W-VOID-LATER      another shipment of the product on the same day: posted again, its books whole and its own; W-VOID-TWICE the same with that one itself reversed
 //     NEG-UNPOSTED      negative control: the original shipment's books deleted before the void → the reversal cannot be posted
 //                       ("Original Shipment/Receipt not posted yet", Doc_InOut :298) → the books check MUST report FAIL
 //   A case that cannot be driven prints INCONCLUSIVE, never PASS.
@@ -231,6 +232,29 @@ function r2(v) { return Math.round(Number(v || 0) * 100) / 100; }
     var pay = r2(iv.grandtotal), c = [eq('ok', 'MOrder.voidIt → MInvoice.reverseCorrectIt → reverseAllocations', v.ok, true)].concat(bpChecks(bp0, pay));
     verdict('W-VOID-PAID', v.ok ? c.concat(judgeReversals(s.id, { qty: [2], ship: true, inv: true, paid: true })) : c);
   })();
+  // ═══ W-VOID-LATER / W-VOID-TWICE: another shipment of the same product on the same day. The reversal makes its cost detail unprocessed and posts that document again (DocManager.startBackDateProcess,
+  //   acct/DocManager.java:533-960). ISSUE: lines booked again on ANOTHER document were read as lines of the reversal (W-COMMITMENT-PARITY, M_InOut 1011080: the four lines are of shipment 606324), and a shipment
+  //   that had itself been reversed ended with Posted E when posted again ( "Original Shipment/Receipt not posted yet"). Commitment type A, so that the releases are judged too ═══
+  (function () {
+    var full = function (id) { return q('SELECT fact_acct_id AS id, postingtype AS t, description AS d, c_acctschema_id AS s, account_id AS a, amtacctdr AS dr, amtacctcr AS cr, qty FROM fact_acct WHERE ad_table_id=319 AND record_id=? ORDER BY fact_acct_id', [id]); };
+    var actual = function (fs) { return fs.filter(function (f) { return f.t === 'A'; }).map(function (f) { return [f.s, f.a, r2(f.dr), r2(f.cr), Number(f.qty)].join(':'); }).sort(); }, releases = function (fs) { return fs.filter(function (f) { return f.t === 'E'; }); };
+    var ids = function (fs) { return fs.map(function (f) { return f.id; }).sort(); }, doc = function (oid) { return q('SELECT * FROM m_inout WHERE c_order_id=? ORDER BY m_inout_id', [oid]); }, strangers = function (io) { return full(io.m_inout_id).filter(function (f) { return String(f.d).indexOf(io.documentno) !== 0; }).length; };
+    db.run("UPDATE c_acctschema SET commitmenttype='A' WHERE ad_client_id=11");
+    try {
+      var a = sale({ dt: 134, lines: [{ product: 137, qty: 1 }] }), b = sale({ dt: 134, lines: [{ product: 137, qty: 1 }] });
+      if (a.err || b.err) { log('  §W-VOID-INCONCLUSIVE ' + (a.err || b.err)); verdict('W-VOID-LATER', []); return verdict('W-VOID-TWICE', []); }
+      var later = doc(b.id)[0], was = full(later.m_inout_id), v = voidOrder(a.id), ra = doc(a.id), now = full(later.m_inout_id), rel = releases(now), sum = rel.reduce(function (t, f) { return t + Number(f.dr) - Number(f.cr); }, 0);
+      verdict('W-VOID-LATER', [eq('ok', 'MOrder.voidIt', v.ok, true), eq('reversal_books', 'the original books, Dr/Cr swapped', actual(full(ra[1].m_inout_id)), swapped(actual(full(ra[0].m_inout_id)))),
+        eq('reversal_release', 'Doc_Order.getCommitmentsSales :655 reads outside the transaction that makes the reversal: no release on it', releases(full(ra[1].m_inout_id)).length, 0),
+        eq('own_lines_only', 'every line stands on the document whose number it carries', [strangers(ra[0]), strangers(ra[1]), strangers(later)], [0, 0, 0]),
+        eq('later_posted_again', 'DocManager :830 postDocument(..., repost): new rows', was.length > 0 && !ids(now).some(function (i) { return ids(was).indexOf(i) >= 0; }), true),
+        eq('later_books', 'the same Actual lines, once', actual(now), actual(was)), eq('later_release', 'the release, once per schema, now that its lines are committed (revenue and offset, balanced)', [rel.length, r2(sum)], [4, 0]),
+        eq('later_state', 'still completed and posted', [doc(b.id)[0].docstatus, doc(b.id)[0].posted], ['CO', 'Y'])]);
+      var c = sale({ dt: 134, lines: [{ product: 137, qty: 1 }] }), d = sale({ dt: 134, lines: [{ product: 137, qty: 1 }] }), vd = c.err || d.err ? { ok: false } : voidOrder(d.id), dd = doc(d.id || 0), was2 = dd.map(function (x) { return actual(full(x.m_inout_id)); }), vc = vd.ok ? voidOrder(c.id) : { ok: false }, d2 = doc(d.id || 0);
+      verdict('W-VOID-TWICE', [eq('ok', 'both orders voided, the later one first', [vd.ok, vc.ok, dd.length], [true, true, 2]),
+        eq('reversed_one_keeps_books', 'Doc_InOut.isReversal :1143-1145: the reversed shipment has no ReversalLine_ID, so it books as it did', d2.map(function (x) { return actual(full(x.m_inout_id)); }), was2), eq('both_posted', 'neither is left with an error', d2.map(function (x) { return x.posted; }), ['Y', 'Y'])]);
+    } finally { db.run("UPDATE c_acctschema SET commitmenttype='N' WHERE ad_client_id=11"); }
+  })();
   // ═══ W-VOID-ATOMIC ═══
   (function () {
     var s = sale({ dt: 135, lines: [{ product: 137, qty: 1 }] });
@@ -276,6 +300,11 @@ function r2(v) { return Math.round(Number(v || 0) * 100) / 100; }
     verdict('FACT-DATES', out);
   })();
 
+  // RED CONTROLS: the same run with one rule off; the case named must turn FAIL
+  if (!process.env.RCPT_BREAK) [['noback', 'W-VOID-LATER', 'later_posted_again'], ['origrev', 'W-VOID-TWICE', 'both_posted']].forEach(function (x) {
+    var r = require('child_process').spawnSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { RCPT_BREAK: x[0] }), encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '', hit = new RegExp('case=' + x[1] + ' key=' + x[2] + ' FAIL').test(r);
+    verdict('RED-' + x[0], [eq('caught', x[1] + ' ' + x[2] + ' fails with RCPT_BREAK=' + x[0], hit, true)]);
+  });
   var pass = results.filter(function (r) { return r.v === 'PASS'; }).length, fail = results.filter(function (r) { return r.v === 'FAIL'; }).length, inc = results.filter(function (r) { return r.v === 'INCONCLUSIVE'; }).length;
   log('§W-VOID-SUMMARY cases=' + results.length + ' pass=' + pass + ' fail=' + fail + ' inconclusive=' + inc + ' verdict=' + (fail ? 'FAIL' : inc || !results.length ? 'INCONCLUSIVE' : 'PASS'));
   process.exit(fail || inc ? 1 : 0);
