@@ -45,7 +45,7 @@ var server = http.createServer(function (req, res) {
   ck(!!bg && Number(bg[1]) >= 6, 'wizard births its op-groups in the browser (' + (bg && bg[1]) + ' >= the 6 base groups)');
   ck(/folded ops=\d+ chart=311/.test(L), 'foldGenesis ran via sql.js shim — 311-account chart');
   ck(/balanced=true absent=\[\]/.test(L), 'posted journal balances, no absent accounts');
-  ck(/DR12110=109 CR41000=100 CR21610=9 toTheCent=true/.test(L), 'GL == oracle to the cent (DR 12110 / CR 41000 / CR 21610)');
+  ck(/DR12110=100 CR41000=100 lines=2 toTheCent=true/.test(L), 'GL == oracle to the cent (DR 12110 / CR 41000, no tax line: the tax is 0 percent, MSetup.java:1252)');
   ck(/signed head=.* verified=true/.test(L), 'genesis bundle signed + verified in the browser');
   ck(/RESULT=PASS/.test(L), 'page self-verdict = PASS');
   ck(pageErrors.length === 0, 'zero page errors' + (pageErrors.length ? ' — ' + pageErrors[0] : ''));

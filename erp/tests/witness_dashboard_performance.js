@@ -30,7 +30,7 @@ function check(name, ok, info) { judged++; if (!ok) fails++; log('  §DP-CHECK '
     var ins = db.prepare('INSERT INTO ' + t + ' VALUES (' + spec.cols.map(function () { return '?'; }).join(',') + ')');
     spec.rows.forEach(function (r) { ins.run(spec.cols.map(function (c) { var v = r[c]; return v !== null && /^-?\d+(\.\d+)?$/.test(v) ? Number(v) : v; })); }); ins.free();
   });
-  GE.install(db);
+  require('./goal_views_fixture.js')(db, seed); GE.install(db);   // the two invoice views are the database's own (prompts/SPEC_ERP_COURSE_FAULTS.md A)
   var q = function (sql, p) { var s = db.prepare(sql), r = []; try { if (p) s.bind(p); while (s.step()) { var o = s.getAsObject(), k = {}; Object.keys(o).forEach(function (x) { k[x.toLowerCase()] = o[x]; }); r.push(k); } } finally { s.free(); } return r; };
   var session = { client: 11, user: 101, role: 102, today: O.today, access: { clientIds: [0, 11], orgIds: O.orgs } };
   var got = DG.performance(q, session, GE), want = O.gadget;
