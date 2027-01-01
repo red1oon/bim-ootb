@@ -56,9 +56,9 @@
     }
     setupPointerLock();
 
-    // ── ESC from keyboard (non-nav mode closes find panel) ──
+    // ── ESC from keyboard on a phone (non-nav mode closes find panel); elsewhere scene.js's keydown decides which panel ──
     document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape' && panel && panel.style.display !== 'none' && !nav.active) {
+      if (window._isMobile && e.key === 'Escape' && panel && panel.style.display !== 'none' && !nav.active) {
         if (A.closeFindPanel) A.closeFindPanel();
       }
     });

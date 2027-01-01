@@ -4273,7 +4273,7 @@ function setupStreaming(A) {
       // 0.8-3.9s later, silently paying the cost every load). Both guards below are independent of
       // each other on purpose: the first stops the wrong file from ever being fetched; the second
       // is the backstop if a real sidecar is ever truncated or the header is wrong for any reason.
-      if (!_posLoaded && posUrl !== A.DB_URL) try {
+      if (!_posLoaded && posUrl !== A.DB_URL && !posUrl.startsWith('import://')) try {
         A.status.textContent = 'Loading positions...';
         // §8.7b — plain quiet fetch, not A.cachedFetch; see the single-DB §S281 copy of this
         // comment below for why (OCI-retry-on-404 logs trip cli_silent_bake.js's fatal-abort
@@ -4502,6 +4502,7 @@ function setupStreaming(A) {
         var _posUrl = A.DB_URL.replace('_extracted.db', '_positions.bin');
         if (_posUrl === A.DB_URL) _posUrl = A.DB_URL.replace(/\.db$/, '_positions.bin');
         if (_posUrl === A.DB_URL) throw new Error('no .db suffix to derive a sidecar name from');
+        if (_posUrl.startsWith('import://')) throw new Error('a local file has no sidecar');
         A.status.textContent = 'Loading positions...';
         // §8.7b — a plain, quiet fetch, never A.cachedFetch: the sidecar is optional and tiny
         // (<3MB), so caching it buys nothing, and cachedFetch's OCI-retry-on-404 logs

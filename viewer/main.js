@@ -249,20 +249,20 @@ async function initViewer() {
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=dc5fffa4',
         'nf_ui_history.js?v=95c4a87e',
-        'nf_tree_lens.js?v=5bc75a3b',
+        'nf_tree_lens.js?v=55f386b1',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=64b2f601',
+        'nf_highlight_cost.js?v=619d2098',
         'nf_room.js?v=3f602c75',
         'nf_trees.js?v=2b47ec78',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=d207a110',
-        'nf_panel_search.js?v=c6833c6a',
+        'nf_panel_search.js?v=8a242e85',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=1d41ff5f',
         'navigate_grid.js?v=d1058f02',
         'navigate_path.js?v=de95e1ee',
         'navigate_engine.js?v=ff097d48',
-        'navigate_controls.js?v=feb11165',
+        'navigate_controls.js?v=c67ca909',
         'navigate.js?v=8c8aec40'
       ];
       function loadNext(i) {

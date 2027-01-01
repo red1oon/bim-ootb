@@ -226,6 +226,7 @@ function setupPanels(A) {
     el.id = id;
     el.className = 'bim-panel';
     if (opts.style) Object.assign(el.style, opts.style);
+    var closeFn = function() { el.style.display = 'none'; if (opts.onClose) opts.onClose(); };   // the one close: the ×, PanelNav and the focus list
     // Close button
     if (opts.closable !== false) {
       var closeBtn = document.createElement('span');
@@ -233,13 +234,13 @@ function setupPanels(A) {
       closeBtn.innerHTML = '&times;';
       closeBtn.addEventListener('pointerup', function(e) {
         e.stopPropagation();
-        el.style.display = 'none';
-        if (opts.onClose) opts.onClose();
+        closeFn();
       });
       el.appendChild(closeBtn);
     }
-    // Content
+    // Content. opts.scroll (an element only): never higher than the window, and it scrolls (prompts/SPEC_VIEWER_SETTINGS_REACH.md §1)
     if (opts.content) {
+      if (opts.scroll) opts.content.classList.add('bim-panel-scroll');
       if (typeof opts.content === 'string') { el.insertAdjacentHTML('beforeend', opts.content); }
       else { el.appendChild(opts.content); }
     }
@@ -249,7 +250,7 @@ function setupPanels(A) {
     // (see navigate_find.js's own richer zones — this default only covers the common flat-list case).
     if (opts.nav !== false && window.PanelNav) {
       var _zones = opts.zones || [{ id: 'rows', items: function() { return el.querySelectorAll('button:not(.bim-panel-close)'); } }];
-      window.PanelNav({ panel: el, zones: _zones, id: id, onClose: opts.onClose || function() { el.style.display = 'none'; } });
+      window.PanelNav({ panel: el, zones: _zones, id: id, onClose: closeFn });
     }
     // Draggable
     if (opts.draggable !== false && A._makeDraggable) {
@@ -259,7 +260,6 @@ function setupPanels(A) {
     el.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
     // Register with focus system
     if (typeof _registerPanel === 'function') {
-      var closeFn = opts.onClose || function() { el.style.display = 'none'; };
       _registerPanel(id.replace(/-/g, ''), el, null, closeFn);
     }
     el.style.display = 'none';
@@ -278,7 +278,7 @@ function setupPanels(A) {
   A._placePanel = function(el, opts) {
     opts = opts || {};
     var top = opts.top != null ? opts.top : 54;
-    var right0 = opts.right != null ? opts.right : 12;
+    var right0 = opts.right != null ? opts.right : 70;   // left of the menu rail (16 + 40), as #find-panel and #info-panel declare (SPEC_VIEWER_SETTINGS_REACH.md §2)
     var gap = 16;
     var width = opts.width || el.offsetWidth || 320;
     var height = opts.height || el.offsetHeight || 300;
@@ -605,6 +605,7 @@ function setupPanels(A) {
         var pel = m.target;
         if (!pel.classList || !pel.classList.contains('bim-panel')) return;
         var visibleNow = pel.style.display !== 'none';
+        if (visibleNow && !pel._bimPanelVisible && window._markPanelUsed) window._markPanelUsed(pel);
         if (visibleNow && !pel._bimPanelVisible) { if (window._isMobile) A._fitPanelToViewport(pel); else A._placePanel(pel); }
         pel._bimPanelVisible = visibleNow;
       });
@@ -2018,7 +2019,7 @@ function setupPanels(A) {
 
       // §PANEL-SPREAD: top row (tall content needs headroom) — was top:60/right:60, same
       // cluster as Palette/drawers/JSON editor, all stacking on the pill rail.
-      p = A.createPanel('settings-panel', { closable: true, style: { position:'fixed', top:'70px', left:'320px', zIndex:'1100', width:'300px', padding:'0' },
+      p = A.createPanel('settings-panel', { closable: true, scroll: true, style: { position:'fixed', top:'70px', left:'320px', zIndex:'1100', width:'300px', padding:'0' },
         content: content,
         onClose: function() { _syncPillHighlights(); } });
       document.body.appendChild(p);
@@ -2538,7 +2539,7 @@ function setupPanels(A) {
 
         // §PANEL-SPREAD: own dedicated column (tall content) — was top:80/right:80, same
         // cluster as the rest.
-        var p = A.createPanel(id, { closable: true,
+        var p = A.createPanel(id, { closable: true, scroll: true,
           style: { position:'fixed', top:'70px', left:'624px', zIndex:'1101', width:'320px', padding:'16px' },
           content: content });
         document.body.appendChild(p);
