@@ -2742,3 +2742,25 @@ gives the element, not only the one the change file claims. `set_param` and `ins
 - REG: the 14 door, window and column moves and the nine walls give `87b94e25452933f8` and `b9f1ec5d37aa5351` still, unless a named fault changes them: then each changed byte is accounted for.
 **Step 4:** the School, a copy: X of N walls, columns, doors, by kind, with each refusal's reason; walls that border a room. Counts only.
 **Known before the run, not hidden:** Revit has not opened any of these files (`revit=not_opened`), and nothing here says it will take them.
+
+### §RVT-W9-2025-2026 — STOPPED on the coordinator's word, 2027-01-01, inside step 1. Nothing new is proven on 2025 or 2026: 0 of 4 kinds. No row for the table, no file written, no change of the writer on this branch
+**Measured (private `runs/w9/`, public files; the log of each is named):**
+| what | result | log |
+|---|---|---|
+| the release of the "2024" pair | `original_resaved`, `moved_big`, `selftest_moved` are saved by Revit 2026.1; the untouched sample by 2024 | the files' own header; `runs/many`, "this file is Revit 2026" |
+| shipped planner, 2024 sample as saved by 2024 | 488 of 748 walls, columns and doors refused, `records_in_different_partitions` | `probe_core24.log` |
+| the same model re-saved by 2026 | 0 of 748 refused | `probe_core26.log` |
+| shipped planner, Snowdon Structural, 2025 and 2026 | 132 of 132 refused on each (58 walls, 74 structural columns), `records_not_found` | `probe_snowS25.log`, `probe_snowS26.log` |
+**Two causes found. Each makes the planner refuse; neither was seen to write anything wrong:**
+1. **The box is looked for at one place, by a marker taken from the file's first element.** On Snowdon Structural that element is of another kind and the box stands deeper in the record. The reader states the place for each element, as the pipe branch already uses.
+2. **A file saved many times keeps older copies of an element in its older partitions.** On the 2024 sample 488 elements have several. Against Revit's own re-save (`m0.log`): in the 267 whose copies state different boxes the newest was kept, 267 of 267; the other 221 state the same box in each copy and tell
+   nothing by it. Of the numbers only an older copy held, 0 were kept. The reader has a rule for the current copy (`native_document::current_partitions`, RE-145). A file with a long history, as the School may be, would meet this; not counted there.
+**Correction to the record:** "release 2024" in §RVT-W6-WALL-WITH-OPENINGS and in the table's row for a wall moved WITH its openings rests on the 2026 file. On a file saved by 2024 that move is not judged. The table is not touched here (`modeller/` is another session's today).
+**The gate that is too wide:** still open on `main` and on this branch. Mended on the local branch `rvt/w9-wip`: a move, stretch, type change or delete asks for a row that names the class, and the class is taken from the file's own IFC too. Unit test passes (11 of 11 in all); **not tried through the instrument on a file.**
+It would close, on 2024, what a change file made outside the page can ask today: the move of a door, a window or furniture alone; a type change of anything but a door; a delete of anything but a column. The page refuses those already by the same table. Structural columns share `IfcColumn` with architectural ones: a row for one opens both.
+**Also on `rvt/w9-wip`, compiled and unit-tested only:** the two causes above mended in `geom.rs`. INCONCLUSIVE until the steps below.
+**Not judged, INCONCLUSIVE:** M1 to M5 (scripts `m1.py`, `m2.py` written, never run), the type change and the delete on any 2025 / 2026 file, the format gate, REG, both readers, the School (X of N; walls that border a room).
+**Next, in this order** (worktree `/tmp/wt-rvt-w9`, `git checkout rvt/w9-wip`; the probe compiles that tree's `geom.rs`):
+1. `cd ~/.cache/rvt_bridge/runs/w9 && bash q.sh 8 bash build.sh probe && for s in core24 core26 moved26 snowS25 snowS26; do bash q.sh 6 bash probe.sh $s; done`: core26 must still refuse 0 of 748, the other refusals must fall, and the plans on core26 must name the same numbers as before.
+2. `REVIT=moved26 python3 m2.py core26` (the twins against Revit's own move, M3), then `m2.py snowS25`, `m1.py core24 core26`, `m1.py snowS25 snowS26`; then the architectural samples.
+3. `build.sh vault`, then REG with `--prove-release`: `87b94e25452933f8` and `b9f1ec5d37aa5351` must come back; then the witness of step 3, then the School.
