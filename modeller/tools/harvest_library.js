@@ -10,7 +10,7 @@
  */
 'use strict';
 /* global Buffer */
-const cp = require('child_process'), crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path');
+const cp = require('child_process'), crypto = require('crypto'), fs = require('fs'), os = require('os'), path = require('path'), DictSave = require('../../common/dict_save.js');
 const MOD = path.join(__dirname, '..'), OUT = path.join(MOD, 'library', 'palette_library.json'), T = '§PALETTE-HARVEST ';
 // admitted by the owner (SPEC §2.1, §2a). Terminal is admitted too but states no types: it is asked, and says so.
 const SOURCES = [['Duplex', 'common sample model'], ['SampleHouse', 'common sample model'], ['Hospital', 'common sample model, standard build-ups'], ['Terminal', 'own team work']];
@@ -36,7 +36,7 @@ async function doorSwings(key, db) {
   for (let i = 0; i < ids.size(); i++) els.push({ guid: api.GetLine(m, ids.get(i)).GlobalId.value, expressID: ids.get(i), ifcClass: 'IfcDoor' });
   const R = Core.readDoorOps(api, m, W, els, Core.placementReader(api, m, W), Core.fileLengthScale(api, m, W), [0, 0, 0], () => {}); api.CloseModel(m);
   db.run('CREATE TABLE door_operation (guid TEXT PRIMARY KEY, operation_type TEXT, source TEXT, x_axis TEXT, y_axis TEXT, z_axis TEXT, origin TEXT, overall_width REAL, overall_height REAL)');
-  R.rows.forEach(r => db.run('INSERT INTO door_operation VALUES (?,?,?,?,?,?,?,?,?)', [r.guid, r.op, r.source, r.x, r.y, r.z, r.o, r.w, r.h]));
+  R.rows.forEach(r => DictSave.insert(db, 'door_operation', { guid: r.guid, operation_type: r.op, source: r.source, x_axis: r.x, y_axis: r.y, z_axis: r.z, origin: r.o, overall_width: r.w, overall_height: r.h }));
   return { file: path.basename(file), sha: sha(bytes).slice(0, 16), doors: els.length, stated: R.rows.filter(r => !/NOTDEFINED|USERDEFINED/.test(r.op)).length };
 }
 // a door opens across the wall it stands in: a swing that does not says the two files do not stand in one frame, and is not taken
