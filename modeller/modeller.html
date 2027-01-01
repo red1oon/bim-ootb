@@ -1345,7 +1345,7 @@ const _ribbonLib = () => {
   if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=19c9f159')]).then(() => window.RevitLens);
   return _ribP;
 };
-bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=cbc5388e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=1a3f129a' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
