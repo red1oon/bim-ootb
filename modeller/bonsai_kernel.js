@@ -78,7 +78,7 @@
       const lib = (have, src, name) => have ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL(src, _self).href;
         s.onload = () => res(); s.onerror = () => rej(new Error('load failed ' + name)); document.head.appendChild(s); });
       const ff = lib(window.BomStrategies, '../viewer/bom_engine/bom_strategies.js?v=b50e5862', 'bom_strategies.js').then(() => lib(window.FamilyFlex, 'family_flex.js?v=475a0c7b', 'family_flex.js'));
-      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=18d2b7e9', _self).href;
+      this._dpP = ff.then(() => new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('designer_param.js?v=0c65240d', _self).href;
         s.onload = () => res(window.DesignerParam);
         s.onerror = () => { this._dpP = null; console.warn(TAG + ' LOAD_FAIL designer_param.js'); rej(new Error('load failed designer_param.js')); }; document.head.appendChild(s); }))
         .catch(e => { this._dpP = null; throw e; });
@@ -144,7 +144,14 @@
       return out.concat(late);
     },
     // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
-    async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); await this._needCatalogMeshes(ops); },
+    // §FLIP (prompts/SPEC_REVIT_LENS.md §10.4 — Witness: W-DOOR-FLIP): door_flip.js, before the first fold of a log with a door turned over, and at the first door selected
+    _flP: null,
+    flipLib() {
+      if (!this._flP) this._flP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('door_flip.js?v=e29ce0ef', _self).href; s.onload = () => res(window.DoorFlip); s.onerror = () => { this._flP = null; rej(new Error('load failed door_flip.js')); }; document.head.appendChild(s); });
+      return this._flP;
+    },
+    _needsFlip(ops) { return !window.DoorFlip && (ops || []).some(o => { if (!o || o.op_type !== 'GEOM_PARAM') return false; const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}); return P.path === 'flipHand' || P.path === 'flipSide'; }); },
+    async _needLibs(ops) { if (this._needsParams(ops)) await this.paramLib(); if (this._needsFlip(ops)) await this.flipLib(); if (this._needsWallGeom(ops)) await this.wallGeom(); await this._needCatalogMeshes(ops); },
     // §9 NO LOD-200 BOX (prompts/SPEC_PALETTE_LIBRARY.md §9 — Witness: W-INSERT-NO-BOX): a catalog insert draws its real mesh at once, so the catalog's mesh
     // store is loaded BEFORE a fold that holds one (it used to fold a box and refine later); a component with no mesh is refused per op by meshArrays
     async _needCatalogMeshes(ops) {
@@ -785,7 +792,7 @@
         }
         case 'GEOM_ROOM_MOVE': return (P.members || []).map(m => m && m.featureId).filter(f => f != null);
         case 'GEOM_MIRROR': return (P.members || []).concat((P.riders || []).map(r => r && r.fid)).filter(f => f != null);   // §3b.1 MIRROR: its members (worker solids) + its riders (host meshes)
-        case 'GEOM_PARAM': return P.parent == null ? null : (window.DesignerParam && ops && (P.path === 'w' || P.path === 'h') ? window.DesignerParam.paramTouch(o, ops) : [P.parent]);   // §FAMILY: + the host of each opening tied to a flexed insert   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
+        case 'GEOM_PARAM': return P.parent == null ? null : P.path === 'loadBearing' ? [] : (window.DesignerParam && ops && (P.path === 'w' || P.path === 'h') ? window.DesignerParam.paramTouch(o, ops) : [P.parent]);   // §FAMILY: + the host of each opening tied to a flexed insert   // §PARAM (SPEC_DESIGNER_PARITY.md §3): the edited element (a worker leaf: its key gains ':p'+digest; its through-host cuts re-key with it)
         // §TYPE (SPEC_DESIGNER_PARITY.md §4): a type row touches every instance of its type (Bonsai.types — the types' own index, never a ride);
         // a retype touches its element. Read by designer_param.js touchOf; not loaded → null → the full replay (§3.1 fallback rule)
         case 'GEOM_TYPE': case 'GEOM_TYPE_OVERRIDE': case 'GEOM_RETYPE': return window.DesignerParam && ops ? window.DesignerParam.touchOf(o, ops) : null;

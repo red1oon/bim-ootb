@@ -15,18 +15,20 @@
    "does": "Draw walls by line, polyline, rectangle or arc, with a type or a typed thickness and height, up to a level.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": false
    },
    "witness": "modeller/tests/witness_wall_draw.js"
   },
   "architecture/build/wall/wall-structural": {
-   "state": "partly",
-   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "state": "have",
+   "does": "Draws the wall marked as load-bearing; the mark goes into the IFC. A tick beside the sizes changes it on any wall.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_wall_draw.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "architecture/build/wall/wall-sweep": {
    "state": "none",
@@ -38,12 +40,12 @@
   },
   "architecture/build/door": {
    "state": "partly",
-   "does": "From the Palette: a door of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole. It cannot be turned to open the other way yet.",
+   "does": "From the Palette: a door of the library that comes with the Modeller, or of a model you have opened, placed in a wall with its hole. Two buttons turn it over: its hinges, or the side it opens to. Most library doors do not show which side they hinge on: those keep their hinges, and the 2D plan does not know how they open.",
    "ours": {
     "button": "b-palette",
     "panel": "palette-panel"
    },
-   "witness": "modeller/tests/witness_palette.js"
+   "witness": "modeller/tests/witness_door_flip.js"
   },
   "architecture/build/window": {
    "state": "partly",
@@ -73,10 +75,11 @@
   },
   "architecture/build/column/structural-column": {
    "state": "have",
-   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level; marked as load-bearing.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": true
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
@@ -85,7 +88,8 @@
    "does": "The same column; it does not take on the finish of the wall it touches.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": false
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
@@ -130,19 +134,21 @@
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": false
    },
    "witness": "modeller/tests/witness_classed_ops.js"
   },
   "architecture/build/floor/floor-structural": {
    "state": "partly",
-   "does": "Draws the same floor; it is not marked as structural and has no span direction.",
+   "does": "Draws the floor marked as load-bearing; the mark goes into the IFC. It has no span direction.",
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_classed_ops.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "architecture/build/floor/floor-slab-edge": {
    "state": "none",
@@ -245,12 +251,13 @@
   },
   "architecture/opening/wall": {
    "state": "partly",
-   "does": "Cuts an opening in the middle of the selected wall; you do not draw its size.",
+   "does": "Cuts an opening of a typed width, height and place in the selected wall, straight or curved. You type its size, you do not draw it. Not in an opened building's wall that stands at an angle.",
    "ours": {
     "button": "b-cut",
+    "stay": true,
     "needs": "Select a wall first."
    },
-   "witness": "modeller/tests/witness_e2e_cut.js"
+   "witness": "modeller/tests/witness_wall_opening.js"
   },
   "architecture/opening/vertical": {
    "state": "none",
@@ -314,13 +321,12 @@
   },
   "modify/properties/properties": {
    "state": "partly",
-   "does": "The sizes of the selected element stand in boxes to type in; its other values are listed in the panel, to read.",
+   "does": "Shows or hides the panel of the selected element. The values in it are to read; the sizes are typed in the boxes at the bottom left.",
    "ours": {
-    "focus": "dim-size",
-    "sel": true,
-    "needs": "Select an element first."
+    "button": "b-props",
+    "toggle": true
    },
-   "witness": "modeller/tests/witness_modify_tab.js"
+   "witness": "modeller/tests/witness_panel_switch.js"
   },
   "modify/clipboard/paste/paste-from-clipboard": {
    "state": "partly",
@@ -555,12 +561,17 @@
    "does": "Not built: single lines take no style."
   },
   "modify/measure/measure/measure-between-two-references": {
-   "state": "none",
-   "does": "Not built: a size shows on what you select or draw; no free measuring."
+   "state": "have",
+   "does": "Click two points: the length and its X, Y and Z parts, taken at corners, edges and the grid. They stand until the next measure or Escape.",
+   "ours": {
+    "button": "b-measure",
+    "toggle": true
+   },
+   "witness": "modeller/tests/witness_measure.js"
   },
   "modify/measure/measure/measure-along-an-element": {
    "state": "none",
-   "does": "Not built: a size shows on what you select or draw; no free measuring."
+   "does": "Not built: Measure takes two points; it does not follow a wall or a curve. A size shows on what you select."
   },
   "modify/measure/aligned-dimension": {
    "state": "none",
@@ -659,12 +670,13 @@
   },
   "structure/opening/wall-opening": {
    "state": "partly",
-   "does": "Cuts an opening in the middle of the selected wall; you do not draw its size.",
+   "does": "Cuts an opening of a typed width, height and place in the selected wall, straight or curved. You type its size, you do not draw it. Not in an opened building's wall that stands at an angle.",
    "ours": {
     "button": "b-cut",
+    "stay": true,
     "needs": "Select a wall first."
    },
-   "witness": "modeller/tests/witness_e2e_cut.js"
+   "witness": "modeller/tests/witness_wall_opening.js"
   },
   "structure/reinforcement/area": {
    "state": "none",
@@ -721,19 +733,21 @@
   },
   "structure/structure/column": {
    "state": "have",
-   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level; marked as load-bearing.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": true
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
   "structure/structure/structural-column": {
    "state": "have",
-   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level.",
+   "does": "A section from the Palette or typed, one click where it stands, R turns it, its top at a level; marked as load-bearing.",
    "ours": {
     "button": "b-column",
-    "tool": "column"
+    "tool": "column",
+    "mark": true
    },
    "witness": "modeller/tests/witness_column_page.js"
   },
@@ -747,28 +761,31 @@
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": false
    },
    "witness": "modeller/tests/witness_classed_ops.js"
   },
   "structure/structure/floor/floor-structural": {
    "state": "partly",
-   "does": "Draws the same floor; it is not marked as structural and has no span direction.",
+   "does": "Draws the floor marked as load-bearing; the mark goes into the IFC. It has no span direction.",
    "ours": {
     "button": "b-slab",
     "tool": "slab",
-    "kind": "floor"
+    "kind": "floor",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_classed_ops.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "structure/structure/wall/structural-wall": {
-   "state": "partly",
-   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "state": "have",
+   "does": "Draws the wall marked as load-bearing; the mark goes into the IFC. A tick beside the sizes changes it on any wall.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_wall_draw.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "structure/structure/wall/wall-architectural": {
    "state": "have",
@@ -784,13 +801,14 @@
    "does": "Not built: no groove along a wall."
   },
   "structure/structure/wall/wall-structural": {
-   "state": "partly",
-   "does": "Draws the same wall; it is not marked as load-bearing.",
+   "state": "have",
+   "does": "Draws the wall marked as load-bearing; the mark goes into the IFC. A tick beside the sizes changes it on any wall.",
    "ours": {
     "button": "b-wall",
-    "tool": "wall"
+    "tool": "wall",
+    "mark": true
    },
-   "witness": "modeller/tests/witness_wall_draw.js"
+   "witness": "modeller/tests/witness_structural_mark.js"
   },
   "structure/work-plane/ref-plane": {
    "state": "none",
@@ -1812,22 +1830,22 @@
    "does": "Not built: no bar of turn and zoom tools."
   },
   "view/windows/user-interface/project-browser": {
-   "state": "partly",
-   "does": "The arrow folds the whole left panel, our own tool box with it. The browser cannot be shown or hidden on its own.",
+   "state": "have",
+   "does": "Shows or hides the list at the left by itself; our own tool box under it stays. The choice is kept.",
    "ours": {
-    "button": "ol-collapse"
+    "button": "b-browser",
+    "toggle": true
    },
-   "witness": "modeller/tests/witness_help_dock_m.js"
+   "witness": "modeller/tests/witness_panel_switch.js"
   },
   "view/windows/user-interface/properties": {
-   "state": "partly",
-   "does": "The panel appears when you select something. There is no switch to show or hide it.",
+   "state": "have",
+   "does": "Shows or hides the panel of the selected element. The choice is kept.",
    "ours": {
-    "focus": "dim-size",
-    "sel": true,
-    "needs": "Select an element first."
+    "button": "b-props",
+    "toggle": true
    },
-   "witness": "modeller/tests/witness_modify_tab.js"
+   "witness": "modeller/tests/witness_panel_switch.js"
   },
   "view/windows/user-interface/status-bar-design-options": {
    "state": "none",
