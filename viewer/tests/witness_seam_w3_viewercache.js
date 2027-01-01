@@ -51,7 +51,8 @@ function fnBlock(src, head) {   // `A.x = async function(...) {` .. first `\n  }
 function mkScene(block, IK, stores, opts) {
   opts = opts || {};
   var f = makeIdb(stores), logs = [], nav = [];
-  var A = { CACHE_STORE: 'dbs', DB_URL: opts.open || '', PROD_BASE: 'https://x/', openCacheDB: function () { return Promise.resolve(f); }, status: {} };
+  var A = { CACHE_STORE: 'dbs', DB_URL: opts.open || '', PROD_BASE: 'https://x/', openCacheDB: function () { return Promise.resolve(f); }, status: {},
+    _erpParams: function () { return ''; } };   // scene.js adds the sign-in context to the address it reloads at (#3386); this page was opened without one, so nothing is added
   var ctx = vm.createContext({ A: A, window: { ImportKey: IK }, location: { assign: function (u) { nav.push(u); } },
     console: { log: function () { logs.push([].join.call(arguments, ' ')); }, warn: function () { logs.push('WARN ' + [].join.call(arguments, ' ')); } },
     Promise: Promise, Object: Object, Date: Date, encodeURIComponent: encodeURIComponent });
