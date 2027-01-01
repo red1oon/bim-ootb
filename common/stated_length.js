@@ -4,14 +4,10 @@
  * SPDX-License-Identifier: MIT
  */
 // stated_length.js — THE length of an element (bim-compiler prompts/datacentre_cabling.md §B6.2; Witness: viewer/tests/witness_stated_length.js W-STATED-LENGTH).
-// The quantity readers take the longest side of an element's box as its length. A cable turns corners: its box does not hold its length, and a cable
-// of the list that could not be followed has no box at all. Such an element STATES its length, in metres, in a row of element_pset_common:
-//   pset 'Qto_CableSegmentBaseQuantities', name 'Length' (IFC's own names), value = the metres as text, source = who says so.
-// A reader wraps its query once, StatedLen.sql(db, "SELECT … JOIN element_transforms t …"), and changes nothing else in it:
-//   no such row in the file -> the very text back, so the SQL and the totals of every other building are what they were, to the byte;
-//   with rows -> the same text over a table of the same name in which an element that states a length is a line of that length
-//     (bbox_x = the metres, the other two sides 0), box or no box: the longest side is then its length, it is counted, and it has no area and no volume.
-// For quantities only: where a thing stands and how it is drawn is read from the table itself.
+// The quantity readers take the longest side of the box. A cable turns corners, and one that was not followed has no box: it STATES its metres in element_pset_common
+// (pset 'Qto_CableSegmentBaseQuantities', name 'Length', source = who says so). A reader wraps its query once: StatedLen.sql(db, "SELECT … JOIN element_transforms t …").
+//   no such row in the file -> the very text back, to the byte; with rows -> the same text over a table of that name in which such an element, box or no box,
+//   is a line of that length (bbox_x = the metres, the other sides 0). For quantities only, never for where a thing stands.
 // Red control: window.__statedLengthOff = true takes the box again. Dual-mode: browser global + require().
 (function (root) {
   'use strict';

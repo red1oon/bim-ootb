@@ -2423,16 +2423,9 @@ function setupPanels(A) {
       // tm_sched_xray.js json_4d_template, rates.js loadSequenceRules json_sequence_rules). The rate pack entry follows the active pack.
       { get id() { return 'rates_' + _activePack(); }, get label() { return '5D Rate Pack (' + _activePack() + ')'; },
         get url() { return 'rates/' + _activePack() + '.json'; }, get storageKey() { return 'json_rates_' + _activePack(); },
-        // a class whose rate is not set (rates.js: a row with rate null) is in no pack: its row is shown too, first, so a person can give it one; it is kept and read back as any other edit
+        // the rates not set yet are listed too, first (common/work_steps.js withUnset), so that a person can give them
         fill: function(raw) {
-          var R = window.RATES || {}, M = raw.materials || {}, unset = {};
-          Object.keys(R).forEach(function(c) { if (R[c] && R[c].rate == null && !M[c]) unset[c] = { rate: null, unit: R[c].unit, desc: R[c].desc }; });
-          // and the steps the open file's elements state (common/work_steps.js): a service has a rate of its own
-          var done = function() { raw.materials = Object.assign(unset, M); return raw; };
-          if (!A.db || !A.lazy) return done();
-          return A.lazy('worksteps').then(function() {
-            window.WorkSteps.services(A.db).forEach(function(s) { if (!M[s.key]) unset[s.key] = { rate: null, unit: s.unit, desc: friendlyDisc(s.disc) + ' ' + s.step }; });
-          }).catch(function(e) { console.warn('§RATE_EDIT_STEPS ' + (e && e.message)); }).then(done);
+          return A.lazy('worksteps').then(function() { return window.WorkSteps.withUnset(raw, window.RATES, A.db, friendlyDisc); }).catch(function(e) { console.warn('§RATE_EDIT_UNSET ' + (e && e.message)); return raw; });
         } },
       { id: '4d_template', label: '4D Schedule Template (phases, durations)', url: 'rates/4D_template.json', storageKey: 'json_4d_template' },
       { id: 'sequence_rules', label: '4D Sequence & Labour Rules', url: 'rates/sequence_rules.json', storageKey: 'json_sequence_rules' },

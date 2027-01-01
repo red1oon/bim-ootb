@@ -1,5 +1,5 @@
 // ⚠ DO NOT REMOVE — W-WORK-STEPS (bim-compiler prompts/datacentre_cabling.md §B7.3). READ THE LOG: the exit code is not the evidence.
-// PROVES: common/work_steps.js the rows and the programme, viewer/find_erp_push.js _pushBasis / the push of such elements (in node, on the ERP seed in memory, the shipped fold viewer/proj_fold.js)
+// PROVES: common/work_steps.js the rows and the programme of elements that state their steps, viewer/find_erp_push.js the push of such elements
 // ISSUE it proves or disproves: "a cable reaches the order as one thing per metre: its steps, their own quantities and dates are lost; or they land in the building's project, where a push replaces them or orders them twice".
 // The file, the names, quantities, dates and rates below are MADE UP. Sums are worked out here from that list, never by the code under test.
 // RED CONTROLS: the shipped source with ONE text replaced (found exactly once); the claim named must fail on it.
@@ -65,6 +65,9 @@ const isSet = s => s === 'Pull', AMOUNT = LIST.filter(l => isSet(l.step)).reduce
   const bare = building(); bare.run('DROP TABLE element_steps'); ck('S12 a file without the table: null, no service', WS.split(bare, ALL) === null && WS.services(bare).length === 0);
   const A0 = await session(WS, PSRC, [['w1', 'd1'], ALL], bare), B0 = await session(undefined, PSRC, [['w1', 'd1'], ALL], bare); ck('S13 and the push is what it is without this module', J(A0.map(r => [r.bar, r.order])) === J(B0.map(r => [r.bar, r.order])) && !A0[1].order[OWN]);
   ck('S14 the services for the rate editor: each step once, its unit', J(WS.services(building()).map(s => [s.key, s.unit])) === J([['ZZ:Cut', 'M'], ['ZZ:Pull', 'M'], ['ZZ:Join', 'EA'], ['ZZ:Test', 'EA']]), J(WS.services(building()).map(s => s.key)));
+
+  const ed = WS.withUnset({ materials: { IfcWall: { rate: 10, unit: 'M2' }, 'ZZ:Pull': { rate: 7, unit: 'M' } } }, { IfcCab: { rate: null, unit: 'M', desc: 'Cab' }, IfcWall: { rate: 10 } }, building(), d => 'Zedding').materials;
+  ck('S15 the rate editor: what has no rate is listed first, a rate that is there stays', J(Object.keys(ed)) === J(['IfcCab', 'ZZ:Cut', 'ZZ:Join', 'ZZ:Test', 'IfcWall', 'ZZ:Pull']) && ed['ZZ:Pull'].rate === 7 && ed['ZZ:Cut'].rate === null && ed['ZZ:Cut'].desc === 'Zedding Cut', J(Object.keys(ed)));
 
   const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('the text to break stands ' + (s.split(a).length - 1) + ' times: ' + a); return s.replace(a, () => b); };
   const BREAK = [['a step lost', 'S1', 'w', 'got.forEach(function (r) {\n      var disc', "got.filter(function (r) { return r[1] !== 'Test'; }).forEach(function (r) {\n      var disc"], ['the order of the steps', 'S3', 'w', 't.seq == null ? 99 : t.seq; });\n    return', '99; });\n    return'], ['the class\'s rate', 'S5', 'w', 'rt = R[key]', "rt = R[key] || R[r[8]]"],

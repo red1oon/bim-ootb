@@ -9,6 +9,7 @@
 //   C2 › ERP: one Project Order; the metres on its lines = the sum of the stated lengths; "rate not set" on the line and in the status; price 0, amount 0; its Note holds the five cables
 //   C3 › ERP again > Push again: no line, no order more
 //   C4 Settings' own rate pack editor (the page's ?edit=rates link): IfcCableSegment is there without a rate; 12.5 typed; the page loaded again prices the cables by it, and the push writes it on the line
+//   C6 the same five in a file that states two steps each (§B7.3): a line a cable and step, phases = the steps, in a project of their own
 //   C5 the 4D/5D page (boq_charts.html) of the same file, before that: the same metres, "rate not set" in the line
 // Red controls, run every time, each MUST make its own check fail: box (the longest side is the length again) · price (the tray's price in the cable's row) · silent (the line does not say it)
 // INCONCLUSIVE, never PASS: no Duplex, the page never ready, a red control that could not be put in. Env: BUILDINGS_DIR · LOAD_MS · ONLY (a red control's name, or none)
@@ -43,23 +44,27 @@ function addCables(db) {
     db.run('INSERT INTO component_geometries (geometry_hash, vertices, faces, building) VALUES (?,?,?,?)', ['h_' + g, v, f, KEY]); db.run('INSERT INTO element_instances VALUES (?,?)', [g, 'h_' + g]); });
 }
 
+const STEPS = (c) => [['Pulling', 20, c[1], 'M', '2026-05-01', '2026-05-09'], ['Termination', 30, 2, 'EA', null, null]];
+function addSteps(db) { db.run('CREATE TABLE element_steps (guid TEXT, step TEXT, seq INTEGER, qty REAL, unit TEXT, done_qty REAL, start TEXT, finish TEXT, PRIMARY KEY (guid, step))'); CABLES.forEach((c, i) => STEPS(c).forEach((s) => db.run('INSERT INTO element_steps VALUES (?,?,?,?,?,0,?,?)', [GUIDS[i], ...s]))); }
+
 const BREAKS = {   // a file of the page, its text, the replacement, the check that must fail
   box: ['common/stated_length.js', 'root.__statedLengthOff !== true && _state(db).n > 0', 'false', 'metres on its lines'],
   price: ['viewer/rates.js', "IfcCableSegment:{rate:null,unit:'M'", "IfcCableSegment:{rate:78,unit:'M'", 'no price made up'],
-  silent: ['viewer/proj_fold.js', "cls + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : '')", "cls + ' · ' + cnt + ' ea · per ' + unit", 'the line says it'] };
+  silent: ['viewer/proj_fold.js', "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : '')", "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit", 'the line says it'] };
 
 // ── the person's hands and eyes ──
 const until = async (fn, ms) => { for (const t = Date.now() + ms; Date.now() < t;) { const v = await fn(); if (v) return v; await sleep(250); } return null; };
 const text = (page, id) => page.evaluate((i) => { const e = document.getElementById(i); return e && getComputedStyle(e).display !== 'none' ? e.textContent : ''; }, id);
 /** The bar's cost once it stands still (the currency's precision is read after the first paint). */
-const barCost = async (h) => { await until(() => h.cons.slice(h.mark).some((t) => /§FIND_COST scope=.* precision=(\d|null)/.test(t)), 60000); let was = null; for (let i = 0; i < 40; i++) { const t = await text(h.page, 'find-selected-cost'); if (t && t === was) return t; was = t; await sleep(700); } return was; };
+const barCost = async (h) => { await until(() => h.cons.slice(h.mark).some((t) => /§FIND_COST scope=.* precision=\d/.test(t)), 60000); let was = null; for (let i = 0; i < 40; i++) { const t = await text(h.page, 'find-selected-cost'); if (t && t === was) return t; was = t; await sleep(700); } return was; };
 const toDisc = async (page) => { for (let i = 0; i < 6; i++) { if (await page.evaluate(() => document.getElementById('find-axis-toggle').getAttribute('data-axis')) === 'disc') return true; await page.click('#find-axis-toggle'); await sleep(500); } return false; };
 const openFind = async (page) => { await page.keyboard.press('f'); await page.waitForSelector('#find-axis-toggle', { state: 'visible', timeout: 60000 }); await sleep(800); };
 const ready = (page) => page.waitForFunction(() => { const A = window.APP; return !!(A && A.db && A.guidMap && Object.keys(A.guidMap).length && A.streaming === false && window.ProjFold && window.RATE_TEMPLATE_NAME); }, null, { timeout: LOAD_MS, polling: 500 }).then(() => true, () => false);
 /** The orders the page saved for this building: a fresh read of the store's file. */
-const orders = (page) => page.evaluate(async (key) => { const st = await window.ProjOrderState.openStore(window.APP._SQL, () => window.APP.cachedFetch('../erp/ad_seed.db')), q = (s, p) => { const r = st.db.exec(s, p || []); return r.length ? r[0].values : []; };
+const orders = (page, own) => page.evaluate(async (key) => { const st = await window.ProjOrderState.openStore(window.APP._SQL, () => window.APP.cachedFetch('../erp/ad_seed.db')), q = (s, p) => { const r = st.db.exec(s, p || []); return r.length ? r[0].values : []; };
   const pr = q('SELECT C_Project_ID, Note, PlannedAmt FROM C_Project WHERE Value=?', [key]); return { src: st.src, projects: pr.length, note: pr.length ? String(pr[0][1] || '') : '', planned: pr.length ? Number(pr[0][2]) : null,
-    lines: pr.length ? q('SELECT p.Value, l.description, l.plannedqty, l.plannedprice, l.plannedamt FROM C_ProjectLine l LEFT JOIN M_Product p ON p.M_Product_ID=l.m_product_id WHERE l.c_project_id=? ORDER BY l.line', [pr[0][0]]) : [] }; }, KEY);
+    lines: pr.length ? q('SELECT p.Value, l.description, l.plannedqty, l.plannedprice, l.plannedamt FROM C_ProjectLine l LEFT JOIN M_Product p ON p.M_Product_ID=l.m_product_id WHERE l.c_project_id=? ORDER BY l.line', [pr[0][0]]) : [],
+    phases: pr.length ? q('SELECT h.Name, COUNT(l.c_projectline_id), SUM(l.plannedqty), h.StartDate, h.EndDate FROM C_ProjectPhase h JOIN C_ProjectLine l ON l.c_projectphase_id=h.C_ProjectPhase_ID WHERE h.C_Project_ID=? GROUP BY h.C_ProjectPhase_ID ORDER BY h.SeqNo', [pr[0][0]]) : [] }; }, KEY + (own || ''));
 const pick = async (h) => { h.mark = h.cons.length; await h.page.locator('[data-find-parent="CABLE"] > span').nth(1).click(); return barCost(h); };
 /** Clicks › ERP (and "Push again" when it is asked) and waits for the end of that push. */
 const push = async (h) => { const from = h.cons.length; await h.page.click('#find-erp-btn'); let asked = false;
@@ -83,6 +88,17 @@ async function walk(h) {
   h.ok('C2 the order names the five cables', JSON.stringify(o.note.split(',').sort()) === JSON.stringify(GUIDS.slice().sort()), o.note);
   if (h.red) return;
   const b = await push(h), o2 = await orders(p); h.ok('C3 pushed again: asked first, nothing added', b.asked && b.added === 0 && o2.projects === 1 && JSON.stringify(o2.lines) === JSON.stringify(o.lines), 'asked=' + b.asked + ' added=' + b.added + ' orders=' + o2.projects + ' lines=' + o2.lines.length);
+}
+/** C6: the same cables in a file that states their steps: ordered step by step, in a project of their own; and the editor lists the steps. */
+async function stepped(h) {
+  const p = h.page; await openFind(p); if (!h.ok('C6 the Discipline axis is reached', await toDisc(p))) return;
+  const cost = await pick(h), a = await push(h), o = await orders(p, ' · Cabling'), house = await orders(p), got = o.lines.map((l) => [l[0], l[1], Number(l[2])]).sort(), want = [].concat(...CABLES.map((c) => STEPS(c).map((s) => ['CABLE:' + s[0], 'Cable ' + c[0], s[2]]))).sort();
+  say('  ' + h.name + ' [phases] ' + JSON.stringify(o.phases));
+  h.ok('C6 the bar says the rate is not set', cost === 'rate not set', cost); h.ok('C6 a line for every cable and step, its own quantity', JSON.stringify(got) === JSON.stringify(want), got.length + ' of ' + want.length);
+  h.ok('C6 the phases are the steps, in the list\'s order, dated where stated', JSON.stringify(o.phases.map((x) => [x[0], x[1], x[3] && x[3].slice(0, 10), x[4] && x[4].slice(0, 10)])) === JSON.stringify([['Pulling', N, '2026-05-01', '2026-05-09'], ['Termination', N, null, null]]));
+  h.ok('C6 in a project of its own, the building has none', o.projects === 1 && house.projects === 0, a.status);
+  await p.goto(h.srv.page('viewer/viewer.html', 'edit=rates'), { waitUntil: 'domcontentloaded', timeout: 60000 });
+  const cell = p.locator('[data-row-id="materials/CABLE:Pulling"] input'), there = await cell.waitFor({ state: 'visible', timeout: LOAD_MS }).then(() => true, () => false); h.ok('C6 the rate pack editor lists the step, without a rate', there && JSON.parse(await cell.inputValue()).rate === null, there ? await cell.inputValue() : 'not there');
 }
 /** C5: the 4D/5D page of the same file, before a rate is given. */
 async function bill(h) {
@@ -121,9 +137,10 @@ async function session(browser, name, file, red, fns) {
 (async () => {
   const src = P.input('buildings', 'Duplex_extracted.db'); let SQL, chromium; try { SQL = await require(P.nodeModule('sql.js'))(); chromium = require(P.nodeModule('playwright')).chromium; } catch (e) { say(e.message); end('INCONCLUSIVE'); }
   if (!fs.existsSync(src)) { say('  INCONCLUSIVE no ' + src); end('INCONCLUSIVE'); }
-  const db = new SQL.Database(Uint8Array.from(fs.readFileSync(src))), file = path.join(TMP, 'Duplex_extracted.db'); addCables(db); fs.writeFileSync(file, Buffer.from(db.export())); db.close();
+  const db = new SQL.Database(Uint8Array.from(fs.readFileSync(src))), file = path.join(TMP, 'Duplex_extracted.db'); addCables(db); fs.writeFileSync(file, Buffer.from(db.export())); const file2 = path.join(TMP, 's', 'Duplex_extracted.db'); fs.mkdirSync(path.dirname(file2)); addSteps(db); fs.writeFileSync(file2, Buffer.from(db.export())); db.close();
   const env = Object.assign({}, process.env); delete env.DBUS_SESSION_BUS_ADDRESS; const browser = await chromium.launch({ headless: true, env, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const only = process.env.ONLY, h = await session(browser, 'real', file, null, [walk, bill, rate]); if (h.cannot || !h.judged) { unsure++; say('  INCONCLUSIVE ' + (h.cannot || 'nothing judged')); }
+  if (!only || only.includes('steps')) { const h2 = await session(browser, 'steps', file2, null, [stepped]); if (h2.cannot || !h2.judged) { unsure++; say('  INCONCLUSIVE ' + (h2.cannot || 'nothing judged')); } }
   for (const r of Object.keys(BREAKS).filter((x) => !only || only.split(',').includes(x))) {
     const b = await session(browser, 'RED ' + r, file, r, [walk]), hit = b.failed.some((l) => l.includes(BREAKS[r][3]));
     if (b.cannot) { unsure++; say('  INCONCLUSIVE RED ' + r + ' — ' + b.cannot); } else { if (hit) pass++; else fail++; say('  ' + (hit ? 'PASS' : 'FAIL') + ' RED ' + r + ' is caught by "' + BREAKS[r][3] + '" — failed: ' + (b.failed.join('; ') || 'nothing')); }

@@ -58,7 +58,19 @@
         tasks: order.map(function (k) { var t = tasks[k]; return { id: t.id, phase: t.phase, storey: t.storey, sDays: t.sDays, eDays: t.eDays, guids: [] }; }) } };   // guids: []: a row names its task itself, and one element stands in every task
   }
 
-  var API = { split: split, services: services, priced: priced };
+  /**
+   * The rate pack as the settings editor shows it: the classes whose row states no rate (viewer/rates.js, rate null) and the steps of the open file are in no pack; each gets a row, first.
+   * A rate a person types there is kept and read back as any other edit. @returns the same object
+   */
+  function withUnset(raw, rates, db, label) {
+    var R = rates || {}, M = raw.materials || {}, unset = {};
+    Object.keys(R).forEach(function (c) { if (R[c] && R[c].rate == null && !M[c]) unset[c] = { rate: null, unit: R[c].unit, desc: R[c].desc }; });
+    services(db).forEach(function (s) { if (!M[s.key]) unset[s.key] = { rate: null, unit: s.unit, desc: (label ? label(s.disc) : s.disc) + ' ' + s.step }; });
+    raw.materials = Object.assign(unset, M);
+    return raw;
+  }
+
+  var API = { split: split, services: services, priced: priced, withUnset: withUnset };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.WorkSteps = API;
 })(typeof window !== 'undefined' ? window : globalThis);
