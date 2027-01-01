@@ -369,3 +369,13 @@ Boxes of light show where the copies will stand. Enter makes them; Escape leaves
 **The rows:** the same `build()`, once per copy, all in ONE gesture. So the copies are plain elements from then on: each can be changed alone, and there is no array object that remembers its number. A minus sign goes the other way.
 **Refused, in a sentence, nothing written:** fewer than 2; no distance; more than 2000 elements; what `build()` refuses. Not built: copies round a centre, and a row whose number can be changed afterwards.
 **Witness W-ROW-OF-COPIES** (`modeller/tests/witness_row_of_copies.js`): the number and place of the copies by their corners, by the step, to the last, up, and by a click; one gesture; one Ctrl+Z; the refusals; a stair in a row under one floor cuts one hole each; the IFC. Red control `ROW_OF_COPIES_BREAK=1`: every copy is put at the first step.
+
+### §11.4 State (2027-01-01, branch `modeller/copy-drawn`)
+`build_revit_lens.js`: Array `none` → `partly` (`have=17 partly=74 none=329 unjudged=7`).
+| item | state | proof |
+|---|---|---|
+| §11.1 copy and paste of a drawn floor, roof, stair | done | W-COPY-DRAWN PASS: 34 rows on the empty page, 8 beside the opened Duplex; red with its break (11 rows) |
+| §11.2 mirror of a stair | done (floors and roofs were there) | the same witness, rows M1 to M6 |
+| §11.3 a row of copies | done | W-ROW-OF-COPIES PASS: 17 rows on the empty page, 2 beside the Duplex; red with its break |
+
+**Not done:** a mirrored wall, column or beam still refuses a copy · copies up keep the level of the source, so they follow that level's height and stand in that storey in the file · a stair moved, mirrored or turned under another floor opens nothing there (only a copy does) · no copies round a centre.
