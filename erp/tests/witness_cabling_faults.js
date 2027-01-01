@@ -2,11 +2,12 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE — W-CABLING-FAULTS (spec: bim-compiler prompts/datacentre_cabling.md, FILM REHEARSAL 2, "What must be mended before filming"). READ THE LOG: erp/tests/logs/witness_cabling_faults.log. The exit code is not evidence.
-// PROVES: erp/idempiere.html _logKeys and the process result
+// PROVES: erp/idempiere.html _logKeys and the process result, capex/dash.js projLink
 // Method: the real pages in headless Chromium. The project is made by the Viewer's fold (viewer/proj_fold.js) from made-up cables and put where the Viewer's push puts it. One section a fault, each with the page broken as its red control.
 // CLAIMS, one a fault:
 //   5 ISSUE "Generate PO's result has no link to the order it made, and 500 lines of the same words". Claim: each line of the answer shows the order's date, the order line's number and the order as a link, and the link opens that order
 //     (legacy: ProjectGenPO.java addBufferLog(order, DateOrdered, Line, text, Table_ID, Record_ID); ProcessDialog.appendRecordLogInfo draws date, number and a DocumentLink).
+//   7 ISSUE "the Dashboard's Projects list does not open a project". Claim: in the Projects list and in the Budget list every project's name is a link, and pressing it opens that project's page.
 // INCONCLUSIVE, never PASS: a section that judged nothing. Run: node devtools/code-facts/code-facts.js run erp/tests/witness_cabling_faults.js     (FAULTS=5,7 = only those)
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), KIT = require('../../witness_kit/paths.js'), { Witness } = require('../../witness_kit/contract.js'), ROOT = KIT.ootb(), J = JSON.stringify;
@@ -16,7 +17,8 @@ const SP = require(path.join(ROOT, 'erp/seed_patch.js')), PF = require(path.join
 const TODAY = '2027-01-01', NAME = 'FAULTS_CABLES', CABLES = 3, VENDOR = 114, PRICE = 4;
 let brk = null, url = '', br = null;
 /** Red controls: one text of one served file put back. A text that is not there stops the section: a control that changes nothing proves nothing. */
-const BREAKS = { nokeys: ['/erp/idempiere.html', '_logKeys(res.result, cr); show = draw;', 'show = draw;'] };
+const BREAKS = { nokeys: ['/erp/idempiere.html', '_logKeys(res.result, cr); show = draw;', 'show = draw;'],
+  noprojlink: ['/capex/dash.js', "projLink(p.C_Project_ID, p.Value)", 'esc(p.Value)'] };
 
 /** The project the Viewer pushes: CABLES cables of one step; each line names its cable. */
 async function pushedFile() {
@@ -32,7 +34,7 @@ async function pushedFile() {
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.sql': 'text/plain' };
 const server = http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split('?')[0]); let b; try { b = fs.readFileSync(path.join(ROOT, u)); } catch (e) { r.writeHead(404); return r.end(); }
-  const x = BREAKS[brk]; if (x && u === x[0]) { const t = b.toString(); if (t.includes(x[1])) { HIT[brk] = 1; } b = Buffer.from(t.replace(x[1], () => x[2])); }
+  const x = BREAKS[brk]; if (x && u === x[0]) { const t = b.toString(); if (t.includes(x[1])) { HIT[brk] = 1; } b = Buffer.from(t.split(x[1]).join(x[2])); }
   r.writeHead(200, { 'Content-Type': MIME[path.extname(u)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(b);
 }), HIT = {};
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
@@ -71,7 +73,15 @@ const FAULT = {
       const a = p.locator('.idmp-procresult a.pl-link').first(); if (await a.count()) { await a.click(); await sleep(4000); }
       const at = await p.evaluate(() => ((document.querySelector('input[data-col="documentno"]') || {}).value || '') + '|' + ((document.querySelector('.idmp-procresult') || {}).offsetParent ? 'result' : 'window'));
       ck('pressed, the order opens', o.no && at === o.no + '|window', { at, zoom: p.logs.filter(t => /^§ZOOM /.test(t)).slice(-1)[0], errs: p.errs.slice(0, 2) });
-    } finally { await p.cx.close(); } return R; } }
+    } finally { await p.cx.close(); } return R; } },
+  7: { red: 'noprojlink', rows: async () => { const cx = await br.newContext({ viewport: { width: 1500, height: 900 }, serviceWorkers: 'block' }), R = [], p = await open(cx, '/capex/index.html?today=' + TODAY + '&snapshot=__none.json&db=../erp/ad_seed.db');
+    try { await p.waitForFunction(() => window.__capex && window.__capex.rendered, null, { timeout: 120000 });
+      for (const list of ['projects', 'budget']) { await p.evaluate(h => { location.hash = h; }, '#' + list); await p.waitForSelector('table[data-tile="' + list + '"]', { timeout: 30000 });
+        const rows = await p.$$eval('table[data-tile="' + list + '"] tr[data-project]', t => t.map(r => ({ id: r.dataset.project, name: r.cells[0].textContent, href: (r.cells[0].querySelector('a') || { getAttribute: () => null }).getAttribute('href') })));
+        R.push({ claim: list + ': every project is a link to its own page', ok: rows.length > 0 && rows.every(r => r.href === '#project/' + r.id), got: J(rows) });
+        const last = rows[rows.length - 1], a = p.locator('table[data-tile="' + list + '"] tr[data-project="' + last.id + '"] a.open'); if (await a.count()) { await a.click(); await sleep(1200); }
+        const at = await p.evaluate(() => [location.hash, (document.querySelector('.ppage .pcrumb b') || {}).textContent || null]); R.push({ claim: list + ': pressed, that project\'s page opens', ok: at[0] === '#project/' + last.id && at[1] === last.name, got: J({ pressed: last, at, errs: p.errs.slice(0, 2) }) }); }
+    } finally { await cx.close(); } return R; } }
 };
 
 (async () => {
