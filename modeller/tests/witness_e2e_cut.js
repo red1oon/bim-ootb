@@ -44,7 +44,7 @@ const fpOf = (fid) => t.pg.evaluate((fid) => { const m = window.Bonsai.group().c
     for (let i = 0; i < a.length; i += 3) { sx += a[i]; sy += a[i + 1]; sz += a[i + 2]; }
     return { n: a.length / 3, idx: m.geometry.index ? m.geometry.index.count : 0, s: [sx, sy, sz].map(v => +v.toFixed(4)) }; }, fid);
     const before = await t.oplog(); const pix0 = await t.pixsum(); const geo0 = await fpOf(sel.fid);
-  await t.clickSel('#b-cut'); await t.sleep(900);
+  await t.cutOpening(); await t.sleep(900);
   const after = await t.oplog(); const last = await t.lastOp(); const pix1 = await t.pixsum(); const geo1 = await fpOf(sel.fid);
   const chain = await t.verifyChain();
   await t.shot('03-cut');

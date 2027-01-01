@@ -86,9 +86,10 @@
     border: 1px solid #39404f; border-radius: 10px; cursor: pointer; }
   #ol-show:hover { background: #2c3140; }
   body.ol-collapsed #bonsai-outliner { transform: translateX(-100%); }
-  body.ol-collapsed #ol-show { display: flex; }
-  body.ol-collapsed #hist, body.ol-collapsed #stat, body.ol-collapsed #ins-panel, body.ol-collapsed #dim-row { left: 12px; }
-  body.ol-collapsed #s8-delta-pin, body.ol-collapsed #s10-ledger { left: 12px !important; }   /* beside the left panel, and under any card (they stand at 60) */
+  body.ol-hidden #bonsai-outliner { display: none !important; }   /* the list's own switch, apart from the fold (SPEC_REVIT_LENS.md §10.1): our tool box at its foot stays */
+  body.ol-collapsed #ol-show, body.ol-hidden #ol-show { display: flex; }
+  body:is(.ol-collapsed, .ol-hidden:not(.ribbon-on)) :is(#hist, #stat, #ins-panel, #dim-row) { left: 12px; }
+  body:is(.ol-collapsed, .ol-hidden:not(.ribbon-on)) :is(#s8-delta-pin, #s10-ledger) { left: 12px !important; }   /* beside the left panel, and under any card (they stand at 60) */
   body:has(#keep-card) #s8-delta-pin, body:has(#keep-card) #s10-ledger { visibility: hidden; }   /* the card takes their place while it is open */
 
   /* ── Insert panel (BOM catalog): one consistent surface — shared row component, no inline-style sprawl. ── */
@@ -163,9 +164,12 @@
   <button id="b-palette" data-group="build" title="Palette: the types of your own models — add the open model's wall types and door / window types (real meshes), then draw or place with them, offline too"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg><span>Palette</span></button>
   <button id="b-schedule" data-group="view" title="Schedule: a table of the model's doors, windows and drawn walls with their type and sizes — edit a cell: it is the same one-row change as typing it on the element (one Ctrl+Z)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/></svg><span>Schedule</span></button>
   <button id="b-section" data-group="view" title="Section: cut the view — Plan (a horizontal cut 1 m above the floor), Section X, Section Y, Off (click to change); type the plane's position (m) + Enter. A view, not an edit: nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M5 12V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v6"/><path d="M5 16v2"/><path d="M19 16v2"/><path d="M9 18h6"/></svg><span>Section</span></button>
+  <button id="b-measure" data-group="view" title="Measure: click two points; the length and its X, Y and Z parts. Corners, edges and the grid are taken. Nothing is written"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg><span>Measure</span></button>
+  <button id="b-browser" data-group="view" class="on" title="Project browser: show or hide the list at the left"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg><span>Browser</span></button>
+  <button id="b-props" data-group="view" class="on" title="Properties: show or hide the panel of the selected element"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3"/><path d="M12 19H3"/><path d="M14 3v4"/><path d="M16 17v4"/><path d="M21 12h-9"/><path d="M21 19h-5"/><path d="M21 5h-7"/><path d="M8 10v4"/><path d="M8 12H3"/></svg><span>Properties</span></button>
   <button id="b-extrude" data-group="build" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6L12 2L16 6"/><path d="M12 2V22"/></svg><span>Extrude</span></button>
   <button id="b-constrain" data-group="build" data-ctx="1" disabled style="display:none" title="Constraint intent the solver enforces on the sketch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M9 21V9"/></svg><span>Axis</span></button>
-  <button id="b-cut" data-group="change" disabled><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
+  <button id="b-cut" data-group="change" disabled title="Opening: cut a hole in the selected wall, of a width, a height and at a place you type"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg><span>Cut</span></button>
   <button id="b-insopen" data-group="change" disabled title="Copy into wall — place a copy of the selected door/window into a wall you click, cutting its own opening (one undo)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1"/><rect x="9" y="9" width="6" height="11"/><path d="M12 2v4"/></svg><span>Copy into wall</span></button>
   <button id="b-route" data-group="fill" disabled title="Sweep a profile along a route (MEP run)"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg><span>Route</span></button>
   <button id="b-run" data-group="fill" data-ctx="1" disabled style="display:none"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg><span>Sweep Run</span></button>
@@ -241,7 +245,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=cae026a0" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=fdee66f3" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -278,20 +282,20 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/help/help_guid.js?v=65750c2e" onerror="console.warn('§HELP LOAD_FAIL help_guid.js')"></script>
 <script src="../common/help/help_panel.js?v=b0f40b46" onerror="console.warn('§HELP LOAD_FAIL help_panel.js')"></script>
 <script src="../common/history_bar.js?v=8966bb7d" onerror="console.warn('§MHIST LOAD_FAIL history_bar.js')"></script>
-<script src="modeller_history.js?v=a24d6224" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
+<script src="modeller_history.js?v=65b96ca9" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
-<script src="open_building_db.js?v=bbfef623" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
+<script src="open_building_db.js?v=16997048" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="tool_rail.js?v=4b76eb3c" onerror="console.warn('§TOOL_GROUPS LOAD_FAIL tool_rail.js')"></script>
-<script src="props_panel.js?v=1ba6b742" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
+<script src="props_panel.js?v=ebf5a022" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=b5b23746" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=6ab2bb9b" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
 <script src="viewer_db_export.js?v=0bd0e13c" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
-<script src="dxf_import_ui.js?v=bd03a128" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
+<script src="dxf_import_ui.js?v=3e970791" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
 <!-- The one rule of a grid move (grid_carry.js) + the modeller adapter (gridline-drag → GEOM_GRID_MOVE). -->
@@ -335,7 +339,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
 <script src="str_walker_outliner.js?v=4115ad0f" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
-<script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
+<script src="bonsai_library.js?v=ddf40700" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
      identity) over the one signed op-log; surfaces stay separate, only context crosses. Opt-in toggle. -->
 <script src="../viewer/connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
@@ -1229,20 +1233,33 @@ bSketch.onclick = () => sketching ? exitSketch() : enterSketch();
 // §WALL (prompts/SPEC_DESIGNER_PARITY.md §1 — Witness: W-WALL-DRAW): the Wall tool is designer_wall.js, loaded on the first click (BROWSER_BOOT_WEIGHT rule 4,
 // the bay_add.js loader copied); wall_geom.js (the footprint owner) comes with it through Bonsai.wallGeom(). The page hands the tool its own helpers once.
 const bWall = document.getElementById('b-wall');
+// §MARK (prompts/SPEC_REVIT_LENS.md §10.2 — Witness: W-STRUCTURAL-MARK): "Load-bearing" is structural_mark.js, loaded at the first selection, drawing tool or export
+let _markP = null;
+window.Bonsai.markLib = function () {
+  if (!_markP) _markP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'structural_mark.js?v=0ed2ac2e'; s.onload = res; s.onerror = () => { _markP = null; rej(new Error('structural_mark.js did not load')); }; document.head.appendChild(s); })
+    .then(() => window.StructuralMark.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, syncHistory, refresh: () => _propsPanel() })).then(() => window.StructuralMark);
+  return _markP;
+};
+// §FLIP (§10.4 — Witness: W-DOOR-FLIP): the two buttons of a selected door, at the first door selected
+let _flipOn = false;
+window.addEventListener('dagevu:select', () => { if (_flipOn || selectedId == null || _classOf(selectedId) !== 'IfcDoor') return; _flipOn = true;
+  window.Bonsai.flipLib().then(F => F.mount({ row: document.getElementById('dim-row'), classOf: _classOf, setStat, toast, syncHistory, audioCue })).catch(e => { _flipOn = false; console.warn('§FLIP ' + e.message); }); });
+window.addEventListener('dagevu:select', () => { if (!_markP && selectedId != null) window.Bonsai.markLib().catch(e => console.warn('§MARK ' + e.message)); });
 let _wallP = null;
 function _wallTool() {
   if (window.DesignerWall) return Promise.resolve(window.DesignerWall);
-  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=bd8c90d2'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
+  if (!_wallP) _wallP = Promise.all([window.Bonsai.wallGeom(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_wall.js?v=58ab94f2'; s.onload = () => { console.log('§WALL designer_wall.js loaded on first use'); res(true); }; s.onerror = () => { _wallP = null; rej(new Error('designer_wall.js did not load')); }; document.head.appendChild(s); })]).then(() => window.DesignerWall);
   return _wallP;
 }
 // §SLAB/§ROOF (SPEC_DESIGNER_PARITY.md §2 — Witness: W-CLASSED-OPS): the Slab (floor / ceiling / flat roof) and Roof tools are the SAME drawing module,
 // one lazy load (the §1 Wall tool's clicks, snapping, typed values and preview — no second drawing tool); roof_geom.js comes with wall_geom.js.
 const bSlab = document.getElementById('b-slab'), bRoof = document.getElementById('b-roof'), bColumn = document.getElementById('b-column'), bBeam = document.getElementById('b-beam'), bStair = document.getElementById('b-stair');
+const _drawCtx = () => ({ canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, btns: { wall: bWall, slab: bSlab, roof: bRoof, column: bColumn, beam: bBeam, stair: bStair }, clearSelection: () => highlight(null), showSnapMarker, clearSnapMarker });
 const _drawTool = (tool, label) => async () => {
   setStat('loading the ' + label + ' tool…');
-  let W; try { W = await _wallTool(); } catch (e) { setStat(label + ' tool did not load: ' + e.message); return; }
-  if (sketching) exitSketch();
-  W.toggle(null, { canvas, camera, scene, THREE, setStat, syncHistory, audioCue, dimLabelShow, dimLabelHide, applyCursor: applyModeCursor, btn: bWall, btns: { wall: bWall, slab: bSlab, roof: bRoof, column: bColumn, beam: bBeam, stair: bStair }, clearSelection: () => highlight(null), showSnapMarker, clearSnapMarker }, tool);   // §1b WALL-SNAP: Move's snap marker
+  let W; try { W = (await Promise.all([_wallTool(), window.Bonsai.markLib()]))[0]; } catch (e) { setStat(label + ' tool did not load: ' + e.message); return; }
+  if (sketching) exitSketch(); if (window.MeasureTool && window.MeasureTool.active) window.MeasureTool.toggle(false);
+  W.toggle(null, _drawCtx(), tool);   // §1b WALL-SNAP: Move's snap marker
 };
 bWall.onclick = _drawTool('wall', 'Wall');
 bSlab.onclick = _drawTool('slab', 'Slab');
@@ -1250,6 +1267,18 @@ bRoof.onclick = _drawTool('roof', 'Roof');
 bColumn.onclick = _drawTool('column', 'Column');
 bBeam.onclick = _drawTool('beam', 'Beam');
 bStair.onclick = _drawTool('stair', 'Stair');   // prompts/SPEC_STAIRS.md
+// §MEASURE (prompts/SPEC_REVIT_LENS.md §10.5 — Witness: W-MEASURE): measure_tool.js, loaded on the first press; it takes the drawing tools' own points, so their module comes with it
+const bMeasure = document.getElementById('b-measure');
+let _measP = null;
+bMeasure.onclick = async () => {
+  try {
+    if (!_measP) _measP = Promise.all([_wallTool(), new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'measure_tool.js?v=edd48c0e'; s.onload = res; s.onerror = () => rej(new Error('measure_tool.js did not load')); document.head.appendChild(s); })]).then(([W]) => { if (!W.ctx) W.toggle(false, _drawCtx());
+      window.MeasureTool.init(Object.assign({ row: document.getElementById('dim-row'), controls, pickAt }, _drawCtx(), { btn: bMeasure })); });
+    await _measP;
+  } catch (e) { _measP = null; setStat('The measure tool did not load: ' + e.message); return; }
+  if (!window.MeasureTool.active) { if (window.DesignerWall.active) window.DesignerWall.toggle(false); if (moving) exitMove(); }
+  window.MeasureTool.toggle();
+};
 // §SECTION (prompts/SPEC_DESIGNER_PARITY.md §9a — Witness: W-SECTION-CUT): the section cut is section_plane.js, loaded on the first click (BROWSER_BOOT_WEIGHT
 // rule 4). A view, not an edit: no row. #b-section cycles Off → Plan → Section X → Section Y; #dim-section + Enter moves the plane.
 const bSection = document.getElementById('b-section'), dimSection = document.getElementById('dim-section');
@@ -1288,7 +1317,7 @@ window.Bonsai.paletteLib = function () {
 let _holeP = null;
 window.Bonsai.holeLib = function () {
   if (window.HostHole) return Promise.resolve(window.HostHole);
-  if (!_holeP) _holeP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'host_hole.js?v=bb390d60'; s.onload = () => res(window.HostHole); s.onerror = () => { _holeP = null; rej(new Error('host_hole.js did not load')); }; document.head.appendChild(s); });
+  if (!_holeP) _holeP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'host_hole.js?v=9907515d'; s.onload = () => res(window.HostHole); s.onerror = () => { _holeP = null; rej(new Error('host_hole.js did not load')); }; document.head.appendChild(s); });
   return _holeP;
 };
 // §REVIT_LENS (prompts/SPEC_REVIT_LENS.md §4a — Witness: W-REVIT-LENS): the ribbon is revit_lens.js, loaded with its table at the first switch-on (BROWSER_BOOT_WEIGHT rule 4).
@@ -1300,10 +1329,10 @@ let _ribP = null;
 const _ribbonLib = () => {
   if (window.RevitLens) return Promise.resolve(window.RevitLens);
   const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { _ribP = null; rej(new Error(src.split('?')[0] + ' did not load')); }; document.head.appendChild(s); });
-  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=67b68e35')]).then(() => window.RevitLens);
+  if (!_ribP) _ribP = Promise.all([js('project_browser.js?v=734c2c61'), js('revit_lens.js?v=19c9f159')]).then(() => window.RevitLens);
   return _ribP;
 };
-bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=08885ef0' })).catch(e => setStat('Ribbon did not load: ' + e.message));
+bPill.onclick = () => _ribbonLib().then(R => R.toggle({ setStat, btn: bPill, classOf: _classOf, undo: () => doUndo(), redo: () => doRedo(), src: 'revit_lens.json?v=cbc5388e' })).catch(e => setStat('Ribbon did not load: ' + e.message));
 const _paletteCtx = () => ({ canvas, setStat, syncHistory, applyCursor: applyModeCursor, btn: bPalette, nextOpId: _nextOpId,
   pickAt: (x, y) => { const h = pickAt(x, y), f = h && h.object && h.object.userData ? h.object.userData.featureId : null; return f == null ? null : { fid: f, point: [h.point.x, h.point.y, h.point.z], normal: h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray() : null }; },
   groundAt: (x, y) => { const r = canvas.getBoundingClientRect(), W = window.DesignerWall, v = new THREE.Vector3(); raycaster.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
@@ -1600,6 +1629,7 @@ function _propsPanel() {
       ifcClassOf: fid => { const p = _connectSelPayload(fid); if (p && p.ifcClass) return p.ifcClass; const op = window.Bonsai.oplog && window.Bonsai.oplog._geomOps().find(o => o.id === fid); return (op && op.parameters && op.parameters.ifc_class) || null; } };
     // §PARAM (SPEC_DESIGNER_PARITY.md §3): each editable value with its source (row / override), from Bonsai.params (the one owner, lazy)
     ctx.params = fid => { const R = window.Bonsai.params ? window.Bonsai.params.rows(fid) : null, c = R && _classOf(fid); return R && R.map(r => Object.assign({}, r, { label: _sizeName(r.path, c) || r.label })); };   // the same words as the size boxes
+    ctx.bearing = fid => { const v = window.StructuralMark ? window.StructuralMark.now(fid) : null; return v && window.StructuralMark.text(v); };
     ctx.typeOf = fid => (window.Bonsai.types ? window.Bonsai.types.typeOf(fid) : null);   // §TYPE: its type and how many elements share it
     // §2 THE YELLOW LADDER (prompts/SPEC_PARAMETRIC_FAMILY.md §2.2 — Witness: W-FAMILY-YELLOW): how a placed component resizes, each rule with its evidence
     // level (DEFAULT / CONVENTION yellow, the 2D editor's look) and a switch = one signed row. The ladder loads on first use and repaints the panel.
@@ -2193,7 +2223,7 @@ window.Bonsai.selectByGuid = (guid) => {
   if (fid != null && !anchor) { const sel = window.Bonsai.select(fid); if (window.Bonsai.frameFeature) window.Bonsai.frameFeature(fid); window.__lastGuidSelect = { guid, fid, sel, via: 'feature' }; return true; }
   const ok = !!window.Bonsai.frameElementByGuid(guid); window.__lastGuidSelect = { guid, fid: null, via: ok ? 'frame' : 'none' }; return ok;
 };
-function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
+function inSelectCtx() { return !(sketching || routing || edgePicking || gridMoving || moving || inserting || roomMoving || itemDragging || pasting || insOpening || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.MeasureTool && window.MeasureTool.active) || (window.DesignerPalette && window.DesignerPalette.placing)); }
 // §Q2 (RESUME_MODELLER_POLISH2.md — Witness: W-E2E-INSTPICK): walked fixtures live as InstancedMesh buckets
 // under dwRoot (NOT direct children of g), so the old non-recursive intersect never even raycast them — a
 // canvas click on a walked fixture was a silent miss, instanceId or not. Include the buckets; THREE populates
@@ -2309,7 +2339,7 @@ canvas.addEventListener('pointerdown', (e) => {           // bare (no-shift) pic
 // object still shows 'pointer'. One mode is active at a time, but the order is defensive. Pure CSS cursor, no deps.
 function modeCursor() {
   if (inserting || pasting || insOpening || (window.DesignerPalette && window.DesignerPalette.placing)) return 'copy';   // … / a palette door into a wall   // dropping a new component / a pasted copy / a door copy into a wall
-  if (sketching || routing || _mirror || _split || (window.DesignerWall && window.DesignerWall.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
+  if (sketching || routing || _mirror || _split || (window.DesignerWall && window.DesignerWall.active) || (window.MeasureTool && window.MeasureTool.active)) return 'crosshair'; // drawing sketch points / a route / walls / §3b.1 the mirror line
   if (edgePicking) return 'crosshair';          // picking edges to fillet
   if (gridMoving) return 'grab';                // grabbing a gridline to drag
   if (roomMoving) return 'grab';                // room armed via the Outliner — drag anywhere on canvas
@@ -2435,6 +2465,11 @@ function pickInstance(im, i) {
 
 // Cut an opening into the SELECTED wall: derive a window void from the wall bbox (full through the
 // thinnest axis, centred 40% on the other two), commit as a GEOM_CUT child of the selected feature.
+let _openingP = null;
+window.Bonsai.openingLib = function () {
+  if (!_openingP) _openingP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'wall_opening.js?v=ac4f587e'; s.onload = () => res(window.WallOpening); s.onerror = () => { _openingP = null; rej(new Error('wall_opening.js did not load')); }; document.head.appendChild(s); });
+  return _openingP;
+};
 bCut.onclick = async () => {
   if (selectedId == null || !selectedMesh) { setStat('select a wall first'); return; }
   // §CUT-ON-ARC: a seeded ARC wall is a baked GEOM_INSERT — cutting it promotes it to a real B-rep solid,
@@ -2449,6 +2484,10 @@ bCut.onclick = async () => {
     setStat('cut needs a box-shaped or layered wall — this element is rotated or non-box (not yet supported)');
     toast('⛔ cut needs a box-shaped or layered wall (rotated / non-box element not yet supported)', 'error'); return;
   }
+  // §OPENING (prompts/SPEC_REVIT_LENS.md §10.3): a wall takes a typed size and place; what is no wall is cut in its middle, as before
+  try { const [WO] = await Promise.all([window.Bonsai.openingLib(), window.Bonsai.wallGeom()]);
+    if (selectedId != null && WO.open({ row: document.getElementById('dim-row'), btn: bCut, scene, THREE, metres: _metres, setStat, toast, audioCue, dimLabelShow, dimLabelHide, done: () => { highlight(null); syncHistory(); } }, selectedId)) return;
+  } catch (e) { setStat('The opening tool did not load: ' + e.message); console.warn('§OPENING ' + e.message); return; }
   selectedMesh.geometry.computeBoundingBox();
   const bb = selectedMesh.geometry.boundingBox, mn = bb.min, mx = bb.max;
   const ext = [mx.x - mn.x, mx.y - mn.y, mx.z - mn.z];
@@ -7672,9 +7711,14 @@ console.log('§MODELLER scene ready supported=' + (window.Bonsai ? window.Bonsai
     document.body.appendChild(tab);
     const OK = 'dagevu_modeller_ol_open';
     let oOpen = localStorage.getItem(OK); oOpen = (oOpen === null) ? true : oOpen === '1';   // DEFAULT OPEN
-    const applyOl = () => document.body.classList.toggle('ol-collapsed', !oOpen);
+    // §PANEL_SWITCH the list on its own (SPEC_REVIT_LENS.md §10.1, W-PANEL-SWITCH; the properties' switch is props_panel.js's). The page's classes hold what is seen: opening a building unfolds the list by them too
+    const BK = 'dagevu_modeller_browser', cls = document.body.classList, bB = document.getElementById('b-browser'), seen = () => !cls.contains('ol-collapsed') && !cls.contains('ol-hidden');
+    let bOn = true; try { bOn = localStorage.getItem(BK) !== '0'; } catch (e) { /* a private window: shown */ }
+    const applyOl = () => { cls.toggle('ol-collapsed', !oOpen); cls.toggle('ol-hidden', !bOn); };
+    const setBrowser = on => { bOn = on; try { localStorage.setItem(BK, on ? '1' : '0'); if (on) localStorage.setItem(OK, '1'); } catch (e) { /* as above */ } if (on) oOpen = true; applyOl(); console.log('§PANEL_SWITCH browser=' + (on ? 'on' : 'off')); };
+    if (bB) { bB.onclick = () => setBrowser(!seen()); new MutationObserver(() => { if (bB.classList.contains('on') !== seen()) bB.classList.toggle('on', seen()); }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
     tog.onclick = () => { oOpen = false; try { localStorage.setItem(OK, '0'); } catch (e) {} applyOl(); console.log('§MODELLER outliner open=false'); };
-    tab.onclick = () => { oOpen = true; try { localStorage.setItem(OK, '1'); } catch (e) {} applyOl(); console.log('§MODELLER outliner open=true'); };
+    tab.onclick = () => { setBrowser(true); console.log('§MODELLER outliner open=true'); };   // unfolds, and shows the list if its switch had it hidden
     applyOl();
   }
 })();

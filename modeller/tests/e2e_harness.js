@@ -411,6 +411,8 @@ async function runE2E(NAME, body, opts) {
       await sleep(300);
     },
     clickSel(sel) { return pg.click(sel); },
+    /** The Opening button on the selected element: a wall opens its four boxes (SPEC_REVIT_LENS.md §10.3), Enter cuts what they propose, the middle; what is no wall is cut at the press. */
+    async cutOpening() { const n = slog.length; await pg.click('#b-cut'); for (let i = 0; i < 150 && !slog.slice(n).some(l => /^§OPENING open |op=GEOM_CUT/.test(l)); i++) await sleep(100); if (slog.slice(n).some(l => /^§OPENING open /.test(l))) await pg.keyboard.press('Enter'); },
     async drag(down, up, steps) { await pg.mouse.move(down[0], down[1]); await sleep(40); await pg.mouse.down(); await sleep(40); await pg.mouse.move((down[0] + up[0]) / 2, (down[1] + up[1]) / 2, { steps: Math.max(2, (steps || 6) >> 1) }); await sleep(30); await pg.mouse.move(up[0], up[1], { steps: steps || 6 }); await sleep(60); await pg.mouse.up(); await sleep(450); },
     oplog() { return pg.evaluate(() => ({ len: window.Bonsai.oplog.length, cur: window.Bonsai.oplog.cursor })); },
     lastOp() { return pg.evaluate(() => { const ops = window.Bonsai.oplog._geomOps(); const o = ops[ops.length - 1] || null; return o ? { op_type: o.op_type, parameters: o.parameters, id: o.id } : null; }); },

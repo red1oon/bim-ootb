@@ -266,3 +266,76 @@ W-SCHEDULE-EDIT 9/0, W-PROJECT-BROWSER 14/0, W-BEAM-PAGE 3/0, W-E2E-MOVE 7/0, th
 | 9 | A duct or pipe cannot be drawn | Systems ▸ Duct, Pipe, Conduit, Cable Tray | moving a bathroom or kitchen leaves its pipes behind |
 | 10 | A face cannot be given another finish | Modify ▸ Paint, Split Face | a change of finish means changing the whole element's type |
 Outside this ranking (one person), and worth knowing: a team shares only newly placed parts, plain solids and moves; drawn walls, floors, roofs and deletes do not reach the others (Collaborate).
+
+## §10 Easy gaps, first batch (owner 2026-12-31: *"Go for easy gaps"*)
+One part per item: the issue, what a person does and sees, the proof. Every edit is a signed row of the one log and one Ctrl+Z takes it back. The witnesses share one frame, `modeller/tests/gap_rig.js`
+(the page by `e2e_harness.js`, the judging by `witness_kit/contract.js`): measured rows against what was said beforehand, a red control in each, INCONCLUSIVE when nothing was judged.
+
+### §10.0 The 2D set stands out of frame after its play (nightly red, W-ARRANGE A13)
+Cause, read off the page on unchanged main: the play's last frame is fitted to the space beside the panels after a fixed wait of 280 ms, but on a loaded machine the panels have not begun to unfold by then (right edge 682 when framed, 902 half a
+second later). So 43 % of the drawing's points were in sight, not 86 %. The app was wrong, not the test. Now the wait is for the slide itself (`panelsStill`: the panels' own running animations). And a play begun while an older one was still
+finishing got the older one's last frame and hand-over; the older one now stops there.
+
+### §10.1 The list and the properties, each hidden on its own
+**Issue:** the arrow folds the whole left side, our own tool box with it; the properties had no switch at all.
+**A person** presses Browser (group View): the list at the left goes or comes back, our box at its foot stays. Presses Properties: the panel of the selected element goes and stays away at the next selection, or comes back for what is selected now.
+Both are lit while shown, both choices are kept on this machine. The small button at the top left also brings the list back. A panel closed by its × comes back by one press. With the ribbon on, Modify ▸ Properties is the same switch.
+The two rows on the View tab (User Interface) hold the same buttons; that tab has no face yet (§6 point 6), so it is counted and not drawn, and Browser stands in our own box until then.
+**Witness W-PANEL-SWITCH** (`modeller/tests/witness_panel_switch.js`): by real clicks, what lies at the panel's own place on the screen, with and without the ribbon, and after a reload; the log's length does not change. Red control `PANEL_SWITCH_BREAK=1`.
+
+### §10.2 Load-bearing: a wall, a floor, a column carries the mark
+**Issue:** the ribbon's structural wall and structural floor drew an unmarked wall and floor; no element could say that it carries load, and the export dropped what an opened file says about it.
+**A person** ticks "Load-bearing" beside the sizes: while the Wall, Slab or Column tool runs it is what the next one is drawn with; with walls, floors or columns selected it is theirs, all at once. The Properties panel says which and by whom: marked here, or stated by the file.
+Nothing said stays "not stated": an unmarked drawn wall is not written as "no". The ribbon's structural wall, floor and column start their tool with the tick on, the architectural ones with it off.
+**The row:** a drawn element's own row carries `loadBearing: true`; a later change is one `GEOM_PARAM {parent, path: 'loadBearing', value}`, the existing kind, which moves no shape. The file's own value (`element_pset_common`) is read and never written over: a person's tick stands beside it and wins.
+**In the IFC:** `LoadBearing` (IfcBoolean) in Pset_WallCommon, Pset_SlabCommon or Pset_ColumnCommon, the standard's names; the person's value, else the file's own; nothing when neither says.
+One owner: `modeller/structural_mark.js` (what the value is, the tick, what the export writes).
+**Witness W-STRUCTURAL-MARK** (`modeller/tests/witness_structural_mark.js`): drawn and ticked by real clicks; the exported file read again by our own extractor; undo; a reload; the opened Duplex `.ifc`, whose walls state it. Red control `STRUCTURAL_MARK_BREAK=1`.
+
+### §10.3 An opening of a typed size, where you want it
+**Issue:** the Opening button cut two fifths of the wall out of its middle, whatever was wanted.
+**A person** selects a wall and presses Opening: four boxes stand beside the sizes, Width, Height, From the end, Above its foot, holding what the button used to cut; where a door, a window or an opening stands there, the free place nearest to it. The hole is drawn as an outline on the wall as the numbers change (red when it does
+not fit), and an orange line starts at the end it is measured from: the one with the lower x, or the lower y for a wall that runs along y. Enter cuts it: one row, one Ctrl+Z. Escape leaves. 0 above the foot makes a passage.
+**Refused, in a sentence, with nothing written:** past an end of the wall, higher than the wall, over another opening, a door or a window; an opened building's wall that stands at an angle.
+**The row** is the existing `GEOM_CUT {parent, void}`. Whether it fits is judged where a door's hole is (`bonsai_itemdrag.js planInsertWithOpening`), curved walls with it; a drawn wall at an angle takes the turned box the kernel already cuts for those.
+What is no wall is cut in its middle as before.
+**Witness W-WALL-OPENING** (`modeller/tests/witness_wall_opening.js`): drawn walls straight, at an angle and curved, and a wall of the opened Duplex: the hole is measured with rays through the wall and as the IfcOpeningElement of the exported file; the refusals; undo.
+Red control `WALL_OPENING_BREAK=1`: the typed place is thrown away.
+
+### §10.4 A door turned over: its hinges, or the side it opens to
+**Issue:** a door set down the wrong way round could not be corrected (the fourth lack of §9's list); it had to be deleted and another found.
+**A person** selects a door, placed here or of an opened building: two buttons stand beside its sizes, Swap hinges and Swap side. A press turns it over in its hole; a second press, or one Ctrl+Z, turns it back.
+A door whose shape looks the same turned over (a plain leaf, to 2 mm) and of which no file says how it opens is not turned: the status line says so. If the file does say it, the door is turned and the line says that only the plan and the IFC show it.
+**The row:** one `GEOM_PARAM {parent, path: 'flipHand' | 'flipSide', value}`: the upright plane its shape is mirrored in, in the door's own frame. The plane goes through the middle of the hole for the hinges and the middle of the wall for the side, both
+measured on the wall's own mesh (`host_hole.js`), so the door stays in its hole; with no such hole, through the door's own middle. `null` turns it back. One owner: `modeller/door_flip.js`.
+**In the IFC:** the mirrored shape, and what the opened file states about the swing: its operation (IfcDoor.OperationType) with the door's own axes, turned the same way. Until now every door left as NOTDEFINED; now each door of an opened file that states its
+swing keeps it, turned over or not. The 2D plan is drawn from that file, so its arcs follow. A door of the library or of a building that states no operation still leaves as NOTDEFINED, and its plan shows the default: nothing is read into its shape.
+**Not done:** Copy into wall and the Palette take a door as it was before it was turned over; the space bar, Revit's key for this, is not taken.
+**Witness W-DOOR-FLIP** (`modeller/tests/witness_door_flip.js`): by real presses, every corner of the door against its own mirror image; its hole; undo; a reload; the exported file read by our extractor and by the plan writer (`std2d.js`), hinge and swing. Red control `DOOR_FLIP_BREAK=1`.
+
+### §10.5 Measure between two points
+**Issue:** a change starts with "how far is it", and nothing answered (the first lack of §9's list).
+**A person** presses Measure (group View, or Modify ▸ Measure ▸ Measure Between Two References on the ribbon) and clicks two points. A line stands between them with its length on it, its X, Y and Z parts are drawn one after the other in red, green and blue, and the numbers stand
+beside the sizes, in metres to the millimetre. They stay until the next measure or Escape; a second Escape puts the tool away. A drag still turns the view, so the second point may be on another side. Nothing is written.
+**What a click takes:** a corner of the shape under it, else its edge, else the point itself; on a floor or the bare ground also what the drawing tools take there (a wall's corner or face, the grid), by their own code (`designer_wall.js _ground`, `wall_geom.js snapPlan`). The pink marker shows it before the click.
+**The Viewer's tool** (`viewer/measure.js`) was read first: it measures from one raw point of the picture to another, with no snap and no parts, in the Viewer's own axes, and writes into its history. What the two could share is one distance between two points, so nothing was moved to `common/`.
+**Witness W-MEASURE** (`modeller/tests/witness_measure.js`): real clicks a few pixels beside known corners; the numbers against the model's own; the log's length; Escape; the ribbon. Red control `MEASURE_BREAK=1`: nothing is snapped.
+
+### §10.6 State at the close of 2026-12-31 (the numbers of §9 are from before this batch)
+`build_revit_lens.js`: `commands=427 judged=420 have=17 partly=73 none=330 unjudged=7` (before: have=11 partly=78 none=331).
+| item | state | proof (last run) |
+|---|---|---|
+| §10.0 the 2D set in frame | done | W-ARRANGE PASS (A13: 83 % of the points in sight, was 43 %) |
+| §10.1 list and properties, each its switch | done | W-PANEL-SWITCH 13 rows PASS; red with its break |
+| §10.2 load-bearing | done | W-STRUCTURAL-MARK 15 rows PASS; red with its break |
+| §10.3 typed opening | done; an opened building's wall at an angle is refused | W-WALL-OPENING 13 rows PASS; red with its break |
+| §10.4 a door turned over | done, with the lacks named there. 20 of the 21 library doors look the same with their hinges swapped and state no swing, so Swap hinges refuses them | W-DOOR-FLIP 16 rows PASS; red with its break |
+| §10.5 measure | done | W-MEASURE 13 rows PASS; red with its break |
+
+**Run after the change:** W-REVIT-LENS PASS. **NOT run, the session was closed first:** the other existing witnesses of the changed functions (`code-facts impact --changed`: 25 that prove, 34 that name). First these:
+`witness_modify_tab` (its M2 was changed for the Properties switch) · `e2e_cut`, `e2e_cut_move`, `e2e_cut_layers`, `e2e_sel_tint_refold`, `param_edit` (they press the Opening button through the new `t.cutOpening()`) · `tool_groups` · the door and export ones (`palette`, `palette_library`, `family_flex_page`,
+`grid_export_page`, `route_ifc_export`, `ifc_valid`, `insert_opening`), because a door of an opened file that states its swing now leaves with a placement of its own.
+**Run 2026-12-31 night, branch `modeller/easy-gaps-2` (this batch, main merged in, codes fresh):** the 14 older tests above: green, after three things: the Opening tool offers a FREE place, not the middle where a door may stand (`wall_opening.js offer`, W-WALL-OPENING O8b) · W-PARAM-EDIT P5 rewritten: its hole goes through the host, so a thicker wall is allowed and stays open (rays), a fixed box is still refused ·
+a drawing tool started on an empty page read a log that was not there yet (`designer_wall.js _live`; W-COLUMN-PAGE, one run in two). Diff reviewed: no fault found. **To land it:** `~/.cache/jasad_beta/easy2_all/verdicts.log` (every test its gate names, on the final commit): all PASS → `impact --changed --gate`, CI, merge, the live files. Not PASS: read it first.
+**After that, in order:** ~~those runs~~ · the `?v=` codes (`node scripts/gen_manifest.js --write modeller`; three new lazy files stand with `?v=00000000`, a fourth is in `bonsai_kernel.js`) · the swing of the library's doors, read from their source files by `harvest_library.js`, so that Swap hinges works on them and the plan knows them ·
+the View tab's face, where the Project Browser and Properties switches have their rows · Copy into wall and the Palette with a door that was turned over.

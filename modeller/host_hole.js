@@ -58,5 +58,5 @@
     if (r - l < 0.5 * fy || u - b < 0.5 * fz) return no('hole-smaller-than-part', 'the hole found is ' + (r - l).toFixed(3) + ' x ' + (u - b).toFixed(3) + ' m, less than half the part');
     return { ok: true, yaw: yaw, origin: [ox, oy], hostBox: hb, fillingBox: fb, openingBox: { c1: [hb[0], l, b], c2: [hb[1], r, u] }, w: r - l, h: u - b };
   }
-  return { read: readHole };
+  return { read: readHole, across: acrossOf };
 });
