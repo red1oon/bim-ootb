@@ -30,8 +30,8 @@
 
   // ── WLocatorDialog (260 x 350, a popup without a title): the warehouse's locators, or a new one
   function locator(o) {
-    var m = DL().msg, t = DL().translate, e = DL().element, wh = ctxNum(o.ctx, 'M_Warehouse_ID'), pid = ctxNum(o.ctx, 'M_Product_ID'), c = access(o.clientId);
-    var wOnly = wh;   // getOnly_Warehouse_ID: the window's warehouse; MLocatorLookup.run :384-415
+    var m = DL().msg, t = DL().translate, e = DL().element, pid = ctxNum(o.ctx, 'M_Product_ID'), c = access(o.clientId);
+    var wOnly = ctxNum(o.ctx, /^m_locatorto_id$/i.test(o.column) ? 'M_WarehouseTo_ID' : 'M_Warehouse_ID');   // WLocatorEditor.getOnly_Warehouse_ID :461-493: Locator To asks the warehouse the goods go to; MLocatorLookup.run :384-415
     var list = q('SELECT l.m_locator_id AS k, l.value AS n FROM m_locator l JOIN m_warehouse w ON w.m_warehouse_id=l.m_warehouse_id WHERE l.isactive=\'Y\' AND w.isactive=\'Y\' AND l.' + c + (wOnly ? ' AND l.m_warehouse_id=' + wOnly : '') +
       (o.productOnly && pid ? " AND (l.isdefault='Y' OR EXISTS (SELECT 1 FROM m_product p WHERE p.m_locator_id=l.m_locator_id AND p.m_product_id=" + pid + ') OR EXISTS (SELECT 1 FROM m_storage s WHERE s.m_locator_id=l.m_locator_id AND s.m_product_id=' + pid + '))' : '') + ' ORDER BY ' + (wOnly ? '' : 'w.name,') + 'l.value');
     if (!list.length) { err(m('DRP-001', 'No Warehouse')); return null; }
@@ -51,7 +51,7 @@
       var old = q("SELECT m_locator_id AS k, value AS n FROM m_locator WHERE isactive='Y' AND m_warehouse_id=? AND x=? AND y=? AND z=?", [Number(W1.value), X.value, Y.value, Z.value])[0]; if (old) { o.onOk(old.k, old.n); return true; }   // MLocator.get :145-183
       commit([mk('m_locator', { ad_org_id: Number(whs().ad_org_id) || 0, m_warehouse_id: Number(W1.value), value: K.value, x: X.value, y: Y.value, z: Z.value, priorityno: 50, isdefault: 'N', isactive: 'Y', m_locatortype_id: T1.value ? Number(T1.value) : null })], function (good, ids) { if (good) { o.onOk(ids[0], K.value); d.close('ok'); } }); return false;
     }
-    log('locator rows=' + list.length + ' warehouse=' + wOnly + ' value=' + (o.value || '')); return d;
+    log('locator column=' + (o.column || '') + ' rows=' + list.length + ' warehouse=' + wOnly + ' value=' + (o.value || '')); return d;
   }
 
   // ── WAccountDialog (750 x 500): the schema's elements as parameters, the combinations found, a new combination saved from them
