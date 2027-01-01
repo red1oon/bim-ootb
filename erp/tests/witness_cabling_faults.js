@@ -10,6 +10,8 @@
 //   3 ISSUE "the CAPEX Dashboard plugin is not offered; its address must be typed". Claim: System sees it by name under "Available on this page"; one press installs and starts it, its dashboard rows are there, and it is offered no more.
 //   4 ISSUE "the menu's Plugin Manager answers Not available, and the sign-in page's console is read-only until System has signed in and out again". Claim: System, signed in, opens Plugin Manager from the menu, gets the console with its
 //     Install button, and the CAPEX Dashboard is installed there without signing out; a tenant's user gets no Plugin Manager in the menu (AD_Form 200015, AccessLevel 4: WPluginManager.java) and no Install button.
+//   6 ISSUE "the day sheet of an order that is still a draft is empty and says nothing". Claim: the sheet ends with legacy's own row count, "Row count: 0" when it is empty and the number of its lines when it is not (ZkReportViewer.java:711-715).
+//     Legacy gives no reason either: the view RV_WorkSheet takes orders that are completed or closed. A reason would be a change of the plugin's pack, and is not made here.
 //   7 ISSUE "the Dashboard's Projects list does not open a project". Claim: in the Projects list and in the Budget list every project's name is a link, and pressing it opens that project's page.
 // INCONCLUSIVE, never PASS: a section that judged nothing. Run: node devtools/code-facts/code-facts.js run erp/tests/witness_cabling_faults.js     (FAULTS=5,7 = only those)
 'use strict';
@@ -23,6 +25,7 @@ let brk = null, url = '', br = null;
 const BREAKS = { nokeys: ['/erp/idempiere.html', '_logKeys(res.result, cr); show = draw;', 'show = draw;'],
   nooffer: ['/erp/osgi_console.js', "id: 'org.bimootb.capex', name: 'CAPEX Dashboard'", "id: 'org.bimootb.none', name: 'none'"],
   noform: ['/erp/idempiere.html', "_registerForm('org.adempiere.webui.apps.form.WPluginManager'", "_registerForm('none'"],
+  nocount: ['/erp/idempiere.html', 'show: H.show, count: _rowCount }', 'show: H.show }'],
   noprojlink: ['/capex/dash.js', "projLink(p.C_Project_ID, p.Value)", 'esc(p.Value)'] };
 
 /** The project the Viewer pushes: CABLES cables of one step; each line names its cable. */
@@ -97,6 +100,20 @@ const FAULT = {
       ck('a tenant\'s user: not in the menu, and the console stays read-only', none && !w.install && w.readonly, { none, w });
       ck('what System installed is there for the next person in this browser', /Active/.test(w.capex), w.capex);
     } finally { await cx.close(); } return R; } },
+  6: { red: 'nocount', rows: async push => { const p = await erpWith(push), R = [], ck = (claim, ok, got) => R.push({ claim, ok: !!ok, got: J(got).slice(0, 600) });
+    try {
+      // a day on a line of each order of the shipped company: one completed (the base holds it), one made a draft by Generate PO
+      const made = await addVendor(p, push.pid); await runProc(p, 'Generate PO from Project', { C_Project_ID: push.pid }); await p.waitForSelector('.idmp-procresult', { timeout: 120000 }); await sleep(1500);
+      const plan = (sql, day) => p.evaluate(async a => { const C = window.__crud, ML = window.ModelLayer, l = C.withTipQuery(q => q(a.sql, []))[0]; if (!l) return null; let ops = []; C.withModelTrx((q, env) => { const trx = new ML.Trx(q, env); const r = ML.save(trx, 'r_request', null, ML.newPO(trx, 'r_request', { ad_client_id: 11, ad_org_id: 11, r_requesttype_id: 990001, summary: 'witness', ad_table_id: 260, record_id: l.i, datestartplan: a.day + ' 00:00:00', salesrep_id: 101, priority: '5', duetype: '5', confidentialtype: 'A', confidentialtypeentry: 'A' })); ops = r.ok === false ? [] : trx.groupOps(); l.why = r.error; });
+        if (ops.length) await new Promise(ok => C.applyOpGroup(ops, ok)); return Object.assign(l, { ops: ops.length }); }, { sql, day });
+      const draft = await plan("SELECT l.c_orderline_id AS i, o.docstatus AS s, o.c_bpartner_id AS b FROM c_orderline l JOIN c_order o ON o.c_order_id=l.c_order_id WHERE o.c_project_id=" + push.pid + ' ORDER BY l.line', '2027-03-01');
+      const done = await plan("SELECT l.c_orderline_id AS i, o.docstatus AS s, o.c_bpartner_id AS b FROM c_orderline l JOIN c_order o ON o.c_order_id=l.c_order_id WHERE o.issotrx='N' AND o.docstatus='CO' AND o.ad_client_id=11 ORDER BY l.c_orderline_id", '2027-03-02');
+      const sheet = async (b, day) => { await runProc(p, 'Work Order Day Sheet', { C_BPartner_ID: b, DateStartPlan: day }); await p.waitForFunction(() => document.getElementById('reportPanel') && document.getElementById('reportPanel').classList.contains('open'), null, { timeout: 60000 }); await sleep(500);
+        const g = await p.evaluate(() => { const P = document.getElementById('reportPanel'), c = P.querySelector('.rpcount'); return { rows: P.querySelectorAll('tbody tr').length, count: c && c.offsetParent ? c.textContent : null }; }); await p.evaluate(() => window.__report.close()); return g; };
+      const a = await sheet(draft.b, '2027-03-01'), z = await sheet(done.b, '2027-03-02');
+      ck('a planned line of a draft order: no row, and the sheet says Row count: 0', draft.s === 'DR' && draft.ops > 0 && a.rows === 0 && a.count === 'Row count: 0', { made: made.length, draft, a });
+      ck('a planned line of a completed order: its row, and Row count: 1', done.ops > 0 && z.rows === 1 && z.count === 'Row count: 1', { done, z, errs: p.errs.slice(0, 2) });
+    } finally { await p.cx.close(); } return R; } },
   7: { red: 'noprojlink', rows: async () => { const cx = await br.newContext({ viewport: { width: 1500, height: 900 }, serviceWorkers: 'block' }), R = [], p = await open(cx, '/capex/index.html?today=' + TODAY + '&snapshot=__none.json&db=../erp/ad_seed.db');
     try { await p.waitForFunction(() => window.__capex && window.__capex.rendered, null, { timeout: 120000 });
       for (const list of ['projects', 'budget']) { await p.evaluate(h => { location.hash = h; }, '#' + list); await p.waitForSelector('table[data-tile="' + list + '"]', { timeout: 30000 });

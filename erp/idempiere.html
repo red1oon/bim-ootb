@@ -2354,7 +2354,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // a lookup into the report's OWN table: legacy's embedded SELECT names that table without an alias (MLookupFactory.getLookup_TableEmbed), so it reads "the row that is its own parent" whatever the row: measured, Tax Rate's Parent Tax is blank
     var own = {}, self = function (f) { var k = f.columnName; if (!(k in own)) { own[k] = null; var i = null; try { i = ADD.lookupInfo(db, k, f.referenceId, f.referenceValueId); } catch (e) {} if (i && [18, 19, 30].indexOf(Number(f.referenceId)) >= 0 && String(i.table).toLowerCase() === String(tab.tableName).toLowerCase()) { var r = _sqlRows('SELECT ' + i.expr + ' AS x FROM ' + i.table + ' L0 WHERE L0.' + k + '=L0.' + i.key); own[k] = r.length === 1 && r[0].x != null ? String(r[0].x) : ''; } } return own[k]; };
     var opts = { formatId: o.formatId, show: function (f, v) { var s = self(f); return s != null ? s : text(f, v); } };
-    if (!o.ext) { window.__report.printTab(tab.tableName, rows, q, opts); return; }
+    if (!o.ext) { window.__report.printTab(tab.tableName, rows, q, Object.assign({ count: _rowCount }, opts)); return; }
     var d = { csv: ',', ssv: ';', txt: '\t' }[o.ext], r = d || o.ext === 'html' ? window.__report.foldTab(tab.tableName, rows, q, opts) : null;
     if (!r) { console.log('§REPORT_EXPORT refused ext=' + o.ext + ' (no writer for this file type)'); _askDelete(null, _msgL('FileInvalidExtension', 'Invalid file extension'), _winTitle()); return; }
     var text = d ? PF.delimited(r.manifest.heads, r.manifest.texts(), d) : '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + String(r.format.name).replace(/[&<]/g, '') + '</title></head><body>' + r.html + '</body></html>';
@@ -6197,6 +6197,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     pane.appendChild(actions); pane.appendChild(err);
     _showProcPane(pane);
   }
+  function _rowCount(n) { return _msgL('RowCount', 'Row count: {0}').replace('{0}', AdDisplay.text(11, n)); }   // the report viewer's foot, 0 rows too (ZkReportViewer.java:711-715, 2094)
   // _reportProcess — ServerReportCtl.startStandardReport: the rows through the print format into the viewer, or into a file by the View Report choice; a background job shows nothing and hands its file over
   function _reportProcess(proc, params, given, opt, quiet) {
     opt = opt || {}; var App = window.APP || {}, H = _attHost(), P = _procOptHost(proc), fail = function (e) { console.log('§REPORT_RUN proc=' + proc.AD_Process_ID + ' failed ' + ((e && e.stack) || e)); return { dispatched: true, ok: false, message: String((e && e.message) || e), ad_process_id: proc.AD_Process_ID, name: proc.name }; };
@@ -6209,7 +6210,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         commitIds: function (ops) { return new Promise(function (res) { window.__crud.applyOpGroup(ops, function (cr) { res(cr && cr.committed && cr.ids && cr.ids.length ? cr.ids : null); }); }); } });
       return M[2].run(H, proc, window.AdProcess.paramsToParas(proc, params, opt.info), { formatId: opt.ad_printformat_id, given: given }).then(function (r) {
         if (!r.ok) return fail(r.message);
-        var type = opt.reporttype || P.config('ZK_REPORT_TABLE_OUTPUT_TYPE') || 'HTML', q = _reportQ, o = { formatId: r.formatId, sorted: true, summary: opt.issummary === 'Y', said: r.said, show: H.show }, done = function (files) { return { dispatched: true, ok: true, rows: r.rows.length, message: String(_msgL('Report', 'Report')).replace(/&/g, ''), files: files || [], ad_process_id: proc.AD_Process_ID, name: proc.name, classname: proc.classname }; };
+        var type = opt.reporttype || P.config('ZK_REPORT_TABLE_OUTPUT_TYPE') || 'HTML', q = _reportQ, o = { formatId: r.formatId, sorted: true, summary: opt.issummary === 'Y', said: r.said, show: H.show, count: _rowCount }, done = function (files) { return { dispatched: true, ok: true, rows: r.rows.length, message: String(_msgL('Report', 'Report')).replace(/&/g, ''), files: files || [], ad_process_id: proc.AD_Process_ID, name: proc.name, classname: proc.classname }; };
         if (type === 'HTML' && !quiet) { var shown = window.__report.printTab(r.table, r.rows, q, o); return shown ? done() : fail('No print format'); }
         var f = window.__report.foldTab(r.table, r.rows, q, o), name = f.format.name;
         return _reportFile(M[0], f, type, name).then(function (file) { if (!quiet) _download(new Blob([file.data], { type: 'application/octet-stream' }), file.name); console.log('§REPORT_FILE type=' + type + ' name=' + JSON.stringify(file.name) + ' bytes=' + file.data.length); return done([file]); });
