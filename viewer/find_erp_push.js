@@ -422,11 +422,14 @@
         priced = PF.pricedPerTask(Array.from(set), sched4D, function (sub) { return D.selectionPriced(new Set(sub), opts); });
       return { sched4D: sched4D, priced: priced };
     }
+    // elements whose rate is not set (row.unpriced: a civil discipline or a class whose rate row states no price): billed 0, and said wherever their cost is
+    function _notSet(rows) { return rows.reduce(function (s, r) { return s + (r.unpriced ? r.count : 0); }, 0); }
     // basisAmount(set): what the push would post for this selection — ProjFold.lineAmounts over the push's own rows (§32 F1); null = nothing to price; capped = too large
     function _basisAmount(set, opts) {
       var PF = global.ProjFold; if (!PF || !PF.lineAmounts || !set || !set.size) return null;
       var b = _pushBasis(set, opts), p = b.priced; if (!p) return null;
       if (p.capped) return { capped: true, elements: p.elements };
+      var notSet = _notSet(p.rows);
       if (_CENTS_BREAK === 'introws') return { capped: false, elements: p.elements, totalExact: String(p.rows.reduce(function (s, r) { return s + r.cost; }, 0)), lines: p.rows.length, tasks: b.sched4D ? b.sched4D.tasks.length : 0 };   // falsifier: the old whole units per row (must FAIL B1, B3)
       var LA = PF.lineAmounts(p.rows);
       // detail: the lines summed per class key (a class's lines across 4D tasks), exact — what Ask's Details table lists
@@ -436,7 +439,7 @@
         d.qty += l.qty; d.amount = d.amount.add(l.amount);
       });
       p.rows.forEach(function (r) { if (!r.rate) unpriced[r.cls] = (unpriced[r.cls] || 0) + r.count; });   // a class billed at rate 0 (the pack lists none, or lists 0) is named, never guessed at
-      return { capped: false, elements: p.elements, totalExact: LA.total.toString(), lines: LA.lines.length, tasks: b.sched4D ? b.sched4D.tasks.length : 0,
+      return { capped: false, elements: p.elements, notSet: notSet, totalExact: LA.total.toString(), lines: LA.lines.length, tasks: b.sched4D ? b.sched4D.tasks.length : 0,
         detail: dOrder.map(function (k) { var d = dBy[k]; return { cls: d.cls, unit: d.unit, rate: d.rate, qty: Math.round(d.qty * 1000) / 1000, amount: d.amount.toString() }; }), unpriced: unpriced };
     }
     // the order currency's precision (C_Currency.StdPrecision), found as the fold finds the currency (ISO_Code, else CurSymbol: 'RM' -> MYR), read once from the ERP db the push opens; null = not known yet / not found
@@ -524,9 +527,9 @@
         }
         return _persistErpDb(db).then(function (ok) {
           console.log('[RP-C] §PROJ_PUSH_PERSIST opfs=' + ok + ' store=bim_project_orders.db');
-          var revised = ctrl ? Number(ctrl.contract.revised) : Number(r.plannedAmt);
+          var revised = ctrl ? Number(ctrl.contract.revised) : Number(r.plannedAmt), notSet = _notSet(priced.rows);
           if (A.status) A.status.textContent = 'Project Order: ' + r.created.lines + ' lines · contract ' + D.cur() + ' ' +
-            revised.toLocaleString(undefined, { maximumFractionDigits: 0 }) + (ok ? ' (saved)' : '');
+            revised.toLocaleString(undefined, { maximumFractionDigits: 0 }) + (notSet ? ' · rate not set for ' + notSet + ' elements' : '') + (ok ? ' (saved)' : '');
           // BIM→Project (find-erp-deeplink): surface the created record's deep-link at the ERP spot. The OPFS
           // store above is overlaid onto GardenWorld at iDempiere boot (bim_orders_overlay.js), so this URL
           // lands on the real C_Project (window 130) AFTER the standard GW login (role/access kept by design).

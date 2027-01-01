@@ -119,7 +119,7 @@ var ICONS = {
 // swaps rendered text. Fixed list, unmapped code falls back to itself (never blank/invented).
 var DISC_LABELS = {
   ACMV: 'Air-Conditioning', ELEC: 'Electrical', PLB: 'Plumbing', PLMB: 'Plumbing',
-  FP: 'Fire Protection', STR: 'Structure', ARC: 'Architecture', MEP: 'Mechanical & Electrical'
+  FP: 'Fire Protection', STR: 'Structure', ARC: 'Architecture', MEP: 'Mechanical & Electrical', CABLE: 'Cabling'
 };
 function friendlyDisc(code) { return DISC_LABELS[code] || code; }
 
@@ -2422,7 +2422,14 @@ function setupPanels(A) {
       // 4D / 5D references a user edits to their own (the loaders read these keys: rates.js loadRateTemplate json_rates_<pack>,
       // tm_sched_xray.js json_4d_template, rates.js loadSequenceRules json_sequence_rules). The rate pack entry follows the active pack.
       { get id() { return 'rates_' + _activePack(); }, get label() { return '5D Rate Pack (' + _activePack() + ')'; },
-        get url() { return 'rates/' + _activePack() + '.json'; }, get storageKey() { return 'json_rates_' + _activePack(); } },
+        get url() { return 'rates/' + _activePack() + '.json'; }, get storageKey() { return 'json_rates_' + _activePack(); },
+        // a class whose rate is not set (rates.js: a row with rate null) is in no pack: its row is shown too, first, so a person can give it one; it is kept and read back as any other edit
+        fill: function(raw) {
+          var R = window.RATES || {}, M = raw.materials || {}, unset = {};
+          Object.keys(R).forEach(function(c) { if (R[c] && R[c].rate == null && !M[c]) unset[c] = { rate: null, unit: R[c].unit, desc: R[c].desc }; });
+          raw.materials = Object.assign(unset, M);
+          return raw;
+        } },
       { id: '4d_template', label: '4D Schedule Template (phases, durations)', url: 'rates/4D_template.json', storageKey: 'json_4d_template' },
       { id: 'sequence_rules', label: '4D Sequence & Labour Rules', url: 'rates/sequence_rules.json', storageKey: 'json_sequence_rules' },
       { id: 'schedule',    label: '4D Schedule (this building)', source: 'db', storageKey: 'json_schedule',
@@ -2479,7 +2486,7 @@ function setupPanels(A) {
         try { rawP = Promise.resolve(entry.project()); } catch (e) { rawP = Promise.reject(e); }
       } else {
         if (typeof window.loadJsonWithOverrides !== 'function') return;
-        rawP = loadJsonWithOverrides(entry.url, entry.storageKey);
+        rawP = loadJsonWithOverrides(entry.url, entry.storageKey).then(function(raw) { return entry.fill ? entry.fill(raw) : raw; });
       }
 
       rawP.then(function(raw) {

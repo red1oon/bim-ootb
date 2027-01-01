@@ -118,6 +118,9 @@
   // references, never built). `alias` = the elements_meta alias in the caller's SQL ('m' or '' for none). Fleet: no reference
   // discipline rows → the predicate selects exactly the rows the old inline clause did. COALESCE: a NULL discipline stays in.
   // §ELEMENT_BOX (§Q.55): every 4D read of "where is an element" goes through the one owner's view, never element_transforms directly.
+  // the length an element states wins over its box (common/stated_length.js, one owner; the page loads it first). A file that states none: the query is unchanged.
+  var _SLEN = (typeof module !== 'undefined' && module.exports) ? require('../common/stated_length.js') : null;
+  function _lenSql(db, sql, source) { var S = (typeof globalThis !== 'undefined' && globalThis.StatedLen) || _SLEN; return S ? S.sql(db, sql, source) : sql; }
   function _EB(db) {
     var SG = (global && global.ScheduleGate) || (typeof globalThis !== 'undefined' && globalThis.ScheduleGate) || (typeof window !== 'undefined' && window.ScheduleGate) || null;
     return (SG && SG.ensureElementBox) ? SG.ensureElementBox(db) : 'element_transforms';
@@ -380,9 +383,9 @@
     var LEN_EXPR = 'MAX(t.bbox_x,t.bbox_y,t.bbox_z)';
     var r;
     try {
-      r = db.exec("SELECT m.ifc_class, COUNT(*), SUM(" + LEN_EXPR + ") FROM elements_meta m " +
+      r = db.exec(_lenSql(db, "SELECT m.ifc_class, COUNT(*), SUM(" + LEN_EXPR + ") FROM elements_meta m " +
         "JOIN " + _EB(db) + " t ON m.guid=t.guid WHERE t.bbox_x IS NOT NULL AND t.bbox_x>0 " +
-        "AND m.ifc_class IN (" + q(mClasses) + ") GROUP BY m.ifc_class");
+        "AND m.ifc_class IN (" + q(mClasses) + ") GROUP BY m.ifc_class", _EB(db)));
     } catch (e) {   // no element_transforms table — degrade to flat (no weighting)
       // §S58 (§S58.2): same silent-revert as above — §HEAVY_MEMBER_SPEED_LIMIT stops firing and
       // per-element speed stops scaling with real size, invisibly. Behaviour unchanged, now visible.
@@ -399,8 +402,8 @@
       });
     }
     if (!haveClasses.length) return out;
-    var lr = db.exec("SELECT m.guid, " + LEN_EXPR + " FROM elements_meta m JOIN " + _EB(db) + " t ON m.guid=t.guid " +
-      "WHERE t.bbox_x IS NOT NULL AND t.bbox_x>0 AND m.ifc_class IN (" + q(haveClasses) + ")");
+    var lr = db.exec(_lenSql(db, "SELECT m.guid, " + LEN_EXPR + " FROM elements_meta m JOIN " + _EB(db) + " t ON m.guid=t.guid " +
+      "WHERE t.bbox_x IS NOT NULL AND t.bbox_x>0 AND m.ifc_class IN (" + q(haveClasses) + ")", _EB(db)));
     if (lr.length && lr[0].values.length) lr[0].values.forEach(function (row) { out.length[row[0]] = row[1] || 0; });
     console.log('§HEAVY_MEMBER_SPEED_LIMIT classes=' + haveClasses.length + ' [' +
       haveClasses.map(function (c) { return c + ':avg=' + out.avgLength[c].toFixed(2) + 'm'; }).join(', ') +
@@ -951,7 +954,7 @@
       var hasGeom = bx > 0 || by > 0 || bz > 0;
       var clsAvgLen = _lin.avgLength[cls];
       var lengthRatio = (realQty == null && hasGeom && clsAvgLen > 0)
-        ? Math.max(bx, by, bz) / clsAvgLen : null;
+        ? (_lin.length[guid] || Math.max(bx, by, bz)) / clsAvgLen : null;   // the class's own measure: a stated length, else the box's longest side
       // §ARCH_AREA_WEIGHT: same honest-degrade discipline — only with real geometry, a real class
       // average, and only when neither stronger signal already claimed this element.
       var clsAvgArea = _area.avgArea[cls];
@@ -2684,7 +2687,7 @@
       order.push(r[0]);
     });
 
-    var unmapped = {};
+    var unmapped = {}, notSet = {};   // notSet: classes whose rate row states no price (billed 0, and said)
     var q = "SELECT te.task_id, m.ifc_class, " +
       "MAX(t.bbox_x,t.bbox_y,t.bbox_z) AS lng, " + areaExpr + " AS area, " +
       "t.bbox_x*t.bbox_y*t.bbox_z AS vol " +
@@ -2694,12 +2697,13 @@
       "JOIN elements_meta m ON m.guid=te.guid " +
       "JOIN " + _EB(db) + " t ON t.guid=te.guid " +
       "WHERE t.bbox_x IS NOT NULL AND t.bbox_x>0";
-    var er = db.exec(q);
+    var er = db.exec(_lenSql(db, q, _EB(db)));
     var total = 0;
     if (er.length && er[0].values.length) {
       er[0].values.forEach(function (row) {
         var tid = row[0], cls = row[1], lng = row[2] || 0, area = row[3] || 0, vol = row[4] || 0;
         var rt = RATES[cls]; if (!rt) { rt = ratesDefault; unmapped[cls] = (unmapped[cls] || 0) + 1; }
+        if (rt.rate == null) notSet[cls] = (notSet[cls] || 0) + 1;
         var unit = rt.unit || 'EA';
         var qty = unit === 'M' ? lng : unit === 'M2' ? area : unit === 'M3' ? vol : 1;
         var cost = Math.round((rt.rate || 0) * qty);
@@ -2708,11 +2712,11 @@
       });
     }
     var phases = order.map(function (tid) { return phaseOf[tid]; });
-    var unmappedClasses = Object.keys(unmapped);
+    var unmappedClasses = Object.keys(unmapped), rateNotSet = Object.keys(notSet);
     console.log('§AUTHOR_COST schedule=' + scheduleId + ' total=' + total +
       ' phases=' + phases.length + ' unmappedClasses=' + unmappedClasses.length +
-      (unmappedClasses.length ? ' [' + unmappedClasses.join(',') + ']' : ''));
-    return { currency: currency || '', total: total, phases: phases, unmappedClasses: unmappedClasses };
+      (unmappedClasses.length ? ' [' + unmappedClasses.join(',') + ']' : '') + (rateNotSet.length ? ' rateNotSet=[' + rateNotSet.join(',') + ']' : ''));
+    return { currency: currency || '', total: total, phases: phases, unmappedClasses: unmappedClasses, rateNotSet: rateNotSet };
   }
 
   // ── §SE-1 — WBS outline + dependency CRUD (the MSP-grade Gantt arc, step 1+2) ──────────────

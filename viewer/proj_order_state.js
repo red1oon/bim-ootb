@@ -11,6 +11,8 @@
 (function (global) {
   'use strict';
   var DictSave = global.DictSave || (typeof module !== 'undefined' && module.exports ? require('../common/dict_save.js') : null);   // the page loads common/dict_save.js first
+  // the length an element states wins over its box (common/stated_length.js, one owner; the page loads it first). A file that states none: the query is unchanged.
+  var _SLEN = (typeof module !== 'undefined' && module.exports) ? require('../common/stated_length.js') : null;
   var STORE_DIR = 'bim_analysis', STORE_FILE = 'bim_project_orders.db';   // the SAME file find_erp_push.js / diff.js persist and the ERP overlays
 
   function _one(db, sql, p) { var r = db.exec(sql, p || []); return (r.length && r[0].values.length) ? r[0].values[0] : null; }
@@ -158,10 +160,11 @@
       var a = agg[k] || (agg[k] = { disc: disc || '_', cls: cls || '_', storey: storey || '_', cnt: 0, len: 0, area: 0, vol: 0 });
       a.cnt++; a.len += ED.qtyOf('M', d); a.area += ED.qtyOf('M2', d); a.vol += ED.qtyOf('M3', d); n++; seen[guid] = 1;
     }
+    var SL = global.StatedLen || _SLEN;
     for (var i = 0; i < guids.length; i += 900) {
       var chunk = guids.slice(i, i + 900), ph = chunk.map(function () { return '?'; }).join(',');
-      var got = []; try { got = _all(db, "SELECT m.guid, m.discipline, m.ifc_class, m.storey, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid " +
-        "WHERE m.guid IN (" + ph + ") AND t.bbox_x IS NOT NULL AND t.bbox_x>0", chunk); } catch (e) { got = []; }   // no element_transforms -> the op-log fallback
+      var got = []; try { var sql = "SELECT m.guid, m.discipline, m.ifc_class, m.storey, t.bbox_x, t.bbox_y, t.bbox_z FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid " +
+        "WHERE m.guid IN (" + ph + ") AND t.bbox_x IS NOT NULL AND t.bbox_x>0"; got = _all(db, SL ? SL.sql(db, sql) : sql, chunk); } catch (e) { got = []; }   // no element_transforms -> the op-log fallback
       got.forEach(function (r) {
         add(r[0], r[1], r[2], r[3], [r[4], r[5], r[6]]);
       });
@@ -169,7 +172,7 @@
     if (fallback) guids.forEach(function (g) { if (seen[g]) return; var fb = fallback(g); if (fb) add(g, fb.disc, fb.cls, fb.storey, fb.dims); });   // a DB without element_transforms: the op-log record
     var rows = [];
     Object.keys(agg).forEach(function (k) {
-      var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', rate = rt ? rt.rate : 0, qty, unpriced = false;
+      var a = agg[k], rt = R[a.cls], unit = rt ? rt.unit : 'EA', unpriced = !!rt && rt.rate == null, rate = rt && !unpriced ? rt.rate : 0, qty;   // a rate row without a price: rate not set
       var cp = (env.civilPricing || global.civilPricing) ? (env.civilPricing || global.civilPricing)(a.disc) : null;   // §CIVIL_RATES: same rule as nf_highlight_cost.js _selectionPriced
       if (cp) { rt = null; unit = cp.unit; rate = cp.rate; unpriced = cp.unpriced; }
       if (unit === 'M') qty = a.len; else if (unit === 'M2') qty = a.area; else if (unit === 'M3') qty = a.vol; else { unit = rt ? unit : (cp ? cp.unit : 'EA'); qty = a.cnt; }

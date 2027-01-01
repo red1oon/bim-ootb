@@ -59,9 +59,10 @@
 
 <!-- §MANIFEST:BEGIN viewer tags (script tags here are written by scripts/gen_manifest.js from viewer/modules.json; comments are yours) -->
 <script src="../common/lib/sql-wasm.js?v=d2cb6865"></script>
-<script src="rates.js?v=97d0c79f"></script>
+<script src="rates.js?v=3a1d0b26"></script>
 <script src="provisional_totals.js?v=29daac7c"></script>
-<script src="analysis_sidecar.js?v=9725cbe8"></script>
+<script src="../common/stated_length.js?v=23ab761d"></script>
+<script src="analysis_sidecar.js?v=cbcd5042"></script>
 <script src="../common/i18n/lang_choice.js?v=593c6e40"></script><script src="locale_loader.js?v=aa9e070a"></script>
 <!-- §MANIFEST:END viewer tags -->
 
@@ -278,7 +279,7 @@ async function init() {
   } else {
     countRows = db.exec("SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.count(db, 'm.guid', 'mep.cnt') + " as cnt FROM elements_meta m WHERE m.building = '" + bldSafe + "' GROUP BY m.discipline, m.ifc_class, m.storey");
     try {
-      var linR = db.exec("SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.sum(db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z)", 'm.guid', 'mep.len') + " FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.building = '" + bldSafe + "' AND t.bbox_x IS NOT NULL AND t.bbox_x > 0 GROUP BY m.discipline, m.ifc_class, m.storey");
+      var linR = db.exec(StatedLen.sql(db, "SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.sum(db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z)", 'm.guid', 'mep.len') + " FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.building = '" + bldSafe + "' AND t.bbox_x IS NOT NULL AND t.bbox_x > 0 GROUP BY m.discipline, m.ifc_class, m.storey"));
       if (linR.length) for (var i = 0; i < linR[0].values.length; i++) { var v = linR[0].values[i]; linearMap[v[0]+'|'+v[1]+'|'+v[2]] = v[3]; }
     } catch(e) {}
     try {

@@ -7,7 +7,7 @@
 // Events come from two additive dispatchEvent lines in modeller.html (setHover -> 'dagevu:hover', setSelectionIds -> 'dagevu:select').
 (function () {
   'use strict';
-  var SRC = ['../viewer/rates.js?v=97d0c79f', '../viewer/locale_loader.js?v=aa9e070a', '../erp/bigdecimal.js', '../viewer/schedule_author.js?v=4dc92543', '../viewer/edit_delta.js?v=ca494844'];
+  var SRC = ['../viewer/rates.js?v=3a1d0b26', '../viewer/locale_loader.js?v=aa9e070a', '../erp/bigdecimal.js', '../common/stated_length.js?v=23ab761d', '../viewer/schedule_author.js?v=78dca8cb', '../viewer/edit_delta.js?v=fcff52d7'];
   var _loading = null, _mx = 0, _my = 0, _hoverFid = null, _selFid = null, _seenEdited = {};
 
   function _load(src) {

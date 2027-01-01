@@ -69,6 +69,7 @@ function setupConfig(A) {
     ELEC: 0xcccc44, FP:   0xcc8844, ACMV: 0xcc4444,
     PLB:  0x8844cc, HEAT: 0xff6644, HVAC: 0x44aacc,
     SAN:  0xaa44aa, VENT: 0x88ccaa, VOID: 0x666666,
+    CABLE: 0xff5fa2,   // cabling (bim-compiler prompts/datacentre_cabling.md §B6.3)
   };
   A.DEFAULT_COLOR = 0x888888;
 

@@ -412,7 +412,7 @@ function _scalar(db, sql, params) {
             "line,description,plannedqty,plannedprice,plannedamt,m_product_id,m_product_category_id,c_projectphase_id,c_projecttask_id," +
             "isprinted,processed,dopricing,c_projectline_uu) VALUES (?,?,?,?,'Y',?,?,?,?,?,?,?,?,?,?,?,?,?,'Y','N','Y',?)",
             [lnId, projId, CL, OG, now, U, now, U, lineNo,
-             byDisc ? cnt + ' ea · discipline ' + disc + (unpriced ? ' · rate not set' : '') : cls + ' · ' + cnt + ' ea · per ' + unit,
+             byDisc ? cnt + ' ea · discipline ' + disc + (unpriced ? ' · rate not set' : '') : cls + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : ''),
              qtyStr, rateStr, amtStr, prodId, catId, phId, lnTask, _uu()]);
           created.lines++;
         } else {

@@ -199,6 +199,7 @@
   "IfcSurfaceNames": "readonly",
   "LightLaw": "readonly",
   "ProvTotals": "readonly",
+  "StatedLen": "readonly",
   "GeorefFrame": "readonly",
   "IfcCurveRead": "readonly",
   "IfcGridRead": "readonly",

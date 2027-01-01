@@ -238,7 +238,7 @@ async function initViewer() {
         // ERP-push block, extracted from navigate_find.js. Must load BEFORE navigate_find.js — its
         // init() calls FindErpPush.create() at closure-build time (honest §ERP_PUSH_MODULE_ABSENT
         // no-op if missing, but then every › ERP surface is inert).
-        'find_erp_push.js?v=7535fa0f',
+        'find_erp_push.js?v=354b7d75',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
@@ -249,12 +249,12 @@ async function initViewer() {
         'nf_ui_history.js?v=95c4a87e',
         'nf_tree_lens.js?v=5bc75a3b',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=2412a745',
+        'nf_highlight_cost.js?v=9398260e',
         'nf_room.js?v=3f602c75',
         'nf_trees.js?v=541ba2c2',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=d207a110',
-        'nf_panel_search.js?v=0b0918c5',
+        'nf_panel_search.js?v=9dbf8e7e',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=1d41ff5f',
         'navigate_grid.js?v=d1058f02',
@@ -509,7 +509,7 @@ async function initViewer() {
             "WHERE m.building = '" + bld + "' GROUP BY m.discipline, m.ifc_class, m.storey " +
             "ORDER BY m.discipline, m.storey, cnt DESC"
           );
-          var dimRows = APP.db.exec(
+          var dimRows = APP.db.exec(StatedLen.sql(APP.db,
             "SELECT m.discipline, m.ifc_class, m.storey, " +
             ProvTotals.sum(APP.db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z)", 'm.guid', 'relay.len') + " as total_length, " +
             ProvTotals.sum(APP.db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z) * " +
@@ -524,7 +524,7 @@ async function initViewer() {
             "FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid " +
             "WHERE m.building = '" + bld + "' AND t.bbox_x IS NOT NULL AND t.bbox_x > 0 " +
             "GROUP BY m.discipline, m.ifc_class, m.storey"
-          );
+          ));
           // S253d: Also relay per-element GUIDs for ghostglass GUID resolution
           var guidRows = APP.db.exec(
             "SELECT guid, ifc_class, storey FROM elements_meta WHERE building = '" + bld + "'"

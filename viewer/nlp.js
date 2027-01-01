@@ -295,7 +295,7 @@ function setupNlp(A) {
         const cur2 = sec.cur, second = sec.op === 'mul' ? Number(cb.exact) * sec.factor : Number(cb.exact) / sec.factor;
         console.log('[S211] §COST_LOCAL locale=' + sec.locale + ' src=' + sec.src + ' cur=' + cb.cur + ' cur2=' + cur2 + ' factor=' + sec.factor + ' op=' + sec.op + ' second=' + second);
         const unpricedN = Object.keys(cb.unpriced || {}).length;
-        const summary = txt + ' (' + cur2 + ' ' + second.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0}) + ') \u2014 ' + d.desc;
+        const summary = txt + ' (' + cur2 + ' ' + second.toLocaleString(undefined, {minimumFractionDigits: 0, maximumFractionDigits: 0}) + ') \u2014 ' + d.desc + (cb.notSet ? ' \u00b7 rate not set for ' + cb.notSet : '');
         const vals = rowsNZ.map((x, i) => [x.cls, x.qty + ' ' + x.unit, x.rate, texts[i + 1]]);
         showToast(summary, { cols: ['ifc_class', 'qty (rate unit)', 'rate', 'cost'], vals, parsed: { desc: d.desc } }, 'ok');
         rowsNZ.forEach(x => console.log('[S211] §ASK_COST_ROW cls=' + x.cls + ' unit=' + x.unit + ' rate=' + x.rate + ' qty=' + x.qty + ' amount=' + x.amount));

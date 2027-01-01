@@ -1116,7 +1116,7 @@ const PRECACHE_ASSETS = [
   'config.js',
   'db_resolve.js',
   'helpers.js',
-  'provisional_totals.js',
+  'provisional_totals.js','../common/stated_length.js',
   'silhouette_refine.js',
   'vertex_weld.js',
   'surface_r10.js',
