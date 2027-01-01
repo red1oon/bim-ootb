@@ -1300,7 +1300,10 @@ const bSchedule = document.getElementById('b-schedule');
 let _schP = null;
 window.Bonsai.scheduleLib = function () {
   if (window.SchedulePanel && window.SchedulePanel.ctx) return Promise.resolve(window.SchedulePanel);
-  if (!_schP) _schP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'schedule_panel.js?v=063cb763'; s.onload = () => res(window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f) })); s.onerror = () => { _schP = null; rej(new Error('schedule_panel.js did not load')); }; document.head.appendChild(s); });
+  const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { _schP = null; rej(new Error(src.split('?')[0] + ' did not load')); }; document.head.appendChild(s); });
+  if (!_schP) _schP = Promise.all([js('schedule_category.js?v=00000000'), js('schedule_panel.js?v=063cb763'), window.Bonsai.paramLib()])
+    .then(() => window.ScheduleCategory.init({ sizeName: _sizeName, drawn: _DRAWN_CLASS })).then(() => window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f),
+      look: (guid) => { if (!window.Bonsai.selectByGuid(guid)) setStat('The file states no place for it'); } }));
   return _schP;
 };
 if (bSchedule) bSchedule.onclick = () => window.Bonsai.scheduleLib().then(S => S.toggle()).catch(e => setStat('Schedule did not load: ' + e.message));
@@ -2205,8 +2208,9 @@ window.Bonsai.frameElementByGuid = (guid) => {
     // pre-anchor these guids had NO transform row, so framing one must keep returning false (the honest
     // toast), never fly the camera to an invisible anchor. Guarded: the column exists only on patched dbs.
     try { db.run("DELETE FROM element_transforms WHERE transform_source='void_anchor'"); } catch (e) { }
-    const r = db.exec("SELECT t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z " +
+    let r = db.exec("SELECT t.center_x, t.center_y, t.center_z, t.bbox_x, t.bbox_y, t.bbox_z " +
       "FROM element_transforms t WHERE t.guid='" + String(guid).replace(/'/g, "''") + "'");
+    if (!r.length || !r[0].values.length) { try { r = db.exec("SELECT center_x, center_y, center_z, size_x, size_y, size_z FROM spatial_structure WHERE size_x > 0 AND guid='" + String(guid).replace(/'/g, "''") + "'"); } catch (e) { return false; } }   // a room: a place, no part
     if (!r.length || !r[0].values.length) return false;
     const v = r[0].values[0];
     const c = new THREE.Vector3(+v[0] || 0, +v[1] || 0, +v[2] || 0);

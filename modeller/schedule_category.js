@@ -20,7 +20,7 @@
     } catch (e) { console.warn(TAG + ' rooms not read: ' + e.message); }
     if (db && O.has(db, 'elements_meta')) rows('SELECT guid, ifc_class, element_name, storey FROM elements_meta').forEach(function (r) {
       if (f.guids[r[0]] || r[1] === 'IfcOpeningElement') return; var p = window.BOMTree.partName(r[2]);
-      f.guids[r[0]] = 1; f.classes[r[1]] = 1; f.els.push({ guid: r[0], cls: r[1], no: p.id, type: p.type || p.family, label: p.label, level: r[3] }); });
+      f.guids[r[0]] = 1; f.classes[r[1]] = 1; f.els.push({ guid: r[0], cls: r[1], no: p.id, type: p.label, level: r[3] }); });
     if (db && O.has(db, 'element_type')) rows('SELECT guid, type_name FROM element_type').forEach(function (r) { f.types[r[0]] = r[1]; });
     if ((window.__dwBuf || null) !== buf) return load();   // another building was opened meanwhile
     file = f; memo = null; console.log(TAG + ' file elements=' + f.els.length + ' rooms=' + f.rooms.length); return f;
@@ -48,7 +48,7 @@
       if (guidOf[o.id] != null && file.guids[guidOf[o.id]]) return; var c = classOf(o), P = par(o); if (!c) return;
       if (/^derived:(grid|str-walk)$/.test(P.provenance) && file.classes[c]) return;   // the walker's own drawing of beams and columns the file holds: the same ones, as in the IFC export
       var p = window.BOMTree.partName(P.name || (P._dw && P._dw.name) || '');
-      put({ fid: o.id, guid: guidOf[o.id] || null, cls: c, no: p.id || '#' + o.id, type: p.type || p.family, label: p.label, level: P.level != null && window.LevelGeom ? (window.LevelGeom.level(ops, P.level) || {}).name : null }); });
+      put({ fid: o.id, guid: guidOf[o.id] || null, cls: c, no: p.id || '#' + o.id, type: p.label, level: P.level != null && window.LevelGeom ? (window.LevelGeom.level(ops, P.level) || {}).name : null }); });
     memo = { ops: ops, file: file, fidOf: fidOf, M: M }; return M;
   }
   /** The categories there are, by name: [{ name, n }]. */
@@ -76,7 +76,7 @@
     if (window.Bonsai.relations.hostOf(e.fid) == null) put(long === 'Width' ? 'Depth' : ctx.sizeName('h', e.cls) === 'Thickness' ? 'Width' : 'Thickness', a.d, a.w);   // what fills an opening has its depth from its frame: not listed
     return out;
   }
-  function nameOf(fid) { var hit = null; stand().forEach(function (L) { if (!hit) hit = L.find(function (e) { return e.fid === +fid; }); }); return hit ? (hit.label || hit.type || label(hit.cls)) + ' ' + (/^#/.test(hit.no) ? hit.no : hit.no ? '#' + hit.no : '') : '#' + fid; }
+  function nameOf(fid) { var hit = null; stand().forEach(function (L) { if (!hit) hit = L.find(function (e) { return e.fid === +fid; }); }); return hit ? (hit.type || label(hit.cls)) + ' ' + (/^#/.test(hit.no) ? hit.no : hit.no ? '#' + hit.no : '') : '#' + fid; }
   /** One category's table: { name, n, columns: [heading], rows: [{ fid, guid, op_type, cells: { heading: { value, k?, path?, source? } } }] }, from the first row to `upto`. */
   function table(name, upto) {
     var ops = DP().liveOps(), L = (stand().get(name) || []).slice(), hosts = {}, seen = {}, t = function (v) { return v == null ? '' : String(v); };
