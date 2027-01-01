@@ -112,6 +112,16 @@
     var ia = b.mesh.geometry.index; if (on) ia.array.set(b.ix, b.at); else ia.array.fill(0, b.at, b.at + b.ix.length);
     b.on = !!on; ia.needsUpdate = true; render(); return true;
   }
+  // §CABLING: another colour for the parts of the file, as a walker needs it. colorOf(guid) -> 0xrrggbb; null = every part its own again; only = these guids alone, the others stay as they are
+  function paint(colorOf, only) {
+    if (!S.root || !S.n) return 0; var T = window.THREE, c = new T.Color(), n = 0;
+    S.root.children.forEach(function (m) {
+      if (!colorOf) { if (m.userData.own != null) { m.material.vertexColors = false; m.material.color.setHex(m.userData.own); m.material.needsUpdate = true; m.userData.own = null; } return; }
+      if (m.userData.own == null) { m.userData.own = m.material.color.getHex(); if (!m.geometry.getAttribute('color')) m.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(m.geometry.getAttribute('position').count * 3), 3)); m.material.vertexColors = true; m.material.color.setHex(0xffffff); m.material.needsUpdate = true; }
+    });
+    if (colorOf) (only || Object.keys(S.by)).forEach(function (g) { var b = S.by[g]; if (!b) return; c.setHex(colorOf(g)); var a = b.mesh.geometry.getAttribute('color'), A = a.array; for (var i = 0; i < b.ix.length; i++) { var v = b.ix[i] * 3; A[v] = c.r; A[v + 1] = c.g; A[v + 2] = c.b; } a.needsUpdate = true; n++; });
+    render(); return n;
+  }
   function setDisc(disc, on) { var n = 0; if (S.root) S.root.children.forEach(function (m) { if (m.userData.fileDisc === disc) { m.visible = !!on; n++; } }); if (n) render(); return n; }
   function showAll() { if (S.root) S.root.children.forEach(function (m) { m.visible = !m.userData.byWalk; }); Object.keys(S.by).forEach(function (g) { if (!S.by[g].on) setVisible(g, true); }); }
   // a discipline the walker has walked stands in the scene: the file's own of that name steps back
@@ -126,5 +136,5 @@
     if (far && S.farSaid !== far) { S.farSaid = far; console.log(TAG + ' the view leaves out a part far off the rest (' + far + ' side(s)); it is drawn'); }
     return new T.Box3(new T.Vector3().fromArray(lo), new T.Vector3().fromArray(hi));
   }
-  window.FileServices = { show: show, clear: clear, has: function (g) { return !!S.by[g]; }, hitBy: hitBy, hold: hold, setVisible: setVisible, setDisc: setDisc, showAll: showAll, yieldTo: yieldTo, box: box, state: function () { return S; } };
+  window.FileServices = { show: show, clear: clear, has: function (g) { return !!S.by[g]; }, hitBy: hitBy, hold: hold, setVisible: setVisible, paint: paint, setDisc: setDisc, showAll: showAll, yieldTo: yieldTo, box: box, state: function () { return S; } };
 })(window);

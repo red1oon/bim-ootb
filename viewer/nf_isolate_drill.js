@@ -218,7 +218,7 @@
       text.textContent = label;
       var badge = document.createElement('span');
       badge.style.cssText = 'font-size:' + (isParent ? '10px' : '9px') + ';color:' + (isParent ? '#4fc3f7' : '#666') + ';flex-shrink:0;font-weight:400';
-      badge.textContent = '(' + count + ')';
+      badge.textContent = opts.badge != null ? opts.badge : '(' + count + ')';   // opts.badge: the words themselves (a cable's length), never cut off by a long name
       row.appendChild(arrow);
       row.appendChild(text);
       row.appendChild(badge);
