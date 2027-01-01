@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4591 |
+| files scanned | 4592 |
 | distinct fields | 2108 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
 | read but never written (phantom) | 132 |
@@ -1975,7 +1975,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.refreshSectionModes` | `viewer/tools.js:493` *(as `A.`)* | 1 | 8 |
 | `APP.registerHudDevice` | `viewer/hud_cue.js:191` *(as `A.`)* | 1 | 6 |
 | `APP.renderImportCards` | `viewer/import.js:632` *(as `A.`)* | 1 | 10 |
-| `APP.renderer` | `viewer/scene.js:141` *(as `A.`)* | 1 | 807 |
+| `APP.renderer` | `viewer/scene.js:141` *(as `A.`)* | 1 | 808 |
 | `APP.replayGridMove` | `viewer/grid_overlay.js:1998` *(as `A.`)* | 3 | 7 |
 | `APP.replayTeamWalk` | `viewer/issues.js:533` *(as `A.`)* | 1 | 2 |
 | `APP.reportBug` | `viewer/helpers.js:214` *(as `A.`)* | 1 | 6 |

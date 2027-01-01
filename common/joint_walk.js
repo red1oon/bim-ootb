@@ -103,7 +103,7 @@
   }
 
   function walk(model, opts) {
-    var reach = (opts && opts.reach_m) || DEFAULT_REACH_M, useSide = !(opts && opts.side === false);
+    var reach = (opts && opts.reach_m !== undefined) ? opts.reach_m : DEFAULT_REACH_M, useSide = !(opts && opts.side === false);
     var sideReach = (opts && opts.side_reach_m !== undefined) ? opts.side_reach_m : SIDE_REACH_M;
     var ends = model.ends || [], joints = model.joints || [], sides = model.sides || [];
     var byId = new Map(), stated = new Set(), partSet = new Set();
@@ -113,7 +113,7 @@
     var open = ends.filter(function (e) { return !stated.has(e.id); });
     var parts = Array.from(partSet), before = pieces(parts, edges);
 
-    var g = grid(2 * reach); open.forEach(function (e) { g.add(e.p, e); });
+    var g = grid(Math.max(2 * reach, OVERLAP_M)); open.forEach(function (e) { g.add(e.p, e); });
     var best = new Map();
     open.forEach(function (e) {
       var found = [];
