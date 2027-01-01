@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4599 |
+| files scanned | 4613 |
 | distinct fields | 2108 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
 | read but never written (phantom) | 132 |
@@ -486,8 +486,8 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._cpeRevealSavedHidden` | `viewer/fx_cpe_reveal_bands.js:482` *(as `A.`)* | 3 | 6 |
 | `APP._cpeRevealVisualKey` | `viewer/fx_cpe_reveal_bands.js:483` *(as `A.`)* | 2 | 7 |
 | `APP._cpeViewfinderRender` | `viewer/cinema_path_editor.js:2277` *(as `a.`)* | 1 | 16 |
-| `APP._createIsSOTrx` | `erp/idempiere.html:6659` | 1 | 7 |
-| `APP._createMovementType` | `erp/idempiere.html:6667` | 1 | 3 |
+| `APP._createIsSOTrx` | `erp/idempiere.html:6662` | 1 | 7 |
+| `APP._createMovementType` | `erp/idempiere.html:6670` | 1 | 3 |
 | `APP._csmLastFit` | `viewer/fx_sun_shadow.js:1044` *(as `A.`)* | 1 | 1 |
 | `APP._csmNearFix` | — *phantom* | 0 | 1 |
 | `APP._csmUncovered` | `viewer/fx_sun_shadow.js:974` *(as `A.`)* | 2 | 4 |
@@ -1409,7 +1409,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP._whGate` | `viewer/panels.js:2648` *(as `A.`)* | 1 | 13 |
 | `APP._whenClashIndexReady` | `viewer/measure.js:71` *(as `A.`)* | 1 | 10 |
 | `APP._whiteBg` | `viewer/tools.js:1206` *(as `A.`)* | 2 | 11 |
-| `APP._winCtx` | `erp/idempiere.html:6937` | 1 | 5 |
+| `APP._winCtx` | `erp/idempiere.html:6940` | 1 | 5 |
 | `APP._windBuckets` | `viewer/streaming.js:1674` *(as `A.`)* | 1 | 4 |
 | `APP._windFlip` | `viewer/still_fault.js:186` | 1 | 2 |
 | `APP._windFlipAny` | `viewer/streaming.js:1674` *(as `A.`)* | 1 | 4 |
@@ -1495,7 +1495,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.camMove` | `viewer/scene.js:2646` *(as `A.`)* | 1 | 3 |
 | `APP.camMoveStop` | `viewer/scene.js:2639` *(as `A.`)* | 1 | 14 |
 | `APP.camMoving` | `viewer/scene.js:2638` *(as `A.`)* | 1 | 9 |
-| `APP.camera` | `viewer/grid_views.js:370` *(as `A.`)* | 4 | 1632 |
+| `APP.camera` | `viewer/grid_views.js:370` *(as `A.`)* | 4 | 1635 |
 | `APP.cancelMaxQualityOrbit` | `viewer/maxq_start.js:2708` | 1 | 4 |
 | `APP.cancelWalkAnchor` | `viewer/walk.js:62` *(as `A.`)* | 1 | 2 |
 | `APP.canvas` | `viewer/scene.js:10` *(as `A.`)* | 1 | 110 |
@@ -1580,7 +1580,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.computeDiff` | `viewer/diff.js:18` *(as `A.`)* | 1 | 4 |
 | `APP.computePathLength` | `viewer/tour.js:2380` *(as `A.`)* | 1 | 2 |
 | `APP.constructionNeed` | `viewer/mission_processor.js:698` *(as `A.`)* | 1 | 2 |
-| `APP.controls` | `viewer/scene.js:188` *(as `A.`)* | 2 | 875 |
+| `APP.controls` | `viewer/scene.js:188` *(as `A.`)* | 2 | 877 |
 | `APP.costBasis` | `viewer/nf_highlight_cost.js:504` *(as `A.`)* | 2 | 8 |
 | `APP.costOdometerAt` | `viewer/cpe_resource_panel.js:168` *(as `A.`)* | 1 | 2 |
 | `APP.costOdometerTick` | `viewer/cpe_resource_panel.js:204` *(as `A.`)* | 1 | 3 |
@@ -1975,13 +1975,13 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.refreshSectionModes` | `viewer/tools.js:493` *(as `A.`)* | 1 | 8 |
 | `APP.registerHudDevice` | `viewer/hud_cue.js:191` *(as `A.`)* | 1 | 6 |
 | `APP.renderImportCards` | `viewer/import.js:632` *(as `A.`)* | 1 | 10 |
-| `APP.renderer` | `viewer/scene.js:141` *(as `A.`)* | 1 | 808 |
+| `APP.renderer` | `viewer/scene.js:141` *(as `A.`)* | 1 | 810 |
 | `APP.replayGridMove` | `viewer/grid_overlay.js:1998` *(as `A.`)* | 3 | 7 |
 | `APP.replayTeamWalk` | `viewer/issues.js:533` *(as `A.`)* | 1 | 2 |
 | `APP.reportBug` | `viewer/helpers.js:214` *(as `A.`)* | 1 | 6 |
 | `APP.reportError` | `viewer/error_reporter.js:112` *(as `A.`)* | 2 | 10 |
 | `APP.requestLedger` | `viewer/request_ledger.js:24` *(as `A.`)* | 1 | 22 |
-| `APP.requestRender` | — *phantom* | 0 | 143 |
+| `APP.requestRender` | — *phantom* | 0 | 147 |
 | `APP.requestResolver` | `viewer/mission_processor.js:116` *(as `A.`)* | 1 | 3 |
 | `APP.resetCinemaGhostLens` | `viewer/nf_panel_search.js:170` *(as `A.`)* | 1 | 7 |
 | `APP.resetToStart` | `viewer/navigate_engine.js:476` *(as `A.`)* | 1 | 1 |

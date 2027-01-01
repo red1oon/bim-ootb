@@ -55,9 +55,10 @@
     else if (o.key || o.focus) { if (o.key) press(o.key); if (o.focus && !focus(o.focus, o.text)) { console.warn(TAG + ' FAIL id=' + r.id + ' field=' + o.focus + ' is not there'); return 'fail'; } }
     else {
       var b = $(o.button), P = o.panel && $(o.panel), shown = P && P.style.display !== 'none';
-      if (o.tool ? !(D && D.active && D.tool === o.tool) : o.stay ? !b.classList.contains('on') : !shown) await b.onclick();                 // a second press keeps the tool on, as the ribbon's user expects
+      if (o.toggle || (o.tool ? !(D && D.active && D.tool === o.tool) : o.stay ? !b.classList.contains('on') : !shown)) await b.onclick();                 // a second press keeps the tool on, as the ribbon's user expects
       D = window.DesignerWall; if (o.tool && !(D && D.active && D.tool === o.tool)) { console.warn(TAG + ' FAIL id=' + r.id + ' tool=' + o.tool + ' did not start'); return 'fail'; }
       if (o.kind && D.kind !== o.kind) D.cycleKind(o.kind);
+      if (o.mark !== undefined) { D.bearing = o.mark; window.StructuralMark.paint(); }   // the structural command draws marked, the architectural one unmarked
       if (o.level) { var s = $('dim-level'); s.value = 'new'; s.dispatchEvent(new Event('change')); var n = $('dim-level-name'); if (n) n.focus(); }
     }
     console.log(TAG + ' run id=' + r.id + ' button=' + (o.button || 'none') + (o.key ? ' key=' + o.key : '') + (o.focus ? ' field=' + o.focus : '') + (o.tool ? ' tool=' + o.tool : '') + (o.kind ? ' kind=' + D.kind : '')); return 'run';
@@ -119,7 +120,7 @@
     console.log(TAG + ' tab=' + tab + ' commands=' + tabRows.length + ' have=' + h + ' partly=' + p + ' none=' + (tabRows.length - h - p));
   }
   /** On / off and hover of every button shown, from our own buttons' state now. */
-  function paint() { document.querySelectorAll('#rl [data-id],#rl-menu [data-id]').forEach(function (b) { var r = tabRows.find(function (q) { return q.id === b.dataset.id; }); if (!r) return; b.classList.toggle('off', blocked(r)); var o = lit(r) && r.ours, k = o && o.stay && $(o.button); b.classList.toggle('lit', !!k && k.classList.contains('on')); b.title = hover(r); }); mirror(); }
+  function paint() { document.querySelectorAll('#rl [data-id],#rl-menu [data-id]').forEach(function (b) { var r = tabRows.find(function (q) { return q.id === b.dataset.id; }); if (!r) return; b.classList.toggle('off', blocked(r)); var o = lit(r) && r.ours, k = o && (o.stay || o.toggle) && $(o.button); b.classList.toggle('lit', !!k && k.classList.contains('on')); b.title = hover(r); }); mirror(); }
 
   var NAMES = { IfcWall: 'Walls', IfcWallStandardCase: 'Walls', IfcDoor: 'Doors', IfcWindow: 'Windows', IfcSlab: 'Floors', IfcCovering: 'Ceilings', IfcRoof: 'Roofs', IfcColumn: 'Columns', IfcBeam: 'Beams', IfcMember: 'Beams', IfcStair: 'Stairs', IfcStairFlight: 'Stairs', IfcRailing: 'Railings', IfcFooting: 'Foundations', IfcFurnishingElement: 'Furniture', IfcFurniture: 'Furniture' };
   /** What the selection is, in one word, for the tab's name. */
