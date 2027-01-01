@@ -49,6 +49,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await pg.waitForFunction('window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.ok', { timeout: 300000 }).catch(() => {});
     if (!await pg.evaluate(() => !!(window.DxfImportUI.state.gate && window.DxfImportUI.state.gate.ok))) { console.log('§W-CLIPBOARD-KEYS INCONCLUSIVE: the set did not qualify (library?): nothing judged'); process.exit(1); }
     await pg.click('#dxf-convert'); await pg.waitForFunction('window.DxfImportUI.state.last && window.DxfImportUI.state.last.nInserts > 0', { timeout: 300000 }); await sleep(2500);
+    // the two panels of the drawings stand over the middle of the view and would take the click: a person closes them
+    for (const b of ['#dm-close', '#dxf-close']) { const h = await pg.$(b); if (h && await h.boundingBox()) { await h.click(); await sleep(400); } }
     // the page's own state readers
     await pg.evaluate(() => {
       const g = () => window.Bonsai.group(); window.__mesh = fid => g().children.find(m => m.isMesh && m.userData && m.userData.featureId === fid);
