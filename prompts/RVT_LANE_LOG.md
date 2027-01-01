@@ -2793,6 +2793,33 @@ The set holds an edge's heights on its two sides, not which face it lies on. The
 The School's refusals: joined walls whose order would change 106 · a wall of the run refused 99 · geometry not reached 78 · edges on a face not known 55 · slanted faces 37 · top not at level plus offset 31 · the top cut 19 · others 13.
 **Not proven:** a write on a file of 2023, 2024 or 2025 · on the School · that the counts of the base offset equal those of the top · the length, not begun · what Revit does on opening: does it accept the file, does it keep the neighbours and the room's area.
 
+### §RVT-WALL-SIZE — RESULT of step 3 on a file of 2024 and on the School, and of step 2 for the LENGTH, 2027-01-01 (`s3/S_*/judge.log`, `s3/S_*/glbj.log`, `backdiff.py`, `ends_*.log`, `len_*.log`, `jl_*.log`)
+**Height and offsets, written into copies, `revit=not_opened`:** core sample saved by 2024: eight walls (typed height, top offset, a run of three, a base) PASS in both readers, way back 16 of 16 streams equal.
+**The School (saved by 2025): eight walls PASS in both readers**, 8,729 other meshes equal, 0 bytes outside the records. Way back: 277 numbers differ from the source by at most 3.1e-12 ft (a decimal plus and minus 1.25): equal as sizes, not as bytes. RED fails on both.
+**The judge was wrong a second time:** it read the outline of an extruded wall for its whole body, so the School's walls read as flat and R4 failed while RvtIO's mesh passed. Outline plus height is read now, a body it cannot read is named, all cases judged again (`judge3.v2.py` is the old one).
+**Not run:** the Snowdon sample of 2025 (RvtIO's mesh needs over 6 GB there; `glb3.sh` has 11 now).
+**Length. A free end** = no join of the wall's own record names it. **A face stands exactly on every free end:** 611 of 611, 501 of 501, 195 of 195, 215 of 215 (the School, on 175 of 667 walls). So a free end can be moved along the line; a joined end is refused.
+**The places:** the line's end parameter · the corners of every plane, loop and reference plane that lie on that end, and the plane's own origin where it stands there (Revit counts a plane along the wall from the line's start: when the start moves, the origin goes with it) ·
+edge points on that end · the sides of the header's and the geometry's boxes that the end makes · fill pattern origins · the control number. Nothing else: no record states the length as a number of its own.
+| twins (one shape, type, height, side; a neighbour at the same places) | pairs | edges in space as Revit's | boxes of faces as Revit's | asked 1 ft too long |
+|---|---|---|---|---|
+| core (2026) | 48 | 2,496 of 2,496 | 1,200 of 1,200 | fails on 48 |
+| Japanese (2025) | 24 | 960 of 960 | 576 of 576 | fails on 24 |
+| the School (2025) | 12 | 784 of 792 | 372 of 372 | fails on 12 |
+The School's 8 edges are two pairs whose neighbour at the STANDING end is on the other side of the wall: not twins; the filter asks for the place along the line, not the side. So its log still says FAIL: mend the filter, run again.
+**Free ends the planner takes (1 ft longer):** core 191 of 195 · Japanese 452 of 611 · **the School 144 of 215** · Snowdon 182 of 501 (43 stand at an angle with faces counted along other axes, 126 sweeps or edited profiles). Only 2 walls at an angle are among the taken.
+**Not done for the length:** nothing written into a file yet; the judge of step 3 looks at heights only.
+
+### §RVT-WALL-SIZE — BUILD SPEC for the instrument, for the next session (not built)
+**Where:** `tools/rvt-vault/src/geom.rs`, the prototypes `plan_h.py` and `plan_l.py` ported field by name; written through RvtIO's record door as the pipe's length is. Then a row in `rvt_write_capability.json` and the kind in `modeller/rvt_delta.js`.
+**Taken:** a basic straight wall whose three records walk to their last byte, in the copy the increment table confirms; one solid; every face upright or level; the control number reproduced from the source; for a height or an offset: the order of every joined pair's tops and bases
+(below, level, above) is the same after it, or every wall of the run that ends level gets the same new top in the same write; for a length: a free end, and nothing of the wall between the old end and the new.
+**Refused by these names:** `joined_wall_order` · `run_wall_refused` · `end_is_joined` · `geometry_not_reached` · `slanted_face` · `curved_or_shared_face` · `top_is_cut` · `top_is_not_level_plus_offset` · `box_is_not_the_wall` · `other_planes_in_the_record` · `control_number_not_reproduced` · `would_pass_an_opening`.
+**Witness W-RVT-WALL-SIZE:** records as planned · every other element the same bytes · both readers' solids moved as asked, every other mesh equal · way back equal as sizes · RED: the geometry record left out must fail. Cases A, N, the 2024 file, the School (counts).
+**First before any code:** the length written once into a copy; the School's filter; walls through which a room is bounded counted apart (a room's stored area does not follow).
+**Only Revit can say (a row for the last stay):** open A, N and the 2024 copy: accepted, with which warnings · which neighbours it cuts again · whether a room beside a changed wall gets a new area · then save, and compare what it wrote with what we wrote.
+**For RvtIO, held** (QUALIFY list first): its height writer refuses all 110 of our samples' walls that were asked; these twins say which refusals Revit's own bytes do not need. It gains their users nothing certain until Revit has opened one.
+
 ## §RVT-BOX-WALL — SPEC 2027-01-01, written before any code (row 1 of §RVT-GAP-VIEWS: a wall drawn as the box around it)
 **Issue:** a straight wall that stands at an angle is drawn as the box of its record, many times too big, through the roof, and its `Thickness` is stated as the box's: 3.50 m on a wall of 0.62 m (public Snowdon sample saved by 2026, S11).
 **Measured before the spec** (S11, 82 walls drawn from the trimmed box; Revit's own volume): 8 of the 9 whose box is thicker than their type are wrong, 2 of the 73 others. S12: 2 walls of 50 mm drawn 2.6 m thick.
@@ -2803,3 +2830,23 @@ Each of the S11 eight states its own straight line in its record (RvtIO's schema
 **Done =** on the 27 models: lost 0 against rows `k4` by the board and by Revit's own volumes (`wallvol.py`); the ten walls of S11 and the two of S12 right or marked; every other wall's body the same bytes or nearer to Revit's own figure; the walls through the roofs of S11 and S12 gone from `gap_views`.
 **RED:** the condition of (b) turned round must break right walls; a wall made thicker than its type in a unit test must be caught.
 **Credit:** rvt-rs (Apache-2.0, DrunkOnJava) reads the file; the mark of (b) is its own.
+
+### §RVT-BOX-WALL — MEASURED 2027-01-01, a first form of the patch tried, NOT shipped (private `runs/box_wall/`: `S1*_dbg.log`, `perwall.py`, `wallcmp.py`, `0034_wip_first_form.patch`; rows `k5` of S11 and S12)
+**Question 1, per wall, from a log line of our reader:** the line and the layers ARE read for the ten of S11. Five are refused because their sides lean (cross-section word 2) in a way the type's exterior angle alone does not say; the others fall back to the box later, when their layers' ends are not decided.
+On S12's two the reader has another type than the wall's own record names, so no layers.
+**Question 2: the saved shape is whole on all twelve** (6 to 21 pieces). Patch 0033 takes it only for a wall of ONE layer; these have six or seven, or none read.
+**First form** (every wall drawn from the trimmed box takes its saved shape, whatever its layers), Revit's own volume beside it:
+| | before | after | Revit |
+|---|---|---|---|
+| S12 1167880 | 242.96 m3 | 5.003 | 5.003 |
+| S12 1214351 | 57.58 | 0.862 | 0.862 |
+| S11 1054698 | 95.69 | 23.74 | 24.57 |
+| S11 1055711 | 73.24 | 19.55 | 19.55 |
+| S11 1055521 | 15.73 | 3.29 | 3.29 |
+| S11 1055871, 1055597, 1054760, 1054761, 1054762 | 6.38, 1.36, 1.30, 1.30, 1.30 | 1.492, 0.553, 0.544, 0.544, 0.425 | the same |
+**Why it is not shipped: it LOSES two walls that were right** (S11 2309434, S12 1281160: same volume, but the saved shape holds an inner face), and 1524790 goes from 0.9 % to 2 % off.
+**The condition that parts them, measured on all 91:** the wall's own line stands AT AN ANGLE to the model's axes: 10 walls, all 10 nearer to Revit, none lost. Every loss stands along an axis, where the box is the wall. So the patch = first form AND the line at an angle (the reader has it: `wall_courses`, or the native direction fields).
+**Then, still open:** 1054698 is 3.4 % small: three openings cut it again though the saved shape has them (`leave_openings_to_mesh` is the door for it) · 1054629 and 2086075 stand along an axis and are off for a cut the box does not have (0.986 and 0.647, Revit the same) · the stated `Thickness` of such a wall is still the box's ·
+the 12 boxes of S11 (2220544 to 2220556) are 5 to 7 m3 for 0.04: in-place parts, another cause.
+**Next, in order:** the condition, a unit test, S11 and S12, then all 27 models by the gate (`runs/slate/gate27.sh` with `X=k5`, base rows `k4`), `gap_views`, then the release. `build.sh` makes the reader in about 3 minutes.
+**For rvt-rs, a real candidate** (QUALIFY: what its user gains, on a public file: Autodesk's Snowdon Towers, eight walls drawn two to five times too big through the roof, and a thickness of 3.50 m stated for 0.62 m). To be done first: the same on its newest commit without our patches. HOLD: the owner reads the full text.
