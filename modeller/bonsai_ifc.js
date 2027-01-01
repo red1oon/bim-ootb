@@ -333,9 +333,9 @@
           const fs = triFaceSet(_arrMesh(rp, ri)); if (!fs) return null;
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('Tessellation'), [fs]); pl = xfPlacement(x, 0);
         } else if (stairOp) {   // §STAIR (prompts/SPEC_STAIRS.md §2 — Witness: W-STAIR): the side outline the fold sweeps, as a profile standing along the flight (x = along, y = up), swept across the width
-          const s = window.StairGeom.stair(P), dir = (a) => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(a[0]), real(a[1]), real(0)]), q = s.profile.map(pt2); q.push(q[0]);
+          const f = _flip(x) ? -1 : 1, s = window.StairGeom.stair(P), foot = s.rings[0][0], from = f < 0 ? [foot[0] + s.vec[0], foot[1] + s.vec[1]] : foot, dir = (a) => api.CreateIfcEntity(mID, T.IFCDIRECTION, [real(a[0]), real(a[1]), real(0)]), q = s.profile.map(pt2); q.push(q[0]);
           const prof = api.CreateIfcEntity(mID, T.IFCARBITRARYCLOSEDPROFILEDEF, T.IFC4.IfcProfileTypeEnum.AREA, label('Stair flight'), api.CreateIfcEntity(mID, T.IFCPOLYLINE, q));
-          const pos = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(s.rings[0][0][0]), len(s.rings[0][0][1]), len(0)]), dir([-s.across[0], -s.across[1]]), dir(s.along));
+          const pos = api.CreateIfcEntity(mID, T.IFCAXIS2PLACEMENT3D, api.CreateIfcEntity(mID, T.IFCCARTESIANPOINT, [len(from[0]), len(f * from[1]), len(0)]), dir([-f * s.across[0], -s.across[1]]), dir([s.along[0], f * s.along[1]]));   // mirrored: swept from its other side, so the outline keeps its turn
           const solid = api.CreateIfcEntity(mID, T.IFCEXTRUDEDAREASOLID, prof, pos, z3(), plm(s.width));
           rep = api.CreateIfcEntity(mID, T.IFCSHAPEREPRESENTATION, ctx, label('Body'), label('SweptSolid'), [solid]); pl = xfPlacement(x, s.z0);
         } else if (colOp || beamOp) {   // §2d: the same rings the fold extrudes, its holes as voids of the profile. A beam's profile stands across it (x = its left, y = up) and is swept along it; mirrored: the line is flipped, its left with it

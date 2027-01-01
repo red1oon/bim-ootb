@@ -116,19 +116,7 @@
       const SG = window.StairGeom, DP = window.DesignerParam, NUMBERED = { GEOM_FILLET: 1, GEOM_FILLET_VARIABLE: 1, GEOM_SHELL: 1, GEOM_DRAFT: 1, GEOM_CHAMFER_DIST_ANGLE: 1, GEOM_ARRAY: 1 }, plans = new Map(), out = [], late = [];
       const planOf = (k) => {
         if (plans.has(k)) return plans.get(k);
-        let st = null, bad = null; const moves = [];
-        for (const o of ex) {
-          if (o.op_type === 'GEOM_STAIR' && S(o.id) === k) { st = o; continue; }
-          if (!st) continue; const P = par(o), mine = P.parent != null && S(P.parent) === k;
-          if (o.op_type === 'GEOM_MOVE' && mine) moves.push({ dx: +P.dx || 0, dy: +P.dy || 0 });
-          else if (o.op_type === 'GEOM_ROTATE' && mine) moves.push({ turn: (P.drot != null ? P.drot : (P.deg || 0)) * Math.PI / 180 });
-          else if (o.op_type === 'GEOM_SCALE' && mine) bad = 'scaled';
-          else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && S(m.featureId) === k) moves.push({ dx: +P.dx || 0, dy: +P.dy || 0 }); });
-          else if (o.op_type === 'GEOM_MIRROR') { const M = this._mirrorOf(P); if (M && (P.members || []).some(f => S(f) === k)) moves.push({ mirror: M }); }
-          else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => {
-            if (!c || S(c.featureId) !== k || c.axis === 'z') return; const n = c.axis === 'n' ? c.n : c.axis === 'x' ? [1, 0] : [0, 1], d = +c.delta || 0;
-            if (c.action === 'TRANSLATE') moves.push({ dx: d * n[0], dy: d * n[1] }); else if (c.yawRad || c.tiltXRad || c.tiltYRad) bad = 'stretched-turned'; else moves.push({ stretch: { n, f: c.newScale != null ? c.newScale : 1, t: +c.translateDelta || 0 } }); });
-        }
+        const { st, moves, bad } = this._stairMoves(ex, k);
         const v = st && !bad ? SG.hole(par(DP ? DP.resolve(st, ops) : st), moves) : null, R = { st, v, why: !st ? 'no-stair' : bad || (v ? null : 'not-a-rectangle') };
         plans.set(k, R); return R;
       };
@@ -142,6 +130,29 @@
         (stay ? out : late).push(row);
       });
       return out.concat(late);
+    },
+    // a stair's own motions in an expanded log, in order: { st: its row, moves (stair_geom.js plan reads them), bad: why its plan is no longer known }
+    _stairMoves(ex, k) {
+      const par = (o) => (typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {})), S = String, moves = [], by = (P) => moves.push({ dx: +P.dx || 0, dy: +P.dy || 0, dz: +P.dz || 0 }); let st = null, bad = null;
+      for (const o of ex) {
+        if (o.op_type === 'GEOM_STAIR' && S(o.id) === k) { st = o; continue; }
+        if (!st) continue; const P = par(o), mine = P.parent != null && S(P.parent) === k;
+        if (o.op_type === 'GEOM_MOVE' && mine) by(P);
+        else if (o.op_type === 'GEOM_ROTATE' && mine) moves.push({ turn: (P.drot != null ? P.drot : (P.deg || 0)) * Math.PI / 180 });
+        else if (o.op_type === 'GEOM_SCALE' && mine) bad = 'scaled';
+        else if (o.op_type === 'GEOM_ROOM_MOVE') (P.members || []).forEach(m => { if (m && S(m.featureId) === k) by(P); });
+        else if (o.op_type === 'GEOM_MIRROR') { const M = this._mirrorOf(P); if (M && (P.members || []).some(f => S(f) === k)) moves.push({ mirror: M }); }
+        else if (o.op_type === 'GEOM_GRID_MOVE') (P.commands || []).forEach(c => {
+          if (!c || S(c.featureId) !== k || c.axis === 'z') return; const n = c.axis === 'n' ? c.n : c.axis === 'x' ? [1, 0] : [0, 1], d = +c.delta || 0;
+          if (c.action === 'TRANSLATE') moves.push({ dx: d * n[0], dy: d * n[1] }); else if (c.yawRad || c.tiltXRad || c.tiltYRad) bad = 'stretched-turned'; else moves.push({ stretch: { n, f: c.newScale != null ? c.newScale : 1, t: +c.translateDelta || 0 } }); });
+      }
+      return { st, moves, bad };
+    },
+    /** A stair as it stands now, shifted (prompts/SPEC_REVIT_LENS.md §11.1 — Witness: W-COPY-DRAWN): { S (as stair_geom.js fit() reads it), hole } or null when its plan is not known. */
+    stairStood(fid, shift, ops) {
+      const SG = window.StairGeom, DP = window.DesignerParam, { st, moves, bad } = this._stairMoves(this._rideExpand(ops), String(fid)); if (!st || bad) return null;
+      const r = DP ? DP.resolve(st, ops) : st, P = typeof r.parameters === 'string' ? JSON.parse(r.parameters) : r.parameters, M = moves.concat({ dx: shift[0], dy: shift[1], dz: shift[2] || 0 }), hole = SG.hole(P, M);
+      return hole ? { S: SG.stood(P, M), hole } : null;
     },
     // the first-use loads a fold / query needs before it builds the worker batch (wall / slab / roof footprints, effective parameters)
     // §FLIP (prompts/SPEC_REVIT_LENS.md §10.4 — Witness: W-DOOR-FLIP): door_flip.js, before the first fold of a log with a door turned over, and at the first door selected
