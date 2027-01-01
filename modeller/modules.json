@@ -56,6 +56,7 @@
   "modeller/cable_elements.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":["common/cabling_model.js","common/dict_save.js"],"uses":[],"notDeps":[],"owner":"prompts/datacentre_cabling.md"},
   "modeller/cable_walker.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":["common/cabling_model.js","modeller/cable_elements.js"],"uses":["modeller/bonsai_oplog.js","modeller/file_services.js","modeller/open_building_db.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/datacentre_cabling.md"},
   "modeller/clipboard.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/designer_param.js","modeller/level_geom.js"],"notDeps":[],"owner":"prompts/MODELLER_CLIPBOARD_COPY_PASTE.md"},
+  "modeller/copy_row.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_REVIT_LENS.md"},
   "modeller/cross_edges.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":["modeller/bonsai_library.js","modeller/real_geometry.js"],"notDeps":[],"owner":""},
   "modeller/cut_move.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_GEOM_CUT_MOVE.md"},
   "modeller/dagevu_engine.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SPEC_DAGEVU_ENGINE.md"},
@@ -166,7 +167,7 @@
   "modeller/modeller.html#inline2": {"deps":["common/whole_history.js"],"uses":[],"notDeps":[]},
   "modeller/modeller.html#inline4": {"deps":["modeller/teams_embed.js"],"uses":[],"notDeps":[]},
   "modeller/modeller.html#inline7": {"deps":[],"uses":["common/comm/team_panel.js","modeller/team_sync.js"],"notDeps":[]},
-  "modeller/modeller.html#inline9": {"deps":["common/drag.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/bonsai_sketch.js","modeller/building_parts_outliner.js","modeller/dw_instances_outliner.js","modeller/dxf_import_ui.js","modeller/routewalker.js","modeller/str_walker_outliner.js","modeller/tool_rail.js","viewer/connect_scene.js"],"uses":["common/file_store.js","common/help/help_panel.js","common/lib/OrbitControls.module.js","common/walk_rules.js","modeller/arc_editable.js","modeller/bay_add.js","modeller/bcf_export.js","modeller/bonsai_itemdrag.js","modeller/bonsai_roommove.js","modeller/cable_walker.js","modeller/clipboard.js","modeller/cut_move.js","modeller/designer_palette.js","modeller/designer_param.js","modeller/designer_wall.js","modeller/draw_together.js","modeller/dxf2analytical.js","modeller/dxf2ifc.js","modeller/dxf_export_ui.js","modeller/edit_report.js","modeller/edit_report_panel.js","modeller/edit_rooms.js","modeller/edit_shapes.js","modeller/file_services.js","modeller/first_step.js","modeller/grid_carry.js","modeller/grid_span_gate.js","modeller/host_hole.js","modeller/ids_check_ui.js","modeller/kernel_ops.js","modeller/lib/three.module.min.js","modeller/load_summary.js","modeller/lod/lod_ui.js","modeller/measure_tool.js","modeller/model_now.js","modeller/modeller_history.js","modeller/open_building_db.js","modeller/props_panel.js","modeller/real_geometry.js","modeller/reg_report_ui.js","modeller/revit_lens.js","modeller/rules_editor.js","modeller/rvt_params.js","modeller/save_catalog.js","modeller/schedule_panel.js","modeller/sdg_cascade.js","modeller/sdg_gate.js","modeller/sdg_save.js","modeller/section_plane.js","modeller/seed_trunk.js","modeller/str_walker.js","modeller/structural_mark.js","modeller/viewer_db_export.js","modeller/wall_geom.js","modeller/wall_opening.js","pdf/invoice_xml.js","viewer/locale_loader.js"],"notDeps":[]}
+  "modeller/modeller.html#inline9": {"deps":["common/drag.js","modeller/bom_tree_outliner.js","modeller/bonsai_grid.js","modeller/bonsai_gridmove.js","modeller/bonsai_ifc.js","modeller/bonsai_library.js","modeller/bonsai_oplog.js","modeller/bonsai_outliner.js","modeller/bonsai_sketch.js","modeller/building_parts_outliner.js","modeller/dw_instances_outliner.js","modeller/dxf_import_ui.js","modeller/routewalker.js","modeller/str_walker_outliner.js","modeller/tool_rail.js","viewer/connect_scene.js"],"uses":["common/file_store.js","common/help/help_panel.js","common/lib/OrbitControls.module.js","common/walk_rules.js","modeller/arc_editable.js","modeller/bay_add.js","modeller/bcf_export.js","modeller/bonsai_itemdrag.js","modeller/bonsai_roommove.js","modeller/cable_walker.js","modeller/clipboard.js","modeller/copy_row.js","modeller/cut_move.js","modeller/designer_palette.js","modeller/designer_param.js","modeller/designer_wall.js","modeller/draw_together.js","modeller/dxf2analytical.js","modeller/dxf2ifc.js","modeller/dxf_export_ui.js","modeller/edit_report.js","modeller/edit_report_panel.js","modeller/edit_rooms.js","modeller/edit_shapes.js","modeller/file_services.js","modeller/first_step.js","modeller/grid_carry.js","modeller/grid_span_gate.js","modeller/host_hole.js","modeller/ids_check_ui.js","modeller/kernel_ops.js","modeller/lib/three.module.min.js","modeller/load_summary.js","modeller/lod/lod_ui.js","modeller/measure_tool.js","modeller/model_now.js","modeller/modeller_history.js","modeller/open_building_db.js","modeller/props_panel.js","modeller/real_geometry.js","modeller/reg_report_ui.js","modeller/revit_lens.js","modeller/rules_editor.js","modeller/rvt_params.js","modeller/save_catalog.js","modeller/schedule_panel.js","modeller/sdg_cascade.js","modeller/sdg_gate.js","modeller/sdg_save.js","modeller/section_plane.js","modeller/seed_trunk.js","modeller/str_walker.js","modeller/structural_mark.js","modeller/viewer_db_export.js","modeller/wall_geom.js","modeller/wall_opening.js","pdf/invoice_xml.js","viewer/locale_loader.js"],"notDeps":[]}
  },
  "order": {
   "modeller/bonsai_ifc.js": [
@@ -302,6 +303,7 @@
    {"kind":"inline","as":"structural_mark.js"},
    {"kind":"inline","as":"designer_wall.js"},
    {"kind":"inline","as":"measure_tool.js"},
+   {"kind":"inline","as":"copy_row.js"},
    {"kind":"inline","as":"section_plane.js"},
    {"kind":"inline","as":"schedule_panel.js"},
    {"kind":"inline","as":"designer_palette.js"},
@@ -561,6 +563,7 @@
   "wall_opening.js",
   "door_flip.js",
   "measure_tool.js",
+  "copy_row.js",
   "clipboard.js",
   "../viewer/dxf_sheet_view.js",
   "lod/lod_rules.js",
