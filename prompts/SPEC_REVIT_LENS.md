@@ -405,7 +405,7 @@ Boxes of light show where the copies will stand. Enter makes them; Escape leaves
 **`impact --changed --gate`:** the batch went to main as #4493, the same content to the byte as the branch joined here; main is merged, so the gate asks only for the witnesses of what this branch changed. Its records are kept by witness name for all folders of the machine: the same test run in another folder makes a PASS here STALE. Ask the gate last, on the code that goes up.
 **Red, one row: `clipboard_keys` K1, 7 rows judged, 6 green.** It stopped at "no empty ground point in view", and the reason was not the view: the drawings' metadata panel stood over every point it tried. The test closes the drawings' panels now, and K1 is judged again. What is left is the test's own rounding: it compares corners rounded to 1 mm, and the click gives a shift of 1.6585 m, half-way between two millimetres (8 of 24 corners "off"). Measured without rounding, the pasted wall's 72 corners lie at most 0.00000009 m from the source's corners shifted; the same test on `modeller/land-easy-gaps` is red in the same row with the same numbers. Next: K1 compares by distance, not by rounded text.
 **Run on the branch before the join only:** `wall_copy`, `mirror`, `offset_copy`, `split`, `bay_ride`; the two red controls.
-**Next:** K1's comparison; then the merge with `modeller/door-swing`, which also changes `clipboard.js`; after it W-COPY-DRAWN and W-ROW-OF-COPIES once more.
+**Next:** ~~K1's comparison; the merge with `modeller/door-swing`~~: done, §12.5.
 
 **Not done:** a mirrored wall, column or beam still refuses a copy · copies up keep the level of the source, so they follow that level's height and stand in that storey in the file · a stair moved, mirrored or turned under another floor opens nothing there (only a copy does) · no copies round a centre.
 
@@ -441,3 +441,19 @@ Copy into wall takes only a door whose hole is a row of the log (one set from th
 Where its shape does show a side (a handle on one leaf), the shape is mirrored and the name stays; an operation that names a side (DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT) takes the other one.
 **The 21st door of the library** is the Hospital's "M_Double-Flush-Dbl Acting: 1830 x 2134mm" (type 2HSOtLxCL6QBaERVMjgD7D). Its source file writes `.NOTDEFINED.` on the type and on each of its six doors. Its family name says that its leaves swing both ways, for which IFC has a word (DOUBLE_DOOR_DOUBLE_SWING), but the file does not use it, and a name is not a statement of the operation.
 So it stays unstated: the library keeps `swing: null`, Swap hinges says "nothing says which way it opens", the exported IFC says NOTDEFINED. (W-DOOR-SWING S2, S6b.)
+
+### §12.5 State (2027-01-01, branch `modeller/door-swing`, `modeller/copy-drawn` merged in)
+| item | state | proof |
+|---|---|---|
+| §12.1 the harvest reads the swing | done: 20 of 21 library doors state one | W-DOOR-SWING S1 to S3; red with `DOOR_SWING_BREAK=harvest` |
+| §12.2 a placed door carries it, into the IFC and the plan | done | W-DOOR-SWING S4 to S6c (10 rows PASS); red with `=place` |
+| §12.3 a copy takes the turn and the swing | done: Ctrl+V, the Palette, Copy into wall | W-DOOR-FLIP S7 to S9 (37/0, 33 rows PASS); red with `DOOR_SWING_BREAK=copy` |
+| §12.4 a double door, the 21st door | done as written there | W-DOOR-SWING S2, S6b, S6c |
+
+**clipboard.js joined:** a drawn element, a stair's hole and a row of copies as §11, and a copied door's swing as §12.3, both in `build()`; `modeller.html pasteRow` reads the opened file's swings once, before the copies are planned. On the joined code: W-COPY-DRAWN 46/0, W-ROW-OF-COPIES 23/0, W-CLIPBOARD-KEYS 7 of 7 (K1 green), W-CLIPBOARD 6 of 6.
+**What the tests needed:** W-DOOR-SWING stood its doors on no level (the plan is drawn by storey) and lacked the page's file writer; W-DOOR-FLIP G5 read a door without its placement; W-PALETTE-FURNITURE and W-PALETTE-SCALE gave the opened database by `get()` only.
+**`impact --changed --gate --base modeller/copy-drawn`** asks for 34 witnesses. Each was run on this branch: 31 PASS. The harvest's save was written through DictSave after them (the library comes out the same bytes, `harvest_library.js --check` PASS); only W-DOOR-SWING, W-PALETTE-LIBRARY and W-DICT-SAVE, which read that file, were run again after it, so the gate calls the others stale. Ask it last, on the code that goes up.
+Not green, three: W-PROPOSER-GUIDE ran into the runner's limit of 30 minutes on a full machine and judged nothing (it proves the grid tools' printed figures, no file of this branch) · `viewer/tests/witness_beta_v1_terminal.js` INCONCLUSIVE, as its last run before this branch's · `witness_grid_clear_lines.js` is the night run's.
+**`check --ci`:** 25 of 26 steps PASS; the one red, the ratchet on hand-written saves, is mended and PASS on its own since, as are the table contract and W-DICT-SAVE.
+**Not proven:** the turned door whose shape shows its hinge side, copied: no door of the Duplex has such a shape, so S7 to S9 turn its side (22 mm of the shape move). Add a bay (`copyCtx`) and a row of copies take the swing by the same `build()`, with no row of their own.
+**Next:** Copy into wall from a door of an opened IFC (its hole is in the wall's shape, `host_hole.js` can read it).
