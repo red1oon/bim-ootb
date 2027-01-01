@@ -363,6 +363,7 @@
     c_uom_conversion: { before: function (trx, r) { return uomConversionBefore(trx, r); } },                                                                                         // MUOMConversion.beforeSave
     c_year: { before: function (trx, r) { return yearBefore(r); } },                                                                                                                  // MYear.beforeSave
     ad_role: { before: function (trx, r) { return roleBefore(r); }, afterNew: [function (trx, r) { roleAfterNew(trx, r); }] },                                                          // MRole.beforeSave / afterSave (new role)
+    c_doctype: { afterNew: [docTypeAfterNew], beforeDelete: docTypeBeforeDelete },                                                                                                        // MDocType.afterSave :352-383 (new record) / beforeDelete :385-393
     ad_org: { afterDelete: [function (trx, r) { return deleteTree(trx, 'ad_org', r, 'OO'); }], afterNew: [function (trx, r) { orgAfterNew(trx, r); }] },                                                                                                               // MOrg.afterSave (new org block)
     ad_sequence: { before: function (trx, r) { if (r.startnewmonth === 'Y' && r.startnewyear !== 'Y') r.startnewmonth = 'N'; return null; } },                                       // MSequence.beforeSave
     m_costelement: { before: function (trx, r) { r.ad_org_id = 0; } },                                                                                                 // MCostElement.beforeSave :360-361
@@ -603,6 +604,17 @@
     trx.say('§MASTER-ROLE-ACCESS role=' + r.ad_role_id + ' level=' + lv + (reset ? ' reset=' + JSON.stringify(del) : '') + ' ' + JSON.stringify(n));
     return '@AD_Window_ID@ #' + (n.window || 0) + ' -  @AD_Process_ID@ #' + (n.process || 0) + ' -  @AD_Form_ID@ #' + (n.form || 0) + ' -  @AD_Workflow_ID@ #' + (n.workflow || 0) + ' -  @DocAction@ #' + (n.docaction || 0) + ' -  @AD_InfoWindow_ID@ #' + (n.info || 0);
   }
+
+  // MDocType.afterSave :352-383, a new document type: every document action (AD_Reference 135) for every role of the tenant that is not manual; Java filters neither list by IsActive.
+  function docTypeAfterNew(trx, r) {
+    var n = 0, T = 'ad_document_action_access';
+    trx.q("SELECT a.ad_ref_list_id AS act, o.ad_role_id AS role FROM ad_ref_list a JOIN ad_role o ON o.ad_client_id=? AND o.ismanual='N' WHERE a.ad_reference_id=135 ORDER BY o.ad_role_id, a.ad_ref_list_id", [r.ad_client_id]).forEach(function (x) {
+      var f = { ad_client_id: r.ad_client_id, ad_org_id: 0, isactive: 'Y', c_doctype_id: r.c_doctype_id, ad_ref_list_id: x.act, ad_role_id: x.role }; if (trx.env.uuid) f[T + '_uu'] = trx.env.uuid(); trx.insert(T, f); n++; });
+    trx.say('§MASTER-DOCTYPE-ACCESS doctype=' + r.c_doctype_id + ' client=' + r.ad_client_id + ' rows=' + n);
+    return null;
+  }
+  // MDocType.beforeDelete :385-393: its access rows go first
+  function docTypeBeforeDelete(trx, r) { trx.find('ad_document_action_access', { c_doctype_id: r.c_doctype_id }).forEach(function (x) { trx.del('ad_document_action_access', x); }); return null; }
 
   // MProduct.beforeSave - PORTED: "Reset IsStocked to false if not Item product type". NOT PORTED (logged NP-4 when its trigger fires, never silent):
   //   verifyStorage/removeStorageRecords/verifyBOM on deactivate / un-stock / Item->non-Item, the SaveUomError refusal on a UOM change with inventory or cost,

@@ -826,7 +826,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var sel = box.querySelector('.cfheld'), txt = box.querySelector('[data-box-txt]'), IW = global.AdInfoWindow, FD = global.AdFieldDialogs, e = _formCtx && _formCtx.e, col = sel.getAttribute('data-col'); if (!e || sel.disabled) return;
     var f = (e.fields || []).filter(function (x) { return x.col === col; })[0]; if (!f) return; var ref = Number(f.displaytype), back = function () { _heldText(sel); try { txt.focus(); } catch (x) {} }, app = global.APP || {}, ctx = _dialogCtx();
     if (typed != null && typed.trim() === '') { _heldSet(sel, ''); return; }
-    if (ref === 31 || ref === 25) { if (FD) FD[ref === 31 ? 'locator' : 'account']({ anchor: box, title: f.label || col, value: sel.value, text: typed, mandatory: !!f.required, ctx: ctx, clientId: app.clientId, onOk: function (id, t) { _heldSet(sel, id, t); }, onCancel: back }); return; }
+    if (ref === 31 || ref === 25) { if (FD) FD[ref === 31 ? 'locator' : 'account']({ anchor: box, column: col, title: f.label || col, value: sel.value, text: typed, mandatory: !!f.required, ctx: ctx, clientId: app.clientId, onOk: function (id, t) { _heldSet(sel, id, t); }, onCancel: back }); return; }
     var info = null, filter = null, idents = null;
     withBundle(function (db) {
       info = _lookupOf(db, f); var vr = _valRuleFilter(db, f, e, _formCtx.baseline), w = []; if (vr) w.push(vr.verdict === 'applied' ? '(' + vr.sql + ')' : vr.verdict === 'unresolved-tokens' ? '1=2' : null);

@@ -57,7 +57,7 @@
 <script src="overlay_kit.js?v=59d72c93"></script>
 <script src="erp_snapshot_sign.js?v=b7b525d1"></script>
 <script src="genesis_seed.js?v=e13f9b62"></script>
-<script src="genesis.js?v=ed953b3b"></script>
+<script src="genesis.js?v=c2834dbc"></script>
 <!-- the REAL poster (§POSTING-PARITY 5g): the model layer the app runs + the GENERATED dictionary subset it posts over -->
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="ad_modelval.js?v=33a4f0d0"></script>
@@ -133,11 +133,11 @@
       var posted = window.Genesis.postSampleInvoice({ raw: window.Genesis.buildPostingDb(SQL, window.GENESIS_DICT), born: born, ML: window.ModelLayer, MP: window.ModelPost, invId: invId });
       var gl = posted.gl;
       var byVal = {}; gl.lines.forEach(function (l) { byVal[l.value] = l; });
-      var rcv = byVal['12110'], rev = byVal['41000'], tax = byVal['21610'];
-      var cent = rcv && rcv.amtacctdr === 109 && rev && rev.amtacctcr === 100 && tax && tax.amtacctcr === 9;
+      var rcv = byVal['12110'], rev = byVal['41000'];
+      var cent = gl.lines.length === 2 && rcv && rcv.amtacctdr === 100 && rev && rev.amtacctcr === 100;   // a new company's tax is 0 percent: no tax line
       var ok = gl.balanced && gl.absent.length === 0 && cent;
       console.log('§W-GENESIS-WIZARD-LIVE post poster=model_post state=' + gl.basis + ' balanced=' + gl.balanced + ' absent=' + JSON.stringify(gl.absent)
-        + ' DR12110=' + (rcv && rcv.amtacctdr) + ' CR41000=' + (rev && rev.amtacctcr) + ' CR21610=' + (tax && tax.amtacctcr) + ' toTheCent=' + cent);
+        + ' DR12110=' + (rcv && rcv.amtacctdr) + ' CR41000=' + (rev && rev.amtacctcr) + ' lines=' + gl.lines.length + ' toTheCent=' + cent);
 
       window.Genesis.signHead(born.groups).then(function (sig) {
         return sig.verify(sig.tip, sig.sig).then(function (v) { return { sig: sig, verified: v }; });

@@ -11,7 +11,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'ad_views_overlay.js')
 # the legacy views an ERP statement or a menu window reads and the base patch does not carry: rv_unposted = UnPosted Documents (AD_Window 294); m_product_bom = what bomPriceStd/List/Limit and
 #   bomQtyOnHand/OnHandForReservation/Ordered/Reserved read (erp/callouts/sqlfn.js); x_packagelineweight = MPackage.beforeSave :218-231 (erp/processes/PackageCreate.js)
-VIEWS = ['rv_unposted', 'm_product_bom', 'x_packagelineweight']
+#   c_invoice_v / c_payment_v = Invoice Info, Payment Info, the goals, the pay selection and bank statement callouts (prompts/SPEC_ERP_COURSE_FAULTS.md A: one owner)
+VIEWS = ['rv_unposted', 'm_product_bom', 'x_packagelineweight', 'c_invoice_v', 'c_payment_v']
 def pg(sql):
     r = subprocess.run(['docker', 'exec', '-i', 'postgres', 'psql', '-U', 'postgres', '-d', 'idempiere_pilot', '-tA', '-c', 'set search_path=adempiere;' + sql], capture_output=True, text=True)
     if r.returncode: raise SystemExit('pilot query failed: ' + r.stderr[:200])
@@ -36,15 +37,15 @@ js = '''// Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
   var STATEMENTS = %s;
   function log(s) { try { if (typeof console !== 'undefined') console.log(s); } catch (e) { /* logging never breaks a boot */ } }
   function has(db, n) { var r = db.exec("SELECT 1 FROM sqlite_master WHERE lower(name)='" + n + "'"); return r.length > 0 && r[0].values.length > 0; }
-  // ensure(db) -> { created, present, skipped:[name:reason] }
+  // ensure(db) -> { created, present, skipped:[name:reason], waiting:[name:function] }: a headless start binds the database's functions (callouts/sqlfn.js) after this list, so a view that lacks only a function is kept
   function ensure(db) {
-    var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0, out = { created: 0, present: 0, skipped: [] };
+    var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0, out = { created: 0, present: 0, skipped: [], waiting: [] };
     Object.keys(STATEMENTS).sort().forEach(function (n) {
       if (has(db, n)) { out.present++; return; }
       try { db.run(STATEMENTS[n]); db.exec('SELECT * FROM ' + n + ' LIMIT 0'); out.created++; }
-      catch (e) { try { db.run('DROP VIEW IF EXISTS ' + n); } catch (e2) { /* none */ } out.skipped.push(n + ':' + String(e.message).slice(0, 80)); }
+      catch (e) { if (/^no such function/.test(e.message)) { out.created++; out.waiting.push(n + ':' + e.message.slice(18)); return; } try { db.run('DROP VIEW IF EXISTS ' + n); } catch (e2) { /* none */ } out.skipped.push(n + ':' + String(e.message).slice(0, 80)); }
     });
-    log('§AD_VIEWS ensure created=' + out.created + ' present=' + out.present + ' skipped=' + (out.skipped.join(';') || 'none') + ' ms=' + Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0) + ' (legacy views the base patch lacks; boot overlay, outside the team base hash)');
+    log('§AD_VIEWS ensure created=' + out.created + ' present=' + out.present + ' skipped=' + (out.skipped.join(';') || 'none') + ' functions_to_come=' + (out.waiting.join(';') || 'none') + ' ms=' + Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0) - t0) + ' (legacy views the base patch lacks; boot overlay, outside the team base hash)');
     return out;
   }
   var api = { ensure: ensure, STATEMENTS: STATEMENTS };

@@ -25,7 +25,7 @@ const chk = (n, ok, info) => { judged++; if (!ok) failed++; log('  §EXPORTSAFE-
     log('§EXPORTSAFE-PREMISE udf_lost_on_export=' + lostF + ' temp_view_lost_on_export=' + lostV);
     if (!lostF || !lostV) { log('§EXPORTSAFE-VERDICT INCONCLUSIVE premise not reproduced (sql.js no longer drops UDF/TEMP on export?)'); process.exit(3); } }
   const seedBytes = fs.readFileSync(path.join(ERP, 'ad_seed.db'));
-  const fresh = () => { const d = new SQL.Database(seedBytes); global.__idmpDb = d; return d; };
+  const fresh = () => /* a copy: sql.js writes into the bytes it is given */ { const d = new SQL.Database(new Uint8Array(seedBytes)); global.__idmpDb = d; return d; };
   const num = (d, sql, p) => { const r = d.exec(sql, p || []); return r.length ? r[0].values.map(v => v.map(x => typeof x === 'number' ? x : (x == null ? null : String(x)))) : []; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const A = require(path.join(ERP, 'ad_callout.js'));
@@ -33,10 +33,10 @@ const chk = (n, ok, info) => { judged++; if (!ok) failed++; log('  §EXPORTSAFE-
   const bindQ = (db) => A.bind((s, p) => { const st = db.prepare(s), o = []; try { if (p && p.length) st.bind(p); while (st.step()) { const r = st.getAsObject(), k = {}; Object.keys(r).forEach(x => k[x.toLowerCase()] = r[x]); o.push(k); } } finally { st.free(); } return o; }, { log: () => {} });
   const pp = num(new SQL.Database(seedBytes), 'select m_product_id, m_pricelist_version_id from m_productprice where pricestd>0 limit 1')[0];
   // R1 goal engine
-  { const db = fresh(); bindQ(db); const GE = require(path.join(ERP, 'goal_engine.js')); GE.install(db);
+  { const db = fresh(); bindQ(db); const GE = require(path.join(ERP, 'goal_engine.js')); GE.install(db); ES.registerCoreUdfs(db, A); require(path.join(ERP, 'ad_views_overlay.js')).ensure(db);   // the boot's own views
     const Q = "select count(*), round(sum(grandtotal),2), (select trunc('2026-05-17','MM') is not null) from c_invoice_v";
     const b = num(db, Q); db.export(); let a; try { a = num(db, Q); } catch (e) { a = 'ERR ' + e.message; }
-    log('§EXPORTSAFE goal_engine before=' + JSON.stringify(b) + ' after=' + JSON.stringify(a)); chk('R1 goal_engine (UDF trunc + TEMP c_invoice_v)', b[0][0] > 0 && same(a, b), { b, a }); }
+    log('§EXPORTSAFE goal_engine before=' + JSON.stringify(b) + ' after=' + JSON.stringify(a)); chk('R1 goal_engine (UDF trunc, over the boot view c_invoice_v)', b[0][0] > 0 && same(a, b), { b, a }); }
   // R2 info window UDF path (ad_infowin tipQ -> core UDFs)
   { const db = fresh(); bindQ(db); global.AdCallout = A; require(path.join(ERP, 'ad_infowin.js')); const IW = global.AdInfoWindow;
     const row = () => { const r = IW.query('SELECT bomPriceStd(?,?) AS p', pp); return [Number(r[0].p)]; };
