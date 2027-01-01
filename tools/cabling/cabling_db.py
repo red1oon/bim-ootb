@@ -47,7 +47,9 @@ if a.neutral:
     for st, z, g in db.execute('SELECT m.storey, t.center_z, m.guid FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid'): level.setdefault(st, []).append(z)
     for n, st in enumerate(sorted(level, key=lambda k: sorted(level[k])[len(level[k]) // 2]), 1): db.execute('UPDATE elements_meta SET storey=? WHERE storey IS ?', ('Level %02d' % n, st))
 for n, r in enumerate(runs, 1): db.execute('INSERT INTO cable_runs VALUES (?,?,?,?,?,?)', ((str(n), label.get(r['A']), label.get(r['B'])) if a.neutral else (str(r['id']), r['f'], r['t'])) + (r['A'], r['B'], r['length']))
+db.execute('CREATE TABLE cable_panels (element_guid TEXT PRIMARY KEY, minX REAL, minY REAL, minZ REAL, maxX REAL, maxY REAL, maxZ REAL)')
+db.execute('INSERT INTO cable_panels SELECT m.guid, r.minX, r.minY, r.minZ, r.maxX, r.maxY, r.maxZ FROM elements_meta m JOIN elements_rtree r ON r.id=m.id WHERE m.guid IN (SELECT from_guid FROM cable_runs UNION SELECT to_guid FROM cable_runs)')      # a plain table: the browser's sqlite is not asked for an rtree
 db.commit(); db.execute('VACUUM')
-n = {t: db.execute('SELECT COUNT(*) FROM ' + t).fetchone()[0] for t in ('elements_meta', 'port_elements', 'port_connections', 'port_boxes', 'cable_runs')}
+n = {t: db.execute('SELECT COUNT(*) FROM ' + t).fetchone()[0] for t in ('elements_meta', 'port_elements', 'port_connections', 'port_boxes', 'cable_runs', 'cable_panels')}
 both = db.execute('SELECT COUNT(*) FROM cable_runs c WHERE EXISTS (SELECT 1 FROM elements_meta WHERE guid=c.from_guid) AND EXISTS (SELECT 1 FROM elements_meta WHERE guid=c.to_guid)').fetchone()[0]
 print('§CABLING_DB out=%s panels=%d runs_with_both_ends=%d tray_parts_not_in_the_file=%d shift=%s rows=%s neutral=%s bytes=%d verdict=%s' % (os.path.basename(a.out), len(want), both, lost, [round(x, 3) for x in shift], n, a.neutral, os.path.getsize(a.out), 'PASS' if both and not lost else 'FAIL'))

@@ -43,7 +43,7 @@
   function build(model, walked) {
     var nodes = [], adj = [], endNode = new Map(), byPart = new Map(), sideOf = new Map();
     function node(p, part) { nodes.push({ p: p, part: part }); adj.push([]); return nodes.length - 1; }
-    function link(a, b, m, kind, part) { adj[a].push({ to: b, m: m, kind: kind, part: part }); adj[b].push({ to: a, m: m, kind: kind, part: part }); }
+    function link(a, b, m, kind, part, step) { [[a, b], [b, a]].forEach(function (x) { adj[x[0]].push({ to: x[1], m: m, kind: kind, part: part, step: step, shy: (step && step.shy_m) || 0 }); }); }
     (model.sides || []).forEach(function (s) { sideOf.set(s.part, s); });
     (model.ends || []).forEach(function (e) { endNode.set(e.id, node(e.p, e.part)); if (!byPart.has(e.part)) byPart.set(e.part, []); byPart.get(e.part).push(e); });
     (model.joints || []).forEach(function (j) { var a = endNode.get(j[0]), b = endNode.get(j[1]); if (a !== undefined && b !== undefined) link(a, b, dist(nodes[a].p, nodes[b].p), 'stated', null); });
@@ -52,9 +52,9 @@
     function tap(part, t, p) { var n = node(p, part); if (!taps.has(part)) taps.set(part, []); taps.get(part).push({ t: t, n: n }); return n; }
     (walked ? walked.joined : []).forEach(function (s) {
       var a = endNode.get(s.end); if (a === undefined) return;
-      if (s.to !== null && s.to !== undefined) { link(a, endNode.get(s.to), s.rule === 'overlap' ? 0 : s.distance_m, 'inferred', null); return; }      // an overlap adds no cable
+      if (s.to !== null && s.to !== undefined) { link(a, endNode.get(s.to), s.rule === 'overlap' ? 0 : s.distance_m, 'inferred', null, s); return; }      // an overlap adds no cable
       var box = sideOf.get(s.part), t = Math.max(-box.h[2], Math.min(box.h[2], dot(sub(nodes[a].p, box.c), box.ax[2]))), at = along(box.c, box.ax[2], t);
-      link(a, tap(s.part, t, at), dist(nodes[a].p, at), 'inferred', null);
+      link(a, tap(s.part, t, at), dist(nodes[a].p, at), s.rule === 'confirmed' ? 'confirmed' : 'inferred', null, s);      // confirmed = a person said the cables cross here
     });
     var net = { nodes: nodes, adj: adj, sides: model.sides || [], sideOf: sideOf, taps: taps, byPart: byPart, endNode: endNode, piece: null };
     byPart.forEach(function (es, part) {
@@ -115,19 +115,19 @@
     while (h.a.length) {
       var x = h.pop(), d = x[0], n = x[1]; if (d > D.get(n)) continue; if (d >= best.m) break;
       var g = goal.get(n); if (g && d + g.c < best.m) best = { m: d + g.c, n: n, b: g.drop };
-      net.adj[n].forEach(function (e) { var c = d + e.m; if (c < (D.has(e.to) ? D.get(e.to) : Infinity)) { D.set(e.to, c); via.set(e.to, { from: n, e: e }); h.push(c, e.to); } });
+      net.adj[n].forEach(function (e) { var c = d + e.m + (e.shy || 0); if (c < (D.has(e.to) ? D.get(e.to) : Infinity)) { D.set(e.to, c); via.set(e.to, { from: n, e: e }); h.push(c, e.to); } });
     }
     if (best.m === Infinity) return gapOf(net, A.near, B.near);
-    var steps = [], pts = [best.b.at], tray = 0, joints = 0, inferred = 0, parts = [best.b.side.part], a = best.a;
+    var steps = [], pts = [best.b.at], tray = 0, joints = 0, inferred = 0, confirmed = 0, found = [], parts = [best.b.side.part], a = best.a;
     if (best.same) tray = Math.abs(best.a.t - best.b.t);
     else {
       tray = dist(net.nodes[best.n].p, best.b.at);
       for (var k = best.n; k !== -1;) { var v = via.get(k); pts.push(net.nodes[k].p); steps.push(v.e.kind);
-        if (v.e.kind === 'part') { tray += v.e.m; if (parts[parts.length - 1] !== v.e.part) parts.push(v.e.part); } else { joints += v.e.m; if (v.e.kind === 'inferred') inferred++; }
+        if (v.e.kind === 'part') { tray += v.e.m; if (parts[parts.length - 1] !== v.e.part) parts.push(v.e.part); } else { joints += v.e.m; if (v.e.step) found.push(v.e.step); if (v.e.kind === 'inferred') inferred++; else if (v.e.kind === 'confirmed') confirmed++; }
         if (v.from === -1) a = v.drop; k = v.from; }
     }
     pts.push(a.at); pts.reverse(); parts.reverse(); steps.reverse();
-    return { metres: tray + a.m + best.b.m + joints, tray_m: tray, drops_m: a.m + best.b.m, drop_from_m: a.m, drop_to_m: best.b.m, joints_m: joints, inferred: inferred, points: pts, parts: parts };
+    return { metres: tray + a.m + best.b.m + joints, tray_m: tray, drops_m: a.m + best.b.m, drop_from_m: a.m, drop_to_m: best.b.m, joints_m: joints, inferred: inferred, confirmed: confirmed, found: found.reverse(), points: pts, parts: parts };
   }
   // why two panels are not joined: the two pieces that come nearest to each other, and how near
   function gapOf(net, A, B) {

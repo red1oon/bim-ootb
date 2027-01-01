@@ -80,6 +80,10 @@ const PRECACHE_ASSETS = [
   '../common/sw_backfill.js',
   'first_step.js',
   'rules_editor.js',                 // prompts/MODELLER_RULES_EDITOR.md (lazy, first click of #b-rules)
+  '../common/joint_walk.js',         // bim-compiler prompts/datacentre_cabling.md §B5 (lazy, first click of Cabling in the Walk list)
+  '../common/cable_route.js',
+  '../common/cabling_model.js',
+  'cable_walker.js',
   '../common/drag.js',               // §14.5 THE drag helper (shared with the Viewer)
   '../common/help/help_panel.js',    // §14.5 THE help panel (shared with the Viewer); ? and Guide open it
   '../common/help/help_query.js',    // §19.4 the shared query core (the panel's search); help/index/<locale>.json is cached on first use, like the i18n packs

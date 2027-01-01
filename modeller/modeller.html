@@ -333,7 +333,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=562bacfe" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=4115ad0f" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -7147,6 +7147,8 @@ function _registerDiscRoster() {
     window.__dwBomBaseRoots = function () { return origTree.call(bomCat) || []; };   // the tree WITHOUT the roster node (its absent rows carry .disc too)
     bomCat.tree = function () {
       var roots = origTree.call(bomCat) || [];
+      // §CABLING (bim-compiler prompts/datacentre_cabling.md §B5.4): the file states its trays' ends, so its cables can be walked
+      if (window.__dwCabling != null) roots = [{ id: 'dw-cabling-root', label: 'In the model — walk it', kind: 'group', children: [{ id: 'dw-cabling', label: 'Cabling', kind: 'disc', disc: '__CABLING__', sub: (window.__dwCabling ? window.__dwCabling + ' cables in the list ' : 'trays ') + '▶ walk' }] }].concat(roots);
       try {
         var ds = (window.DiscWalker && window.DiscWalker._ready()) ? window.DiscWalker.disciplines() : [];
         if (!ds.length) return roots;
@@ -7178,6 +7180,7 @@ function _registerDiscRoster() {
       } catch (e) { console.warn('§DISC-WALK roster merge failed', e && e.message); return roots; }
     };
     bomCat.onWalk = function (disc) {
+      if (disc === '__CABLING__') { _cabling(); return; }
       if (disc === '__ALL__') { window.discWalkAll({ building: window.__dwName }); return; }
       if (origOnWalk) return origOnWalk(disc);
     };
@@ -7197,6 +7200,13 @@ function _registerDiscRoster() {
     onWalk: function (disc) { window.seedTrunk(disc); }
   });
   console.log('§DISC-WALK roster registered disciplines=' + ((window.DiscWalker && window.DiscWalker.disciplines && window.DiscWalker.disciplines().join(',')) || ''));
+}
+// §CABLING: the cabling walker, loaded at its first click: the joints, the routes, the model part, the screen
+var _cableLoad = null;
+function _cabling() {
+  const load = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error(u + ' failed to load')); document.head.appendChild(s); });
+  _cableLoad = _cableLoad || load('../common/joint_walk.js?v=1f23a55a').then(() => load('../common/cable_route.js?v=a903c225')).then(() => load('../common/cabling_model.js?v=5ae1a1c5')).then(() => load('cable_walker.js?v=2d0a8d2e'));
+  return _cableLoad.then(() => window.CableWalker.open()).catch(e => { _cableLoad = null; console.warn('§CABLE-WALK load failed ' + (e && e.message)); setStat('Cabling could not be loaded: ' + (e && e.message)); });
 }
 // BUILDING-CLASS → disc-rule standard (mirrors rules_meta.building_class in each *_rules.db):
 // the residential standard (duplex_rules.db, mined off Duplex) covers houses; the large-complex
