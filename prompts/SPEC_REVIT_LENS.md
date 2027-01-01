@@ -378,4 +378,9 @@ Boxes of light show where the copies will stand. Enter makes them; Escape leaves
 | §11.2 mirror of a stair | done (floors and roofs were there) | the same witness, rows M1 to M6 |
 | §11.3 a row of copies | done | W-ROW-OF-COPIES PASS: 17 rows on the empty page, 2 beside the Duplex; red with its break |
 
+**Older tests run on this branch, green:** `clipboard`, `beam`, `column`, `stair`, `stair_hole`, `stair_report`, `stair_page`, `wall_copy`, `mirror`, `offset_copy`, `split`; `bay_ride` 6 of 6 (it prints no `verdict=` word, so the runner calls it NO-VERDICT).
+**Red, on the base commit 55d04bee2 as well:** `clipboard_keys` K1 ("no empty ground point in view": selecting flies the view to the wall). A change of its view is committed and was NOT run.
+**NOT run (the session was closed):** `edit_tools` (stopped half-way, no verdict), `revit_lens`, `tool_groups`, `beam_page`, `column_page`, `grid_export_page`, `route_ifc_export`, `code-facts check --ci`, `impact --changed --gate`.
+**Next:** those, then the merge with `modeller/door-swing`, which also changes `clipboard.js`; after it W-COPY-DRAWN and W-ROW-OF-COPIES once more.
+
 **Not done:** a mirrored wall, column or beam still refuses a copy · copies up keep the level of the source, so they follow that level's height and stand in that storey in the file · a stair moved, mirrored or turned under another floor opens nothing there (only a copy does) · no copies round a centre.
