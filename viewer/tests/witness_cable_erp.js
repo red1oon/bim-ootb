@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // ⚠ DO NOT REMOVE — W-CABLE-ERP (bim-compiler prompts/datacentre_cabling.md §B6.3). READ THE LOG (viewer/tests/logs/witness_cable_erp.log); an exit code is not evidence.
 // PROVES: viewer/nf_highlight_cost.js the cost of picked cables, viewer/find_erp_push.js the push of cables, viewer/proj_fold.js the line of a class without a rate, viewer/panels.js the rate pack editor, viewer/nf_panel_search.js the name of the discipline,
-//   viewer/rates.js the cable's row, viewer/boq_charts.html the cable's line, common/stated_length.js in the page
+//   erp/idempiere.html _zoomScope, viewer/rates.js the cable's row, viewer/boq_charts.html the cable's line, common/stated_length.js in the page
 // ISSUE it proves or disproves: "a cable cannot be ordered: it is not in Find, or its order line holds its box's side and not its metres, or a price nobody gave; and a person who has a price cannot give it".
 // Method: the real page in headless Chromium, real mouse clicks and keys. The public Duplex is copied to a temp folder and given 5 made-up cables as elements, as §B6.1 writes them (3 with a shape, 2 without).
 //   The order is read back from the store the page saved. Sums are worked out here from the made-up rows.
@@ -11,7 +11,8 @@
 //   C4 Settings' own rate pack editor (the page's ?edit=rates link): IfcCableSegment is there without a rate; 12.5 typed; the page loaded again prices the cables by it, and the push writes it on the line
 //   C6 the same five in a file that states two steps each (§B7.3): a line a cable and step, phases = the steps, in a project of their own
 //   C5 the 4D/5D page (boq_charts.html) of the same file, before that: the same metres, "rate not set" in the line
-// Red controls, run every time, each MUST make its own check fail: box (the longest side is the length again) · price (the tray's price in the cable's row) · silent (the line does not say it)
+//   C7 the way back (§B7.6): the ERP page of the same browser, signed in; the pushed line of one cable, and the line of a contractor's order on that project, each open the Viewer on that one cable; a cable without a shape is said
+// Red controls, run every time, each MUST make its own check fail: box (the longest side is the length again) · price (the tray's price in the cable's row) · silent (the line does not say it) · lost (the line's key without its tag) · noorder (an order line is not asked for its order's project)
 // INCONCLUSIVE, never PASS: no Duplex, the page never ready, a red control that could not be put in. Env: BUILDINGS_DIR · LOAD_MS · ONLY (a red control's name, or none)
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
@@ -50,7 +51,9 @@ function addSteps(db) { db.run('CREATE TABLE element_steps (guid TEXT, step TEXT
 const BREAKS = {   // a file of the page, its text, the replacement, the check that must fail
   box: ['common/stated_length.js', 'root.__statedLengthOff !== true && _state(db).n > 0', 'false', 'metres on its lines'],
   price: ['viewer/rates.js', "IfcCableSegment:{rate:null,unit:'M'", "IfcCableSegment:{rate:78,unit:'M'", 'no price made up'],
-  silent: ['viewer/proj_fold.js', "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : '')", "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit", 'the line says it'] };
+  silent: ['viewer/proj_fold.js', "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : '')", "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit", 'the line says it'],
+  lost: ['erp/idempiere.html', "k += '\\u001f' + d + '\\u001f'; named++;", '', 'C7 the project line', 1],
+  noorder: ['erp/idempiere.html', "if (p != null || tn !== 'c_orderline') return p;", 'return p;', 'C7 the order line', 1] };
 
 // ── the person's hands and eyes ──
 const until = async (fn, ms) => { for (const t = Date.now() + ms; Date.now() < t;) { const v = await fn(); if (v) return v; await sleep(250); } return null; };
@@ -100,6 +103,26 @@ async function stepped(h) {
   await p.goto(h.srv.page('viewer/viewer.html', 'edit=rates'), { waitUntil: 'domcontentloaded', timeout: 60000 });
   const cell = p.locator('[data-row-id="materials/CABLE:Pulling"] input'), there = await cell.waitFor({ state: 'visible', timeout: LOAD_MS }).then(() => true, () => false); h.ok('C6 the rate pack editor lists the step, without a rate', there && JSON.parse(await cell.inputValue()).rate === null, there ? await cell.inputValue() : 'not there');
 }
+/** C7: the way back, by the pages themselves: what the ERP's Zoom Across opens is opened, and what the Viewer then lights is read. */
+async function back(h) {
+  const p = h.page, guid = (run) => 'cable_' + encodeURIComponent(run), lit = async (url) => { const from = h.cons.length; await p.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await until(() => h.cons.slice(from).some((t) => /§ZOOM-SCOPE (route|err)|§ZOOM-LINES .* matched=0/.test(t)), LOAD_MS); await sleep(500); return p.evaluate(() => ({ guids: window.APP.focusedGuids || [], bar: (document.getElementById('find-selected-text') || {}).textContent || '' })); };
+  const signIn = async () => { await p.goto(h.srv.base + '/erp/idempiere.html?client=garden&window=130', { waitUntil: 'domcontentloaded', timeout: 60000 }); await p.click('#idmp-login-users .idmp-login-user:not(.disabled)', { timeout: LOAD_MS }); await p.click('#idmp-login-ok', { timeout: 60000 });
+    await p.waitForFunction(() => window.__idmpDb && window.ZoomAcross && ZoomAcross.destinations().some((d) => d.id === 'viewer') && document.querySelector('[data-ad-table]'), null, { timeout: LOAD_MS, polling: 500 }); await sleep(1000); };
+  const zoom = (table, sql, par) => p.evaluate(async ([t, s, a]) => { const r = window.__idmpDb.exec(s, a); if (!r.length) return { none: true }; const rec = {}; r[0].columns.forEach((c, i) => { rec[c] = r[0].values[0][i]; });
+    const d = ZoomAcross.destinations().find((x) => x.id === 'viewer'), ctx = { tab: { tableName: t }, rec, db: window.__idmpDb }, was = window.open, out = { available: !!d.available(ctx), rows: r[0].values.length }; if (!out.available) return out;
+    out.url = await new Promise((ok) => { window.open = (u) => { ok(new URL(u, location.href).href); return null; }; d.launch(ctx); setTimeout(() => ok(null), 8000); }); window.open = was; return out; }, [table, sql, par]);
+  const LINE = "SELECT l.* FROM c_projectline l JOIN c_project j ON j.c_project_id=l.c_project_id JOIN m_product m ON m.m_product_id=l.m_product_id WHERE j.value LIKE '% · Cabling' AND l.description=? AND m.value='CABLE:Pulling'";
+  await signIn(); const other = await zoom('c_orderline', 'SELECT l.* FROM c_orderline l JOIN c_order o ON o.c_order_id=l.c_order_id WHERE o.c_project_id IS NULL LIMIT 1', []);
+  h.ok('C7 an order of no BIM project has no way to a model', other.available === false, JSON.stringify(other));
+  // a contractor's order on the project, as Generate PO leaves it: the order names the project, its line only the product and the tag
+  await p.evaluate((s) => { const q = (x, a) => { const r = window.__idmpDb.exec(x, a || []); return r.length ? r[0] : null; }, l = q(s, ['Cable A 2']), at = (c) => l.values[0][l.columns.findIndex((x) => x.toLowerCase() === c)];
+    window.__idmpDb.run('INSERT INTO c_order (c_order_id, c_project_id, issotrx, docstatus) VALUES (777001, ?, \'N\', \'CO\')', [at('c_project_id')]); window.__idmpDb.run('INSERT INTO c_orderline (c_orderline_id, c_order_id, m_product_id, description) VALUES (777001, 777001, ?, \'Cable A 2\')', [at('m_product_id')]); }, LINE);
+  const order = await zoom('c_orderline', 'SELECT * FROM c_orderline WHERE c_orderline_id=777001', []), line = await zoom('c_projectline', LINE, ['Cable A 1']), flat = await zoom('c_projectline', LINE, ['Cable B 1']);
+  const a = line.url && await lit(line.url); h.ok('C7 the project line of one cable and step: that one cable is lit, by its name', !!a && JSON.stringify(a.guids) === JSON.stringify([guid('A 1')]) && a.bar === 'Cable A 1', JSON.stringify(a || line)); if (h.red && h.failed.length) return;
+  const b = order.url && await lit(order.url); h.ok('C7 the order line of the contractor: that one cable is lit', !!b && JSON.stringify(b.guids) === JSON.stringify([guid('A 2')]), JSON.stringify(b || order)); if (h.red) return;
+  const c = flat.url && await lit(flat.url); h.ok('C7 a cable without a shape: named, and said', !!c && JSON.stringify(c.guids) === JSON.stringify([guid('B 1')]) && c.bar === 'Cable B 1 · no shape in this model', JSON.stringify(c || flat));
+}
 /** C5: the 4D/5D page of the same file, before a rate is given. */
 async function bill(h) {
   const p = h.page; await p.goto(h.srv.page('viewer/boq_charts.html'), { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -125,7 +148,7 @@ async function session(browser, name, file, red, fns) {
   page.on('console', (m) => h.cons.push(m.text())); page.on('pageerror', (e) => { h.cons.push('[pageerror] ' + e.message); if (!red) { fail++; say('  FAIL [pageerror] ' + e.message); } });
   try {
     if (red) { const B = BREAKS[red], s = fs.readFileSync(P.ootb(B[0]), 'utf8'); if (s.split(B[1]).length !== 2) { h.cannot = 'the broken text is not in ' + B[0] + ' once'; return h; }
-      await page.route((u) => u.pathname.endsWith('/' + B[0]), (r) => { h.put = true; r.fulfill({ contentType: 'text/javascript', body: s.replace(B[1], () => B[2]) }); }); }
+      await page.route((u) => u.pathname.endsWith('/' + B[0]), (r) => { h.put = true; r.fulfill({ contentType: B[0].endsWith('.html') ? 'text/html' : 'text/javascript', body: s.replace(B[1], () => B[2]) }); }); }
     await page.goto(srv.page('viewer/viewer.html'), { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (!await ready(page)) { h.cannot = 'the page was not ready in ' + LOAD_MS + ' ms'; return h; }
     await sleep(1500); for (const f of fns) if (!h.cannot) await f(h);
@@ -140,9 +163,9 @@ async function session(browser, name, file, red, fns) {
   const db = new SQL.Database(Uint8Array.from(fs.readFileSync(src))), file = path.join(TMP, 'Duplex_extracted.db'); addCables(db); fs.writeFileSync(file, Buffer.from(db.export())); const file2 = path.join(TMP, 's', 'Duplex_extracted.db'); fs.mkdirSync(path.dirname(file2)); addSteps(db); fs.writeFileSync(file2, Buffer.from(db.export())); db.close();
   const env = Object.assign({}, process.env); delete env.DBUS_SESSION_BUS_ADDRESS; const browser = await chromium.launch({ headless: true, env, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const only = process.env.ONLY, h = await session(browser, 'real', file, null, [walk, bill, rate]); if (h.cannot || !h.judged) { unsure++; say('  INCONCLUSIVE ' + (h.cannot || 'nothing judged')); }
-  if (!only || only.includes('steps')) { const h2 = await session(browser, 'steps', file2, null, [stepped]); if (h2.cannot || !h2.judged) { unsure++; say('  INCONCLUSIVE ' + (h2.cannot || 'nothing judged')); } }
+  if (!only || only.includes('steps')) { const h2 = await session(browser, 'steps', file2, null, [stepped, back]); if (h2.cannot || !h2.judged) { unsure++; say('  INCONCLUSIVE ' + (h2.cannot || 'nothing judged')); } }
   for (const r of Object.keys(BREAKS).filter((x) => !only || only.split(',').includes(x))) {
-    const b = await session(browser, 'RED ' + r, file, r, [walk]), hit = b.failed.some((l) => l.includes(BREAKS[r][3]));
+    const b = await session(browser, 'RED ' + r, BREAKS[r][4] ? file2 : file, r, BREAKS[r][4] ? [stepped, back] : [walk]), hit = b.failed.some((l) => l.includes(BREAKS[r][3]));
     if (b.cannot) { unsure++; say('  INCONCLUSIVE RED ' + r + ' — ' + b.cannot); } else { if (hit) pass++; else fail++; say('  ' + (hit ? 'PASS' : 'FAIL') + ' RED ' + r + ' is caught by "' + BREAKS[r][3] + '" — failed: ' + (b.failed.join('; ') || 'nothing')); }
   }
   await browser.close(); end(fail ? 'FAIL' : unsure || !pass ? 'INCONCLUSIVE' : 'PASS');

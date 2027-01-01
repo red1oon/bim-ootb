@@ -998,7 +998,7 @@
     // One element by its own name; without a drawn shape (a cable nobody could follow) the bar says so instead of an empty picture.
     function _oneName(guid, lit) {
       var n = ''; try { var r = A.db.exec('SELECT element_name FROM elements_meta WHERE guid=?', [guid]); n = r.length ? String(r[0].values[0][0] || '') : ''; } catch (e) { console.log('§ZOOM-SCOPE name err=' + e.message); }
-      return (n || 'Zoom Across · 1 item') + (lit ? '' : ' · no shape in this model');
+      return (n || 'Zoom Across · 1 item') + (lit ? '' : ' · ' + NF._t('ui_no_shape', 'no shape in this model'));
     }
     // The ERP "Zoom Across" pill cold-opens the viewer with ?find=<scope>; we run the INCUMBENT Find on it and
     // light the matches with the SAME highlighter a pick/Find-zoom uses (A.focusElement). NO parallel highlighter.
