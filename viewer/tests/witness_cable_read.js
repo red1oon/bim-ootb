@@ -109,6 +109,8 @@ const pills = (page) => page.evaluate(() => Array.from(document.querySelectorAll
 const pill = async (page, t) => { await page.locator('#find-tree button', { hasText: new RegExp('^' + t + '$') }).click(); await sleep(400); };
 /** Opens every closed row by its arrow (clicked), then reads the tree: [{level0, level1, text, badge, clipped}] in order; rows are marked for the clicks to come. */
 const readTree = async (page) => {
+  // a large file in software graphics answers a mouse click in half a minute: there the rows are opened by the page's own click, all at once (K1 opens them by mouse, one by one); the picks stay real clicks
+  if (process.env.CABLE_DB) await page.evaluate(() => { for (let i = 0; i < 2000; i++) { const r = Array.from(document.querySelectorAll('#find-tree .find-tree-row')).find((x) => x.offsetParent && x.children[0].textContent === '▸'); if (!r) break; r.children[0].click(); } });
   for (let i = 0; i < 400; i++) { const n = await page.evaluate(() => { document.querySelectorAll('[data-w-open]').forEach((x) => x.removeAttribute('data-w-open'));
       const r = Array.from(document.querySelectorAll('#find-tree .find-tree-row')).find((x) => x.offsetParent && x.children[0].textContent === '▸'); if (!r) return false; r.children[0].setAttribute('data-w-open', '1'); return true; });
     if (!n) break; await page.click('[data-w-open]'); }
