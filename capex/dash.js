@@ -12,6 +12,7 @@
   var Q = new URLSearchParams(location.search);
   // §5.79: a record link on the legacy source opens the server the rows were READ from: the read job writes its base into the snapshot (meta.base). An explicit CAPEX_CFG.legacyUi wins; no base in the file = the default above.
   function legacyUi() { var m = S.sources && S.sources.legacy && S.sources.legacy.meta, x = window.CAPEX_CFG && window.CAPEX_CFG.legacyUi; return x || (m && m.base ? String(m.base).replace(/\/+$/, '') + '/webui/index.zul' : CFG.legacyUi); }
+  var FIXED = !!(Q.get('db') || (window.CAPEX_CFG && window.CAPEX_CFG.erpDb));   // a file was named: this browser's own ERP is not looked at
   if (Q.get('db')) CFG.erpDb = Q.get('db');
   if (Q.get('client')) CFG.client = Q.get('client');   // §LOGIN-CLIENT: the login's client (Source A reads (0, client), fx reads its accounting schema)
   if (Q.get('snapshot')) CFG.legacySnapshot = Q.get('snapshot');
@@ -426,6 +427,21 @@
   }
   async function loadScript(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { no(new Error('script ' + src)); }; document.head.appendChild(s); }); }
 
+  // the ERP's modules for this browser's own data (§B7.11), loaded only when they are needed, in this order; the ?v= codes are kept by scripts/gen_manifest.js
+  var OWN = { key: ['../erp/seed_key.js?v=cad9fe70'],
+    start: ['../erp/seed_patch.js?v=f4fc39bb', '../erp/tip_fold.js?v=f020abc1', '../erp/crud_core.js?v=1f037c8e', '../erp/kernel_ops.js?v=6b55d63b', '../erp/ledger_core.js?v=46e1ca86', '../erp/ad_bim_link_rows.js?v=d3c8a2e6', '../erp/ad_bim_link_overlay.js?v=7af8c0cb',
+      '../erp/bim_orders_overlay.js?v=320422ef', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/ad_notnull_rows.js?v=6851c217', '../erp/ninja_stage.js?v=06142123', '../erp/ad_seed_equal_overlay.js?v=b4cc15ee', '../erp/boot_overlays.js?v=b7a959e3', '../erp/pipo_packin.js?v=1c155a53'] };
+  async function ownModules(k) { for (var i = 0; i < OWN[k].length; i++) await loadScript(OWN[k][i]); }
+  // the one line that says whose data is on the page
+  function sayWhose() {
+    var m = (data() || {}).meta || {}, day = String(m.takenAt || '').slice(0, 10), w = S.cur === 'own' ? 'This browser\'s own ERP data, as it was when this page opened.'
+      : S.cur === 'legacy' ? 'A real iDempiere' + (day ? ', read on ' + day : '') + '.'
+      : S.cur !== 'sqlite' ? 'No data could be read.'
+      : FIXED ? 'The database file ' + CFG.erpDb.split('/').pop() + '.'
+      : 'Demo data that comes with the ERP, not your own.' + (S.ownErr ? ' This browser\'s own ERP data could not be read.' : '');
+    $('whose').textContent = w; $('whose').setAttribute('data-source', S.cur === 'sqlite' && !FIXED ? 'demo' : S.cur); log('§DASH_WHOSE source=' + S.cur + ' says=' + JSON.stringify(w));
+  }
+
   async function boot() {
     document.title = CFG.title; $('title').textContent = CFG.title; $('subtitle').textContent = CFG.subtitle; $('brandName').textContent = CFG.brand; $('brandSub').textContent = CFG.brandSub; $('brandMark').textContent = (CFG.brand || '?').slice(0, 2).toUpperCase();
     log('§DASH_TODAY ' + TODAY + (Q.get('today') ? ' (from ?today=)' : ' (browser date)'));
@@ -436,13 +452,17 @@
       S.sources.sqlite = await AD.loadSqlite(SQL, CFG.erpDb, { client: CFG.client });
       var d = S.sources.sqlite; log('§DASH_SOURCE sqlite url=' + CFG.erpDb + ' projects=' + d.projects.length + ' phases=' + d.phases.length + ' tasks=' + d.tasks.length + ' lines=' + d.lines.length + ' unavailable=[' + d.unavailable.join(',') + ']');
     } catch (e) { log('§DASH_SOURCE sqlite FAIL ' + e.message); }
+    if (S.SQL && !FIXED && Q.get('source') !== 'legacy') try {
+      var own = await AD.loadOwn(S.SQL, { seedUrl: CFG.erpDb, client: CFG.client, modules: ownModules });
+      if (own) { S.sources.own = own; log('§DASH_SOURCE own projects=' + own.projects.length + ' orders=' + own.orders.length + ' orderlines=' + own.orderlines.length + ' unavailable=[' + own.unavailable.join(',') + ']'); }
+    } catch (e) { S.ownErr = e.message; log('§DASH_SOURCE own FAIL ' + e.message); }
     try { S.sources.legacy = await AD.loadSnapshot(CFG.legacySnapshot); log('§DASH_SOURCE legacy snapshot projects=' + S.sources.legacy.projects.length + ' unavailable=[' + S.sources.legacy.unavailable.join(',') + ']'); log('§DASH_LEGACY_UI ' + legacyUi() + ' from=' + (window.CAPEX_CFG && window.CAPEX_CFG.legacyUi ? 'config' : (S.sources.legacy.meta && S.sources.legacy.meta.base ? 'snapshot meta.base' : 'default'))); }
     catch (e) { log('§DASH_SOURCE legacy none (' + CFG.legacySnapshot + ')'); }
-    S.cur = (Q.get('source') === 'legacy' && S.sources.legacy) ? 'legacy' : S.sources.sqlite ? 'sqlite' : (S.sources.legacy ? 'legacy' : 'none');   // ?source=legacy opens the snapshot (§5.27)
-    $('src').innerHTML = Object.keys(S.sources).map(function (k) { return '<option value="' + k + '">' + (k === 'sqlite' ? 'A · SQLite ERP DB' : 'B · Legacy iDempiere') + '</option>'; }).join('');
+    S.cur = (Q.get('source') === 'legacy' && S.sources.legacy) ? 'legacy' : S.sources.own ? 'own' : S.sources.sqlite ? 'sqlite' : (S.sources.legacy ? 'legacy' : 'none');   // ?source=legacy opens the snapshot (§5.27)
+    $('src').innerHTML = Object.keys(S.sources).map(function (k) { return '<option value="' + k + '">' + (k === 'own' ? 'This browser\'s own ERP' : k === 'sqlite' ? 'A · SQLite ERP DB' : 'B · Legacy iDempiere') + '</option>'; }).join('');
     $('src').value = S.cur; $('srcInfo').textContent = S.sources.legacy ? '' : 'Source B (legacy) not loaded';
-    fillSelects(); fillProjects(); await probeBim(); runTwin(); render();
-    $('src').onchange = function () { S.cur = this.value; fillSelects(); fillProjects(); probeBim().then(render); };
+    sayWhose(); fillSelects(); fillProjects(); await probeBim(); runTwin(); render();
+    $('src').onchange = function () { S.cur = this.value; sayWhose(); fillSelects(); fillProjects(); probeBim().then(render); };
     ['fOrg', 'fCat', 'fStatus'].forEach(function (id) { $(id).onchange = function () { fillProjects(); runTwin(); render(); }; });
     applySkin(); $('fTheme').innerHTML = Object.keys(THEMES).map(function (k) { return '<option value="' + k + '">' + THEMES[k] + '</option>'; }).join(''); $('fSkin').innerHTML = Object.keys(SKINS).map(function (k) { return '<option value="' + k + '">' + SKINS[k] + '</option>'; }).join(''); $('fTheme').value = S.theme; $('fSkin').value = S.skin;
     $('fTheme').onchange = function () { S.theme = $('fTheme').value; remember('theme', S.theme); render(); }; $('fSkin').onchange = function () { S.skin = $('fSkin').value; remember('skin', S.skin); applySkin(); };
