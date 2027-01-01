@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // ⚠ DO NOT REMOVE — W-SETTINGS-REACH (prompts/SPEC_VIEWER_SETTINGS_REACH.md). READ THE LOG (viewer/tests/logs/witness_settings_reach.log); an exit code is not evidence.
-// PROVES: viewer/panels.js A.createPanel, A._placePanel; viewer/scene.js _escPanel, _focusPanel, A._applyPendingPatch, A._loadPrebake, A._lightFieldByBuilding
+// PROVES: viewer/panels.js A.createPanel, viewer/panels.js A._placePanel, viewer/scene.js _escPanel, viewer/scene.js _focusPanel, viewer/scene.js _markPanelUsed, viewer/scene.js A._applyPendingPatch
+// PROVES: viewer/scene.js A._loadPrebake, viewer/scene.js A._lightFieldByBuilding, viewer/navigate_controls.js Escape on a phone only, viewer/streaming.js no sidecar for a local file
 // ISSUE it proves or disproves: "a person cannot reach the last entries of Settings or of the rate editor, the menu covers › ERP, Escape leaves both panels standing and closes what it should not,
 //   and a local building file logs a console error for each file it cannot have".
 // Method: the real page in headless Chromium at 1600 x 900, the public Duplex, real keys, clicks and wheel. What there is to reach is counted from the page, never from a list here.
