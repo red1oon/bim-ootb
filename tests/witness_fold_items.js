@@ -6,6 +6,7 @@
 //   O  "a changed list replaces a line that is ordered already, so Generate PO orders it a second time": refused, told how many, not one byte of the database changed
 //   D  "a task without dates gets the schedule's first day": no date on it, nor on a phase of which no task has one; dated ones as before; a date a person gave stays
 //   P  "a contractor's step is made as a stocked item": product type S, not stocked, name and value as given; a class's product as before
+//   H  "Generate PO refuses a project made here: nobody filled in its user, warehouse and payment term" (§B7.4): they are there by legacy's own rule, a person's stay, and G runs without typing them
 //   X  "a product with tags on some rows only": stopped before anything is written
 //   B  "a building without the two fields folds differently than before": three public models, with and without their 4D run: version tag, rows, amounts and notes the same as at commit ec8dc234b
 //   G  Generate PO (AD_Process 225, erp/processes/ProjectGenPO.js) on that project, in memory: one order a contractor, each line's description = its cable's tag; again = nothing; carried back to the store the Viewer
@@ -101,12 +102,23 @@ const listSum = (cables, steps) => cables.reduce((a, c) => a + steps.reduce((b, 
       const g = v => q(db, 'SELECT Name, ProductType, IsStocked, IsPurchased, IsActive FROM M_Product WHERE Value=?', [v]), steps = STEPS.map(s => g(s.value)), plain = g('IfcW5Plain'), cat = q(db, "SELECT COUNT(DISTINCT p.M_Product_Category_ID) FROM M_Product p JOIN M_Product_Category c ON c.M_Product_Category_ID=p.M_Product_Category_ID WHERE p.Value LIKE 'W-STEP-%' AND c.Value='BIM-CABLE'"); db.close();
       const du = erp(), un = PF.foldProjectOrder(du, B, rowsOf(CABLES).map(x => x.taskId === 'test' ? Object.assign(x, { rate: 0, cost: 0, unpriced: true }) : x), opts()), said = un.notes.filter(n => /^RATE_NOT_SET /.test(n)); du.close();
       return [['P3 a step without a rate: its 12 lines are named in the notes (their description is the tag alone), no note when all have one', J(said.map(n => n.slice(0, 21))) === J(['RATE_NOT_SET lines=12']) && !r.notes.some(n => /^RATE_NOT_SET/.test(n)), J(said)], ['P1 each step is one product: type S, not stocked, purchased, its name as given, category of the discipline', r.created.products === 6 && steps.every((x, i) => x.length === 1 && J(x[0]) === J([STEPS[i].name, 'S', 'N', 'Y', 'Y'])) && cat[0][0] === 1, J(steps[0])], ['P2 a class beside them stays a stocked item named as today', J(plain) === J([['IfcW5Plain (BIM)', 'I', 'Y', 'Y', 'Y']]), J(plain)]]; },
+    H(PF) { const head = (db, v) => q(db, 'SELECT SalesRep_ID, M_Warehouse_ID, C_PaymentTerm_ID FROM C_Project WHERE Value=?', [v])[0], one = (sql) => { const d = erp(), r = q(d, sql)[0][0]; d.close(); return r; };
+      const rule = [100, one('SELECT M_Warehouse_ID FROM AD_OrgInfo WHERE AD_Org_ID=11'), one("SELECT C_PaymentTerm_ID FROM C_PaymentTerm WHERE AD_Client_ID=11 AND IsDefault='Y'")];
+      const db = erp(); PF.foldProjectOrder(db, B, rowsOf(CABLES), opts()); const a = head(db, B);
+      db.run('UPDATE C_Project SET SalesRep_ID=NULL, M_Warehouse_ID=NULL, C_PaymentTerm_ID=NULL WHERE Value=?', [B]); const r2 = PF.foldProjectOrder(db, B, rowsOf(CABLES), opts()), b = head(db, B);
+      db.run('UPDATE C_Project SET SalesRep_ID=NULL, M_Warehouse_ID=50001, C_PaymentTerm_ID=NULL WHERE Value=?', [B]); PF.foldProjectOrder(db, B, rowsOf(CABLES), opts()); const c = head(db, B);
+      PF.foldAuthoredPhases(db, B + '_A', [{ name: 'P', seqno: 1 }], { now: NOW }); const d = head(db, B + '_A'); db.run('UPDATE AD_OrgInfo SET M_Warehouse_ID=NULL WHERE AD_Org_ID=11'); db.run("UPDATE C_PaymentTerm SET IsDefault='N'");
+      const r4 = PF.foldProjectOrder(db, B + '_N', rowsOf(CABLES), opts()), e = head(db, B + '_N'), first = q(db, "SELECT M_Warehouse_ID FROM M_Warehouse WHERE AD_Org_ID=11 AND IsActive='Y' AND COALESCE(IsInTransit,'N')='N' ORDER BY Name")[0][0]; db.close();
+      return [['H1 a project made here holds what legacy\'s own window puts into a New record: the user, the organisation\'s warehouse, the default payment term', rule.every(v => v > 0) && J(a) === J(rule) && J(d) === J(rule), J(a) + ' authored phases ' + J(d)],
+        ['H2 a project made before this rule gets them at its next push, and nothing else of it changes', J(b) === J(rule) && r2.version.state === 'same' && r2.created.lines === 0, J(b)], ['H3 one of them there = a person\'s hand: none is touched', J(c) === J([null, 50001, null]), J(c)],
+        ['H4 no warehouse named for the organisation, no default term: the first a login is offered, and the notes say what is missing', J(e) === J([100, first, null]) && r4.notes.some(n => /^NO_HEADER_DEFAULT default payment term/.test(n)), J(e)]]; },
     X(PF) { const db = erp(), h0 = sha(db), rows = rowsOf(CABLES); delete rows[7].item; let msg = null; try { PF.foldProjectOrder(db, B, rows, opts()); } catch (e) { msg = e.message; } const h1 = sha(db); db.close();
       return [['X1 a product with a tag on some rows and none on others: stopped, naming the product, nothing written', !!msg && msg.indexOf(rows[7].product.value) >= 0 && h0 === h1, J(msg)]]; },
   };
+  const HEAD = ['salesrep_id', 'm_warehouse_id', 'c_paymentterm_id'];   // new on every project since §B7.4: judged by H, left out of B
   const TABLES = ['C_Project', 'C_ProjectPhase', 'C_ProjectTask', 'C_ProjectLine', 'M_Product', 'M_Product_Category', 'M_Product_Category_Acct', 'C_Order', 'C_OrderLine'];
   function counts(db) { return TABLES.map(t => q(db, 'SELECT COUNT(*) FROM ' + t)[0][0]); }
-  function rowsOfTables(db) { return TABLES.map(t => { const r = db.exec('SELECT * FROM ' + t)[0]; if (!r) return [t]; const keep = r.columns.map((c, i) => /_uu$/i.test(c) ? -1 : i).filter(i => i >= 0); return [t].concat(r.values.map(v => J(keep.map(i => v[i])))); }); }   // all but the random UU columns
+  function rowsOfTables(db) { return TABLES.map(t => { const r = db.exec('SELECT * FROM ' + t)[0]; if (!r) return [t]; const keep = r.columns.map((c, i) => /_uu$/i.test(c) || (t === 'C_Project' && HEAD.includes(c.toLowerCase())) ? -1 : i).filter(i => i >= 0); return [t].concat(r.values.map(v => J(keep.map(i => v[i])))); }); }   // all but the random UU columns
   const run = (key, PF, label) => { let res; try { res = C[key](PF); } catch (e) { res = [[key + ' threw', false, e.message]]; } return res; };
 
   const NEW = load(SRC, FOLD);
@@ -139,13 +151,18 @@ const listSum = (cables, steps) => cables.reduce((a, c) => a + steps.reduce((b, 
   const vendorOf = i => vendors[i < 2 ? 0 : 1], prodId = Object.fromEntries(q(db, "SELECT Value, M_Product_ID FROM M_Product WHERE Value LIKE 'W-STEP-%'"));
   if (vendors.length < 2 || Object.keys(prodId).length !== 5) inc('G Generate PO', 'two vendors of the seed and the 5 step products are needed: ' + J([vendors, prodId]));
   else {
-    // what a person fills in: the project's price list version, warehouse, sales representative, payment term; each step's contractor and price (made up: 1.5 x the rate); the steps on the price list at 0
-    db.run('UPDATE C_Project SET M_PriceList_Version_ID=104, M_Warehouse_ID=103, SalesRep_ID=101, C_PaymentTerm_ID=105, C_Currency_ID=100 WHERE C_Project_ID=?', [pid]);
+    // what a person fills in: the project's price list version (one contractor has none of its own); each step's contractor and price (made up: 1.5 x the rate); the steps on the price list at 0.
+    //   Sales representative, warehouse and payment term are NOT typed in: the fold put them there (§B7.4)
+    db.run('UPDATE C_Project SET M_PriceList_Version_ID=104 WHERE C_Project_ID=?', [pid]);
     STEPS.forEach((s, i) => { db.run("INSERT INTO m_product_po (m_product_id,c_bpartner_id,ad_client_id,ad_org_id,isactive,iscurrentvendor,c_currency_id,pricelist,pricepo,pricelastpo,vendorproductno,discontinued) VALUES (?,?,11,0,'Y','Y',100,0,?,0,?,'N')", [prodId[s.value], vendorOf(i), Math.round(s.rate * 150) / 100, s.id]);
       db.run("INSERT INTO m_productprice (m_pricelist_version_id,m_product_id,ad_client_id,ad_org_id,isactive,pricelist,pricestd,pricelimit) SELECT v.m_pricelist_version_id,?,11,0,'Y',0,0,0 FROM m_pricelist_version v WHERE v.m_pricelist_version_id=104 OR v.m_pricelist_id=(SELECT po_pricelist_id FROM c_bpartner WHERE c_bpartner_id=?)", [prodId[s.value], vendorOf(i)]); });
     const store = new SQL.Database(db.export());   // the Viewer's store: the same rows, kept apart from the ERP's
     if (!process.env.SQLJS) process.env.SQLJS = KIT.nodeModule('sql.js');
     const k = require(path.join(ROOT, 'erp/ws_kernel.js')).build(db), ML = k.ML, AP = require(path.join(ROOT, 'erp/ad_process.js')), S = { clientId: 11, orgId: 11, userId: 100, roleId: 102, warehouseId: 103, actor: 'witness:fold-items' };
+    // each of the three emptied in turn: what Generate PO says then. Tried, never committed; the value is put back
+    { const says = {}; for (const c of HEAD) { const was = q(db, 'SELECT ' + c + ' FROM C_Project WHERE C_Project_ID=?', [pid])[0][0]; db.run('UPDATE C_Project SET ' + c + '=NULL WHERE C_Project_ID=?', [pid]); let r; try { r = AP.runInTrx(new ML.Trx(k.q, k.env(S)), 225, { tableId: 0, recordId: 0, params: { C_Project_ID: pid } }); } catch (e) { r = { ok: false, summary: 'threw ' + e.message }; }
+        says[c] = (r.ok ? 'ok ' : 'refused ') + r.summary; db.run('UPDATE C_Project SET ' + c + '=? WHERE C_Project_ID=?', [was, pid]); }
+      ck('G0 without the user or the warehouse Generate PO refuses, in legacy\'s own words (§A0b)', /^refused .*Sales Representative - SalesRep_ID/.test(says.salesrep_id) && /^refused .*M_Warehouse_ID/.test(says.m_warehouse_id), J(says)); }
     const genPO = () => { let t = null; const trx = new ML.Trx(k.q, k.env(S)); try { t = AP.runInTrx(trx, 225, { tableId: 0, recordId: 0, params: { C_Project_ID: pid } }); } catch (e) { t = { ok: false, summary: 'threw ' + e.message, logs: [] }; } const ops = t.ok ? trx.groupOps() : []; if (ops.length) k.commit(S, ops, { ws: 'fold_items' }); return { ok: t.ok, summary: t.summary, logs: t.logs || [], ops }; };
     const r1 = genPO(), orders = k.q('SELECT * FROM c_order WHERE c_project_id=? ORDER BY c_order_id', [pid]), ol = o => k.q('SELECT * FROM c_orderline WHERE c_order_id=?', [o.c_order_id]), all = orders.flatMap(o => ol(o).map(l => [Number(o.c_bpartner_id), Number(l.m_product_id), l.description, Number(l.qtyordered), Number(l.priceactual)]));
     const want = CABLES.flatMap(c => STEPS.map((s, i) => [Number(vendorOf(i)), Number(prodId[s.value]), c.name, qtyOf(c, s), Math.round(s.rate * 150) / 100])), srt = a => J(a.map(x => J(x)).sort());
@@ -201,6 +218,8 @@ const listSum = (cables, steps) => cables.reduce((a, c) => a + steps.reduce((b, 
   broken('a person\'s date overwritten by none', 'D', 'D4', 'if (w && !sDate && !eDate) {', 'if (false) {');
   broken('the version tag blind to product and tag', 'V', 'V3', 'r.product || _item(r) != null ?', 'false ?');
   broken('a step made as a stocked item', 'P', 'P1', "own && own.type || 'I'", "'I'");
+  broken('a person\'s warehouse overwritten', 'H', 'H3', '!= null) return;\n    var wh', '=== 0) return;\n    var wh');
+  broken('the three fields not filled in', 'H', 'H1', '    _fillHeader(db, projId, CL, OG, U, opts, notes);\n', '');
   broken('tagged and untagged rows of one product let through', 'X', 'X1', '_item(r) == null && tagged[productKey(r)]', 'false');
   for (const [what, claim, src] of [['the push told as a success when refused', 'S3', once(PSRC, "r.version.state === 'refused'", 'false')], ['the old sentence of the prompt', 'S7', once(PSRC, 'The same selection again adds nothing. A different one replaces its lines, unless something is already ordered or issued.', 'A second push adds only what is not there yet.')]]) {
     const hit = (await told(NEW, src)).filter(r => !r[1]).map(r => r[0].slice(0, 2)); red(what, hit.includes(claim), 'claims that fail: ' + hit.join(' ')); }

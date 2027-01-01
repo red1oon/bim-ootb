@@ -1133,10 +1133,9 @@ function _desk(i) {
 <script src="../erp/ad_docfsm.js?v=4671c46c"></script>
 <script src="../erp/kernel_ops.js?v=6b55d63b"></script>
 <script src="blue_fold.js?v=a988e723"></script>
-<script src="proj_fold.js?v=f701e87b"></script>
-<!-- §8.6 P5: the push to a real iDempiere — plan builder (shared with capex/tools/shed_twin.js) + REST client; both read at call time by find_erp_push.js, config.js reads ErpPushPlan.legacyTarget -->
-<script src="erp_push_plan.js?v=167df1cc" onerror="console.warn('§LOAD_FAIL erp_push_plan.js')"></script>
-<script src="erp_rest_push.js?v=73082748" onerror="console.warn('§LOAD_FAIL erp_rest_push.js')"></script>
+<script src="proj_fold.js?v=e8f272e9"></script>
+<!-- §8.6 P5: the plan of the push to a real iDempiere (shared with capex/tools/shed_twin.js); config.js reads its legacyTarget. The REST client (erp_rest_push.js) comes with Find (main.js). -->
+<script src="erp_push_plan.js?v=5d7f5c8c" onerror="console.warn('§LOAD_FAIL erp_push_plan.js')"></script>
 <script src="vo_fold.js?v=a7f1ee6d"></script>
 <script src="proj_control.js?v=a548cdb2"></script>
 <!-- §5.11: the ERP's boot overlays, so the viewer's Project-Order store holds the same data the ERP app does (erp/idempiere.html:505 order) -->
@@ -1288,7 +1287,7 @@ function _desk(i) {
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): the viewer joins the shared cross-surface context
      as surface 'viewer' — selection/timeline/identity over the one signed op-log. Opt-in (toggle / ?connect=1). -->
 <script src="connect_scene.js?v=37d0108d" onerror="console.warn('§CONNECT LOAD_FAIL connect_scene.js')"></script>
-<script src="main.js?v=c14efe6a"></script>
+<script src="main.js?v=59592078"></script>
 <!-- §S8 EDIT→Δ (TM_4D5D_VARIANCE_LANE §S8): ONE pure Δ function + the Viewer's Connect 'identity' subscriber (P3). -->
 <script src="edit_delta.js?v=fcff52d7" onerror="console.warn('§LOAD_FAIL edit_delta.js')"></script>
 <script src="edit_delta_viewer.js?v=0fb6e19f" onerror="console.warn('§LOAD_FAIL edit_delta_viewer.js')"></script>

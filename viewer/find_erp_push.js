@@ -389,11 +389,14 @@
         if (!_erpPass || !_erpIdent) { _erpPass = null; _erpIdent = null; console.log('[RP-C] §PROJ_PUSH_LEGACY skip=no-credentials base=' + tgt.base); return null; }
         if (A.status) A.status.textContent = 'Pushing Project Order to iDempiere…';
         var cfg = { baseUrl: tgt.base, serviceTypes: PL.bimootbServiceTypes(),
+          onProgress: function (done, total) { if (A.status && total >= 50 && done % 25 === 0) A.status.textContent = 'iDempiere: ' + done.toLocaleString('en') + ' of ' + total.toLocaleString('en') + ' lines'; },
           unionValue: function (prev, val) { return _linkBackStore(prev, String(val).split(',').filter(Boolean)).note; },   // WO-11: legacy merges its Note by the Kernel's own rule (_linkBackStore, one owner)
           login: { user: _erpIdent.user, pass: _erpPass, lang: 'en_US', clientId: _erpIdent.clientId, roleId: _erpIdent.roleId, orgId: _erpIdent.orgId, warehouseId: _erpIdent.warehouseId, stage: 0 } };
         return RP.pushProjectOrder(cfg, plan).then(function (r) {
           console.log('[RP-C] §PROJ_PUSH_LEGACY base=' + tgt.base + ' project="' + building + '" projectId=' + r.projectId + ' created=' + JSON.stringify(r.created));
-          if (A.status) A.status.textContent = 'iDempiere Project #' + r.projectId + ' · created ' + JSON.stringify(r.created);
+          // the fields of its own window this iDempiere did not take (an earlier plugin): Generate PO will ask for them, so the person is told now
+          var left = (r.without || []).map(function (c) { var f = plan.fields.filter(function (x) { return x.column === c; })[0]; return f ? f.soft : c; });
+          if (A.status) A.status.textContent = 'iDempiere Project #' + r.projectId + ' · created ' + JSON.stringify(r.created) + (left.length ? ' · fill in there before Generate PO: ' + left.join(', ') : '') + _thereText(r.there);
           // bim-compiler prompts/FILM_UAT_GUIDE.md §5.18 L3: after a legacy push, "open ↗" opens THAT iDempiere's Project, not the browser ERP (which a /bimootb bundle does not carry):
           // its WebUI zoom by URL (AdempiereWebUI.processParameters: Action=Zoom&TableName&Record_ID), the same link the CAPEX dashboard's ERP ↗ uses (capex/dash.js legacyUi).
           if (r.projectId != null) {
@@ -411,6 +414,12 @@
         return null;
       });
     }
+    // what became of the lines that stood in iDempiere before this push (erp_rest_push.js): only what a person must know
+    function _thereText(t) {
+      var n = function (k, one, many) { return t[k] ? ' · ' + t[k] + (t[k] === 1 ? one : many) : ''; };
+      return !t ? '' : n('changed', ' line changed there', ' lines changed there') + n('ordered', ' line is ordered there and keeps its quantity', ' lines are ordered there and keep their quantity') +
+        n('differ', ' line stands there with another quantity or price', ' lines stand there with another quantity or price') + n('extra', ' line there is not in this selection', ' lines there are not in this selection');
+    }
     // pushBasis(set): the rows the push folds (bim-compiler prompts/CLI_ERP_IVR.md §32 F1) — ONE place, used by the push and by the Find bar's cost.
     // the programme the viewer already holds (prompts/CAPEX_DASHBOARD.md §5.5 R1-f): the active schedule in the building db, if any — the order then carries the
     // Gantt's own dates, one task per bar, rows split per bar; none → the fold writes no dates (NO_4D_SCHEDULE). Never a computed schedule.
@@ -422,7 +431,8 @@
       return s && { steps: s.steps, rest: s.rest, W: W };
     }
     function _ownLabel(set) { var st = _ownSteps(set); return st && !st.rest.length ? st.W.priced(A.db, st.steps, {}, _discLabel).label : null; }
-    function _projectOf(own) { return A.activeBuilding + (own ? ' · ' + own : ''); }
+    // C_Project.Value holds 40 characters; legacy cuts a longer one without a word (PO.java:1078) and the next push would not find it: the building's part gives way
+    function _projectOf(own) { var end = own ? ' · ' + own : ''; return end ? String(A.activeBuilding).slice(0, Math.max(1, 40 - end.length)) + end : A.activeBuilding; }
     function _pushBasis(set, opts) {
       var PF = global.ProjFold, sched4D = null, st = _ownSteps(set), apart = null;
       if (st) {
@@ -553,9 +563,9 @@
         }
         return _persistErpDb(db).then(function (ok) {
           console.log('[RP-C] §PROJ_PUSH_PERSIST opfs=' + ok + ' store=bim_project_orders.db');
-          var revised = ctrl ? Number(ctrl.contract.revised) : Number(r.plannedAmt), notSet = _notSet(priced.rows);
+          var revised = ctrl ? Number(ctrl.contract.revised) : Number(r.plannedAmt), notSet = _notSet(priced.rows), told = (notSet ? ' · rate not set for ' + notSet + ' elements' : '') + apartText;   // said after the answer of the real iDempiere too, which writes the status anew
           if (A.status) A.status.textContent = 'Project Order: ' + r.created.lines + ' lines · contract ' + D.cur() + ' ' +
-            revised.toLocaleString(undefined, { maximumFractionDigits: 0 }) + (notSet ? ' · rate not set for ' + notSet + ' elements' : '') + apartText + (ok ? ' (saved)' : '');
+            revised.toLocaleString(undefined, { maximumFractionDigits: 0 }) + told + (ok ? ' (saved)' : '');
           // BIM→Project (find-erp-deeplink): surface the created record's deep-link at the ERP spot. The OPFS
           // store above is overlaid onto GardenWorld at iDempiere boot (bim_orders_overlay.js), so this URL
           // lands on the real C_Project (window 130) AFTER the standard GW login (role/access kept by design).
@@ -565,9 +575,7 @@
             _pushSfx('erp_pushed');   // happy chime — Project Order folded + deep-link ready
             console.log('[RP-C] §PROJ_PUSH_LINK project=' + r.projectId + ' order=' + (r.orderId || '-') + ' url=' + url);
           }
-          // the real iDempiere finds a line by phase, product and task (erp_rest_push.js): the second item of one step would be taken for the first. Until it reads the tag (§B7 part 5) these are not sent, and it is said
-          if (basis.own) { console.log('[RP-C] §PROJ_PUSH_LEGACY_SKIP project="' + building + '" reason=tagged-lines'); var to = _legacyTarget(); if (to && to.base && A.status) A.status.textContent += ' · not sent to iDempiere'; return; }
-          return _pushLegacy(db, building).then(function (sent) { if (sent && apart && A.status) A.status.textContent += apartText; return sent; });   // §8.6 P5: the local fold is done and persisted — now the real iDempiere (if there is a target)
+          return _pushLegacy(db, building).then(function (sent) { if (sent && told && A.status) A.status.textContent += told; return sent; });   // §8.6 P5: the local fold is done and persisted — now the real iDempiere (if there is a target)
         });
       }).catch(function (e) { _pushReject('Project Order push failed: ' + (e && e.message)); console.log('[RP-C] §PROJ_PUSH_ERR ' + (e && e.stack || e)); });
     }

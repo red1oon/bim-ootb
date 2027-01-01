@@ -143,6 +143,18 @@ function _scalar(db, sql, params) {
     if (ap == null) ap = _scalar(db, "SELECT v_liability_acct FROM C_AcctSchema_Default WHERE C_AcctSchema_ID=?", [as]);
     return { acctSchemaId: as, drWip: wip, drExpense: exp, ap: ap };
   }
+  // What legacy's Project window puts into a New record by itself, from the login (GridField.getDefault step 5, "#"+column): the signed-in user, the login's warehouse, the default payment term.
+  // Generate PO refuses a project without them (bim-compiler prompts/datacentre_cabling.md §B7.4; W-FOLD-ITEMS H). One of the three there = a person's hand: none is touched.
+  function _fillHeader(db, projId, CL, OG, U, opts, notes) {
+    function one(sql, p) { try { return _scalar(db, sql, p); } catch (e) { return null; } }   // a store without the table
+    if (one("SELECT COALESCE(SalesRep_ID, M_Warehouse_ID, C_PaymentTerm_ID) FROM C_Project WHERE C_Project_ID=?", [projId]) != null) return;
+    var wh = opts.warehouseId != null ? opts.warehouseId : one("SELECT M_Warehouse_ID FROM AD_OrgInfo WHERE AD_Org_ID=?", [OG]);
+    if (wh == null) wh = one("SELECT M_Warehouse_ID FROM M_Warehouse WHERE AD_Org_ID=? AND IsActive='Y' AND COALESCE(IsInTransit,'N')='N' ORDER BY Name", [OG]);   // Login.getWarehouses :382
+    var pt = opts.paymentTermId != null ? opts.paymentTermId   // Login.loadDefault :701-734
+      : one("SELECT C_PaymentTerm_ID FROM C_PaymentTerm WHERE IsDefault='Y' AND IsActive='Y' AND AD_Client_ID IN (0,?) ORDER BY AD_Client_ID DESC, AD_Org_ID DESC, C_PaymentTerm_ID", [CL]);
+    DictSave.update(db, 'C_Project', { SalesRep_ID: opts.salesRepId != null ? opts.salesRepId : U, M_Warehouse_ID: wh, C_PaymentTerm_ID: pt }, { C_Project_ID: projId });
+    if (wh == null || pt == null) notes.push('NO_HEADER_DEFAULT' + (wh == null ? ' warehouse of organisation ' + OG : '') + (pt == null ? ' default payment term' : '') + ': Generate PO will ask for it');
+  }
   // the primary accounting-schema currency + the conversion (multiply) rate from curId to it.
   // rate '1' when already the acct currency; null when a rate is genuinely absent (→ honest gap note).
   function _convRateToAcct(db, curId) {
@@ -280,6 +292,7 @@ function _scalar(db, sql, params) {
       return { projectId: projId, version: version, created: created, plannedAmt: String(_scalar(db, "SELECT PlannedAmt FROM C_Project WHERE C_Project_ID=?", [projId]) || '0'), plannedQty: Number(_scalar(db, "SELECT PlannedQty FROM C_Project WHERE C_Project_ID=?", [projId]) || 0),
         orderId: null, seqLog: [], notes: notes, currencyId: curId, acctCurrencyId: conv.acctCurId, convRateToAcct: conv.rate, glMap: _glMap(db, opts.bpartnerId) };
     }
+    _fillHeader(db, projId, CL, OG, U, opts, notes);
     notes.push('§PROJ_VERSION project=' + building + ' tag=' + tag + ' state=' + version.state + (version.previous ? ' previous=' + version.previous : '') + (version.replaced ? ' replaced=' + JSON.stringify(version.replaced) : ''));
 
     // canonical phase→seqno from the FULL sequence_rules (min sequence over ALL classes of a phase) —
@@ -506,6 +519,7 @@ function _scalar(db, sql, params) {
         "VALUES (?,?,?,'Y',?,?,?,?,?,?,'N',?,0,0,'N','-','P','N','N',?)",
         [projId, CL, OG, now, U, now, U, building, 'BIM: ' + building, curId, _uu()]);
       created.projects = 1;
+      _fillHeader(db, projId, CL, OG, U, opts, []);
     }
 
     (phases || []).forEach(function (p, i) {
@@ -593,6 +607,8 @@ function _scalar(db, sql, params) {
   function _item(r) { return r.item == null || r.item === '' ? null : String(r.item); }
   function productKey(r) { return r.product ? String(r.product.value) : (r.cls === 'IfcBuildingElementProxy' && r.disc && r.disc.charAt(0) !== '_') ? r.cls + ':' + r.disc : r.cls; }
   function lineKey(r) { var it = _item(r); return productKey(r) + (it == null ? '' : '\u001f' + it + '\u001f'); }
+  // a stored line's description: a tag, or the text the fold writes for a class ("… · 12 ea · per M2", "12 ea · discipline ROAD"), which changes with the count
+  function isTag(description) { return !!description && !/(^| · )\d+ ea · (discipline |per )/.test(String(description)); }
   function lineQty(q) { return Math.round(q * 1000) / 1000; }
   // rows: pricedPerTask's rows (each with taskId when it is in a 4D task). Returns { lines:[{key, product, taskId, rate, qty, amount:BigDecimal, rows}], total:BigDecimal, share(row) -> BigDecimal }.
   // share(row) = the row's part of its line, amount × qty_row / Σ qty_line (10 dp), so any grouping of rows adds up to the lines' exact total.
@@ -623,7 +639,7 @@ function _scalar(db, sql, params) {
     return { rows: out, elements: elements, parts: order.length };
   }
 
-  var API = { _modelTag: _modelTag, _allocator: _allocator, foldProjectOrder: foldProjectOrder, foldAuthoredPhases: foldAuthoredPhases, scheduleFromDb: scheduleFromDb, scheduleFromRun: scheduleFromRun, pricedPerTask: pricedPerTask, lineKey: lineKey, lineQty: lineQty, lineAmounts: lineAmounts, BIM_BASE: BIM_BASE };
+  var API = { _modelTag: _modelTag, _allocator: _allocator, foldProjectOrder: foldProjectOrder, foldAuthoredPhases: foldAuthoredPhases, scheduleFromDb: scheduleFromDb, scheduleFromRun: scheduleFromRun, pricedPerTask: pricedPerTask, lineKey: lineKey, isTag: isTag, lineQty: lineQty, lineAmounts: lineAmounts, BIM_BASE: BIM_BASE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else global.ProjFold = API;
 })(typeof self !== 'undefined' ? self : this);

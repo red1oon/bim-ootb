@@ -56,7 +56,7 @@ const isSet = s => s === 'Pull', AMOUNT = LIST.filter(l => isSet(l.step)).reduce
     add('S8', 'its own project; the building\'s stands untouched beside it', !!house && J(R[1].order[BLD]) === J(house) && house.lines.length === 1);
     add('S9', 'pushed again: asked, nothing added, the same rows', R[2].asked && J(R[2].order) === J(R[1].order));
     add('S10', 'picked with others: left out of the building\'s project, counted and said', R[3].bar.apart && R[3].bar.apart.n === 4 && /4 Zedding items are ordered apart/.test(R[3].status) && R[3].order[BLD].lines.length === 1 && R[3].order[BLD].note.split(',').every(g => !WORK[g]) && J(R[3].order[OWN]) === J(R[2].order[OWN]), R[3].status);
-    add('S11', 'not sent to the real iDempiere, and said (it would drop the second tag of a step)', R[1].sent === R[0].sent && R[0].sent === 1 && /not sent to iDempiere/.test(R[1].status), 'sent=' + R.map(r => r.sent));
+    add('S11', 'sent on to the real iDempiere as any other project (erp_rest_push.js tells the tags apart: §B7.5)', J(R.map(r => r.sent)) === J([1, 2, 3, 4]) && !/not sent/.test(R[1].status), 'sent=' + R.map(r => r.sent));
     return c;
   }
   const SRC = read('common/work_steps.js'), PSRC = read('viewer/find_erp_push.js'), WS = load('common/work_steps.js', SRC);
@@ -71,7 +71,7 @@ const isSet = s => s === 'Pull', AMOUNT = LIST.filter(l => isSet(l.step)).reduce
 
   const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('the text to break stands ' + (s.split(a).length - 1) + ' times: ' + a); return s.replace(a, () => b); };
   const BREAK = [['a step lost', 'S1', 'w', 'got.forEach(function (r) {\n      var disc', "got.filter(function (r) { return r[1] !== 'Test'; }).forEach(function (r) {\n      var disc"], ['the order of the steps', 'S3', 'w', 't.seq == null ? 99 : t.seq; });\n    return', '99; });\n    return'], ['the class\'s rate', 'S5', 'w', 'rt = R[key]', "rt = R[key] || R[r[8]]"],
-    ['another unit\'s rate', 'S5', 'w', ' && rt.unit === r[4]', ''], ['one name for two', 'S1', 'w', "? n + ' ' + r[0] : n", '? n : n'], ['the building\'s project', 'S8', 'p', "(own ? ' · ' + own : '')", "''"], ['the left out not said', 'S10', 'p', "apartText = apart ?", "apartText = false ?"], ['rows counted as elements', 'S6', 'p', 'if (r.item == null) return s + r.count;', 'return s + r.count;']];
+    ['another unit\'s rate', 'S5', 'w', ' && rt.unit === r[4]', ''], ['one name for two', 'S1', 'w', "? n + ' ' + r[0] : n", '? n : n'], ['the building\'s project', 'S8', 'p', "var end = own ? ' · ' + own : '';", "var end = '';"], ['the left out not said', 'S10', 'p', "apartText = apart ?", "apartText = false ?"], ['rows counted as elements', 'S6', 'p', 'if (r.item == null) return s + r.count;', 'return s + r.count;']];
   for (const [what, id, which, a, b] of BREAK) { let hit = []; try { hit = (await claims(which === 'w' ? load('common/work_steps.js', once(SRC, a, b)) : WS, which === 'p' ? once(PSRC, a, b) : PSRC)).filter(c => !c[2]).map(c => c[0]); } catch (e) { hit = ['threw ' + e.message]; }
     if (hit.includes(id)) red++; ck('RED ' + what + ' is caught by ' + id, hit.includes(id), 'failing: ' + (hit.join(' ') || 'none')); }
   out('§W_WORK_STEPS pass=' + pass + ' fail=' + fail + ' red=' + red + '/' + BREAK.length + ' verdict=' + (fail ? 'FAIL' : 'PASS')); process.exit(fail ? 1 : 0);

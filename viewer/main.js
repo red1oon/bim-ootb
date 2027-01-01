@@ -239,7 +239,8 @@ async function initViewer() {
         // init() calls FindErpPush.create() at closure-build time (honest §ERP_PUSH_MODULE_ABSENT
         // no-op if missing, but then every › ERP surface is inert).
         '../common/work_steps.js?v=2699f9e2',
-        'find_erp_push.js?v=b1b8a888',
+        'erp_rest_push.js?v=601164eb',
+        'find_erp_push.js?v=d799f32d',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
