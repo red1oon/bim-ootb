@@ -1,8 +1,8 @@
 {
  "app": "erp", "schema": 1, "sw": "erp/sw.src.js", "cacheVersion": "v0", "depsDeclared": true,
- "depsReview": {"by":"parity lane (five new rows re-read: create_from.js takes LayeredRegistry and AdDisplay at load, create_from_statement.js takes CreateFrom, ModelTrade and AdDisplay at load); 2026-12-27 AI session, offline fix (bim-compiler OFFLINE_HUB_SW_SCOPE_GAP.md §FIRST-VISIT): + sw.js -> common/sw_backfill.js (importScripts in the worker, no page order); 2026-12-27 AI session, §GUARANTEE: the worker half of common/sw_backfill.js reads its worker constants (no page order); 2026-12-28 AI session, §GUARANTEE ERP: the shared page half of common/sw_backfill.js (window.Offline / OFFLINE_DATA, read at call time)","on":"2026-12-27","tool":"64dbd5c2ee3959734974c687c73505617288625ccbf10b5837548074cd44449e"},
+ "depsReview": {"by":"JASAD session 2027-01-01","on":"2027-01-01","tool":"64dbd5c2ee3959734974c687c73505617288625ccbf10b5837548074cd44449e"},
  "modules": {
-  "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md","layer":"plugin"},
+  "capex/adapters.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/ad_callout.js","erp/boot_overlays.js","erp/crud_core.js","erp/db_export_safe.js","erp/kernel_ops.js","erp/ledger_core.js","erp/overlay/boot.js","erp/pipo_packin.js","erp/seed_key.js","erp/seed_patch.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md","layer":"plugin"},
   "capex/dash.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":["capex/adapters.js","capex/tiles.js"],"uses":["capex/pa_tiles.js","erp/ad_callout.js","erp/goal_engine.js","erp/overlay/boot.js"],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md","layer":"plugin"},
   "capex/pa_tiles.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md","layer":"plugin"},
   "capex/tiles.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/CAPEX_DASHBOARD.md","layer":"plugin"},
@@ -398,6 +398,22 @@
   "erp/spike_writepath.html#inline0": {"deps":["erp/erp_kernel.js","erp/erp_postings.js","erp/erp_seam.js"],"uses":["erp/erp_signer.js","erp/kernel_ops.js","erp/overlay/boot.js"],"notDeps":[]}
  },
  "order": {
+  "capex/dash.js": [
+   {"kind":"lazy","as":"../erp/seed_key.js"},
+   {"kind":"lazy","as":"../erp/seed_patch.js"},
+   {"kind":"lazy","as":"../erp/tip_fold.js"},
+   {"kind":"lazy","as":"../erp/crud_core.js"},
+   {"kind":"lazy","as":"../erp/kernel_ops.js"},
+   {"kind":"lazy","as":"../erp/ledger_core.js"},
+   {"kind":"lazy","as":"../erp/ad_bim_link_rows.js"},
+   {"kind":"lazy","as":"../erp/ad_bim_link_overlay.js"},
+   {"kind":"lazy","as":"../erp/bim_orders_overlay.js"},
+   {"kind":"lazy","as":"../erp/ad_ddl_notnull.js"},
+   {"kind":"lazy","as":"../erp/ad_notnull_rows.js"},
+   {"kind":"lazy","as":"../erp/ad_seed_equal_overlay.js"},
+   {"kind":"lazy","as":"../erp/boot_overlays.js"},
+   {"kind":"lazy","as":"../erp/pipo_packin.js"}
+  ],
   "capex/index.html": [
    {"kind":"tag","as":"tiles.js"},
    {"kind":"tag","as":"../erp/layered_registry.js"},

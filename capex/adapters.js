@@ -54,6 +54,59 @@
     return fromSqlite(new SQL.Database(new Uint8Array(buf)), { url: url, client: opts && opts.client != null ? opts.client : undefined });
   }
 
+  // ── Source A, this browser's own ERP (bim-compiler prompts/datacentre_cabling.md §B7.11; witness capex/tests/witness_dash_own.js) ──
+  // The ERP page's own start (erp/idempiere.html boot), in memory, by the ERP's own modules: books → patches → overlays → installed packs → signed work. Nothing is written.
+  function idbRead(name, store, ask) {   // ask(objectStore) -> request. A database that is not there is not made: the upgrade is aborted
+    return new Promise(function (ok) {
+      var rq; try { rq = root.indexedDB.open(name); } catch (e) { return ok(null); }
+      rq.onupgradeneeded = function () { rq.transaction.abort(); };
+      rq.onerror = function (ev) { ev.preventDefault(); ok(null); };
+      rq.onsuccess = function () {
+        var d = rq.result; if (!d.objectStoreNames.contains(store)) { d.close(); return ok(null); }
+        var g = ask(d.transaction(store, 'readonly').objectStore(store));
+        g.onsuccess = function () { d.close(); ok(g.result == null ? null : g.result); }; g.onerror = function () { d.close(); ok(null); };
+      };
+    });
+  }
+  async function hasPushed() {   // the file the Viewer's push writes and erp/bim_orders_overlay.js lays over
+    try { await (await (await root.navigator.storage.getDirectory()).getDirectoryHandle('bim_analysis')).getFileHandle('bim_project_orders.db'); return true; } catch (e) { return false; }
+  }
+  async function newCompanies(SQL, db, seedUrl) {   // how many companies these books hold that the shipped file does not
+    var ids = function (d) { var r = d.exec('SELECT AD_Client_ID FROM AD_Client'); return r.length ? r[0].values.map(function (v) { return Number(v[0]); }) : []; };
+    var file = new SQL.Database(new Uint8Array(await (await fetch(seedUrl)).arrayBuffer())), had = ids(file); file.close();
+    return ids(db).filter(function (i) { return had.indexOf(i) < 0; }).length;
+  }
+  // o = { seedUrl, client, modules(name) -> Promise: loads 'key' (erp/seed_key.js) or 'start' (the rest) }. -> the normalised data, or null when this browser's ERP holds no work
+  async function loadOwn(SQL, o) {
+    await o.modules('key');
+    var books = await idbRead('erp_cache', 'blobs', function (s) { return s.get(root.ERP_SEED_KEY); }), entries = await idbRead('glassbowl_kernel_ops', 'ops', function (s) { return s.count(); }), pushed = await hasPushed(),
+      packs = await idbRead('fold_plugins', 'kv', function (s) { return s.get('packs'); }) || {}, reads = ENTITIES.map(function (e) { return COLS[e].table.toLowerCase(); });
+    if (!books && !entries && !pushed) { console.log('§DASH_OWN none (this browser has no ERP data)'); return null; }
+    await o.modules('start');
+    var db = new SQL.Database(new Uint8Array(books || await (await fetch(o.seedUrl)).arrayBuffer())), LC = null, K, i, t0 = Date.now();
+    try {
+      if (entries) {
+        K = root.KernelOps.create();
+        LC = root.LedgerCore.create({ global: root, core: root.CrudCore, kernel: function () { return K; }, withBundle: function (cb) { return cb(db); }, initSql: function () { return Promise.resolve(SQL); } });
+        await new Promise(function (ok) { LC.withSidecar(ok); });
+        if (!LC.SIDE) throw new Error('the ledger could not be opened');
+      }
+      var worked = LC ? LC.sideTables(LC.SIDE).filter(function (t) { return reads.indexOf(t) >= 0; }) : [];   // a sign-in alone writes entries too, on tables this page does not read
+      var companies = pushed || worked.length || Object.keys(packs).length ? 'not asked' : await newCompanies(SQL, db, o.seedUrl);
+      if (companies === 0) { console.log('§DASH_OWN none (the ERP was opened here, no work in it) entries=' + (entries || 0)); return null; }
+      for (i = 0; i < root.BootOverlays.PATCHES.length; i++) {
+        var r = await fetch(o.seedUrl.replace(/[^/]*$/, '') + 'patches/' + root.BootOverlays.PATCHES[i]); if (!r.ok) throw new Error('patch ' + root.BootOverlays.PATCHES[i] + ' HTTP ' + r.status);
+        root.SeedPatch.apply(db, await r.text());
+      }
+      root.ErpExportSafe.registerCoreUdfs(db, root.AdCallout);
+      var laid = await root.BootOverlays.run(db, { page: true, SQL: SQL }); if (laid.errors.length) throw new Error('overlay ' + laid.errors.join(','));
+      Object.keys(packs).forEach(function (id) { var x = root.PipoPackIn.replay(db, packs[id].delta || []); console.log('§DASH_OWN pack=' + id + ' statements=' + x.statements + (x.ok ? '' : ' LEFT OUT ' + x.error)); });
+      var read = function () { return fromSqlite(db, { own: true, client: o.client }); }, out = LC ? LC.withTipQuery(read) : read();
+      console.log('§DASH_OWN read books=' + (books ? 'browser' : 'shipped') + ' pushed=' + pushed + ' companies=' + companies + ' entries=' + (entries || 0) + ' worked=[' + worked.join(',') + ']' + ' ms=' + (Date.now() - t0));
+      return out;
+    } finally { if (LC && LC.SIDE) LC.SIDE.close(); db.close(); }
+  }
+
   // ── Source B ──
   var PATH = '/ADInterface/services/rest/model_adservice/query_data';
   var LEGACY_TYPES = { projects: 'QueryCProject', orgs: 'QueryADOrg', phases: 'QueryCProjectPhase', tasks: 'QueryCProjectTask', lines: 'QueryCProjectLine', phaseRef: 'QueryCPhase', currencies: 'QueryCCurrency', wf: 'QueryADWFActivity', bimdocs: 'QueryBIMDocument', orders: 'QueryCOrder', orderlines: 'QueryCOrderLine', issues: 'QueryCProjectIssue', receipts: 'QueryMInOut', vinvoices: 'QueryCInvoice', payments: 'QueryCPayment', pacalc: 'QueryPAMeasureCalc', rates: 'QueryCConversionRate', convtypes: 'QueryCConversionType', acctschemas: 'QueryCAcctSchema', clientinfo: 'QueryADClientInfo' };
@@ -114,6 +167,6 @@
   }
   async function loadSnapshot(url) { var j = await (await fetch(url)).json(); j.source = 'legacy'; return j; }
 
-  var API = { fromSqlite: fromSqlite, loadSqlite: loadSqlite, loadLegacy: loadLegacy, loadSnapshot: loadSnapshot, parseRows: parseRows, repairCdata: repairCdata, ENTITIES: ENTITIES, COLS: COLS, OPTIONAL: OPTIONAL, LEGACY_TYPES: LEGACY_TYPES };
+  var API = { fromSqlite: fromSqlite, loadSqlite: loadSqlite, loadOwn: loadOwn, loadLegacy: loadLegacy, loadSnapshot: loadSnapshot, parseRows: parseRows, repairCdata: repairCdata, ENTITIES: ENTITIES, COLS: COLS, OPTIONAL: OPTIONAL, LEGACY_TYPES: LEGACY_TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CapexAdapters = API;
 })(typeof window !== 'undefined' ? window : this);
