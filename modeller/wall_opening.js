@@ -64,7 +64,8 @@
   // ---- browser only below ----
   var ctx = null, box = null, fid = null, mark = null;
   function read() { var v = {}; FIELDS.forEach(function (f) { var i = box.querySelector('[data-open="' + f[0] + '"]'); v[f[0]] = i.value.trim() === '' ? NaN : ctx.metres(i.value); }); return v; }
-  function context() { return window.Bonsai.itemdrag._insCtx({}); }
+  var kept = null;   // every row and every shape's box: read once, until the log changes
+  function context() { return kept || (kept = window.Bonsai.itemdrag._insCtx({})); }
   /** The outline of the hole on both faces, and the way from the end it is measured from. */
   function draw() {
     if (mark) { ctx.scene.remove(mark); mark.traverse(function (o) { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); mark = null; } ctx.dimLabelHide(); if (fid == null) return;
@@ -82,12 +83,12 @@
       var fresh = false; i.addEventListener('focus', function () { fresh = true; i.select(); }); i.addEventListener('mouseup', function (e) { if (fresh) { e.preventDefault(); fresh = false; } });   // the first click marks the value, so what is typed replaces it
       i.addEventListener('input', draw);
       i.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close('left'); } else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); cut(read()); } }); });
-    ctx.row.insertBefore(box, ctx.row.firstChild); window.addEventListener('dagevu:select', function (e) { if (fid != null && String(e.detail && e.detail.fid) !== String(fid)) close('another selection'); }); window.addEventListener('bonsai:oplog', function () { if (fid != null && !window.Bonsai.meshFor(fid)) close('the wall is gone'); });
+    ctx.row.insertBefore(box, ctx.row.firstChild); window.addEventListener('dagevu:select', function (e) { if (fid != null && String(e.detail && e.detail.fid) !== String(fid)) close('another selection'); }); window.addEventListener('bonsai:oplog', function () { kept = null; if (fid != null && !window.Bonsai.meshFor(fid)) close('the wall is gone'); });
   }
-  function close(why) { if (fid == null) return; fid = null; box.style.display = 'none'; draw(); ctx.btn.classList.remove('on'); console.log(TAG + ' closed (' + why + ')'); }
+  function close(why) { if (fid == null) return; fid = null; kept = null; box.style.display = 'none'; draw(); ctx.btn.classList.remove('on'); console.log(TAG + ' closed (' + why + ')'); }
   /** Open the boxes on a wall. @returns {boolean} false when it is no wall that can be measured (the caller cuts as before) */
   function open(c, f) {
-    ctx = c; if (!box) build(); if (fid != null) { close('pressed again'); return true; } var C = context(), L = /^IfcWall/.test(C.classByFid[f] || '') || C.wallByFid[f] ? lineOf(C, f, window.WallGeom) : null; if (!L) return false;
+    ctx = c; if (!box) build(); if (fid != null) { close('pressed again'); return true; } kept = null; var C = context(), L = /^IfcWall/.test(C.classByFid[f] || '') || C.wallByFid[f] ? lineOf(C, f, window.WallGeom) : null; if (!L) return false;
     fid = f; var free = offer(L, function (q) { return plan(C, f, q, window.WallGeom, window.CutMove, window.BonsaiItemDrag.planInsertWithOpening).ok; }), v = free || propose(L); FIELDS.forEach(function (q) { box.querySelector('[data-open="' + q[0] + '"]').value = v[q[0]]; }); box.style.display = 'flex'; ctx.btn.classList.add('on'); draw(); box.querySelector('input').focus();
     ctx.setStat((free ? 'Opening: ' : 'Opening: no free place found in this wall for one of the usual size; ') + 'type its width, height and place, then Enter. The wall is ' + m2(L.len) + ' long and ' + m2(L.height) + ' high'); console.log(TAG + ' open fid=' + f + ' len=' + L.len.toFixed(4) + ' height=' + L.height.toFixed(4) + (L.arc ? ' curved' : '')); return true;
   }
