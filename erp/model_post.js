@@ -248,7 +248,7 @@
     if (f.qty != null) { var q = D(f.qty).multiply(mult).negate(); if (nz(fl.c_uom_id)) { var u = trx.get('c_uom', fl.c_uom_id); q = q.setScale(u ? Number(u.stdprecision) : 0, HU); } fl.qty = N(q); }
     return true;
   }
-  // MMatchPO.isReversal :1431-1438 / MMatchInv.isReversal :459-466: the LATER of the two rows that point at each other
+  // MMatchPO.isReversal :1431-1438 / MMatchInv.isReversal :459-466 (and Doc_Invoice :611): the LATER of the two rows that point at each other
   function isReversalMatch(table, m) { return nz(m.reversal_id) && mc().seqCmp(m[table + '_id'], m.reversal_id) > 0; }
   function productAcct(trx, productId, col, as) { return vc(trx, 'm_product_acct', col, 'm_product_id', productId, as.c_acctschema_id); }
   function isService(p) { return p && p.producttype !== 'I'; }                                         // MProduct.isService
@@ -494,10 +494,11 @@
   function Doc_InvoiceAPI(trx, inv, as, F, dt, base, hasDesc) {
     var cm = dt.docbasetype === 'APC', cur = inv.c_currency_id, sch = as.c_acctschema_id, named = function (m) { F.err = m + ' — named'; return false; };
     if (Y(inv.istaxincluded)) return named((cm ? 'APC ' : 'API ')+'tax-included invoice not ported (loadLines :213-300)');
-    if (nz(inv.reversal_id)) return named((cm ? 'APC ' : 'API ')+'invoice reversal not ported (updateReverseLine)');
+    if (isReversalMatch('c_invoice', inv)) return named((cm ? 'APC ' : 'API ')+'invoice reversal not ported (updateReverseLine)');   // the reversed one itself posts as it did (:611 Reversal_ID < C_Invoice_ID)
     if (nz(inv.chargeamt) && D(inv.chargeamt).signum() !== 0) return named((cm ? 'APC ' : 'API ')+'header charge not ported');
     if (Y(as.istradediscountposted)) return named((cm ? 'APC ' : 'API ')+'trade-discount posting not ported');
     var taxes = trx.find('c_invoicetax', { c_invoice_id: inv.c_invoice_id }), i;
+    var dims = function (l) { var o = {}; DIMCOLS.forEach(function (c) { if (c !== 'c_bpartner_id') o[c] = l && nz(l[c]) ? l[c] : nz(inv[c]) ? inv[c] : null; }); return o; }; base = Object.assign({}, base, dims(null));   // FactLine.setDocumentInfo :433-497 the line's own project, phase, campaign ... else the invoice's
     for (i = 0; i < taxes.length; i++) { var tx = trx.get('c_tax', taxes[i].c_tax_id); if (tx && (Y(tx.issummary) || Y(tx.issalestax))) return named((cm ? 'APC ' : 'API ')+'summary / sales-expense tax not ported'); }
     taxes.forEach(function (t) { F.line(ACCT.taxCredit(trx, t.c_tax_id, sch), cur, cm ? null : t.taxamt, cm ? t.taxamt : null, Object.assign({ c_tax_id: t.c_tax_id, qty: 0 }, base)); });   // APC: the same account on the CR side (:775-)
     var lines = trx.find('c_invoiceline', { c_invoice_id: inv.c_invoice_id }, ['line']).filter(function (l) { return !Y(l.isdescription); });
@@ -505,12 +506,12 @@
       var l = lines[i], prod = nz(l.m_product_id) ? T.product(trx, l.m_product_id) : null, item = !!prod && T.isItem(prod), acct;
       var lc = []; try { lc = trx.q('SELECT 1 AS x FROM c_landedcost WHERE c_invoiceline_id=?', [l.c_invoiceline_id]); } catch (e) { lc = []; }
       if (lc.length) return named((cm ? 'APC ' : 'API ')+'landed cost not ported');
-      if (prod && !item) return named((cm ? 'APC ' : 'API ')+'service-product line (MCostDetail.createInvoice) not ported');
       if (item) acct = ACCT.inventoryClearing(trx, l.m_product_id, sch);
       else if (nz(l.c_charge_id)) acct = ACCT.chargeExpense(trx, l.c_charge_id, sch);
       else acct = ACCT.expense(trx, l.m_product_id, sch);
       F.line(acct, cur, cm ? null : l.linenetamt, cm ? l.linenetamt : null, Object.assign({}, base, { line_id: l.c_invoiceline_id, m_product_id: l.m_product_id, c_uom_id: l.c_uom_id, c_tax_id: l.c_tax_id, qty: N(cm ? D(l.qtyinvoiced).negate() : D(l.qtyinvoiced)),   // DocLine.setQty: credit memo negates, then a purchase keeps the sign
-        description: inv.documentno + ' #' + l.line + (hasDesc(l.description) ? ' (' + l.description + ')' : hasDesc(inv.description) ? ' (' + inv.description + ')' : '') }));
+        description: inv.documentno + ' #' + l.line + (hasDesc(l.description) ? ' (' + l.description + ')' : hasDesc(inv.description) ? ' (' + inv.description + ')' : '') }, dims(l)));
+      if (prod && !item && !mc().createInvoice(trx, as, l.ad_org_id, l.m_product_id, l.m_attributesetinstance_id || 0, l.c_invoiceline_id, 0, cm ? D(l.linenetamt).negate() : D(l.linenetamt), cm ? D(l.qtyinvoiced).negate() : D(l.qtyinvoiced), l.description, inv.dateacct, 0)) { F.err = 'Failed to create cost detail record'; return false; }   // a service (:711-729, :839-857): its cost detail is made here, in the invoice's currency; its match turns it into the schema's
     }
     var gross = D(inv.grandtotal), liab = ACCT.liability(trx, inv.c_bpartner_id, sch);          // payables == payablesServices (Doc_Invoice :713-718): the whole GrandTotal on one account
     var crSide = !cm;                                                                          // APC: Liability DR (:~875) instead of CR
@@ -1347,7 +1348,7 @@
         var old = trx.find('fact_acct', { ad_table_id: tid, record_id: doc[key], c_acctschema_id: as.c_acctschema_id });
         if (old.length) {
           var hasHist = true; try { trx.q('SELECT 1 FROM t_fact_acct_history LIMIT 1'); } catch (e) { hasHist = false; }
-          old.forEach(function (f) { if (hasHist) { var h = Object.assign({}, f); trx.insert('t_fact_acct_history', h); } trx.del('fact_acct', f); });
+          old.forEach(function (f) { if (hasHist) { var h = Object.assign({}, f); if (ML.isNewId(h.fact_acct_id)) delete h.fact_acct_id;   /* booked and taken back in one transaction: that row never gets an id */ trx.insert('t_fact_acct_history', h); } trx.del('fact_acct', f); });
           if (!hasHist) trx.say('§MODEL-UNPORTED-DEP T_Fact_Acct_History table absent in this DB — repost backup of ' + old.length + ' facts not written');
           trx.say('§MODEL-POST repost table=' + table + ' id=' + doc[key] + ' schema=' + as.c_acctschema_id + ' deleted=' + old.length);
         }

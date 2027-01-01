@@ -371,13 +371,13 @@
         if (mx != null && mx > today) today = mx;
         r.isbackdate = day(r.dateacct) < today ? 'Y' : 'N';
       }
-      h.row = trx.insert('m_costdetail', ML.newPO(trx, 'm_costdetail', r)); h.isNew = false;
+      h.row = Object.assign({}, trx.insert('m_costdetail', ML.newPO(trx, 'm_costdetail', r))); h.isNew = false;   // a copy: cdSet writes on h.row, and the Trx must still see the old value at the next save
     } else {
       // h.row was mutated by cdSet as the Java setters do; Trx.update must see the PRE-change row (its old values) or it records no change
       // (§MODEL-COST-UPD: CostCreate re-processed details were never written — 'upd 2/0'). h.orig holds the pre-change value of each touched column.
       var base = Object.assign({}, h.row, h.orig || {});
       trx.update('m_costdetail', base, h.changes || {});
-      h.row = trx.get('m_costdetail', base.m_costdetail_id) || h.row;
+      h.row = Object.assign({}, trx.get('m_costdetail', base.m_costdetail_id) || h.row);
     }
     h.changes = {}; h.orig = {};
     return true;
