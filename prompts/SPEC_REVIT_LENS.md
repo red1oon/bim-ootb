@@ -340,6 +340,27 @@ a drawing tool started on an empty page read a log that was not there yet (`desi
 **After that, in order:** ~~those runs~~ · the `?v=` codes (`node scripts/gen_manifest.js --write modeller`; three new lazy files stand with `?v=00000000`, a fourth is in `bonsai_kernel.js`) · the swing of the library's doors, read from their source files by `harvest_library.js`, so that Swap hinges works on them and the plan knows them ·
 the View tab's face, where the Project Browser and Properties switches have their rows · Copy into wall and the Palette with a door that was turned over.
 
+### §10.7 What a second reader found before this batch went live, and the cabling walker with it (2027-01-01)
+Read by someone who had not written it. Each line: what went wrong, the rule now, the row that is red without it.
+| # | what went wrong | the rule now | proof |
+|---|---|---|---|
+| 1 | The cabling panel left open while another building was opened: "Yes, keep" wrote the first building's cables into the second one's log, "Save for the Viewer" into its file | The panel belongs to the building it read. Another building opened, or Clear, closes it and takes its lines off the screen | W-CABLE-WALKER W11 |
+| 2 | A wall drawn as load-bearing, unticked, then split: the second piece said Yes again, in the IFC too. And a mark put on one piece later showed on the other | A piece is written with what its wall says at that moment; after that each piece has its own mark | W-STRUCTURAL-MARK S16, S17 |
+| 3 | Measure pressed while Insert, Paste, Route or Sketch was on: one click set down a part and took a point. The same the other way round | One tool has the hand at a time: Measure puts away what is on, and any other tool puts Measure away | W-MEASURE M14, M15 over the 13 tools with a button, M16 over paste, mirror and split |
+| 4 | "Gap a joint may close" set to 0 walked with 1 m, while the panel and the saved file said 0 | 0 means 0: ends at one point or pushed into each other still join, no gap is closed | W-JOINT-WALK J5, three cases more |
+| 5 | Many walls selected on a large building: the log was read again for each of them (500 walls, 35,000 rows: half a second at every click) | The log is read once for a look, whatever is selected; a part that takes no mark ends the look | W-STRUCTURAL-MARK S18 (reads counted, not seconds) |
+| 6 | Measure went through the opened file's own trays and pipes and took the wall behind them, without a word | They are met like any other part, their corners and edges too | W-CABLE-WALKER W12 |
+| 7 | The Opening tool read the whole log and every shape again at each key typed | Once, until the log changes | W-WALL-OPENING O14 |
+| 8 | If the mark's file could not be loaded once, every export and drawing tool failed until the page was loaded again | The next press tries again | read in the code, no row: `modeller.html markLib` |
+A door turned over and then copied stands a little off (the same reader's seventh finding): §12's work, where a copy takes the turn with it.
+**Left open, older than this batch:** two other tools can still both be on (Insert, then Route); only Measure asks.
+
+### §10.8 A panel never stands over the tool tray (2027-01-01)
+**What went wrong:** the Cabling panel stood at a fixed place in the top right corner, over the tray's right edge: with it open, the tools of a group there (Clear, and Open when File is open) could not be clicked. The Schedule panel had the same fault once and got a measure of its own (`schedule_panel.js _place`); a third panel would have needed a third copy.
+**The rule now:** the tray owns the place beside it. `ToolRail.keepFree(el)` is asked once by a panel: the tray puts it below its top row and to the left of its right edge, and again whenever the tray is laid out (a group opened or closed, the window resized, the ribbon switched). The place comes from the tray's own numbers, not from a reading of the screen. A panel that is gone is forgotten.
+**Who asks:** the Cabling panel. The Schedule panel keeps its own measure until §14 lands (the same file is being changed there: it takes the tray's rule with that change, and its measure and resize listener go). Prior art: our own `schedule_panel.js _place` (W-DESIGNER-CHAIN PART=4); none looked for outside.
+**Proof:** W-CABLE-WALKER W13: with the panel open and each group opened in turn, the middle of every tool and head in sight is that button itself, not the panel. Red without the rule: the panel at its old fixed place (`CW_BREAK=overtray`). W12's red of the ninth close was the test's own: on a 25 mm pipe its click, 4 pixels inside the corner, lay at the far corner; the click now stays within a quarter of the part's width.
+
 ## §14 A schedule for one category (§4e named it "not in this slice"; specified before the code, 2027-01-01)
 **Issue:** Schedules held one list for the whole building, of doors, windows and drawn walls. Who wants the doors with their sizes, or the rooms, could not get them.
 

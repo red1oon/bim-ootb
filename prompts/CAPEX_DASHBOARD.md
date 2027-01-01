@@ -501,3 +501,18 @@ plugin pack 1.0.9 (`capex/plugin/capex_2pack_source.mjs` PACKS, `node erp/tools/
 **Witness (node):** the twin kernel DB (`erp/tests/dd_common.js` boot) + every CAPEX script in name order + a second tenant (17, MYR schema, 1 project):
 before the new script, client 17 -> PA errors "not installed" (the defect); after it, client 17 -> PA judged > 0, 0 errors, Total Projects = 1; client 11
 -> its own project count, unchanged. BREAK=skip leaves the new script out -> FAIL.
+
+## §WORK-RECEIVED (2027-01-01, cabling lane B7 part 6) — how much of the work ordered from contractors is received, in money and as a share, for the project and by phase; spec, then `capex/tests/witness_work_received.js`
+**Issue:** a contractor's purchase order on a project is received in part. Committed (contract) and the supply chain show the order; Actual, Physical and every figure by phase stay 0. `C_Project.CommittedAmt` / `InvoicedAmt`
+never move for a purchase order on legacy (measured, 27 of 27), so nothing is read from there.
+**Rule:** received = SUM(`C_OrderLine.QtyDelivered` x `PriceActual`), ordered = SUM(`LineNetAmt`) (the line's own money, `MOrderLine.java:365-371`, before tax), over the same orders as row 1000078 CAPEX Contract Committed
+(purchase, `CO`, on a project), per currency. Seven `PA_MeasureCalc` rows 1000090-1000096 (`202701011800_CAPEX-WORK-RECEIVED.sql`, pack 1.1.0, born at System), no formula in code.
+**By phase:** an order line made by Generate PO has no phase. Its project line has one and names the order: same `C_OrderPO_ID`, `M_Product_ID`, `Description`. No such line, or lines that disagree = "no phase", never dropped;
+a line found more than once is said and counted once. Asked with `#C_ProjectPhase_ID` in the context, only when one project is chosen (the project page).
+**States:** order lines not served = "not available" · rows not installed = "CAPEX PA rows not installed", and every other tile stays (`pa_tiles.js WORK` is bound apart from `BIND`) · project lines read without the four columns = the whole
+figure, "not available by phase" · no completed purchase order = "no data".
+**Known limits:** a CLOSED order (`CL`) leaves the contract figure, so it leaves this one too; if `CL` is ever let in, note that closing appends "Close (n)" to the line's description (`MOrder.java:2928`), which breaks the key.
+The contract figure is `GrandTotal`, with tax; the share is of the lines, without.
+**Legacy:** read types `capex/legacy/ws/work/` (`QueryCOrderLine` + four outputs on `QueryCProjectLine`), not yet run on a server.
+**Stored expectations changed, and why:** `pa_flat_golden.json`: three new keys in each of the 11 cases, all "no data (not available)" (the sample snapshot holds no order lines); no recorded value touched · `witness_capex_system_defs.js`: 49 rows
+at System → 56, the 7 new ones are born there · `witness_pa_render.js` B1, B2: the packs 1.0.0 to 1.1.0.

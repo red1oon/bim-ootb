@@ -243,6 +243,7 @@ const PRECACHE_ASSETS = [
   'family_conventions.json',
   'host_hole.js',
   'designer_palette.js',   // §PALETTE (SPEC_DESIGNER_PARITY.md §5): the palette panel + store (lazy: Palette / Wall click)
+  'schedule_category.js',
   'schedule_panel.js',
   'section_plane.js',
   'structural_mark.js',
