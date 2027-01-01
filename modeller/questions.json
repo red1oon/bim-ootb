@@ -43,7 +43,7 @@
   {"question":"writes _px_drop","owners":["modeller/ifc_open_db.js"]},
   {"question":"writes c_order","owners":["modeller/proj_order_ui.js"]},
   {"question":"writes component_geometries","owners":["modeller/cable_elements.js","modeller/dxf2bim/ifc_extract_core.js","modeller/ifc_open_db.js"]},
-  {"question":"writes door_operation","owners":["modeller/dxf2bim/ifc_extract_core.js"]},
+  {"question":"writes door_operation","owners":["modeller/dxf2bim/ifc_extract_core.js","modeller/tools/harvest_library.js"]},
   {"question":"writes drawn_equipment","owners":["modeller/drawn_mains.js"]},
   {"question":"writes drawn_equipment_rule","owners":["modeller/tools/mains_to_db.js"]},
   {"question":"writes drawn_equipment_size","owners":["modeller/tools/mains_to_db.js"]},

@@ -17,7 +17,7 @@ const FREE = "('IfcFurnitureType','IfcSystemFurnitureElementType','IfcSanitaryTe
 async function one() {
   const P = await require('./node_page.js').page({ src: SRC, also: ['designer_palette.js'] }), w = window, O = P.O, B = w.Bonsai, PL = w.DesignerPalette, L = B.library, op = await P.openResident(key);
   if (!op) { inc++; console.log(T + 'INCONCLUSIVE ' + key + ' | served geometry not found'); return; }
-  globalThis.indexedDB = memoryIdb(); w.OpenBuildingDb = { get: async () => op.db }; await PL.addModelTypes(); delete globalThis.indexedDB;   // the op-log has its own store: not this one
+  globalThis.indexedDB = memoryIdb(); Object.assign(w.OpenBuildingDb, { get: async () => op.db, now: () => op.db }); await PL.addModelTypes(); delete globalThis.indexedDB;   // the op-log has its own store: not this one
   const want = op.db.exec('SELECT count(*) FROM (SELECT DISTINCT d.type_guid FROM element_type_def d JOIN element_type t ON t.type_guid = d.type_guid WHERE d.type_class IN ' + FREE + ')')[0].values[0][0];
   // two types of one name on one mesh are one entry (the store's key): the oracle counts name + mesh off the scene, a type with no upright mesh by name
   const occ = op.db.exec("SELECT d.type_class, CASE WHEN instr(m.element_name, ':' || d.name) > 1 AND substr(m.element_name, 1, instr(m.element_name, ':' || d.name) - 1) <> d.name THEN substr(m.element_name, 1, instr(m.element_name, ':' || d.name) + length(d.name)) ELSE d.name END, d.type_guid, t.guid FROM element_type_def d JOIN element_type t ON t.type_guid = d.type_guid JOIN elements_meta m ON m.guid = t.guid WHERE d.type_class IN " + FREE + ' ORDER BY t.guid')[0].values, by = {}, fid = g => (w.__arcFidByGuid || {})[g];
