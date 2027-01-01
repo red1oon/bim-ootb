@@ -7,6 +7,7 @@
 // CLAIMS, one a fault:
 //   5 ISSUE "Generate PO's result has no link to the order it made, and 500 lines of the same words". Claim: each line of the answer shows the order's date, the order line's number and the order as a link, and the link opens that order
 //     (legacy: ProjectGenPO.java addBufferLog(order, DateOrdered, Line, text, Table_ID, Record_ID); ProcessDialog.appendRecordLogInfo draws date, number and a DocumentLink).
+//   3 ISSUE "the CAPEX Dashboard plugin is not offered; its address must be typed". Claim: System sees it by name under "Available on this page"; one press installs and starts it, its dashboard rows are there, and it is offered no more.
 //   7 ISSUE "the Dashboard's Projects list does not open a project". Claim: in the Projects list and in the Budget list every project's name is a link, and pressing it opens that project's page.
 // INCONCLUSIVE, never PASS: a section that judged nothing. Run: node devtools/code-facts/code-facts.js run erp/tests/witness_cabling_faults.js     (FAULTS=5,7 = only those)
 'use strict';
@@ -18,6 +19,7 @@ const TODAY = '2027-01-01', NAME = 'FAULTS_CABLES', CABLES = 3, VENDOR = 114, PR
 let brk = null, url = '', br = null;
 /** Red controls: one text of one served file put back. A text that is not there stops the section: a control that changes nothing proves nothing. */
 const BREAKS = { nokeys: ['/erp/idempiere.html', '_logKeys(res.result, cr); show = draw;', 'show = draw;'],
+  nooffer: ['/erp/osgi_console.js', "id: 'org.bimootb.capex', name: 'CAPEX Dashboard'", "id: 'org.bimootb.none', name: 'none'"],
   noprojlink: ['/capex/dash.js', "projLink(p.C_Project_ID, p.Value)", 'esc(p.Value)'] };
 
 /** The project the Viewer pushes: CABLES cables of one step; each line names its cable. */
@@ -74,6 +76,13 @@ const FAULT = {
       const at = await p.evaluate(() => ((document.querySelector('input[data-col="documentno"]') || {}).value || '') + '|' + ((document.querySelector('.idmp-procresult') || {}).offsetParent ? 'result' : 'window'));
       ck('pressed, the order opens', o.no && at === o.no + '|window', { at, zoom: p.logs.filter(t => /^§ZOOM /.test(t)).slice(-1)[0], errs: p.errs.slice(0, 2) });
     } finally { await p.cx.close(); } return R; } },
+  3: { red: 'nooffer', rows: async () => { const cx = await br.newContext({ viewport: { width: 1500, height: 900 }, serviceWorkers: 'block' }), R = [], ck = (claim, ok, got) => R.push({ claim, ok: !!ok, got: J(got).slice(0, 600) });
+    try { const p = await signIn(await open(cx, '/erp/idempiere.html'), 'System', 'System'); await p.evaluate(() => window.PluginRelease.open()); await p.waitForSelector('#pr-root .oc', { timeout: 60000 });
+      const offers = () => p.evaluate(() => ({ offers: [].map.call(document.querySelectorAll('#pr-root [data-oc-offerrow]'), e => e.getAttribute('data-oc-offerrow') + ' ' + e.querySelector('b').textContent), there: [].map.call(document.querySelectorAll('#pr-root .oc-t tbody tr'), r => r.textContent.replace(/\s+/g, ' ')).filter(t => /capex/i.test(t)), rows: window.__idmpDb.exec('SELECT COUNT(*) FROM pa_measurecalc')[0].values[0][0] }));
+      const a = await offers(); ck('the CAPEX Dashboard is offered by its name', a.offers.some(x => x === 'org.bimootb.capex CAPEX Dashboard') && !a.there.length, a);
+      const b = p.locator('#pr-root [data-oc-offer="org.bimootb.capex"]'); if (await b.count()) { await b.click(); await p.waitForFunction(() => /CAPEX/.test((document.querySelector('#pr-root .oc-t') || {}).textContent || ''), null, { timeout: 120000 }).catch(() => {}); await sleep(3000); }
+      const z = await offers(); ck('one press: installed, Active, its rows there, offered no more', z.there.length === 1 && /Active/.test(z.there[0]) && z.rows > a.rows && !z.offers.some(x => /capex/.test(x)), { before: a.rows, after: z, errs: p.errs.slice(0, 2) });
+    } finally { await cx.close(); } return R; } },
   7: { red: 'noprojlink', rows: async () => { const cx = await br.newContext({ viewport: { width: 1500, height: 900 }, serviceWorkers: 'block' }), R = [], p = await open(cx, '/capex/index.html?today=' + TODAY + '&snapshot=__none.json&db=../erp/ad_seed.db');
     try { await p.waitForFunction(() => window.__capex && window.__capex.rendered, null, { timeout: 120000 });
       for (const list of ['projects', 'budget']) { await p.evaluate(h => { location.hash = h; }, '#' + list); await p.waitForSelector('table[data-tile="' + list + '"]', { timeout: 30000 });
