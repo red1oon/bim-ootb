@@ -306,12 +306,19 @@
       A.dbQuery("SELECT key, value FROM cable_settings").forEach(function(r) { s[r[0]] = Number(r[1]) || 0; });
       return { end: s.end_m || 0, slack: s.slack_pct || 0 };
     }
+    // how many cables each run is, where the list says so (a file made before that column: nothing is said)
+    function _cableCounts() {
+      var n = {}, has = A.dbQuery("SELECT 1 FROM pragma_table_info('cable_runs') WHERE name='cables'").length > 0;
+      if (has) A.dbQuery("SELECT run_id, cables FROM cable_runs WHERE cables > 0").forEach(function(r) { n[r[0]] = r[1]; });
+      return n;
+    }
     function _cableList(endM) {
+      var counts = _cableCounts();
       var nameOf = function(label, guid) { return label || (guid && _elMeta()[guid] ? _elLabel(guid) : ''); };
       return A.dbQuery("SELECT r.run_id, r.metres, r.inferred, r.confirmed, r.why, r.gap_m, c.label_from, c.label_to, c.from_guid, c.to_guid, c.length_m" +
         " FROM cable_routes r LEFT JOIN cable_runs c ON c.run_id = r.run_id").map(function(r) {
         var from = nameOf(r[6], r[8]), to = nameOf(r[7], r[9]), none = NF._t('ui_cable_no_name', '(no name)');
-        return { run: r[0], followed: r[1] != null, walked: r[1], metres: r[1] == null ? null : r[1] + 2 * endM, inferred: r[2] || 0, confirmed: r[3] || 0, why: r[4], gap: r[5], engineer: r[10],
+        return { run: r[0], followed: r[1] != null, walked: r[1], metres: r[1] == null ? null : r[1] + 2 * endM, inferred: r[2] || 0, confirmed: r[3] || 0, why: r[4], gap: r[5], engineer: r[10], cables: counts[r[0]] || 0,
           named: !!from, from: from || none, to: to || none, label: (from || to) ? (from || none) + ' → ' + (to || none) : NF._t('ui_cable_one', 'Cable {n}').replace('{n}', r[0]) };
       }).sort(function(a, b) { return (b.named - a.named) || a.label.localeCompare(b.label, undefined, { numeric: true }) || String(a.run).localeCompare(String(b.run), undefined, { numeric: true }); });
     }
@@ -319,9 +326,11 @@
     // What the person reads about one cable. First line = the two lengths and their difference, taken from the figures as shown so that they add up.
     function _cableTold(c, set) {
       var L = [], r1 = function(v) { return Math.round(v * 10) / 10; };
+      var all = c.cables > 1 && (c.engineer || c.metres) ? NF._t('ui_cable_many', 'This run is {n} cables: {m} to order.').replace('{n}', c.cables).replace('{m}', _cableM((c.engineer || c.metres) * c.cables)) : '';
       var eng = c.engineer == null ? NF._t('ui_cable_no_engineer', 'The engineer gave no length.') : NF._t('ui_cable_engineer', 'Engineer {m}.').replace('{m}', _cableM(c.engineer));
       if (!c.followed) {
         L.push(NF._t('ui_cable_not_followed_why', 'Not followed: {why}.').replace('{why}', _cableWhy(c.why)) + ' ' + eng);
+        if (all) L.push(all);
         if (c.gap != null) L.push(NF._t('ui_cable_gap_m', 'The gap is {m}.').replace('{m}', _cableM(c.gap)));
         return L;
       }
@@ -329,6 +338,7 @@
       if (d != null) first += ' ' + (Math.abs(d) < 0.05 ? NF._t('ui_cable_same', 'The same length.')
         : (d > 0 ? NF._t('ui_cable_longer', 'The route is {m} longer.') : NF._t('ui_cable_shorter', 'The route is {m} shorter.')).replace('{m}', _cableM(Math.abs(d))));
       L.push(first);
+      if (all) L.push(all);
       if (set.end) L.push(NF._t('ui_cable_end', 'The route counts {m} left at each end.').replace('{m}', _cableM(set.end)));
       if (set.slack) L.push(NF._t('ui_cable_slack', 'Slack is apart: {p} % = {m} more.').replace('{p}', set.slack).replace('{m}', _cableM(c.metres * set.slack / 100)));
       if (c.inferred === 1) L.push(NF._t('ui_cable_joint_one', '1 joint on this way was found by the walker, not stated in the model.'));

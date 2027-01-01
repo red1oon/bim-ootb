@@ -26,11 +26,11 @@ const end = (v) => { fs.rmSync(TMP, { recursive: true, force: true }); say('§W_
 // ── the made-up cables: [run, label_from, label_to, from_guid, to_guid, engineer, metres, inferred, confirmed, why, gap_m, points] ──
 const G = '0wkEuT1wr1kOyafLY4vyu$';   // a cabinet of the Duplex: an end with no label takes the element's own name
 const ROWS = [
-  ['1', 'Panel 7', 'Panel 31', null, null, 15, 12.5, 2, 1, null, null, [[1, -2, 0.5], [1, -2, 2.6], [6, -2, 2.6], [6, -9, 2.6], [6, -9, 1]]],
-  ['2', 'Panel 7', 'Panel 9', null, null, null, 7.25, 1, 0, null, null, [[2, -3, 0.5], [2, -3, 2.6], [7, -3, 2.6]]],
+  ['1', 'Panel 7', 'Panel 31', null, null, 15, 12.5, 2, 1, null, null, [[1, -2, 0.5], [1, -2, 2.6], [6, -2, 2.6], [6, -9, 2.6], [6, -9, 1]], 5],
+  ['2', 'Panel 7', 'Panel 9', null, null, null, 7.25, 1, 0, null, null, [[2, -3, 0.5], [2, -3, 2.6], [7, -3, 2.6]], 2],
   ['3', null, null, null, null, 9.1, 11.04, 0, 0, null, null, [[3, -12, 3.5], [3, -12, 5.5], [8, -12, 5.5], [8, -5, 5.5]]],
   ['4', null, 'Panel 12', G, null, 10.3, 6.3, 0, 2, null, null, [[2.9, -11.5, 4.2], [2.9, -6, 4.2]]],
-  ['5', 'Panel 7', 'Chiller 2', null, null, 40, null, null, null, 'to_not_in_model', null, null],
+  ['5', 'Panel 7', 'Chiller 2', null, null, 40, null, null, null, 'to_not_in_model', null, null, 3],
   ['6', 'Panel 9', 'Panel 12', null, null, 22, null, null, null, 'gap', 3.24, null],
   ['7', null, null, null, null, 18, null, null, null, 'from_not_in_model', null, null]];
 const SETTINGS = { reach_m: '1', panel_reach_m: '3', end_m: '2', slack_pct: '5' };
@@ -45,9 +45,10 @@ function expected(rows, settings, names) {
     const [run, lf, lt, gf, gt, eng, metres, inf, conf, why, gap, points] = r, from = lf || names[gf] || '', to = lt || names[gt] || '', e = { run: String(run), points: points || [], followed: metres != null, why, from: from || '(no name)' };
     e.label = from || to ? (from || '(no name)') + ' → ' + (to || '(no name)') : 'Cable ' + run;
     const engineer = eng == null ? 'The engineer gave no length.' : 'Engineer ' + m1(eng) + '.';
-    if (!e.followed) { e.told = ['Not followed: ' + WHY[why] + '. ' + engineer]; if (gap != null) e.told.push('The gap is ' + m1(gap) + '.'); return e; }
+    const n = r[12] || 0, m = eng || (metres == null ? null : metres + 2 * end), all = n > 1 && m ? ['This run is ' + n + ' cables: ' + m1(m * n) + ' to order.'] : [];
+    if (!e.followed) { e.told = ['Not followed: ' + WHY[why] + '. ' + engineer].concat(all); if (gap != null) e.told.push('The gap is ' + m1(gap) + '.'); return e; }
     const shown = metres + 2 * end, d = eng == null ? null : r1(shown) - r1(eng); e.shown = m1(shown);
-    e.told = ['Route ' + m1(shown) + '. ' + engineer + (d == null ? '' : Math.abs(d) < 0.05 ? ' The same length.' : ' The route is ' + m1(Math.abs(d)) + (d > 0 ? ' longer.' : ' shorter.'))];
+    e.told = ['Route ' + m1(shown) + '. ' + engineer + (d == null ? '' : Math.abs(d) < 0.05 ? ' The same length.' : ' The route is ' + m1(Math.abs(d)) + (d > 0 ? ' longer.' : ' shorter.'))].concat(all);
     if (end) e.told.push('The route counts ' + m1(end) + ' left at each end.');
     if (slack) e.told.push('Slack is apart: ' + slack + ' % = ' + m1(shown * slack / 100) + ' more.');
     if (inf) e.told.push(inf === 1 ? '1 joint on this way was found by the walker, not stated in the model.' : inf + ' joints on this way were found by the walker, not stated in the model.');
@@ -62,16 +63,17 @@ function treeOf(exp) {
   Object.keys(t).forEach((k) => t[k].sort()); return t;
 }
 function addCables(db) {
-  db.run('CREATE TABLE cable_runs(run_id TEXT PRIMARY KEY, label_from TEXT, label_to TEXT, from_guid TEXT, to_guid TEXT, length_m REAL)');
+  db.run('CREATE TABLE cable_runs(run_id TEXT PRIMARY KEY, label_from TEXT, label_to TEXT, from_guid TEXT, to_guid TEXT, length_m REAL, cables INTEGER)');
   db.run('CREATE TABLE cable_routes(run_id TEXT PRIMARY KEY, metres REAL, tray_m REAL, drops_m REAL, joints_m REAL, inferred INTEGER, confirmed INTEGER, why TEXT, gap_m REAL, points TEXT)');
   db.run('CREATE TABLE cable_settings(key TEXT PRIMARY KEY, value TEXT)');
-  ROWS.forEach((r) => { db.run('INSERT INTO cable_runs VALUES (?,?,?,?,?,?)', r.slice(0, 6)); db.run('INSERT INTO cable_routes VALUES (?,?,NULL,NULL,NULL,?,?,?,?,?)', [r[0], r[6], r[7], r[8], r[9], r[10], r[11] ? JSON.stringify(r[11]) : null]); });
+  ROWS.forEach((r) => { db.run('INSERT INTO cable_runs VALUES (?,?,?,?,?,?,?)', r.slice(0, 6).concat(r[12] || null)); db.run('INSERT INTO cable_routes VALUES (?,?,NULL,NULL,NULL,?,?,?,?,?)', [r[0], r[6], r[7], r[8], r[9], r[10], r[11] ? JSON.stringify(r[11]) : null]); });
   Object.keys(SETTINGS).forEach((k) => db.run('INSERT INTO cable_settings VALUES (?,?)', [k, SETTINGS[k]]));
 }
 
 const BREAKS = {   // file, text, its replacement, the check that must fail
   wrongrun: ['nf_trees.js', 'SELECT points FROM cable_routes WHERE run_id = ?', 'SELECT points FROM cable_routes WHERE points IS NOT NULL AND run_id <> ?', 'line = the row'],
   noend: ['nf_trees.js', 'r[1] + 2 * endM', 'r[1]', 'the words'],
+  onecable: ['nf_trees.js', "(c.engineer || c.metres) * c.cables", '(c.engineer || c.metres)', 'the words'],
   noclear: ['nf_highlight_cost.js', "A.clearRoutePoints('cable');", '', 'panel closed'],
   always: ['nf_tree_lens.js', 'if (!room) console.log(\'§FEATURE_INPUT feature=find_room', 'cable = true; if (!room) console.log(\'§FEATURE_INPUT feature=find_room', 'no Cable button'] };
 
@@ -167,7 +169,7 @@ async function judgePick(h, rows, e, tag) {
   if (process.env.CABLE_DB) {   // K5
     const db = new SQL.Database(fs.readFileSync(P.need(process.env.CABLE_DB))), q = (s) => { const r = db.exec(s); return r.length ? r[0].values : []; };
     const names = {}; q('SELECT guid, element_name FROM elements_meta WHERE element_name IS NOT NULL').forEach((r) => { names[r[0]] = r[1]; }); const settings = {}; q('SELECT key, value FROM cable_settings').forEach((r) => { settings[r[0]] = r[1]; });
-    const rows = q('SELECT r.run_id, c.label_from, c.label_to, c.from_guid, c.to_guid, c.length_m, r.metres, r.inferred, r.confirmed, r.why, r.gap_m, r.points FROM cable_routes r LEFT JOIN cable_runs c ON c.run_id = r.run_id ORDER BY r.rowid').map((r) => { r[11] = r[11] ? JSON.parse(r[11]) : null; return r; });
+    const rows = q('SELECT r.run_id, c.label_from, c.label_to, c.from_guid, c.to_guid, c.length_m, r.metres, r.inferred, r.confirmed, r.why, r.gap_m, r.points, c.cables FROM cable_routes r LEFT JOIN cable_runs c ON c.run_id = r.run_id ORDER BY r.rowid').map((r) => { r[11] = r[11] ? JSON.parse(r[11]) : null; return r; });
     db.close(); const exp = expected(rows, settings, names), one = (e) => exp.filter((x) => x.label === e.label && x.shown === e.shown).length === 1, ok = exp.filter((e) => e.followed), pick = ok.filter(one), not = exp.filter((e) => !e.followed), N = +(process.env.CABLE_PICKS || 6);
     say('§W_CABLE_READ_REAL rows=' + rows.length + ' followed=' + ok.length + ' metres=' + rows.reduce((s, r) => s + (r[6] || 0), 0).toFixed(1) + ' told apart by name and length=' + pick.length);
     const h = await session(browser, 'K5', () => serveBuilding(path.resolve(process.env.CABLE_DB), { log: () => {} }), null, async (h) => {
