@@ -30,16 +30,18 @@ fn put_f64(b: &mut [u8], p: usize, v: f64) { b[p..p + 8].copy_from_slice(&v.to_l
 
 /// `axis`: a wall's location line as the reader states it, start x y, end x y (feet).
 /// `bbox` and `links` (§RVT-W8-STRETCH): the element's box as the reader states it, and what the reader says it is joined to (its own connectors).
-pub struct El { pub id: u64, pub class: String, pub type_id: Option<i64>, pub host: Option<i64>, pub axis: Option<[f64; 4]>, pub run: Option<Run>, pub bbox: Option<[f64; 6]>, pub links: Vec<u64> }
+/// `at` (§RVT-W9-2025-2026): where the reader found the element's box: the partition's stem, the byte the box marker is counted from.
+pub struct El { pub id: u64, pub class: String, pub type_id: Option<i64>, pub host: Option<i64>, pub axis: Option<[f64; 4]>, pub run: Option<Run>, pub bbox: Option<[f64; 6]>, pub links: Vec<u64>, pub at: Option<(String, usize)> }
 /// §RVT-W8-PIPE-DUCT: what the reader states of a straight pipe or duct (feet): its two ends, their heights above the level, its larger outside size,
-/// the elements joined to it, and where its box stands (the partition's stem, the byte the box marker is counted from).
-pub struct Run { pub ends: [[f64; 3]; 2], pub above: [f64; 2], pub size: f64, pub joined: Vec<u64>, pub at: (String, usize), pub height: f64, pub diameters: Vec<f64>, pub tapped: bool }
-/// One opened file: its inflated partitions (sorted the way rvt-dump's files sort: "Partitions_N.decomp"), its elements, the bbox marker.
+/// the elements joined to it.
+pub struct Run { pub ends: [[f64; 3]; 2], pub above: [f64; 2], pub size: f64, pub joined: Vec<u64>, pub height: f64, pub diameters: Vec<f64>, pub tapped: bool }
+/// One opened file: its inflated partitions (sorted the way rvt-dump's files sort: "Partitions_N.decomp"), its elements.
 pub struct Doc {
     pub parts: Vec<(String, u32, Arc<rvt::compression::InflatedStream>)>,
     pub els: Vec<El>,
-    pub mk: Option<[u8; 8]>,
     pub elemtable: Option<Vec<u8>>,
+    /// §RVT-W9-2025-2026: the partition each element's stored revision leads to (rvt-rs RE-145): which of several saved copies is the current one.
+    pub route: BTreeMap<u64, u32>,
     /// §RVT-W8-STRETCH: owners of records that hold an insulation or lining category; found on first use (covered_by).
     pub coverings: std::sync::OnceLock<BTreeSet<u64>>,
 }
@@ -68,8 +70,7 @@ fn run_of(e: &rvt::walker::DecodedElement, num: &dyn Fn(&str) -> Option<f64>) ->
     let end = |w: &str| Some([num(&format!("{line}_{w}_x"))?, num(&format!("{line}_{w}_y"))?, num(&format!("{line}_{w}_z"))?]);
     let size = [num("m_curve_width"), num("m_curve_height"), num("m_pipe_record_outer_diameter")].into_iter().flatten().fold(0.0, f64::max);
     let diameters = [num("m_curve_width"), num("m_pipe_record_outer_diameter"), num("m_pipe_record_inner_diameter"), num("m_pipe_inner_diameter"), num("m_pipe_radius").map(|r| 2.0 * r)].into_iter().flatten().collect();
-    let at = (format!("{}.decomp", e.provenance.source_stream.as_deref()?.replace('/', "_")), e.byte_range.start);
-    Some(Run { ends: [end("start")?, end("end")?], above: [num(&format!("{above}_start"))?, num(&format!("{above}_end"))?], size, joined: links_of(e), at, height: num("m_curve_height").unwrap_or(0.0), diameters,
+    Some(Run { ends: [end("start")?, end("end")?], above: [num(&format!("{above}_start"))?, num(&format!("{above}_end"))?], size, joined: links_of(e), height: num("m_curve_height").unwrap_or(0.0), diameters,
         // the part's own connector numbers: 0 and 1 are its two ends; a higher one is something joined along it (measured: none of 427 stands at an end)
         tapped: e.fields.iter().any(|(k, _)| k.strip_prefix("m_connector_").and_then(|r| r.strip_suffix("_element")).and_then(|n| n.parse::<u32>().ok()).is_some_and(|n| n > 1)) })
 }
@@ -91,20 +92,10 @@ pub fn open(path: &Path, want_elemtable: bool) -> Result<Doc, String> {
         let inf = rf.inflated_partition(&name).map_err(|e| e.to_string())?;
         if inf.chunk_count() > 0 { parts.push((stem, k, inf)); }
     }
-    // mk = the bbox marker of the first element whose record the reader located (w_rvt_move.py / w_rvt_move_learn.py: the same rule)
-    let mut mk = None;
-    for e in &elements {
-        let (s, en) = (e.byte_range.start, e.byte_range.end);
-        if let Some(st) = e.provenance.source_stream.as_deref() {
-            if en > s {
-                if let Some((_, _, b)) = parts.iter().find(|(stem, _, _)| *stem == format!("{}.decomp", st.replace('/', "_"))) {
-                    let b = b.bytes();
-                    if s + 0x58 <= b.len() { let mut m = [0u8; 8]; m.copy_from_slice(&b[s + 0x50..s + 0x58]); mk = Some(m); }
-                }
-                break;
-            }
-        }
-    }
+    // which partition holds the current copy of each element: the reader's own rule, asked as if every partition held one
+    let every: BTreeSet<u32> = parts.iter().map(|p| p.1).collect();
+    let ask: BTreeMap<u32, BTreeSet<u32>> = elements.iter().filter_map(|e| Some((e.id? as u32, every.clone()))).collect();
+    let route = rvt::research::native_document::current_partitions(&mut rf, &ask).into_iter().map(|(id, p)| (u64::from(id), p)).collect();
     let els = elements.iter().filter_map(|e| {
         let id = e.id? as u64;
         let ps: Vec<Value> = rvt::elements::parameters::parameter_entries_from_decoded(e).iter().map(|p| p.to_json_value()).chain(saved.entries_for(e)).collect();
@@ -116,10 +107,11 @@ pub fn open(path: &Path, want_elemtable: bool) -> Result<Doc, String> {
         // the reader states a part's box as its plan centre, its bottom, and three sizes
         let bbox = match ["m_locationX", "m_locationY", "m_locationZ", "m_bboxWidth", "m_bboxDepth", "m_bboxHeight"].map(num) {
             [Some(x), Some(y), Some(z), Some(w), Some(d), Some(h)] => Some([x - w / 2.0, y - d / 2.0, z, x + w / 2.0, y + d / 2.0, z + h]), _ => None };
-        Some(El { id, class: e.class.clone(), type_id, host, axis, run, bbox, links: links_of(e) })
+        let at = e.provenance.source_stream.as_deref().filter(|_| e.byte_range.end > e.byte_range.start).map(|st| (format!("{}.decomp", st.replace('/', "_")), e.byte_range.start));
+        Some(El { id, class: e.class.clone(), type_id, host, axis, run, bbox, links: links_of(e), at })
     }).collect();
     let elemtable = if want_elemtable { rf.read_stream("Global/ElemTable").ok().and_then(|raw| decompress("Global/ElemTable", &raw)) } else { None };
-    Ok(Doc { parts, els, mk, elemtable, coverings: Default::default() })
+    Ok(Doc { parts, els, elemtable, route, coverings: Default::default() })
 }
 
 /// w_rvt_move.frames(): (channel, position, body size) of the framed items of ONE owner in an inflated partition.
@@ -233,20 +225,17 @@ pub fn wall_points(body: &[u8], bb: &[f64; 6], along: usize, found: &BTreeSet<(u
 pub struct Edit { pub partition: u32, pub channel: Option<u32>, pub owner: u64, pub size: usize, pub body: Vec<u8> }
 pub struct Plan { pub edits: Vec<Edit>, pub streams: Vec<(String, Vec<u8>)>, pub detail: Value, pub guesses: Vec<u32> }
 
-fn header_of(doc: &Doc, eid: u64) -> Option<(usize, usize, usize, [f64; 6])> {   // (part index, pos, size, bbox) of the owner's chain record: the LAST match, as the Python dict keeps
-    let mk = doc.mk?;
-    let mut hit = None;
-    for (pi, (_, _, b)) in doc.parts.iter().enumerate() {
-        let b = b.bytes();
-        for (ch, p, s) in frames(b, eid) {
-            if ch == 101 && p + 0x88 <= b.len() && b[p + 0x50..p + 0x58] == mk {
-                let mut bb = [0f64; 6];
-                for (k, x) in bb.iter_mut().enumerate() { *x = f64le(b, p + 0x58 + 8 * k); }
-                hit = Some((pi, p, s, bb));
-            }
-        }
-    }
-    hit
+/// An element's box: (part index, frame position, body size, box, the box's offset in the body). It stands in the element's chain record: 76 bytes into the
+/// body on the 2024 sample, 956 to 1,484 on a pipe, elsewhere again on Autodesk's own samples. The reader found it; the frame round that place is looked for here.
+fn box_of(doc: &Doc, eid: u64) -> Option<(usize, usize, usize, [f64; 6], usize)> {
+    let (stem, start) = doc.els.iter().find(|e| e.id == eid)?.at.as_ref()?;
+    let at = start + 0x58;
+    let (pi, (_, _, b)) = doc.parts.iter().enumerate().find(|(_, (s, _, _))| s == stem)?;
+    let b = b.bytes();
+    let (_, p, s) = frames(b, eid).into_iter().find(|&(ch, p, s)| ch == 101 && p + 12 <= at && at + 48 <= p + 12 + s)?;
+    let mut bb = [0f64; 6];
+    for (k, x) in bb.iter_mut().enumerate() { *x = f64le(b, at + 8 * k); }
+    ((0..3).all(|k| bb[k].is_finite() && bb[k + 3].is_finite() && bb[k] <= bb[k + 3])).then_some((pi, p, s, bb, at - (p + 12)))
 }
 fn records_of(doc: &Doc, eid: u64) -> Vec<(usize, usize, usize)> {   // (part index, pos, size) of the owner's 102/103-style records over 200 bytes, sorted (size, name, pos)
     let mut recs = Vec::new();
@@ -255,6 +244,18 @@ fn records_of(doc: &Doc, eid: u64) -> Vec<(usize, usize, usize)> {   // (part in
     }
     recs.sort_by(|a, b| (a.2, &doc.parts[a.0].0, a.1).cmp(&(b.2, &doc.parts[b.0].0, b.1)));
     recs
+}
+/// §RVT-W9-2025-2026: a file saved many times keeps an element's older copies in its older partitions. The current ones, by the reader's own rule (RE-145): the
+/// partition the element's stored revision leads to where that holds a copy, else the newest that does. Measured on the 2024 sample against Revit's own
+/// re-save of it: 488 elements have several copies; in the 267 whose copies state different boxes Revit kept the newest. Refused when the box the reader read is not in that partition.
+fn current_records(doc: &Doc, eid: u64, box_part: usize) -> Result<Vec<(usize, usize, usize)>, String> {
+    let tr = records_of(doc, eid);
+    let held: BTreeMap<u32, usize> = tr.iter().fold(BTreeMap::new(), |mut m, r| { *m.entry(doc.parts[r.0].1).or_default() += 1; m });
+    if held.len() < 2 && held.keys().all(|p| *p == doc.parts[box_part].1) { return Ok(tr); }
+    let (Some(routed), Some(newest)) = (doc.route.get(&eid), held.keys().last()) else { return Err("current_copy_unclear (the file keeps several copies of the element and does not say which one is current)".into()) };
+    let now = if held.contains_key(routed) { *routed } else { *newest };
+    if doc.parts[box_part].1 != now || held.values().any(|n| *n > held[&now]) { return Err("current_copy_unclear (the element's box and its data stand in different saved copies)".into()); }
+    Ok(tr.into_iter().filter(|r| doc.parts[r.0].1 == now).collect())
 }
 /// §RVT-MOVE-ORIGIN: the byte offset of the origin (x) of the FIRST instance transform in `body`, by rvt-rs's own rule (RE-87,
 /// `partition_instance_transforms::instance_transform`): nine f64 at any offset within 0x1000 bytes, each |v| <= 1 + 1e-9, rows orthonormal,
@@ -276,17 +277,6 @@ pub fn instance_origin_at(body: &[u8]) -> Option<usize> {
     })
 }
 
-/// A pipe's or duct's box: (part index, frame position, body size, box, the box's offset in the body). It stands in a framed record of the part's own, at no
-/// fixed place (956 to 1,484 bytes in, on the public samples): the reader found it, and the frame around that place is looked for here.
-fn run_box(doc: &Doc, eid: u64, run: &Run) -> Option<(usize, usize, usize, [f64; 6], usize)> {
-    let at = run.at.1 + 0x58;
-    let (pi, (_, _, b)) = doc.parts.iter().enumerate().find(|(_, (stem, _, _))| *stem == run.at.0)?;
-    let b = b.bytes();
-    let (_, p, s) = frames(b, eid).into_iter().find(|&(ch, p, s)| ch == 101 && p + 12 <= at && at + 48 <= p + 12 + s)?;
-    let mut bb = [0f64; 6];
-    for (k, x) in bb.iter_mut().enumerate() { *x = f64le(b, at + 8 * k); }
-    ((0..3).all(|k| bb[k].is_finite() && bb[k + 3].is_finite() && bb[k] <= bb[k + 3])).then_some((pi, p, s, bb, at - (p + 12)))
-}
 fn length(run: &Run) -> f64 { (0..3).map(|k| (run.ends[1][k] - run.ends[0][k]).powi(2)).sum::<f64>().sqrt() }
 /// The places of a straight pipe's or duct's own position in one record: {offset: axis}, and whether each own end was seen. Measured on twin parts
 /// of the public samples (prompts/RVT_LANE_LOG.md §RVT-W8-PIPE-DUCT): the points inside its own box (1 % of its size more: a round duct's box is of
@@ -318,7 +308,7 @@ pub fn run_points(body: &[u8], bb: &[f64; 6], run: &Run) -> (BTreeMap<usize, BTr
 }
 /// Move ONE straight pipe or duct by d (feet). What it is joined to stays where it is; the answer names it.
 fn plan_run(doc: &Doc, eid: u64, run: &Run, d: [f64; 3]) -> Result<Plan, String> {
-    let Some((hp, hpos, hsize, bb, at)) = run_box(doc, eid, run) else { return Err("records_not_found".into()) };
+    let Some((hp, hpos, hsize, bb, at)) = box_of(doc, eid) else { return Err("records_not_found".into()) };
     let tr = records_of(doc, eid);
     if tr.is_empty() { return Err("records_not_found".into()); }
     let reach = length(run).max(1.0);
@@ -509,7 +499,7 @@ pub fn plan_stretch(doc: &Doc, source: &Doc, eid: u64, axis: usize, factor: f64,
         if match (near(&srun.ends[smov]), near(&srun.ends[1 - smov])) { (Some(m), Some(f)) => m <= f, _ => true } { left_open.push(j); }
     }
     if let Some(c) = covered_by(source, eid)? { return Err(format!("insulated_or_lined (element {c} covers it and would keep the old length)")); }
-    let Some((hp, hpos, hsize, bb, at)) = run_box(doc, eid, run) else { return Err("records_not_found".into()) };
+    let Some((hp, hpos, hsize, bb, at)) = box_of(doc, eid) else { return Err("records_not_found".into()) };
     let tr = records_of(doc, eid);
     if tr.is_empty() { return Err("records_not_found".into()); }
     let reach = len.max(new).max(1.0);
@@ -534,9 +524,7 @@ pub fn plan_stretch(doc: &Doc, source: &Doc, eid: u64, axis: usize, factor: f64,
 
 /// The element's header-box centre in feet (the move's sanity check against expect.location_m).
 pub fn centre_ft(doc: &Doc, eid: u64) -> Option<[f64; 3]> {
-    let run = doc.els.iter().find(|e| e.id == eid).and_then(|e| e.run.as_ref());
-    let b = match run { Some(r) => run_box(doc, eid, r).map(|x| x.3), None => header_of(doc, eid).map(|x| x.3) };
-    b.map(|b| [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0])
+    box_of(doc, eid).map(|x| x.3).map(|b| [(b[0] + b[3]) / 2.0, (b[1] + b[4]) / 2.0, (b[2] + b[5]) / 2.0])
 }
 
 /// §RVT-W6-WALL-WITH-OPENINGS (prompts/RVT_LANE_LOG.md): every element `eid` hosts, and what those host in turn, sorted. The reader's own host link.
@@ -568,6 +556,7 @@ pub fn plan_move_group(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String>
 pub fn plan_move(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
     let hosted = hosted_by(doc, eid).len();
     if hosted > 0 { return Err(format!("hosts_others:{hosted}")); }
+    if records_of(doc, eid).iter().map(|r| r.0).collect::<BTreeSet<_>>().len() > 1 { return Err("records_in_different_partitions".into()); }   // the clone writer copies the template's records itself: not measured
     plan_one(doc, eid, d)
 }
 /// w_rvt_move_learn.py --tuples: ONE element by d (feet): every placement copy of every record of the owner + the header box cache.
@@ -578,8 +567,8 @@ fn plan_one(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
         Some((c, _)) if c.starts_with("Flex") => return Err("flexible_not_measured (a flexible pipe or duct is a curve through many points; only straight ones are measured)".into()),   // it reaches the page as the same IFC class
         _ => {}
     }
-    let Some((hp, hpos, hsize, bb)) = header_of(doc, eid) else { return Err("records_not_found".into()) };
-    let tr = records_of(doc, eid);
+    let Some((hp, hpos, hsize, bb, at)) = box_of(doc, eid) else { return Err("records_not_found".into()) };
+    let tr = current_records(doc, eid, hp)?;
     if tr.is_empty() { return Err("records_not_found".into()); }
     let mut per_rec: Vec<Vec<(usize, usize)>> = Vec::new();
     let mut cnt = [0usize; 3];
@@ -620,11 +609,10 @@ fn plan_one(doc: &Doc, eid: u64, d: [f64; 3]) -> Result<Plan, String> {
     let miss: Vec<&str> = (0..3).filter(|&a| d[a] != 0.0 && cnt[a] == 0).map(|a| ["x", "y", "z"][a]).collect();
     if !miss.is_empty() { return Err(format!("no_{}_coordinate_copies (position on that axis is not an absolute copy in the body: host-relative or parametric)", miss.join("_"))); }
     let part = doc.parts[tr[0].0].1;
-    if tr.iter().any(|r| doc.parts[r.0].1 != part) { return Err("records_in_different_partitions".into()); }
-    // header box cache (channel 101): body = item[12..]; the box sits at item 0x58
+    // the chain record's box (channel 101)
     let hb = doc.parts[hp].2.bytes();
     let mut body101 = hb[hpos + 12..hpos + 12 + hsize].to_vec();
-    for k in 0..6 { put_f64(&mut body101, 0x58 - 12 + 8 * k, bb[k] + d[k % 3]); }
+    for k in 0..6 { put_f64(&mut body101, at + 8 * k, bb[k] + d[k % 3]); }
     let mut edits = vec![Edit { partition: part, channel: Some(101), owner: eid, size: hsize, body: body101 }];
     for (k, &(pi, p, s)) in tr.iter().enumerate() {
         let b = doc.parts[pi].2.bytes();
@@ -682,9 +670,9 @@ pub fn plan_delete(doc: &Doc, eid: u64) -> Result<Plan, String> {
     Ok(Plan { edits: vec![], streams: vec![("Global/ElemTable".into(), nd)], detail, guesses: vec![] })
 }
 
-/// Tag (Revit ElementId) -> GlobalIds of the rooted entities that carry it in the reader's IFC (the same rule as twin::tag_ids).
-pub fn tag_gids(ifc: &str) -> HashMap<u64, Vec<String>> {
-    let mut m: HashMap<u64, Vec<String>> = HashMap::new();
+/// Tag (Revit ElementId) -> (GlobalId, IFC class in capitals) of the rooted entities that carry it in the reader's IFC (the same rule as twin::tag_ids).
+pub fn tag_gids(ifc: &str) -> HashMap<u64, Vec<(String, String)>> {
+    let mut m: HashMap<u64, Vec<(String, String)>> = HashMap::new();
     for line in ifc.lines() {
         let l = line.trim_end();
         let Some(rest) = l.strip_prefix('#') else { continue };
@@ -699,7 +687,7 @@ pub fn tag_gids(ifc: &str) -> HashMap<u64, Vec<String>> {
         if a.len() >= 7 {
             let t = a[6];
             if t.len() >= 3 && t.starts_with('\'') && t.ends_with('\'') {
-                if let Ok(v) = t[1..t.len() - 1].parse::<u64>() { m.entry(v).or_default().push(gid.to_string()); }
+                if let Ok(v) = t[1..t.len() - 1].parse::<u64>() { m.entry(v).or_default().push((gid.to_string(), format!("IFC{}", &body[..p]))); }
             }
         }
     }
@@ -742,8 +730,8 @@ mod tests {
     // hosted_by(): a wall's door and what the door hosts, once each; another wall's window is not in it; a loop of hosts ends
     #[test]
     fn hosted_rule() {
-        let el = |id: u64, host: Option<i64>| El { id, class: "Door".into(), type_id: None, host, axis: None, run: None, bbox: None, links: vec![] };
-        let doc = Doc { parts: vec![], els: vec![el(1, None), el(2, Some(1)), el(3, Some(2)), el(4, Some(9)), el(9, None), el(20, Some(21)), el(21, Some(20))], mk: None, elemtable: None, coverings: Default::default() };
+        let el = |id: u64, host: Option<i64>| El { id, class: "Door".into(), type_id: None, host, axis: None, run: None, bbox: None, links: vec![], at: None };
+        let doc = Doc { parts: vec![], els: vec![el(1, None), el(2, Some(1)), el(3, Some(2)), el(4, Some(9)), el(9, None), el(20, Some(21)), el(21, Some(20))], elemtable: None, route: Default::default(), coverings: Default::default() };
         assert_eq!(hosted_by(&doc, 1), vec![2, 3]);
         assert_eq!(hosted_by(&doc, 4), Vec::<u64>::new());
         assert_eq!(hosted_by(&doc, 20), vec![21]);
@@ -764,7 +752,7 @@ mod tests {
     #[test]
     fn run_points_rule() {
         let (a, b) = ([100.0, 50.0, 20.0], [103.0, 54.0, 20.0]);   // 5 ft long, direction (0.6, 0.8, 0)
-        let run = Run { ends: [a, b], above: [8.0, 8.5], size: 0.2, joined: vec![], at: (String::new(), 0), height: 0.2, diameters: vec![0.2], tapped: false };
+        let run = Run { ends: [a, b], above: [8.0, 8.5], size: 0.2, joined: vec![], height: 0.2, diameters: vec![0.2], tapped: false };
         let bb = [99.92, 49.94, 19.9, 103.08, 54.06, 20.1];
         let mut body = vec![0u8; 3];   // out of step with 8 on purpose
         let v = [100.0, 50.0, 20.0, /*3*/ 103.0, 54.0, 20.0, /*6*/ 2.0, 7.0, 98.8, 48.4, 20.0, /*11*/ 0.6, 0.8, 0.0, /*14*/ 106.0, 58.0, 20.0, /*17*/ 0.1, f64::NAN, 0.0, /*20*/ 8.0, 8.5, /*22*/ 1.0, /*23*/ 8.0, 9.0];
@@ -781,7 +769,7 @@ mod tests {
     #[test]
     fn stretch_rule() {
         let (a, b) = ([100.0, 50.0, 20.0], [100.0, 50.0, 25.0]);
-        let run = Run { ends: [a, b], above: [0.0, 5.0], size: 0.3, joined: vec![], at: (String::new(), 0), height: 0.3, diameters: vec![0.3], tapped: false };
+        let run = Run { ends: [a, b], above: [0.0, 5.0], size: 0.3, joined: vec![], height: 0.3, diameters: vec![0.3], tapped: false };
         let bb = [99.85, 49.85, 20.0, 100.15, 50.15, 25.0];
         let put = |v: &[f64]| v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>();
         // heights 0 5 | then a later 5 0 that is no height | line t0 t1 origin | the two ends

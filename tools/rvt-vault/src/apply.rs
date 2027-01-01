@@ -249,8 +249,10 @@ fn done(nonet: &str, i: usize, ops: &[Value], r: Result<Value, String>, verdict:
 // is for a change file that did not come through it. None = proven; Some(reason) = refused.
 const CAPABILITY: &str = include_str!("../../../modeller/rvt_write_capability.json");
 pub static PROVE_RELEASE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-// §RVT-W8-PIPE-DUCT: a pipe's and a duct's records have a layout of their own, so a proof on them says nothing of a wall or a column, and theirs nothing of a pipe.
+// §RVT-W9-2025-2026: a geometry edit is open only where a proven row NAMES the element's class: each class keeps its records its own way, so a proof on a
+// wall says nothing of a column, a door or a chair. A parameter and an inserted copy ask the release alone, but for a pipe or a duct (§RVT-W8-PIPE-DUCT).
 const RUN_CLASSES: [&str; 2] = ["IfcPipeSegment", "IfcDuctSegment"];
+pub fn asks_the_class(kind: &str) -> bool { ["move", "stretch", "retype", "delete"].contains(&kind) }
 pub fn release_refusal(kind: &str, class: &str, release: Option<u32>) -> Option<String> {
     let op = match kind { "set_param" => "GEOM_PARAM", "move" => "GEOM_MOVE", "stretch" => "GEOM_SCALE", "retype" => "GEOM_RETYPE", "delete" => "GEOM_DELETE", "insert" => "GEOM_INSERT", _ => return None };
     let Some(release) = release else { return Some("release_unread: the file's Revit release could not be read, so this write cannot be known to fit it".into()) };
@@ -258,11 +260,11 @@ pub fn release_refusal(kind: &str, class: &str, release: Option<u32>) -> Option<
     let ladder: Vec<&str> = t["status_ladder"].as_array().map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default();
     let rank = |s: &str| ladder.iter().position(|x| *x == s);
     let Some(need) = rank(t["min_status_to_apply"].as_str().unwrap_or("")) else { return Some("capability_table: no min_status_to_apply".into()) };
-    let mine = |c: &Value| { let of: Vec<&str> = c["element_class"].as_str().unwrap_or("").split('|').collect(); if RUN_CLASSES.contains(&class) { of.contains(&class) } else { !of.iter().any(|x| RUN_CLASSES.contains(x)) } };
+    let mine = |c: &Value| { let of: Vec<&str> = c["element_class"].as_str().unwrap_or("").split('|').collect(); if asks_the_class(kind) || RUN_CLASSES.contains(&class) { of.iter().any(|x| x.eq_ignore_ascii_case(class)) } else { !of.iter().any(|x| RUN_CLASSES.contains(x)) } };
     let proven: std::collections::BTreeSet<&str> = t["cells"].as_array().into_iter().flatten().filter(|c| c["op_kind"] == op && c["status"].as_str().and_then(rank).is_some_and(|r| r >= need) && mine(c))
         .filter_map(|c| c["revit_release"].as_str()).flat_map(|r| r.split('|')).collect();
     if proven.contains(release.to_string().as_str()) { return None; }
-    let what = if RUN_CLASSES.contains(&class) { format!("{kind} of an {class}") } else { kind.to_string() };
+    let what = if asks_the_class(kind) || RUN_CLASSES.contains(&class) { format!("{kind} of an {class}") } else { kind.to_string() };
     if proven.is_empty() { return Some(format!("release_not_proven: {what} was proven on no Revit release")); }
     Some(format!("release_not_proven: {what} was proven on Revit {} files, this file is Revit {release}", proven.into_iter().collect::<Vec<_>>().join(" / ")))
 }
@@ -271,7 +273,10 @@ mod release_gate {
     use super::release_refusal;
     #[test]
     fn a_kind_is_written_only_on_a_release_it_was_proven_on() {
-        for (kind, release) in [("set_param", 2024), ("set_param", 2025), ("move", 2024), ("retype", 2024), ("delete", 2024), ("insert", 2025)] { assert_eq!(release_refusal(kind, "IfcColumn", Some(release)), None, "{kind} {release}"); }
+        for (kind, class, release) in [("set_param", "IfcColumn", 2024), ("set_param", "IfcColumn", 2025), ("move", "IfcColumn", 2024), ("move", "IfcWall", 2024), ("retype", "IfcDoor", 2024), ("delete", "IfcColumn", 2024), ("insert", "IfcColumn", 2025)] { assert_eq!(release_refusal(kind, class, Some(release)), None, "{kind} {class} {release}"); }
+        // §RVT-W9-2025-2026: a class no row names is not written on the proof of another, in either spelling of the class
+        for (kind, class) in [("move", "IfcDoor"), ("move", "IfcFurniture"), ("retype", "IfcWall"), ("retype", "IfcColumn"), ("delete", "IfcWall"), ("delete", "IfcDoor"), ("delete", "")] { assert!(release_refusal(kind, class, Some(2024)).unwrap().starts_with("release_not_proven"), "{kind} {class}"); }
+        assert_eq!(release_refusal("move", "IFCWALLSTANDARDCASE", Some(2024)), None);
         for (kind, release) in [("move", 2023), ("move", 2026), ("delete", 2019), ("retype", 2027), ("set_param", 2021)] { assert!(release_refusal(kind, "IfcColumn", Some(release)).unwrap().starts_with("release_not_proven"), "{kind} {release}"); }
         assert!(release_refusal("move", "IfcColumn", None).unwrap().starts_with("release_unread"));
         // §RVT-W8-PIPE-DUCT: a pipe on the releases it was measured on, not on a wall's; a wall not on a pipe's; no other kind of edit of a pipe
@@ -327,7 +332,9 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
     let release = rvt::metadata::read_metadata_from(std::io::Cursor::new(rvt)).ok().map(|m| m.revit_version);
     println!("§VAULT_RELEASE revit={}", release.map(|r| r.to_string()).unwrap_or("-".into()));
     for (i, o) in ops.iter().enumerate() {
-        if let Some(why) = release_refusal(o["kind"].as_str().unwrap_or(""), o["target"]["class"].as_str().unwrap_or(""), release) {
+        let (kind, class) = (o["kind"].as_str().unwrap_or(""), o["target"]["class"].as_str().unwrap_or(""));
+        // no class stated: the file's own is asked below (gid_ok), where every geometry edit passes
+        if let Some(why) = release_refusal(kind, class, release).filter(|_| !(class.is_empty() && asks_the_class(kind) && release.is_some())) {
             if !PROVE_RELEASE.load(std::sync::atomic::Ordering::Relaxed) { res[i]["reason"] = json!(why); continue; }
             println!("§VAULT_PROVE_RELEASE i={i} {why}");
         }
@@ -380,7 +387,12 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
             let (eid, gid) = (o["target"]["element_id"].as_u64(), o["target"]["global_id"].as_str().unwrap_or(""));
             match (&gids, eid) {
                 (None, _) => Err("global_id_unchecked: the reader could not export the source to check the GlobalId".into()),
-                (Some(m), Some(e)) if m.get(&e).map(|v| v.iter().any(|x| x == gid)) == Some(true) => Ok(()),
+                (Some(m), Some(e)) if m.get(&e).is_some_and(|v| v.iter().any(|x| x.0 == gid)) => {
+                    // §RVT-W9-2025-2026: the class the FILE gives the element, whatever the change file claims
+                    let kind = o["kind"].as_str().unwrap_or("");
+                    let class = m[&e].iter().find(|x| x.0 == gid).map(|x| x.1.as_str()).unwrap_or("");
+                    match release_refusal(kind, class, release).filter(|_| asks_the_class(kind) && !PROVE_RELEASE.load(std::sync::atomic::Ordering::Relaxed)) { Some(why) => Err(why), None => Ok(()) }
+                }
                 _ => Err(format!("global_id_mismatch: element {} does not carry GlobalId {gid} in the reader's IFC of this file", eid.map(|e| e.to_string()).unwrap_or("-".into()))),
             }
         };
@@ -419,7 +431,7 @@ pub fn apply(body: &[u8], nonet: Option<&str>, rvtmove: Option<&str>, rvtclone: 
                 for c in &cs {
                     let Some(e) = c["element_id"].as_u64() else { continue }; tried += 1;
                     let gid = c["global_id"].as_str().unwrap_or("");
-                    let g_ok = gids.as_ref().and_then(|m| m.get(&e)).map(|v| v.iter().any(|x| x == gid)) == Some(true);
+                    let g_ok = gids.as_ref().and_then(|m| m.get(&e)).map(|v| v.iter().any(|x| x.0 == gid)) == Some(true);
                     if !g_ok { why = format!("global_id_mismatch: element {e} does not carry GlobalId {gid} in the reader's IFC of this file"); continue; }
                     match usable.get(&e) { Some(r) if r.is_empty() => {}, Some(r) => { why = r.clone(); continue; }, None => { why = "template_unchecked".into(); continue; } }
                     let (Some(dx), Some(dy), Some(dz)) = (c["dx"].as_f64(), c["dy"].as_f64(), c["dz"].as_f64()) else { why = "value (dx, dy, dz)".into(); continue };
