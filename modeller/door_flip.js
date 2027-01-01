@@ -22,19 +22,29 @@
     var near = function (x, y, z) { for (var a = -1; a < 2; a++) for (var b = -1; b < 2; b++) for (var d = -1; d < 2; d++) if (G.has(k(x + a * SAME, y + b * SAME, z + d * SAME))) return true; return false; };
     for (i = 0; i < p.length; i += 3) { var d2 = 2 * (p[i] * n[0] + p[i + 1] * n[1] - c); if (!near(p[i] - d2 * n[0], p[i + 1] - d2 * n[1], p[i + 2])) return false; } return true;
   }
-  /** The file's swing as the door stands now: { op, x, y } (world, horizontal). A door opens to +y of its axes, LEFT = its hinges at -x (IFC's IfcDoorTypeOperationEnum).
-   * Turned with the door by drot degrees; its hinges swapped: the other name; its side swapped: the axes half a turn round, and the other name, for the hinges stay at their jamb. null when the file states none. */
+  /** A stated swing turned with its door: { op, x, y } (horizontal). row = {operation_type, x_axis, y_axis}, the axes as arrays or as the database's text. A door opens to +y of its axes, LEFT = its hinges at -x (IFC's IfcDoorTypeOperationEnum).
+   * Turned by drot degrees; its hinges swapped: the other name; its side swapped: the axes half a turn round, and the other name, for the hinges stay at their jamb. null when none is stated. */
   function swing(row, flip, drot) {
-    if (!row || !row.operation_type || !row.x_axis || !row.y_axis || /NOTDEFINED|USERDEFINED/.test(row.operation_type)) return null; var X = JSON.parse(row.x_axis), Y = JSON.parse(row.y_axis), Z = row.z_axis ? JSON.parse(row.z_axis) : [0, 0, 1]; if (Math.abs(Z[2] - 1) > 1e-6) return null;
+    var V = function (v) { return typeof v === 'string' ? JSON.parse(v) : v; }; if (!row || !row.operation_type || !row.x_axis || !row.y_axis || /NOTDEFINED|USERDEFINED/.test(row.operation_type)) return null; var X = V(row.x_axis), Y = V(row.y_axis), Z = row.z_axis ? V(row.z_axis) : [0, 0, 1]; if (Math.abs(Z[2] - 1) > 1e-6) return null;
     var a = (drot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), R = function (v) { return [c * v[0] - s * v[1], s * v[0] + c * v[1]]; }, x = R(X), y = R(Y), op = row.operation_type, f = flip || {};
     if (f.flipSide) { x = [-x[0], -x[1]]; y = [-y[0], -y[1]]; } if (!!f.flipHand !== !!f.flipSide) op = op.replace(/LEFT|RIGHT/g, function (w) { return w === 'LEFT' ? 'RIGHT' : 'LEFT'; }); return { op: op, x: x, y: y };
   }
+  /** §12 (SPEC_REVIT_LENS.md — Witness: W-DOOR-SWING) What the file states, in the door's OWN frame (its mesh's, at its placement p): the `swing` a row carries into another wall, model or library. null when none is stated, or the door is tilted. */
+  function own(row, p) {
+    var pl = p || {}, s = pl.rotX || pl.rotY ? null : swing(row, null, -(pl.rot || 0)), r9 = function (v) { return v.map(function (q) { return Math.round(q * 1e9) / 1e9 + 0; }); }; return s && { operation_type: s.op, x_axis: r9(s.x), y_axis: r9(s.y), overall_width: +row.overall_width || null };
+  }
+  /** The swing of a door as it stands now: by its row's own word (P.swing), else by the opened file's (row). drot = what it was turned after it was placed. */
+  function standing(P, row, flip, drot) { return P.swing ? swing(P.swing, flip, ((P.placement || {}).rot || 0) + (drot || 0)) : swing(row, flip, drot); }
 
   // ---- browser only below ----
   var ctx = null, box = null; var par = function (o) { return typeof o.parameters === 'string' ? JSON.parse(o.parameters) : o.parameters || {}; };
   var flat = function (m) { return { p: m.geometry.attributes.position.array, i: m.geometry.index.array }; };
-  /** What the opened file states about this door's swing, or null. */
-  async function stated(fid) { var O = window.OpenBuildingDb, g = (window.__arcGuidByFid || {})[fid]; return O && g && window.__dwBuf ? O.doorOf(await O.get(), g) : null; }
+  /** Read the opened file's database, so that carried() can answer at once. */
+  async function ready() { if (window.__dwBuf && window.OpenBuildingDb) await window.OpenBuildingDb.get(); }
+  /** What a copy of door fid takes along: { swing: the file's word in the door's own frame | null, flip: its turns (designer_param.js flipOf) | null }. Call ready() before. */
+  function carried(fid, P) {
+    var O = window.OpenBuildingDb, g = (window.__arcGuidByFid || {})[fid], db = O && O.now(), D = window.DesignerParam; return { swing: P.swing || (db && g ? own(O.doorOf(db, g), P.placement) : null), flip: D ? D.flipOf(fid) : null };
+  }
   /** The mirror plane for a door as it stands: { value, plain } or { why }. */
   async function planeOf(fid, path) {
     var B = window.Bonsai, DP = await B.paramLib(), HH = await B.holeLib(), ops = B.oplog._geomOps(), o = ops.find(function (x) { return x.id === fid; }), P = o && par(o); if (!o || o.op_type !== 'GEOM_INSERT' || !P.placement) return { why: 'Select a door first.' };
@@ -51,7 +61,7 @@
   /** Turn the door over, or back: one row. */
   async function flip(fid, path) {
     var DP = await window.Bonsai.paramLib(), was = (DP.flipOf(fid) || {})[path] || null, r = was ? { value: null } : await planeOf(fid, path), say = function (w) { ctx.setStat('⛔ ' + w); ctx.toast('⛔ ' + w, 'error'); console.log(TAG + '-REFUSE fid=' + fid + ' path=' + path + ' why=' + w + ' (nothing committed)'); return { ok: false, why: w }; };
-    if (r.why) return say(r.why); var st = await stated(fid), sw = swing(st, null, 0);
+    if (r.why) return say(r.why); await ready(); var sw = swing(carried(fid, par(DP.rowOf(fid, DP.liveOps()))).swing, null, 0);
     if (r.plain && !sw) return say('This door\'s shape is a plain leaf: it looks the same turned over, and nothing says which way it opens. There is nothing to turn.');
     var k = await window.Bonsai.oplog.commit({ op_type: 'GEOM_PARAM', parameters: { parent: fid, path: path, value: r.value } }, {}); ctx.audioCue('commit'); ctx.syncHistory();
     ctx.setStat('Door #' + fid + (was ? ': turned back' : ': ' + NAME[path]) + (r.plain ? '. Its shape looks the same; the plan and the IFC say it' : '') + ' (Ctrl+Z undoes it)'); console.log(TAG + ' commit fid=' + fid + ' path=' + path + ' value=' + JSON.stringify(r.value) + ' plain=' + !!r.plain + ' stated=' + (sw ? sw.op : 'none') + ' hole=' + (r.hole || 'none') + ' verify=' + k.verify); return { ok: true, plain: !!r.plain };
@@ -64,5 +74,5 @@
       b.onclick = function () { var f = Array.from(window.Bonsai._selSet || [])[0]; b.blur(); flip(f, q[0]).catch(function (e) { c.setStat('FAIL ' + e.message); console.warn(TAG + ' fail ' + e.message); }); }; box.appendChild(b); });
     window.addEventListener('dagevu:select', paint); window.addEventListener('bonsai:oplog', paint); paint();
   }
-  return { mirror: mirror, sameTurned: sameTurned, swing: swing, planeOf: planeOf, flip: flip, mount: mount };
+  return { mirror: mirror, sameTurned: sameTurned, swing: swing, own: own, standing: standing, ready: ready, carried: carried, planeOf: planeOf, flip: flip, mount: mount };
 });

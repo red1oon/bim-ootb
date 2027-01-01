@@ -30,7 +30,9 @@
     var b = window.__dwBuf; if (!b) return null; if (_db && _buf === b) return _db;
     var SQL = await sql(); _db = new SQL.Database(b instanceof Uint8Array ? b : new Uint8Array(b)); _buf = b; return _db;
   }
+  /** The opened building's database if get() has read it already, else null. */
+  function now() { return _db && _buf === window.__dwBuf ? _db : null; }
   // the element's facts: the open building's DB (resident, local .db or a raw .ifc — all made by the shared extractor)
   async function partFor(guid) { return { part: partOf(await get(), guid) }; }
-  return { get: get, partOf: partOf, partFor: partFor, statedOf: statedOf, doorOf: doorOf, has: has };
+  return { get: get, now: now, partOf: partOf, partFor: partFor, statedOf: statedOf, doorOf: doorOf, has: has };
 });

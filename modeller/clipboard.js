@@ -114,6 +114,8 @@
         }
         else if (x.src.op_type === 'GEOM_COLUMN' || x.src.op_type === 'GEOM_BEAM') shiftMember(p, to);
         else { p.placement = Object.assign({}, p.placement); ['x', 'y', 'z'].forEach(function (a, k) { p.placement[a] = +(((p.placement[a] || 0) + to[k]).toFixed(6)); }); }
+        // §12.3 (SPEC_REVIT_LENS.md — Witness: W-DOOR-SWING): a copy has a GlobalId of its own, so what the opened file states about the door's swing goes into its row
+        var DF = p.ifc_class === 'IfcDoor' && typeof window !== 'undefined' ? window.DoorFlip : null, sw = DF ? DF.carried(x.el, P_(x.src)).swing : null; if (sw) p.swing = sw;
         p.provenance = 'derived:user-edit'; p.copyOf = x.el; if (opts.tag) Object.assign(p, opts.tag(p, x.el) || {});
         var g = (gOf(x.el) || ('fid' + x.el)) + '~' + nonce + '.' + i; guidOf[copyOf[x.el]] = g;
         out.ops.push({ op_type: x.src.op_type, params: p, outputGuid: g });
