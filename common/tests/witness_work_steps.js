@@ -28,15 +28,15 @@ const isSet = s => s === 'Pull', AMOUNT = LIST.filter(l => isSet(l.step)).reduce
   const WALL = { disc: 'ARC', cls: 'IfcWall', storey: 'L1', count: 1, unit: 'M2', qty: 3, rate: 10, cost: 30 };
 
   /** The page's own push in node: pick `sets` one after another, push each; what the store holds afterwards. */
-  async function session(WS, pushSrc, sets, file) {
+  async function session(WS, pushSrc, sets, file, name = BLD) {
     const el = () => ({ style: {}, kids: [], textContent: '', setAttribute(a, v) { this[a] = v; }, appendChild(x) { this.kids.push(x); x.parentNode = this; if (x.id) made.push(x); }, removeChild(x) { made.splice(made.indexOf(x), 1); }, focus() {} }), made = [], body = el();
     Object.assign(globalThis, { window: globalThis, ProjFold: PF, WorkSteps: WS, RATES, SEQUENCE_RULES: JSON.parse(read('viewer/rates/sequence_rules.json')).SEQUENCE_RULES, friendlyDisc: d => d === 'ZZ' ? 'Zedding' : d, __sfx: { play() {} }, document: { createElement: el, body, getElementById: id => made.find(x => x.id === id) || null, addEventListener() {}, removeEventListener() {} } });
     let sent = 0; globalThis.ErpPushPlan = { planFromDb: () => ({ plan: {}, notes: [] }), bimootbServiceTypes: () => ({}) }; globalThis.ErpRestPush = { pushProjectOrder: async () => { sent++; return { projectId: 5, created: {} }; } };
     const s = new SQL.Database(SEED); globalThis.ProjOrderState = { storeStamp: async () => 'w', shared: async () => ({ db: s }), persistShared: async () => true };
-    let set = null; const A = { activeBuilding: BLD, db: file || building(), _SQL: SQL, status: { textContent: '' }, cachedFetch: () => Promise.reject(new Error('not used')), LEGACY_ERP: { base: 'http://made.up', via: 'witness' }, LEGACY_ERP_CTX: {} };
+    let set = null; const A = { activeBuilding: name, db: file || building(), _SQL: SQL, status: { textContent: '' }, cachedFetch: () => Promise.reject(new Error('not used')), LEGACY_ERP: { base: 'http://made.up', via: 'witness' }, LEGACY_ERP_CTX: {} };
     const api = load('viewer/find_erp_push.js', pushSrc).create({ A, elErpOpen: el(), getLastSelSet: () => set, getLastSelLabel: () => 'made up', selectionPriced: x => ({ capped: false, elements: x.size, rows: [Object.assign({}, WALL, { count: x.size, qty: 3 * x.size })] }), cur: () => 'USD', askErpLogin: async () => ({ user: 'u', pass: 'p', clientId: 11, roleId: 1, orgId: 11, warehouseId: 1 }) });
     const R = []; for (const ids of sets) { set = new Set(ids); const bar = api.basisAmount(set), p = api.pushToErp(); await new Promise(r => setTimeout(r, 0)); const d = made.find(x => x.id === 'find-erp-again'); if (d) d.kids[0].kids.flatMap(x => x.kids).find(x => x.id === 'find-erp-again-push').onclick(); await p;
-      const order = {}; q(s, 'SELECT C_Project_ID, Value, PlannedAmt, Note FROM C_Project WHERE Value LIKE ?', [BLD + '%']).forEach(v => { order[v[1]] = { planned: v[2], note: v[3], phases: q(s, 'SELECT Name, StartDate, EndDate, PlannedAmt FROM C_ProjectPhase WHERE C_Project_ID=? ORDER BY SeqNo', [v[0]]),
+      const order = {}; q(s, 'SELECT C_Project_ID, Value, PlannedAmt, Note FROM C_Project WHERE Value LIKE ?', [name.slice(0, 13) + '%']).forEach(v => { order[v[1]] = { planned: v[2], note: v[3], phases: q(s, 'SELECT Name, StartDate, EndDate, PlannedAmt FROM C_ProjectPhase WHERE C_Project_ID=? ORDER BY SeqNo', [v[0]]),
         lines: q(s, 'SELECT l.description, h.Name, l.plannedqty, u.Name, l.plannedprice, l.plannedamt, p.Value, p.ProductType, p.IsStocked, l.c_projectline_id FROM C_ProjectLine l JOIN M_Product p ON p.M_Product_ID=l.m_product_id JOIN C_ProjectPhase h ON h.C_ProjectPhase_ID=l.c_projectphase_id LEFT JOIN C_UOM u ON u.C_UOM_ID=p.C_UOM_ID WHERE l.c_project_id=? ORDER BY l.line', [v[0]]) }; });
       R.push({ bar, status: A.status.textContent, asked: !!d, order: JSON.parse(J(order)), sent }); }
     s.close(); return R;
@@ -57,6 +57,9 @@ const isSet = s => s === 'Pull', AMOUNT = LIST.filter(l => isSet(l.step)).reduce
     add('S9', 'pushed again: asked, nothing added, the same rows', R[2].asked && J(R[2].order) === J(R[1].order));
     add('S10', 'picked with others: left out of the building\'s project, counted and said', R[3].bar.apart && R[3].bar.apart.n === 4 && /4 Zedding items are ordered apart/.test(R[3].status) && R[3].order[BLD].lines.length === 1 && R[3].order[BLD].note.split(',').every(g => !WORK[g]) && J(R[3].order[OWN]) === J(R[2].order[OWN]), R[3].status);
     add('S11', 'sent on to the real iDempiere as any other project (erp_rest_push.js tells the tags apart: §B7.5)', J(R.map(r => r.sent)) === J([1, 2, 3, 4]) && !/not sent/.test(R[1].status), 'sent=' + R.map(r => r.sent));
+    const alone = WS.priced(building(), ['g3'], RATES).rows.map(r => r.item); add('S16', 'an element\'s tag is the same whatever is picked with it', J(alone) === J(['Twin g3']), J(alone));
+    const long = [BLD + ', block 7, the tower, wing A', BLD + ', block 7, the tower, wing B'], own = []; for (const n of long) own.push(...Object.keys((await session(WS, pushSrc, [['g1']], null, n))[0].order));
+    add('S17', 'two long building names that begin alike: a project each, none over legacy\'s 40 characters', own.length === 2 && own[0] !== own[1] && own.every(v => v.length <= 40 && v.endsWith(' · Zedding')), J(own));
     return c;
   }
   const SRC = read('common/work_steps.js'), PSRC = read('viewer/find_erp_push.js'), WS = load('common/work_steps.js', SRC);
@@ -71,7 +74,8 @@ const isSet = s => s === 'Pull', AMOUNT = LIST.filter(l => isSet(l.step)).reduce
 
   const once = (s, a, b) => { if (s.split(a).length !== 2) throw new Error('the text to break stands ' + (s.split(a).length - 1) + ' times: ' + a); return s.replace(a, () => b); };
   const BREAK = [['a step lost', 'S1', 'w', 'got.forEach(function (r) {\n      var disc', "got.filter(function (r) { return r[1] !== 'Test'; }).forEach(function (r) {\n      var disc"], ['the order of the steps', 'S3', 'w', 't.seq == null ? 99 : t.seq; });\n    return', '99; });\n    return'], ['the class\'s rate', 'S5', 'w', 'rt = R[key]', "rt = R[key] || R[r[8]]"],
-    ['another unit\'s rate', 'S5', 'w', ' && rt.unit === r[4]', ''], ['one name for two', 'S1', 'w', "? n + ' ' + r[0] : n", '? n : n'], ['the building\'s project', 'S8', 'p', "var end = own ? ' · ' + own : '';", "var end = '';"], ['the left out not said', 'S10', 'p', "apartText = apart ?", "apartText = false ?"], ['rows counted as elements', 'S6', 'p', 'if (r.item == null) return s + r.count;', 'return s + r.count;']];
+    ['another unit\'s rate', 'S5', 'w', ' && rt.unit === r[4]', ''], ['one name for two', 'S1', 'w', "? n + ' ' + r[0] : n", '? n : n'], ['the building\'s project', 'S8', 'p', "var end = own ? ' · ' + own : '';", "var end = '';"], ['the name cut, no mark', 'S17', 'p', "b.slice(0, room - 5) + '~' + ('000' + h.toString(36)).slice(-4)", 'b.slice(0, room)'],
+    ['twins of the selection only', 'S16', 'w', 'twins[r[0]] = 1;', 'if (guids.length > 1) twins[r[0]] = 1;'], ['the left out not said', 'S10', 'p', "apartText = apart ?", "apartText = false ?"], ['rows counted as elements', 'S6', 'p', 'if (r.item == null) return s + r.count;', 'return s + r.count;']];
   for (const [what, id, which, a, b] of BREAK) { let hit = []; try { hit = (await claims(which === 'w' ? load('common/work_steps.js', once(SRC, a, b)) : WS, which === 'p' ? once(PSRC, a, b) : PSRC)).filter(c => !c[2]).map(c => c[0]); } catch (e) { hit = ['threw ' + e.message]; }
     if (hit.includes(id)) red++; ck('RED ' + what + ' is caught by ' + id, hit.includes(id), 'failing: ' + (hit.join(' ') || 'none')); }
   out('§W_WORK_STEPS pass=' + pass + ' fail=' + fail + ' red=' + red + '/' + BREAK.length + ' verdict=' + (fail ? 'FAIL' : 'PASS')); process.exit(fail ? 1 : 0);

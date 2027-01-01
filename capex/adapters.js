@@ -7,12 +7,13 @@
     projects:   { table: 'C_Project',      cols: ['C_Project_ID', 'AD_Org_ID', 'Value', 'Name', 'C_Currency_ID', 'PlannedAmt', 'ProjectBalanceAmt', 'CommittedAmt', 'InvoicedAmt', 'C_Phase_ID', 'IsActive', 'Processed', 'ProjectCategory', 'DateFinish', 'Updated'] },
     phases:     { table: 'C_ProjectPhase', cols: ['C_ProjectPhase_ID', 'C_Project_ID', 'Name', 'StartDate', 'EndDate', 'IsComplete', 'PlannedAmt', 'CommittedAmt', 'SeqNo'] },
     tasks:      { table: 'C_ProjectTask',  cols: ['C_ProjectTask_ID', 'C_ProjectPhase_ID', 'Name', 'PlannedAmt', 'BIM_StartDate', 'BIM_EndDate'] },   // §5.58: the last two exist only where the BIM Document plugin is (twin picks the columns it has; legacy: the read type's output fields), else null
-    lines:      { table: 'C_ProjectLine',  cols: ['C_ProjectLine_ID', 'C_Project_ID', 'PlannedAmt', 'CommittedAmt', 'InvoicedAmt'] },
+    lines:      { table: 'C_ProjectLine',  cols: ['C_ProjectLine_ID', 'C_Project_ID', 'PlannedAmt', 'CommittedAmt', 'InvoicedAmt', 'C_ProjectPhase_ID', 'M_Product_ID', 'Description', 'C_OrderPO_ID'] },   // §WORK-RECEIVED: the last four are the road from an order line to its phase
     orgs:       { table: 'AD_Org',         cols: ['AD_Org_ID', 'Name'] },
     phaseRef:   { table: 'C_Phase',        cols: ['C_Phase_ID', 'Name'] },
     currencies: { table: 'C_Currency',     cols: ['C_Currency_ID', 'ISO_Code', 'CurSymbol', 'StdPrecision'] },
     wf:         { table: 'AD_WF_Activity', cols: ['AD_WF_Activity_ID', 'WFState', 'Processed'] },
     orders:     { table: 'C_Order',        cols: ['C_Order_ID', 'C_Project_ID', 'GrandTotal', 'C_Currency_ID', 'IsSOTrx', 'DocStatus'] },   // §5.38 Q4 (optional entity)
+    orderlines: { table: 'C_OrderLine',    cols: ['C_OrderLine_ID', 'C_Order_ID', 'M_Product_ID', 'Description', 'QtyDelivered', 'PriceActual', 'LineNetAmt'] },   // §WORK-RECEIVED (optional entity)
     issues:     { table: 'C_ProjectIssue', cols: ['C_ProjectIssue_ID', 'C_Project_ID', 'Processed'] },
     receipts:   { table: 'M_InOut',        cols: ['M_InOut_ID', 'C_Project_ID', 'C_Order_ID', 'IsSOTrx', 'DocStatus', 'MovementDate'] },   // §5.59 supply-chain drill (optional entities)
     vinvoices:  { table: 'C_Invoice',      cols: ['C_Invoice_ID', 'C_Project_ID', 'C_Order_ID', 'GrandTotal', 'C_Currency_ID', 'IsSOTrx', 'DocStatus'] },
@@ -24,7 +25,7 @@
     clientinfo:  { table: 'AD_ClientInfo',    cols: ['AD_Client_ID', 'C_AcctSchema1_ID'] },
     bimdocs:    { table: 'BIM_Document',   cols: ['BIM_Document_ID', 'C_Project_ID', 'C_ProjectPhase_ID', 'C_ProjectTask_ID', 'DeliverableNo', 'Revision', 'DocStatus', 'IsActive', 'Name', 'Discipline', 'HoursBudget'] }   // §5.36B: the BIM Document plugin's table; absent = unavailable = "not installed"
   };
-  var ENTITIES = Object.keys(COLS), OPTIONAL = ['rates', 'convtypes', 'acctschemas', 'clientinfo', 'bimdocs', 'orders', 'issues', 'receipts', 'vinvoices', 'payments', 'pacalc'];   // OPTIONAL: an entity a server may legitimately lack (a plugin's table): unavailable there is the honest state, not a defect
+  var ENTITIES = Object.keys(COLS), OPTIONAL = ['rates', 'convtypes', 'acctschemas', 'clientinfo', 'bimdocs', 'orders', 'orderlines', 'issues', 'receipts', 'vinvoices', 'payments', 'pacalc'];   // OPTIONAL: an entity a server may legitimately lack (a plugin's table): unavailable there is the honest state, not a defect
 
   // ── Source A ──
   // §LOGIN-CLIENT (prompts/CAPEX_DASHBOARD.md): meta.client = the login's client -> every table with AD_Client_ID is read for (0, client), as legacy's WS reads
@@ -55,7 +56,7 @@
 
   // ── Source B ──
   var PATH = '/ADInterface/services/rest/model_adservice/query_data';
-  var LEGACY_TYPES = { projects: 'QueryCProject', orgs: 'QueryADOrg', phases: 'QueryCProjectPhase', tasks: 'QueryCProjectTask', lines: 'QueryCProjectLine', phaseRef: 'QueryCPhase', currencies: 'QueryCCurrency', wf: 'QueryADWFActivity', bimdocs: 'QueryBIMDocument', orders: 'QueryCOrder', issues: 'QueryCProjectIssue', receipts: 'QueryMInOut', vinvoices: 'QueryCInvoice', payments: 'QueryCPayment', pacalc: 'QueryPAMeasureCalc', rates: 'QueryCConversionRate', convtypes: 'QueryCConversionType', acctschemas: 'QueryCAcctSchema', clientinfo: 'QueryADClientInfo' };
+  var LEGACY_TYPES = { projects: 'QueryCProject', orgs: 'QueryADOrg', phases: 'QueryCProjectPhase', tasks: 'QueryCProjectTask', lines: 'QueryCProjectLine', phaseRef: 'QueryCPhase', currencies: 'QueryCCurrency', wf: 'QueryADWFActivity', bimdocs: 'QueryBIMDocument', orders: 'QueryCOrder', orderlines: 'QueryCOrderLine', issues: 'QueryCProjectIssue', receipts: 'QueryMInOut', vinvoices: 'QueryCInvoice', payments: 'QueryCPayment', pacalc: 'QueryPAMeasureCalc', rates: 'QueryCConversionRate', convtypes: 'QueryCConversionType', acctschemas: 'QueryCAcctSchema', clientinfo: 'QueryADClientInfo' };
   function parseRows(j) {                    // identical wire handling to scripts/bridge/ad_client.js rows()/query()
     var w = j.WindowTabData; if (!w) return [];
     if (w.Error) throw new Error('§AD_ERROR ' + w.Error);
@@ -82,7 +83,7 @@
         var msg = j.message || (sr && sr.Error) || ''; out.unavailable.push(e); out.meta['err_' + e] = String(msg).slice(0, 160); out[e] = []; continue;
       }
       var cols = COLS[e].cols;
-      var rows;
+      var rows, lacks;
       try { rows = parseRows(j); }
       catch (x) { if (/Service type .* not configured/.test(x.message)) { out.unavailable.push(e); out.meta['err_' + e] = x.message.slice(0, 160); out[e] = []; continue; } throw x; }   // a type this server never registered (e.g. QueryBIMDocument where the plugin is not installed) = UNAVAILABLE, not a crash
       // §5.75: legacy's JSON answer DROPS a value its XML answer wraps in CDATA (XMLBeans does that for a text with several < > & in it, e.g. a PA_MeasureCalc WhereClause): the field arrives as ''.
@@ -93,6 +94,8 @@
         var fixed = repairCdata(rows, await xres.text()); out.meta['cdata_' + e] = fixed;
         if (fixed && typeof console !== 'undefined') console.log('§DASH_LEGACY_CDATA entity=' + e + ' values_restored=' + fixed + ' (dropped by the JSON answer, read from the XML answer)');
       }
+      lacks = rows.length ? cols.filter(function (c) { return rows.every(function (r) { return r[c] === undefined; }); }) : [];   // a field the read type does not serve (an empty value is null, never undefined)
+      if (lacks.length) out.meta['lacks_' + e] = lacks;
       out[e] = rows.map(function (r) { if (all) return r; var o = {}; cols.forEach(function (c) { o[c] = r[c] === undefined ? null : r[c]; }); return o; });
     }
     return out;

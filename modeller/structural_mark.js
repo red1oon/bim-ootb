@@ -14,12 +14,11 @@
   var DRAWN = { GEOM_WALL: 'IfcWall', GEOM_SLAB: 'IfcSlab', GEOM_COLUMN: 'IfcColumn' };
   var par = function (o) { var P = o && o.parameters; return typeof P === 'string' ? JSON.parse(P) : P || {}; };
 
-  /** What the log says: fid → {value, id}. The latest row wins; the second piece of a split wall is as its first until it is marked itself. */
+  /** What the log says: fid → {value, id}. The latest row wins. */
   function marks(ops) {
-    var M = new Map(), half = []; (ops || []).forEach(function (o) { var P = par(o);
+    var M = new Map(); (ops || []).forEach(function (o) { var P = par(o);
       if (o.op_type === 'GEOM_PARAM') { if (P.path === PATH && P.parent != null) M.set(String(P.parent), { value: P.value === true, id: o.id }); return; }
-      if (typeof P[PATH] === 'boolean') M.set(String(o.id), { value: P[PATH], id: o.id }); if (o.op_type === 'GEOM_WALL' && P.split && P.split.of != null) half.push([String(o.id), String(P.split.of)]); });
-    half.forEach(function (h) { if (!M.has(h[0]) && M.has(h[1])) M.set(h[0], M.get(h[1])); }); return M;
+      if (typeof P[PATH] === 'boolean') M.set(String(o.id), { value: P[PATH], id: o.id }); }); return M;
   }
   /** A file's text for a yes or a no; anything else is null. */
   function yes(t) { return /^(true|\.t\.|t|1)$/i.test(String(t)) ? true : /^(false|\.f\.|f|0)$/i.test(String(t)) ? false : null; }
@@ -32,12 +31,16 @@
   var live = function () { return window.Bonsai.oplog.db ? window.Bonsai.oplog._geomOps() : []; };
   /** The file's own values, guid → true / false, of the building open now. */
   async function fileSays() { var O = window.OpenBuildingDb, db = O && window.__dwBuf ? await O.get() : null, out = {}; if (db) { var L = O.statedOf(db, NAME); Object.keys(L).forEach(function (g) { var y = yes(L[g]); if (y !== null) out[g] = y; }); } stated = out; return out; }
-  function classOf(fid, ops) { var o = ops.find(function (x) { return String(x.id) === String(fid); }), P = par(o); return !o ? null : P.ifc_class || DRAWN[o.op_type] || ctx.classOf(fid); }
-  function now(fid, ops) { ops = ops || live(); var g = (window.__arcGuidByFid || {})[fid]; return PSET[classOf(fid, ops)] ? of(fid, marks(ops), g != null && g in stated ? stated[g] : null) : null; }
+  /** One look at the log for any number of elements: fid → its value now, or null for a part that takes no mark. */
+  function reader(ops) {
+    var byId = new Map(), M = null; ops.forEach(function (o) { byId.set(String(o.id), o); });
+    return function (fid) { var o = byId.get(String(fid)), g = (window.__arcGuidByFid || {})[fid]; if (!o || !PSET[par(o).ifc_class || DRAWN[o.op_type] || ctx.classOf(fid)]) return null; if (!M) M = marks(ops); return of(fid, M, g != null && g in stated ? stated[g] : null); };
+  }
+  function now(fid) { return reader(live())(fid); }
 
   /** Mark elements yes or no: one row for each that says something else now, one gesture, one Ctrl+Z. */
   async function set(fids, value) {
-    var ops = live(), L = fids.filter(function (f) { var v = now(f, ops); return v && !(v.value === value && (v.by === 'here' || value === v.stated)); });
+    var read = reader(live()), L = fids.filter(function (f) { var v = read(f); return v && !(v.value === value && (v.by === 'here' || value === v.stated)); });
     if (!L.length) { console.log(TAG + ' set value=' + value + ' rows=0 (already so)'); return { ok: true, rows: 0 }; }
     await window.Bonsai.paramLib(); var r = await window.Bonsai.oplog.commitGesture(L.map(function (f) { return { op_type: 'GEOM_PARAM', params: { parent: f, path: PATH, value: value } }; }));
     ctx.syncHistory(); ctx.setStat((value ? 'Load-bearing: ' : 'Not load-bearing: ') + L.length + ' element' + (L.length === 1 ? '' : 's') + ' (Ctrl+Z undoes it)'); console.log(TAG + ' set value=' + value + ' rows=' + L.length + ' fids=' + L.join(',') + ' verify=' + r.verify); return { ok: true, rows: L.length };
@@ -48,14 +51,14 @@
   function paint() {
     if (!box) return; var d = drawing(), W = window.DesignerWall, ids = Array.from(window.Bonsai._selSet || []), show = false, on = false, half = false, say = '';
     if (d !== undefined) { show = !!PSET[d]; on = show && !!W.bearing; say = 'What you draw next carries load: written as LoadBearing in the IFC'; }
-    else if (ids.length) { var ops = live(), L = ids.map(function (f) { return now(f, ops); }); show = L.every(Boolean);
+    else if (ids.length) { var read = reader(live()), L = []; show = ids.every(function (f) { var v = read(f); L.push(v); return !!v; });
       if (show) { var same = L.every(function (v) { return v.value === L[0].value; }); on = same && L[0].value === true; half = !same || L[0].value === null; say = L.length === 1 ? 'Load-bearing: ' + text(L[0]) : same ? 'All ' + L.length + ': ' + text(L[0]) : 'Not the same for all ' + L.length; note.textContent = !same ? ' (mixed)' : L[0].value === null ? ' (not stated)' : ''; } }
     if (d !== undefined || !show) note.textContent = ''; box.style.display = show ? 'flex' : 'none'; tick.checked = on; tick.indeterminate = half; box.title = say;
     var key = show && d === undefined ? ids.join() + '|' + say : ''; if (key !== seen) { seen = key; if (ctx.refresh) ctx.refresh(); }   // an undo changes it too: the Properties panel says the same
   }
   /** ctx = { row: the element the tick stands in, classOf, setStat, syncHistory, refresh } */
   async function mount(c) {
-    ctx = c; box = document.createElement('label'); box.id = 'dim-bearing'; box.style.cssText = 'display:none;pointer-events:auto;gap:5px;align-items:center;background:#13151a;border:1px solid #2c303a;border-radius:5px;padding:4px 7px;color:#c7cdd8;font-size:11px;white-space:nowrap;cursor:pointer';
+    ctx = c; if (box) { await fresh(); paint(); return; } box = document.createElement('label'); box.id = 'dim-bearing'; box.style.cssText = 'display:none;pointer-events:auto;gap:5px;align-items:center;background:#13151a;border:1px solid #2c303a;border-radius:5px;padding:4px 7px;color:#c7cdd8;font-size:11px;white-space:nowrap;cursor:pointer';
     tick = document.createElement('input'); tick.type = 'checkbox'; tick.style.cssText = 'margin:0;accent-color:#4fc3f7'; note = document.createElement('span'); note.style.color = '#7f8aa0'; box.append(tick, 'Load-bearing', note); c.row.appendChild(box);
     tick.addEventListener('change', function () { var W = window.DesignerWall, v = tick.checked; if (W && W.active) { W.bearing = v; console.log(TAG + ' tool=' + W.tool + ' next=' + v); paint(); return; } set(Array.from(window.Bonsai._selSet || []), v).then(paint).catch(function (e) { c.setStat('FAIL ' + e.message); console.warn(TAG + ' fail ' + e.message); paint(); }); });
     window.addEventListener('dagevu:select', function () { fresh().then(paint); }); window.addEventListener('bonsai:oplog', paint); await fresh(); paint();

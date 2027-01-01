@@ -4,7 +4,7 @@
 // A folded tool is hidden by the class .folded, never by style.display: that says "not available now", and the shortcuts, Help and the ribbon go by it.
 (function () {
   'use strict';
-  var TAG = '§TOOL_GROUPS', KEY = 'dagevu_modeller_tool_group', bar = null, open = '', seen = new Map(), obs = null;
+  var TAG = '§TOOL_GROUPS', KEY = 'dagevu_modeller_tool_group', bar = null, open = '', seen = new Map(), obs = null, kept = [], free = { top: 64, right: 64 };
   var svg = function (d) { return '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>'; };
   // top to bottom; icons Lucide (ISC)
   var GROUPS = [
@@ -17,6 +17,8 @@
   var shown = function (b) { return b.style.display !== 'none'; };
   function tools(g) { return [].filter.call(bar.querySelectorAll('button[data-group="' + g + '"]'), function (b) { return !b.dataset.head; }); }
 
+  /** A panel's place beside the tray: below its top row, left of its right edge (prompts/SPEC_REVIT_LENS.md §10.8). */
+  function place(el) { el.style.top = free.top + 'px'; el.style.right = free.right + 'px'; el.style.maxHeight = 'calc(100vh - ' + (free.top + 74) + 'px)'; }
   /** Place the heads, and the open group's tools under their head, up the right edge; what does not fit turns the corner and runs left along the top. */
   function layout() {
     if (obs) obs.disconnect();
@@ -33,6 +35,8 @@
       b.style.right = (up ? M : M + (n % row + 1) * P) + 'px'; b.style.bottom = up ? start + i * P + 'px' : 'auto'; b.style.top = up ? 'auto' : top + Math.floor(n / row) * P + 'px';
       b.style.transitionDelay = bar.classList.contains('rolled') ? '0ms' : i * 26 + 'ms';
     });
+    var rows = Math.ceil(Math.max(0, list.length - col) / row); free = { top: Math.max(64, top - M + 8, rows ? top + rows * P + 8 : 0), right: M + P + 8 };
+    kept = kept.filter(function (el) { return el.isConnected; }); kept.forEach(place);
     if (obs) obs.observe(bar, { attributes: true, attributeFilter: ['style'], childList: true, subtree: true });
   }
   /** Open one group ('' = none), fold the others, and keep the choice on this machine. */
@@ -44,6 +48,8 @@
   }
   window.ToolRail = {
     GROUPS: GROUPS, tools: tools, show: show, layout: layout, get open() { return open; },
+    /** Asked once by a panel: it stands beside the tray, never over it, and follows when the tray is laid out again. */
+    keepFree: function (el) { if (kept.indexOf(el) < 0) kept.push(el); place(el); console.log(TAG + ' keepFree ' + el.id + ' top=' + free.top + ' right=' + free.right); },
     /** Make the heads and take over the tray of the page. */
     mount: function (el) {
       bar = el; var last = null; try { last = localStorage.getItem(KEY); } catch (e) { /* as above */ }
