@@ -333,7 +333,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="str_walker_bridge.js?v=4bbfa94a" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_bridge.js')"></script>
 <script src="grid_span_gate.js?v=fe1e387f" onerror="console.warn('§GRID-SPAN LOAD_FAIL grid_span_gate.js')"></script>
 <script src="../viewer/lib/room_walker.js?v=5f0a3d7e" onerror="console.warn('§MODELLER-ROOM-INJECT LOAD_FAIL room_walker.js')"></script>
-<script src="str_walker_outliner.js?v=4115ad0f" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
+<script src="str_walker_outliner.js?v=c2deffe9" onerror="console.warn('§STRWALK LOAD_FAIL str_walker_outliner.js')"></script>
 <!-- Bonsai library: insert a real catalog component (assemble, don't draw) as ONE signed GEOM_INSERT op @ LOD. -->
 <script src="bonsai_library.js?v=37502268" onerror="console.warn('§LIBRARY LOAD_FAIL bonsai_library.js')"></script>
 <!-- Connect Scene broker (prompts/CONNECT_SCENE_SPEC.md): shared cross-surface CONTEXT (selection/timeline/
@@ -7205,7 +7205,7 @@ function _registerDiscRoster() {
 var _cableLoad = null;
 function _cabling() {
   const load = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error(u + ' failed to load')); document.head.appendChild(s); });
-  _cableLoad = _cableLoad || load('../common/joint_walk.js?v=1f23a55a').then(() => load('../common/cable_route.js?v=a903c225')).then(() => load('../common/cabling_model.js?v=c1ae52a8')).then(() => load('cable_elements.js?v=4d9742ed')).then(() => load('cable_walker.js?v=93d62fdb'));
+  _cableLoad = _cableLoad || load('../common/joint_walk.js?v=6f7001b2').then(() => load('../common/cable_route.js?v=a903c225')).then(() => load('../common/cabling_model.js?v=c1ae52a8')).then(() => load('cable_elements.js?v=4d9742ed')).then(() => load('cable_walker.js?v=93d62fdb'));
   return _cableLoad.then(() => window.CableWalker.open()).catch(e => { _cableLoad = null; console.warn('§CABLE-WALK load failed ' + (e && e.message)); setStat('Cabling could not be loaded: ' + (e && e.message)); });
 }
 // BUILDING-CLASS → disc-rule standard (mirrors rules_meta.building_class in each *_rules.db):
