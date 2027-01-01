@@ -59,7 +59,7 @@ let cuts = 0, worse = 0; for (let i = 0; i < 200 && cuts < 15; i++) { const a = 
 const ROWS = judge(), rt = ROWS.filter((r) => r.kind === 'route'), no = ROWS.filter((r) => r.kind === 'not');
 say(`§CR_ROUTES asked=${ROWS.length} followed=${rt.length} gap=${no.filter((r) => r.why === 'gap').length} other=${no.filter((r) => r.why !== 'gap').length} metres_total=${rt.reduce((s, r) => s + r.metres, 0).toFixed(1)} longest=${Math.max(...rt.map((r) => r.metres)).toFixed(1)}`);
 say(`§CR_CHECK worst_way_ratio=${Math.max(...rt.map((r) => r.metres / r.way)).toFixed(4)} searched_twice=${rt.filter((r) => r.other >= 0).length} differ=${rt.filter((r) => r.other >= 0 && !near(r.other, r.metres, 0.01)).length} joints_cut=${cuts} longer_or_gap=${worse}`);
-Witness('CABLE_ROUTE').population(() => ROWS)
+const V = Witness('CABLE_ROUTE').population(() => ROWS)
   .schema({ type: 'object', required: ['kind'], properties: { kind: { enum: ['route', 'not'] }, metres: { type: 'number', exclusiveMinimum: 0 }, why: { enum: ['gap'] } } })
   .invariant(`C1 hand-made net ${hand.filter((h) => near(h[1], h[2], 1e-6)).length} of ${hand.length}`, () => hand.every((h) => near(h[1], h[2], 1e-6)))
   .invariant('C2 metres = the way through its points (arcs up to 12 % over their chords) = tray + drops + joints', (r) => r.filter((x) => x.kind === 'route').every((x) => x.metres >= x.way - 0.02 && x.metres <= x.way * 1.12 && near(x.adds, x.metres, 1e-6)))
@@ -70,3 +70,4 @@ Witness('CABLE_ROUTE').population(() => ROWS)
   .invariant('C7 no run is INCONCLUSIVE', () => C.followAll(net, []).verdict === 'INCONCLUSIVE')
   .redControl(() => judge(0.95))
   .run(say);
+say(`§W_CABLE_ROUTE pass=${V.pass} fail=${V.fail} ran=${V.ran} verdict=${V.fail ? 'FAIL' : V.ran ? 'PASS' : 'INCONCLUSIVE'}${BR ? ' break=' + BR : ''}`);

@@ -100,7 +100,7 @@ say(`§JW_TEES taken_out=${C.tees} branch_put_back=${C.teeBack} (${pc(C.teeBack,
 say(`§JW_CHANCE side_reach_m=${J.SIDE_REACH_M} stated_ends=${CH.joined[0]} met_by_chance=${CH.joined[1]} (${pc(CH.joined[1], CH.joined[0])}) open_ends=${CH.open[0]} met=${CH.open[1]} | overlap_m=${J.OVERLAP_M} stated_ends_by_chance=${CH.joined[2]} (${pc(CH.joined[2], CH.joined[0])}) open_ends=${CH.open[2]}`);
 say(`§JW_WALK open=${W.open} joined=${W.joined.length} left=${W.left.length} visited=${idsOnce.size} twice=${twice} pieces=${W.before.count}>${W.after.count} largest=${W.before.largest}>${W.after.largest}`);
 HAND.forEach(([n, got, want]) => { if (got !== want) say(`§JW_HAND ${n}: got ${got}, want ${want}`); });
-Witness('JOINT_WALK').population(() => judge(false))
+const V = Witness('JOINT_WALK').population(() => judge(false))
   .schema({ type: 'object', required: ['kind', 'within', 'found', 'wrong'], properties: { kind: { enum: ['part', 'tee'] }, within: { type: 'boolean' }, found: { type: 'boolean' }, wrong: { type: 'boolean' } } })
   .invariant('J1 enough parts and tees were judged (200 and 50 at least)', (r) => { const c = count(r); return c.parts >= 200 && c.tees >= 50; })
   .invariant('J1 of the pairs proposed 98 % are right, and 3 of 4 parts within reach are put back', (r) => { const c = count(r); return c.found / (c.found + c.wrong) >= 0.98 && c.back / c.parts >= 0.75; })
@@ -111,3 +111,4 @@ Witness('JOINT_WALK').population(() => judge(false))
   .invariant('J6 nothing open is INCONCLUSIVE, never a pass', () => J.walk({ ends: [end(1, 'a', [0, 0, 0], [1, 0, 0]), end(2, 'b', [0, 0, 0], [-1, 0, 0])], joints: [[1, 2]], sides: [] }).verdict === 'INCONCLUSIVE' && W.verdict === 'WALKED')
   .redControl(() => judge(true))
   .run(say);
+say(`§W_JOINT_WALK pass=${V.pass} fail=${V.fail} ran=${V.ran} verdict=${V.fail ? 'FAIL' : V.ran ? 'PASS' : 'INCONCLUSIVE'}${BR ? ' break=' + BR : ''}`);
