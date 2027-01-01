@@ -410,7 +410,7 @@
     var fields = items.filter(function (i) { return i.isprinted === 'Y' && i.printformattype !== 'P'; })
       .map(function (i) { return { name: i.name, printName: (i.printname != null && i.printname !== '') ? i.printname : i.name,
                                    column: col(i), type: i.printformattype, align: i.fieldalignmenttype || null,
-                                   pageBreak: i.ispagebreak === 'Y',
+                                   pageBreak: i.ispagebreak === 'Y', once: i.issuppressrepeats === 'Y',
                                    barcode: i.barcodetype ? String(i.barcodetype) : null, barcodeText: i.isprintbarcodetext === 'Y' }; });   // Item 3c: LayoutEngine.createBarcodeElement / BarcodeElement
     var pItems = items.filter(function (i) { return i.printformattype === 'P' && i.isprinted === 'Y'; });
 
@@ -606,6 +606,9 @@
     });
     if (cur) close(0); lines(all, key(cols[0]), null); return out;
   }
+  // repeats(show) -> (field, line) -> true when the cell stays empty: a Suppress Repeats column prints a text once until it changes, an empty cell starts it again (HTMLReportRenderer.printColumn :696-716, DelimitedReportRenderer :181-201,
+  //   AbstractXLSXExporter :625-633). One reader a pass: it holds the last text of each column.
+  function repeats(show) { var last = {}; return function (f, l) { if (!f.once) return false; var v = (l.fn ? l.cells : l.row)[f.column], t = v == null || v === '' ? null : String(!l.fn && show ? show(f, v) : v), same = t != null && t === last[f.column]; last[f.column] = t; return same; }; }
   function printFormatHtml(m, qrImg, form, show) {   // show(field, value) -> the text of a cell as the screen shows it (absent: the value itself)
     var e = function (x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
     var fs = m.fields.filter(function (f) { return f.type === 'F' && f.column; }), qr = 0, bars = 0;
@@ -618,14 +621,14 @@
       if (f.barcode) { bars++; return '<span data-barcode="' + e(f.barcode) + '" data-item="' + e(f.name) + '">' + e(sv) + '</span>'; }
       return e(sv);
     }
-    var h = '';
+    var h = '', again = repeats(show);
     if (form) h = m.rows.map(function (r) {
       return '<div class=rplabel style="display:inline-block;vertical-align:top;margin:6px;padding:10px;border:1px solid currentColor;border-radius:6px;min-width:150px;text-align:center;break-inside:avoid">' +
         fs.map(function (f) { var c = cell(f, r.cells[f.column]); return c ? '<div data-col="' + e(f.column) + '">' + (f.barcode ? '' : '<b>' + e(f.printName) + '</b> ') + c + '</div>' : ''; }).join('') + '</div>';
     }).join('');
     else h = '<table class=rptbl><thead><tr>' + fs.map(function (f) { return '<th' + al(f, true) + '>' + e(f.printName) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return (l.fn ? '<tr class=rpfn data-fn="' + l.fn + '">' : '<tr>') + fs.map(function (f) { return '<td' + al(f) + ' data-col="' + e(f.column) + '">' + (l.fn ? e(l.cells[f.column]) : cell(f, l.row[f.column])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
-    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function (raw) { return (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return fs.map(function (f) { if (l.fn) { var c = l.cells[f.column] || '', n = Number(c.replace(/,/g, '')); return raw && c && !isNaN(n) ? n : c; } var v = l.row[f.column]; if (v == null || v === '') return ''; var t = String(show ? show(f, v) : v); return raw && typeof v === 'number' && Number(t.replace(/,/g, '')) === Number(v) ? v : t; }); }); };   // the same cells as text (a delimited file); raw: an amount stays a number (a sheet)
+      (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return (l.fn ? '<tr class=rpfn data-fn="' + l.fn + '">' : '<tr>') + fs.map(function (f) { return '<td' + al(f) + ' data-col="' + e(f.column) + '">' + (again(f, l) ? '' : l.fn ? e(l.cells[f.column]) : cell(f, l.row[f.column])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+    m.heads = fs.map(function (f) { return f.printName; }); m.texts = function (raw) { var twice = repeats(show); return (m.lines || m.rows.map(function (r) { return { row: r.cells }; })).map(function (l) { return fs.map(function (f) { if (twice(f, l)) return ''; if (l.fn) { var c = l.cells[f.column] || '', n = Number(c.replace(/,/g, '')); return raw && c && !isNaN(n) ? n : c; } var v = l.row[f.column]; if (v == null || v === '') return ''; var t = String(show ? show(f, v) : v); return raw && typeof v === 'number' && Number(t.replace(/,/g, '')) === Number(v) ? v : t; }); }); };   // the same cells as text (a delimited file); raw: an amount stays a number (a sheet)
     m.qr = qr; m.barcodes = bars;
     return h;
   }

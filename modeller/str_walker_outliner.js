@@ -789,7 +789,7 @@
   function _showFileServices(db, gdb, key) {
     var go = function () { try { window.FileServices.show(db, gdb, key, window.__arcFidByGuid || {}); if (window.Bonsai.outliner) window.Bonsai.outliner.refresh(); } catch (e) { console.error(TAG + ' §FILE-SERVICES FAIL ' + (e && e.message) + ' building=' + key); } };
     if (window.FileServices) { go(); return Promise.resolve(); }
-    return new Promise(function (res) { var s = document.createElement('script'); s.src = 'file_services.js?v=66f554f0'; s.onload = function () { go(); res(); }; s.onerror = function () { console.warn(TAG + ' §FILE-SERVICES FAIL file_services.js did not load: the file\'s services are not shown'); res(); }; document.head.appendChild(s); });
+    return new Promise(function (res) { var s = document.createElement('script'); s.src = 'file_services.js?v=cde4d8b6'; s.onload = function () { go(); res(); }; s.onerror = function () { console.warn(TAG + ' §FILE-SERVICES FAIL file_services.js did not load: the file\'s services are not shown'); res(); }; document.head.appendChild(s); });
   }
   // §CABLING (bim-compiler prompts/datacentre_cabling.md §B5): a .db that states its trays' ends is opened to be walked, so its own services are seen as a raw file's are
   // and "Cabling" stands in the Walk list (modeller.html reads window.__dwCabling: how many cables its list holds, null = nothing to walk)
