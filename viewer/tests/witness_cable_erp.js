@@ -53,7 +53,7 @@ const BREAKS = {   // a file of the page, its text, the replacement, the check t
   price: ['viewer/rates.js', "IfcCableSegment:{rate:null,unit:'M'", "IfcCableSegment:{rate:78,unit:'M'", 'no price made up'],
   silent: ['viewer/proj_fold.js', "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : '')", "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit", 'the line says it'],
   lost: ['erp/idempiere.html', "k += '\\u001f' + d + '\\u001f'; named++;", '', 'C7 the project line', 1],
-  noorder: ['erp/idempiere.html', "if (p != null || tn !== 'c_orderline') return p;", 'return p;', 'C7 the order line', 1] };
+  noorder: ['erp/idempiere.html', 'if (p || !oid) return p;', 'return p;', 'C7 the order line', 1] };
 
 // ── the person's hands and eyes ──
 const until = async (fn, ms) => { for (const t = Date.now() + ms; Date.now() < t;) { const v = await fn(); if (v) return v; await sleep(250); } return null; };

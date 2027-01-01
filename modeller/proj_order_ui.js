@@ -7,7 +7,7 @@
 // committed) or B) Variation Order (required once committed). "Committed" is read from records (ProjOrderState.readState).
 (function () {
   'use strict';
-  var SRC = ['../viewer/proj_fold.js?v=b1a3b260', '../viewer/vo_fold.js?v=a7f1ee6d', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=e017b3c6', '../viewer/vo_seal.js?v=d99a5d40', '../viewer/change_ledger.js?v=84c11a77'];
+  var SRC = ['../viewer/proj_fold.js?v=14942a0b', '../viewer/vo_fold.js?v=a7f1ee6d', '../viewer/proj_control.js?v=a548cdb2', '../viewer/proj_order_state.js?v=e017b3c6', '../viewer/vo_seal.js?v=d99a5d40', '../viewer/change_ledger.js?v=84c11a77'];
   var _loaded = null, _store = null, _busy = false, _sel = [];
 
   function _load(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load ' + src)); }; document.body.appendChild(s); }); }

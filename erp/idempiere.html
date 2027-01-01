@@ -8929,34 +8929,6 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
       if (!ctx || !ctx.tab || !ctx.rec) return null;
       var tn = String(ctx.tab.tableName || '').toLowerCase();
       // a Project HEADER is not a Zoom Across scope any more (§8.10, owner 2026-11-26 "no red pill, just link back"): its "BIM Model" field (BIM_ViewerURL) opens the model; lines below still do.
-      if (tn === 'c_projectline' || tn === 'c_orderline') {          // the TICKED lines (else the focused one) → their line keys
-        // §ZOOM-LINES (user 2026-10-07: "call back the selected lines"): ticked grid rows win over the cursor row; only
-        //   lines of the first ticked line's project are kept (one project = one model db). Key = M_Product.Value, the
-        //   proj_fold line key (<IfcClass> or IfcBuildingElementProxy:<DISC>); several keys / a DISC key → ';'-joined,
-        //   resolved to GUIDs by the viewer's applyFindScope. One plain class → the unchanged class scope.
-        // A line whose product is no IFC class names ONE element in its description (bim-compiler prompts/datacentre_cabling.md §B7.6): its key carries that text, and the keys go as a JSON list.
-        // An ORDER line made by Generate PO names no project itself, its order does.
-        var projOf = function (rr) {
-          var p = recVal(rr, 'C_Project_ID'); if (p != null || tn !== 'c_orderline') return p;
-          var o = _sqlRows('SELECT c_project_id AS p FROM c_order WHERE c_order_id=' + Number(recVal(rr, 'C_Order_ID')))[0]; return o ? o.p : null;
-        };
-        var recs = _selectedRecs(ctx.tab); if (!recs.length) recs = [ctx.rec];
-        var projId = projOf(recs[0]);
-        if (projId == null || Number(projId) < 990000) return null;
-        var pr = _sqlRows('SELECT value FROM c_project WHERE c_project_id=' + Number(projId))[0];
-        if (!pr || !pr.value) return null;
-        var keys = [], dropped = 0, named = 0;
-        recs.forEach(function (rr) {
-          if (String(projOf(rr)) !== String(projId)) { dropped++; return; }
-          var pid = recVal(rr, 'M_Product_ID'); if (pid == null) return;
-          var p = _sqlRows('SELECT value FROM m_product WHERE m_product_id=' + Number(pid))[0], k = p && p.value ? String(p.value) : '', d = recVal(rr, 'Description');
-          if (k && !/^ifc/i.test(k) && d) { k += '\u001f' + d + '\u001f'; named++; }
-          if (k && keys.indexOf(k) < 0) keys.push(k);
-        });
-        var find = !keys.length ? null : named ? JSON.stringify(keys) : keys.join(';');
-        console.log('§ZOOM-LINES project=' + projId + ' lines=' + recs.length + ' keys=' + keys.length + ' named=' + named + ' otherProjectDropped=' + dropped + ' find=' + find);
-        return _linkBack({ bld: String(pr.value), find: find }, projId, false);
-      }
       if (tn === 'pp_order') {                                       // PP_ORDER_ZOOM_TM_SPEC §A — a manufacturing
         var ppId = recVal(ctx.rec, 'PP_Order_ID');                  //   order → its project's building, in TM mode
         var pProj = recVal(ctx.rec, 'C_Project_ID');                //   landed at this order's construction moment
@@ -9000,6 +8972,34 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
           + ' JOIN m_warehouse w ON r.m_warehouse_id=w.m_warehouse_id WHERE r.ad_user_id=' + Number(auId))[0]; // a column here.
         if (!ur || !ur.bld) return null;
         return { bld: String(ur.bld), find: null };                 // never fabricate a zone lookup that doesn't exist
+      }
+      // Any other record with a product, on a BIM project of its own or of its order's: a project line, the line of a contractor's order. Told by its columns, not by its table.
+      var projOf = function (rr) {
+        var p = recVal(rr, 'C_Project_ID'), oid = recVal(rr, 'C_Order_ID'); if (p || !oid) return p;
+        var o = _sqlRows('SELECT c_project_id AS p FROM c_order WHERE c_order_id=' + Number(oid))[0]; return o ? o.p : null;   // an order line made by Generate PO names no project itself, its order does
+      };
+      if (recVal(ctx.rec, 'M_Product_ID')) {                         // the TICKED lines (else the focused one) → their line keys
+        // §ZOOM-LINES (user 2026-10-07: "call back the selected lines"): ticked grid rows win over the cursor row; only
+        //   lines of the first ticked line's project are kept (one project = one model db). Key = M_Product.Value, the
+        //   proj_fold line key (<IfcClass> or IfcBuildingElementProxy:<DISC>); several keys / a DISC key → ';'-joined,
+        //   resolved to GUIDs by the viewer's applyFindScope. One plain class → the unchanged class scope.
+        // A line whose product is no IFC class names ONE element in its description (bim-compiler prompts/datacentre_cabling.md §B7.6): its key carries that text, and the keys go as a JSON list.
+        var recs = _selectedRecs(ctx.tab); if (!recs.length) recs = [ctx.rec];
+        var projId = projOf(recs[0]);
+        if (projId == null || Number(projId) < 990000) return null;
+        var pr = _sqlRows('SELECT value FROM c_project WHERE c_project_id=' + Number(projId))[0];
+        if (!pr || !pr.value) return null;
+        var keys = [], dropped = 0, named = 0;
+        recs.forEach(function (rr) {
+          if (String(projOf(rr)) !== String(projId)) { dropped++; return; }
+          var pid = recVal(rr, 'M_Product_ID'); if (pid == null) return;
+          var p = _sqlRows('SELECT value FROM m_product WHERE m_product_id=' + Number(pid))[0], k = p && p.value ? String(p.value) : '', d = recVal(rr, 'Description');
+          if (k && !/^ifc/i.test(k) && d) { k += '\u001f' + d + '\u001f'; named++; }
+          if (k && keys.indexOf(k) < 0) keys.push(k);
+        });
+        var find = !keys.length ? null : named ? JSON.stringify(keys) : keys.join(';');
+        console.log('§ZOOM-LINES project=' + projId + ' lines=' + recs.length + ' keys=' + keys.length + ' named=' + named + ' otherProjectDropped=' + dropped + ' find=' + find);
+        return _linkBack({ bld: String(pr.value), find: find }, projId, false);
       }
       return null;
     }
