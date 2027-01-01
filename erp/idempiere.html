@@ -368,6 +368,7 @@
   .idmp-proclogs .pl-row:last-child { border-bottom:none; }
   .idmp-proclogs a.pl-link { color:var(--idmp-accent, #1a73e8); text-decoration:underline; cursor:pointer; }
   .idmp-proclogs a.pl-follow { margin-left:8px; color:var(--idmp-accent, #1a73e8); text-decoration:underline; cursor:pointer; font-size:0.9em; }   /* a follow-up process on a log line (§D11.18 3) */
+  .idmp-proclogs .pl-date, .idmp-proclogs .pl-num { display:inline-block; min-width:72px; margin-right:10px; } .idmp-proclogs .pl-num { min-width:44px; text-align:right; }
   .idmp-proclogs .pl-more { padding:4px 8px; color:#777; }
   .idmp-procresult.absent { border-left:4px solid #c0392b; }
   .idmp-procresult.absent .msg { color:#8a4040; }
@@ -725,8 +726,8 @@
 <script src="system_tenant.js?v=dc12924d"></script><!-- SYSTEM_ADMIN_LANE §SA1 — boot overlay: make System(0) a log-in-able tenant -->
 <script src="field_health.js?v=48db93c2"></script><!-- SYSTEM_MONITOR_WIDGETS §H — 4 field-health widgets engine (ERP.FieldHealth.fold); folded into the System Monitor panel below -->
 <script src="system_monitor.js?v=4ab0e9d5"></script><!-- SYSTEM_ADMIN_LANE §6 — iDempiere System Monitor, serverless reframe (window.SystemMonitor) + §H field-health widgets -->
-<script src="osgi_console.js?v=b8b6ceca"></script>
-<script src="plugin_release.js?v=9d35aa1b"></script><!-- SYSTEM_ADMIN_LANE §6 — Plugin Management + gated Release/Update surface (window.PluginRelease) -->
+<script src="osgi_console.js?v=fa017f5e"></script>
+<script src="plugin_release.js?v=a1c40e44"></script><!-- SYSTEM_ADMIN_LANE §6 — Plugin Management + gated Release/Update surface (window.PluginRelease) -->
 <script src="erp_preview.js?v=1c4fd762"></script>
 <!-- CONSISTENCY_FINISH.md §K-1/§K-2 — icons.js (verbatim glyph DATA) + the shared overlay kit load BEFORE
      the import overlays (migrate_showme builds its STEPS at module load and renders Lucide icons). -->
@@ -787,7 +788,7 @@
 <script src="bigdecimal.js?v=5a328efd"></script>
 <script src="bim_orders_overlay.js?v=320422ef"></script>
 <!-- report folds for the AD_Process registered handlers (foldReceipt) — needs BigDecimal above. -->
-<script src="report_overlay.js?v=0df171ee"></script>
+<script src="report_overlay.js?v=f8da6e13"></script>
 <script src="rule_fold.js?v=6e33022d"></script>
 <!-- POS_ADDON_SPEC §P-1..§P-4 — the POS addon: engine verbs (UMD of bim-compiler scripts/erp_engine.js),
      the fold glue (pos_core.js, == bim-compiler build/erp source of truth), the dumb-terminal lens.
@@ -2353,7 +2354,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // a lookup into the report's OWN table: legacy's embedded SELECT names that table without an alias (MLookupFactory.getLookup_TableEmbed), so it reads "the row that is its own parent" whatever the row: measured, Tax Rate's Parent Tax is blank
     var own = {}, self = function (f) { var k = f.columnName; if (!(k in own)) { own[k] = null; var i = null; try { i = ADD.lookupInfo(db, k, f.referenceId, f.referenceValueId); } catch (e) {} if (i && [18, 19, 30].indexOf(Number(f.referenceId)) >= 0 && String(i.table).toLowerCase() === String(tab.tableName).toLowerCase()) { var r = _sqlRows('SELECT ' + i.expr + ' AS x FROM ' + i.table + ' L0 WHERE L0.' + k + '=L0.' + i.key); own[k] = r.length === 1 && r[0].x != null ? String(r[0].x) : ''; } } return own[k]; };
     var opts = { formatId: o.formatId, show: function (f, v) { var s = self(f); return s != null ? s : text(f, v); } };
-    if (!o.ext) { window.__report.printTab(tab.tableName, rows, q, opts); return; }
+    if (!o.ext) { window.__report.printTab(tab.tableName, rows, q, Object.assign({ count: _rowCount }, opts)); return; }
     var d = { csv: ',', ssv: ';', txt: '\t' }[o.ext], r = d || o.ext === 'html' ? window.__report.foldTab(tab.tableName, rows, q, opts) : null;
     if (!r) { console.log('§REPORT_EXPORT refused ext=' + o.ext + ' (no writer for this file type)'); _askDelete(null, _msgL('FileInvalidExtension', 'Invalid file extension'), _winTitle()); return; }
     var text = d ? PF.delimited(r.manifest.heads, r.manifest.texts(), d) : '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + String(r.format.name).replace(/[&<]/g, '') + '</title></head><body>' + r.html + '</body></html>';
@@ -5517,6 +5518,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
     return out;
   }
+  // Plugin Manager (WPluginManager.java): the list of bundles with Install, Start, Stop, Uninstall. Its access is the form's own (AD_Form.AccessLevel 4 = System); what may be written is the registry's rule (W-PLUGIN-ROLE).
+  _registerForm('org.adempiere.webui.apps.form.WPluginManager', function (form) {
+    var pane = el('div', 'idmp-procpane idmp-procform'); pane.appendChild(el('h3', null, form.name)); _showProcPane(pane); window.PluginRelease.mount(pane);
+  });
   _registerForm('org.compiere.apps.form.VFileImport', function (form) {
     var pane = el('div', 'idmp-procpane idmp-procform');
     pane.appendChild(el('h3', null, form.name));
@@ -6192,6 +6197,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     pane.appendChild(actions); pane.appendChild(err);
     _showProcPane(pane);
   }
+  function _rowCount(n) { return _msgL('RowCount', 'Row count: {0}').replace('{0}', AdDisplay.text(11, n)); }   // the report viewer's foot, 0 rows too (ZkReportViewer.java:711-715, 2094)
   // _reportProcess — ServerReportCtl.startStandardReport: the rows through the print format into the viewer, or into a file by the View Report choice; a background job shows nothing and hands its file over
   function _reportProcess(proc, params, given, opt, quiet) {
     opt = opt || {}; var App = window.APP || {}, H = _attHost(), P = _procOptHost(proc), fail = function (e) { console.log('§REPORT_RUN proc=' + proc.AD_Process_ID + ' failed ' + ((e && e.stack) || e)); return { dispatched: true, ok: false, message: String((e && e.message) || e), ad_process_id: proc.AD_Process_ID, name: proc.name }; };
@@ -6204,7 +6210,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         commitIds: function (ops) { return new Promise(function (res) { window.__crud.applyOpGroup(ops, function (cr) { res(cr && cr.committed && cr.ids && cr.ids.length ? cr.ids : null); }); }); } });
       return M[2].run(H, proc, window.AdProcess.paramsToParas(proc, params, opt.info), { formatId: opt.ad_printformat_id, given: given }).then(function (r) {
         if (!r.ok) return fail(r.message);
-        var type = opt.reporttype || P.config('ZK_REPORT_TABLE_OUTPUT_TYPE') || 'HTML', q = _reportQ, o = { formatId: r.formatId, sorted: true, summary: opt.issummary === 'Y', said: r.said, show: H.show }, done = function (files) { return { dispatched: true, ok: true, rows: r.rows.length, message: String(_msgL('Report', 'Report')).replace(/&/g, ''), files: files || [], ad_process_id: proc.AD_Process_ID, name: proc.name, classname: proc.classname }; };
+        var type = opt.reporttype || P.config('ZK_REPORT_TABLE_OUTPUT_TYPE') || 'HTML', q = _reportQ, o = { formatId: r.formatId, sorted: true, summary: opt.issummary === 'Y', said: r.said, show: H.show, count: _rowCount }, done = function (files) { return { dispatched: true, ok: true, rows: r.rows.length, message: String(_msgL('Report', 'Report')).replace(/&/g, ''), files: files || [], ad_process_id: proc.AD_Process_ID, name: proc.name, classname: proc.classname }; };
         if (type === 'HTML' && !quiet) { var shown = window.__report.printTab(r.table, r.rows, q, o); return shown ? done() : fail('No print format'); }
         var f = window.__report.foldTab(r.table, r.rows, q, o), name = f.format.name;
         return _reportFile(M[0], f, type, name).then(function (file) { if (!quiet) _download(new Blob([file.data], { type: 'application/octet-stream' }), file.name); console.log('§REPORT_FILE type=' + type + ' name=' + JSON.stringify(file.name) + ' bytes=' + file.data.length); return done([file]); });
@@ -6239,8 +6245,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // FS-16 (§FS2n): a process whose doIt WRITES (ImportBPartner) returns its rows as one CRUD op group; iDempiere commits
     //   inside doIt, so the host commits it now — ONE signed group (FKs by {__opRef}, resolved at commit).
     if (res && res.ok && res.result && res.result.commitOps && res.result.commitOps.length && window.__crud && typeof window.__crud.applyOpGroup === 'function') {
-      var nOps = res.result.commitOps.length;
+      var nOps = res.result.commitOps.length, draw = show, held = null; show = function (r) { held = r; };   // the answer is drawn when the changes stand, as legacy's (ProcessDialog.swithToFinishScreen reads the log of a committed run)
+      if (!job) status('Running ' + proc.name + '...');
       window.__crud.applyOpGroup(res.result.commitOps, function (cr) {
+        _logKeys(res.result, cr); show = draw; if (held) { draw(held); if (!job) status('Ready'); }
         console.log('§PROC-COMMIT proc=' + res.ad_process_id + ' ops=' + nOps + ' committed=' + !!(cr && cr.committed) + ' gid=' + (cr && cr.gid) + ' verifyChain=' + (cr && cr.verifyOk ? 'ok' : 'FAIL'));
       }, res.result.observed);
     }
@@ -6327,6 +6335,13 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }
     return w;
   }
+  // _logKeys(result, cr): a log line that names a row the run itself made (a generated order) holds '#new:i' until the commit gives the row its key (-<kernel_ops id>; the same rule as crud_overlay._deliverObserved).
+  //   SvrProcess.addBufferLog (SvrProcess.java:88) is written after the commit for the same reason. Not committed: no record, so no link.
+  function _logKeys(result, cr) {
+    var map = (result.observed && result.observed.opMap) || {}, n = 0;
+    (result.logs || []).forEach(function (l) { var m = /^#new:(\d+)$/.exec(String(l.recordId)); if (!m) return; var id = cr && cr.committed && cr.ids ? cr.ids[map[m[1]]] : null; l.recordId = id == null ? 0 : -Number(id); if (id != null) n++; });
+    if (n) console.log('§PROC_LOG_KEYS lines=' + n);
+  }
   // _procLogs(logs, proc): the lines a SvrProcess wrote with addLog, in order; a line with a table AND a record whose table has a zoom window is a link that opens that window on that record (AEnv.zoom). Text only (never HTML).
   var PROC_LOG_CAP = 500;
   // _procFollowUps(object, logs): a process may offer a FOLLOW-UP process on one of its log lines (bim-compiler prompts/SQL_DOCTOR.md §D11.18 3): ProcessInfo.serializableObject.followUps = [{ line, label,
@@ -6349,7 +6364,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var box = el('div', 'idmp-proclogs'); box.setAttribute('data-proc-logs', String(logs.length));
     var linked = 0, shown = 0, fus = _procFollowUps(obj, logs), nf = 0;
     logs.slice(0, PROC_LOG_CAP).forEach(function (l, li) {
-      var row = el('div', 'pl-row'), txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid !== 0) ? _zoomWindowFor(tid, rid) : 0;
+      var row = el('div', 'pl-row'); if (l.date) row.appendChild(el('span', 'pl-date', AdDisplay.date(l.date))); if (l.number != null) row.appendChild(el('span', 'pl-num', l.number));   // date, number, message (ProcessDialog.appendRecordLogInfo :453-531)
+      var txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid !== 0) ? _zoomWindowFor(tid, rid) : 0;
       if (wid) { var a = el('a', 'pl-link', txt); a.href = '#'; a.setAttribute('data-zoom-window', String(wid)); a.setAttribute('data-zoom-record', String(rid)); a.setAttribute('data-zoom-table-id', String(tid));
         a.addEventListener('click', function (ev) { ev.preventDefault(); _zoom(wid, null, rid, 'proc-log'); }); row.appendChild(a); linked++; }
       else row.appendChild(document.createTextNode(txt));

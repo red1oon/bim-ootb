@@ -16,7 +16,8 @@
   // Optional bundles the page OFFERS (ERP_FRIENDLY_OPS_LENS.md §30/§37): never auto-installed (the default screen stays the legacy twin's); an offer shows only while the bundle is not installed.
   //   One list for both install faces (this console and the Plugin Engine card).
   var GL = typeof window !== 'undefined' ? window : globalThis;
-  GL.PluginOffers = GL.PluginOffers || [{ url: 'plugins/friendly_ops.mjs', id: 'org.kernel.friendly-ops', name: 'Friendly operations', blurb: 'Fewer clicks on the same books: Save & Complete, Add line, Save & back, Ship, Invoice, related records.' }];
+  GL.PluginOffers = GL.PluginOffers || [{ url: 'plugins/friendly_ops.mjs', id: 'org.kernel.friendly-ops', name: 'Friendly operations', blurb: 'Fewer clicks on the same books: Save & Complete, Add line, Save & back, Ship, Invoice, related records.' },
+    { url: '../capex/plugin/capex_dashboard.mjs', id: 'org.bimootb.capex', name: 'CAPEX Dashboard', blurb: 'The figures of the project Dashboard: budget, cost, health, work received.' }];
   var STATUS = { ACTIVE: 'Active', STARTING: 'Starting', INSTALLED: 'Installed', RESOLVED: 'Resolved', STOPPED: 'Resolved', UNINSTALLED: 'Uninstalled' };
   function statusOf(state) { return STATUS[state] || String(state || ''); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
