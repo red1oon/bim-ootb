@@ -212,6 +212,8 @@
     border-radius: 2px; background: rgba(255,255,255,0.35); pointer-events: none; }
   html.is-phone .bim-panel .bim-panel-close { top: 0; right: 0; min-width: 44px; min-height: 44px; font-size: 22px;
     display: flex; align-items: center; justify-content: center; padding: 0; }
+  /* createPanel({scroll:true}): 54 above + 32 padding + 10 below. On a phone the sheet itself scrolls */
+  html:not(.is-phone) .bim-panel-scroll { max-height: calc(100vh - 96px); overflow-y: auto; }
   .bim-panel .bim-slider-row {
     display: flex; align-items: center; gap: 6px; margin: 3px 0;
   }

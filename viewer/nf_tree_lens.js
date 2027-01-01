@@ -556,6 +556,7 @@
           // what produced the rooms being re-cured (or was frame-dropped already); straight to
           // the walker.
           if (opts.skipPatch) throw new Error('skipPatch');
+          if (url.startsWith('import://')) throw new Error('a local file has no patch beside it');
           var r = await fetch(patchUrl);
           if (r.ok) {
             var sqlText = await r.text();

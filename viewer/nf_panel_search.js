@@ -827,7 +827,7 @@
         }
         return;
       }
-      if (e.key === 'Escape') { closeFindPanel(); return; }
+      if (e.key === 'Escape') { e.preventDefault(); closeFindPanel(); return; }
       // §S282b: ArrowDown/Up → delegate to PanelNav (fixes ArrowDown-from-input bug)
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && window._findPanelNav) {
         e.preventDefault();
@@ -853,7 +853,7 @@
       if (startNav) startNav(nav.results[nav.activeIdx]);
     };
     NF.elNavBtn.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') closeFindPanel();
+      if (e.key === 'Escape') { e.preventDefault(); closeFindPanel(); }
     });
 
     // ── BIM→Project TASK C: wire the > to ERP button (folds the selection via window.ProjFold) ──
