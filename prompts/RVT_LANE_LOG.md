@@ -2850,3 +2850,9 @@ On S12's two the reader has another type than the wall's own record names, so no
 the 12 boxes of S11 (2220544 to 2220556) are 5 to 7 m3 for 0.04: in-place parts, another cause.
 **Next, in order:** the condition, a unit test, S11 and S12, then all 27 models by the gate (`runs/slate/gate27.sh` with `X=k5`, base rows `k4`), `gap_views`, then the release. `build.sh` makes the reader in about 3 minutes.
 **For rvt-rs, a real candidate** (QUALIFY: what its user gains, on a public file: Autodesk's Snowdon Towers, eight walls drawn two to five times too big through the roof, and a thickness of 3.50 m stated for 0.62 m). To be done first: the same on its newest commit without our patches. HOLD: the owner reads the full text.
+
+### §RVT-BOX-WALL — SPEC of the second form 2027-01-01 (written before its code)
+**Rule:** a wall drawn from the trimmed box of its record takes the shape Revit saved for it when its own straight line runs along neither axis of the model (`wall_courses`; the same 1e-4 by which the
+reader tells a wall's sides from its ends). Its box's sides lie along the axes, so only there the box is not the wall. No line read = it keeps its body. Patch 0033 (one layer) is as before.
+**Log:** the reader prints one line for each such wall: taken or left, and why (`box wall <id> drawn from its saved shape: its_line_stands_at_an_angle`).
+**Unit test, its red:** the condition turned round takes walls along an axis and leaves those at an angle: it must fail. **Done =** the gate on 27 models, rows `k5` against `k4`, lost 0.
