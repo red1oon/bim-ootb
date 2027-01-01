@@ -368,6 +368,7 @@
   .idmp-proclogs .pl-row:last-child { border-bottom:none; }
   .idmp-proclogs a.pl-link { color:var(--idmp-accent, #1a73e8); text-decoration:underline; cursor:pointer; }
   .idmp-proclogs a.pl-follow { margin-left:8px; color:var(--idmp-accent, #1a73e8); text-decoration:underline; cursor:pointer; font-size:0.9em; }   /* a follow-up process on a log line (§D11.18 3) */
+  .idmp-proclogs .pl-date, .idmp-proclogs .pl-num { display:inline-block; min-width:72px; margin-right:10px; } .idmp-proclogs .pl-num { min-width:44px; text-align:right; }
   .idmp-proclogs .pl-more { padding:4px 8px; color:#777; }
   .idmp-procresult.absent { border-left:4px solid #c0392b; }
   .idmp-procresult.absent .msg { color:#8a4040; }
@@ -6239,8 +6240,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     // FS-16 (§FS2n): a process whose doIt WRITES (ImportBPartner) returns its rows as one CRUD op group; iDempiere commits
     //   inside doIt, so the host commits it now — ONE signed group (FKs by {__opRef}, resolved at commit).
     if (res && res.ok && res.result && res.result.commitOps && res.result.commitOps.length && window.__crud && typeof window.__crud.applyOpGroup === 'function') {
-      var nOps = res.result.commitOps.length;
+      var nOps = res.result.commitOps.length, draw = show, held = null; show = function (r) { held = r; };   // the answer is drawn when the changes stand, as legacy's (ProcessDialog.swithToFinishScreen reads the log of a committed run)
+      if (!job) status('Running ' + proc.name + '...');
       window.__crud.applyOpGroup(res.result.commitOps, function (cr) {
+        _logKeys(res.result, cr); show = draw; if (held) { draw(held); if (!job) status('Ready'); }
         console.log('§PROC-COMMIT proc=' + res.ad_process_id + ' ops=' + nOps + ' committed=' + !!(cr && cr.committed) + ' gid=' + (cr && cr.gid) + ' verifyChain=' + (cr && cr.verifyOk ? 'ok' : 'FAIL'));
       }, res.result.observed);
     }
@@ -6327,6 +6330,13 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     }
     return w;
   }
+  // _logKeys(result, cr): a log line that names a row the run itself made (a generated order) holds '#new:i' until the commit gives the row its key (-<kernel_ops id>; the same rule as crud_overlay._deliverObserved).
+  //   SvrProcess.addBufferLog (SvrProcess.java:88) is written after the commit for the same reason. Not committed: no record, so no link.
+  function _logKeys(result, cr) {
+    var map = (result.observed && result.observed.opMap) || {}, n = 0;
+    (result.logs || []).forEach(function (l) { var m = /^#new:(\d+)$/.exec(String(l.recordId)); if (!m) return; var id = cr && cr.committed && cr.ids ? cr.ids[map[m[1]]] : null; l.recordId = id == null ? 0 : -Number(id); if (id != null) n++; });
+    if (n) console.log('§PROC_LOG_KEYS lines=' + n);
+  }
   // _procLogs(logs, proc): the lines a SvrProcess wrote with addLog, in order; a line with a table AND a record whose table has a zoom window is a link that opens that window on that record (AEnv.zoom). Text only (never HTML).
   var PROC_LOG_CAP = 500;
   // _procFollowUps(object, logs): a process may offer a FOLLOW-UP process on one of its log lines (bim-compiler prompts/SQL_DOCTOR.md §D11.18 3): ProcessInfo.serializableObject.followUps = [{ line, label,
@@ -6349,7 +6359,8 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     var box = el('div', 'idmp-proclogs'); box.setAttribute('data-proc-logs', String(logs.length));
     var linked = 0, shown = 0, fus = _procFollowUps(obj, logs), nf = 0;
     logs.slice(0, PROC_LOG_CAP).forEach(function (l, li) {
-      var row = el('div', 'pl-row'), txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid !== 0) ? _zoomWindowFor(tid, rid) : 0;
+      var row = el('div', 'pl-row'); if (l.date) row.appendChild(el('span', 'pl-date', AdDisplay.date(l.date))); if (l.number != null) row.appendChild(el('span', 'pl-num', l.number));   // date, number, message (ProcessDialog.appendRecordLogInfo :453-531)
+      var txt = l.msg == null ? '' : String(l.msg), tid = Number(l.tableId) || 0, rid = Number(l.recordId) || 0, wid = (tid > 0 && rid !== 0) ? _zoomWindowFor(tid, rid) : 0;
       if (wid) { var a = el('a', 'pl-link', txt); a.href = '#'; a.setAttribute('data-zoom-window', String(wid)); a.setAttribute('data-zoom-record', String(rid)); a.setAttribute('data-zoom-table-id', String(tid));
         a.addEventListener('click', function (ev) { ev.preventDefault(); _zoom(wid, null, rid, 'proc-log'); }); row.appendChild(a); linked++; }
       else row.appendChild(document.createTextNode(txt));
