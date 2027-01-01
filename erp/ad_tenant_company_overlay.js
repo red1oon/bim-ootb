@@ -11,9 +11,10 @@
   var NODE = typeof module !== 'undefined' && !!module.exports && typeof process !== 'undefined' && !!process.versions && !!process.versions.node;
   function log(m) { try { console.log(m); } catch (e) {} }
   var FILES = { 13: 'tenant_13.sql?v=f49dbe92' };   // client -> its file in patches/ with the code of its bytes, both written by the generator, so a new file is a new version of this one; a tenant without a line here is named in the log
+  var BASE = !NODE && typeof document !== 'undefined' && document.currentScript ? document.currentScript.src.replace(/[^/]*$/, '') : '';   // this file's own folder: the Dashboard (capex/) loads it too
   function text(file) {
     if (NODE) return Promise.resolve(require('fs').readFileSync(require('path').join(__dirname, 'patches', file.split('?')[0]), 'utf8'));
-    return fetch('patches/' + file, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
+    return fetch(BASE + 'patches/' + file, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
   }
   // the tenants without a ClientInfo row
   function bare(db) {

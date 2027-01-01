@@ -412,6 +412,7 @@
    {"kind":"lazy","as":"../erp/ad_ddl_notnull.js"},
    {"kind":"lazy","as":"../erp/ad_notnull_rows.js"},
    {"kind":"lazy","as":"../erp/ad_seed_equal_overlay.js"},
+   {"kind":"lazy","as":"../erp/ad_tenant_company_overlay.js"},
    {"kind":"lazy","as":"../erp/boot_overlays.js"},
    {"kind":"lazy","as":"../erp/pipo_packin.js"}
   ],
