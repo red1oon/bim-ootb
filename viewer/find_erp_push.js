@@ -431,8 +431,14 @@
       return s && { steps: s.steps, rest: s.rest, W: W };
     }
     function _ownLabel(set) { var st = _ownSteps(set); return st && !st.rest.length ? st.W.priced(A.db, st.steps, {}, _discLabel).label : null; }
-    // C_Project.Value holds 40 characters; legacy cuts a longer one without a word (PO.java:1078) and the next push would not find it: the building's part gives way
-    function _projectOf(own) { var end = own ? ' · ' + own : ''; return end ? String(A.activeBuilding).slice(0, Math.max(1, 40 - end.length)) + end : A.activeBuilding; }
+    // C_Project.Value holds 40 characters; legacy cuts a longer one without a word (PO.java:1078) and the next push would not find it: the building's part gives way,
+    //   and ends in a mark of its whole name: two buildings whose names begin alike would else share one project, and the second would replace the first one's lines
+    function _projectOf(own) {
+      var end = own ? ' · ' + own : ''; if (!end) return A.activeBuilding;
+      var b = String(A.activeBuilding), room = Math.max(6, 40 - end.length), h = 0;
+      if (b.length > room) { for (var i = 0; i < b.length; i++) h = (h * 31 + b.charCodeAt(i)) >>> 0; b = b.slice(0, room - 5) + '~' + ('000' + h.toString(36)).slice(-4); }
+      return b + end;
+    }
     function _pushBasis(set, opts) {
       var PF = global.ProjFold, sched4D = null, st = _ownSteps(set), apart = null;
       if (st) {
