@@ -673,8 +673,8 @@
     if (!T.periodOpen(trx, reversalDate, dt.docbasetype, io.ad_org_id)) { T.msg(trx, '@PeriodClosed@'); return null; }   // :2750-2754
     if (!backDateAllowed(trx, reversalDate)) { T.msg(trx, '@BackDateTrxNotAllowed@'); return null; }       // :2755-2759
     var bd = backDateCostingNamed(trx); if (bd) { T.msg(trx, bd); return null; }                // :2761-2773
-    var outer = trx._docsPost, matches = trx._docsPost = [], unmatched = Y(io.issotrx) || reverseMatching(trx, io, reversalDate); trx._docsPost = outer;   // :2776-2780
-    if (!unmatched) return null;
+    var outer = trx._docsPost, matches = trx._docsPost = [], undone = Y(io.issotrx) || reverseMatching(trx, io, reversalDate); trx._docsPost = outer;   // :2776-2780
+    if (!undone) return null;
     var C = ctorMod();
     var rv = MInOut_copyFrom(trx, io, reversalMovementDate, reversalDate, io.c_doctype_id, Y(io.issotrx), false, true);   // :2783-2789 Deep Copy
     if (!rv) { T.msg(trx, 'Could not create Ship Reversal'); return null; }

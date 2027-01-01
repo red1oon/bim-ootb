@@ -1402,7 +1402,7 @@
     });
     trx.update(table, doc, { posted: 'Y' });
     trx.say('§MODEL-POST table=' + table + ' id=' + doc[key] + ' posted=Y facts=' + out.length);
-    var bdErr = (opts && opts.inBackDate) || RCPT_BREAK === 'noback' ? null : backDateProcess(trx, table, doc[key]);
+    var bdErr = (opts && (opts.inBackDate || opts.preview)) || RCPT_BREAK === 'noback' ? null : backDateProcess(trx, table, doc[key]);
     if (bdErr) { trx.say('§MODEL-BACKDATE table=' + table + ' id=' + doc[key] + ' error="' + bdErr + '"'); return false; }   // DocManager.postDocument :465 the posting's answer is this error
     return true;
   }
@@ -1507,7 +1507,7 @@
     var doc = trx.get(table, id);
     if (!doc) return { state: 'absent', posted: false, facts: [], refusal: null, say: [] };
     var mark = trx.log.length, res = false, exc = null;
-    try { res = post(trx, table, doc, { repost: true }); } catch (e) { exc = String(e && e.message || e); }
+    try { res = post(trx, table, doc, { repost: true, preview: true }); } catch (e) { exc = String(e && e.message || e); }   // preview: this document's books alone, not those the back-date process would post again
     var say = trx.log.slice(mark), facts = [], refusal = null;
     if (res === true) trx.groupOps().forEach(function (o) { if (o && o.table === 'fact_acct' && o.op_type === 'CRUD_CREATE') facts.push(o.fields); });
     else {
