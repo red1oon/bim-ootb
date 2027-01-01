@@ -29,6 +29,7 @@
 
     function _clearPathHighlight() {
       A.clearRoutePoints('room');
+      A.clearRoutePoints('cable');   // a picked cable (§CABLE_READ) leaves wherever a room path leaves: another sub-mode or axis, panel opened or closed
     }
 
     // Highlight the found path: brighten path-room shells, dim every other room shell, draw a

@@ -365,7 +365,7 @@
     var elAxisBar = document.getElementById('find-outliner-bar');
     var _treeMode = 'storey'; // 'storey' | 'disc' | 'room' | 'material' | 'phase'
     var _treeRevealed = false; // §S280d: tree hidden until mode toggle pressed
-    var _roomGroupBy = 'storey'; // §RP Room sub-toggle: 'storey' (default) | 'type'
+    var _roomGroupBy = 'storey'; // §RP Room sub-toggle: 'storey' (default) | 'type' | 'path' | 'cable' (§CABLE_READ)
     var _matGroupBy = 'material'; // §RP Material sub-toggle: 'material' (default) | 'category'
 
     // ══ §VIEWLOG: Find-lens VIEW-HISTORY (standard undo/redo, read-only) ══════════

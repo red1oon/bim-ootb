@@ -23,6 +23,10 @@
 
     // §RP-T3 axis builders — list the groups for Room / Material / Phase.
     function _buildRoomTree() {
+      // §CABLE_READ: first, so a file without rooms never starts the room injector below (reading a cable walks nothing)
+      var has = NF._lastPresent || {};
+      if (!has.cable && NF._roomGroupBy === 'cable') NF._roomGroupBy = 'storey';   // another file, without routes
+      if (has.cable && (!has.room || NF._roomGroupBy === 'cable')) { _buildCableTree(has.room); return; }
       // §FIND_ENSURE_ROOMS (ROOM_INJECTOR_NEEDLE.md): the Room lens reads spatial_structure /
       // rel_contained_in_space directly (below + in _isolateLensGroup) and used to depend on Fly
       // Tour / Cinema/MaxQ / DLOD-nav ('o') having called A.ensureRooms() FIRST in the same page
@@ -37,7 +41,7 @@
         A.ensureRooms({}).then(function(res) {
           if (res && res.status === 'injected') {
             console.log('[RP-T3] §FIND_ENSURE_ROOMS self-heal bld=' + NF._roomsEnsuredBld + ' source=' + res.source + ' rooms=' + res.rooms + ' — rebuilding room tree');
-            if (NF._treeMode === 'room') NF.buildTree();
+            if (NF._treeMode === 'room' && NF._roomGroupBy !== 'cable') NF.buildTree();   // the cable list shows no room: rebuilding it would drop the cable just picked
           } else {
             console.log('[RP-T3] §FIND_ENSURE_ROOMS current bld=' + NF._roomsEnsuredBld + ' status=' + (res && res.status));
           }
@@ -59,11 +63,7 @@
           if (NF.elIsoBtn) NF.elIsoBtn.style.display = 'none';
           if (NF.elShowAllBtn) NF.elShowAllBtn.style.display = '';
         }
-        NF.elTree.appendChild(NF._subToggleRow([
-            { label: NF._t('ui_axis_storey', 'Storey'), val: 'storey' },
-            { label: NF._t('ui_room_type', 'Type'), val: 'type' },
-            { label: NF._t('ui_room_path', 'Path'), val: 'path' }
-          ], NF._roomGroupBy, function(v) { if (v !== NF._roomGroupBy) { NF._roomGroupBy = v; NF.buildTree(); } }));
+        _roomSubToggle();
         // §7 Path sub-mode: two-room picker + Dijkstra route over the real door-adjacency graph
         // (common/room_graph.js). Own render path — no Storey/Type grouping list underneath.
         if (NF._roomGroupBy === 'path') {
@@ -259,6 +259,7 @@
         return;
       }
       // Fallback (DB without bbox columns): contents-isolate, the prior behaviour.
+      if (has.cable) _roomSubToggle();
       var groups = [];
       try {
         groups = A.dbQuery("SELECT ss.guid, ss.name, COUNT(rc.element_guid) FROM spatial_structure ss" +
@@ -270,6 +271,118 @@
         NF.elTree.appendChild(NF._treeNode(g.label, g.count, 0, { onTap: function() { NF._isolateLensGroup('room', g); } }));
       });
       console.log('[RP-T3] §LENS_GROUPS lens=room mode=contents groups=' + groups.length);
+    }
+
+    // The Room axis's sub-toggle: {Storey | Type | Path}, and Cable when the file holds walked routes. Rooms without volumes have one list: {Room | Cable}.
+    function _roomSubToggle() {
+      var opts = NF._roomHasVol ? [
+        { label: NF._t('ui_axis_storey', 'Storey'), val: 'storey' },
+        { label: NF._t('ui_room_type', 'Type'), val: 'type' },
+        { label: NF._t('ui_room_path', 'Path'), val: 'path' }
+      ] : [{ label: NF._t('ui_lens_room', 'Room'), val: 'storey' }];
+      if (NF._lastPresent && NF._lastPresent.cable) opts.push({ label: NF._t('ui_room_cable', 'Cable'), val: 'cable' });
+      var cur = (NF._roomHasVol || NF._roomGroupBy === 'cable') ? NF._roomGroupBy : 'storey';
+      NF.elTree.appendChild(NF._subToggleRow(opts, cur, function(v) {
+        if (v === cur) return;
+        if (v === 'cable') { NF._roomLensReset(); NF._highlightLensReset(); NF._clearCategoryReveal(); }   // the rooms' glow and x-ray go; a cable is shown on the model as it stands
+        if (v === 'cable' || cur === 'cable') NF._clearPathHighlight();
+        NF._roomGroupBy = v; NF.buildTree();
+      }));
+    }
+
+    // ── §CABLE_READ (bim-compiler prompts/datacentre_cabling.md §B5.5) ─────────────────────────────
+    // READ ONLY: the routes the Modeller walked (cable_routes), each beside the engineer's own length (cable_runs). No route is computed here.
+    // Witness: W-CABLE-READ (viewer/tests/witness_cable_read.js).
+    function _cableWhy(why) {
+      if (why === 'from_not_in_model') return NF._t('ui_cable_from_missing', 'the panel it starts from is not in the model');
+      if (why === 'to_not_in_model') return NF._t('ui_cable_to_missing', 'the panel it goes to is not in the model');
+      if (why === 'no_tray_near_from') return NF._t('ui_cable_from_no_tray', 'there is no tray near the panel it starts from');
+      if (why === 'no_tray_near_to') return NF._t('ui_cable_to_no_tray', 'there is no tray near the panel it goes to');
+      if (why === 'gap') return NF._t('ui_cable_gap', 'the trays between the two panels are not joined');
+      return why ? String(why) : NF._t('ui_cable_no_reason', 'the file does not say why');
+    }
+    function _cableSettings() {
+      var s = {};
+      A.dbQuery("SELECT key, value FROM cable_settings").forEach(function(r) { s[r[0]] = Number(r[1]) || 0; });
+      return { end: s.end_m || 0, slack: s.slack_pct || 0 };
+    }
+    function _cableList(endM) {
+      var nameOf = function(label, guid) { return label || (guid && _elMeta()[guid] ? _elLabel(guid) : ''); };
+      return A.dbQuery("SELECT r.run_id, r.metres, r.inferred, r.confirmed, r.why, r.gap_m, c.label_from, c.label_to, c.from_guid, c.to_guid, c.length_m" +
+        " FROM cable_routes r LEFT JOIN cable_runs c ON c.run_id = r.run_id").map(function(r) {
+        var from = nameOf(r[6], r[8]), to = nameOf(r[7], r[9]), none = NF._t('ui_cable_no_name', '(no name)');
+        return { run: r[0], followed: r[1] != null, walked: r[1], metres: r[1] == null ? null : r[1] + 2 * endM, inferred: r[2] || 0, confirmed: r[3] || 0, why: r[4], gap: r[5], engineer: r[10],
+          named: !!from, from: from || none, to: to || none, label: (from || to) ? (from || none) + ' → ' + (to || none) : NF._t('ui_cable_one', 'Cable {n}').replace('{n}', r[0]) };
+      }).sort(function(a, b) { return (b.named - a.named) || a.label.localeCompare(b.label, undefined, { numeric: true }) || String(a.run).localeCompare(String(b.run), undefined, { numeric: true }); });
+    }
+    function _cableM(v) { return v.toFixed(1) + ' m'; }
+    // What the person reads about one cable. First line = the two lengths and their difference, taken from the figures as shown so that they add up.
+    function _cableTold(c, set) {
+      var L = [], r1 = function(v) { return Math.round(v * 10) / 10; };
+      var eng = c.engineer == null ? NF._t('ui_cable_no_engineer', 'The engineer gave no length.') : NF._t('ui_cable_engineer', 'Engineer {m}.').replace('{m}', _cableM(c.engineer));
+      if (!c.followed) {
+        L.push(NF._t('ui_cable_not_followed_why', 'Not followed: {why}.').replace('{why}', _cableWhy(c.why)) + ' ' + eng);
+        if (c.gap != null) L.push(NF._t('ui_cable_gap_m', 'The gap is {m}.').replace('{m}', _cableM(c.gap)));
+        return L;
+      }
+      var d = c.engineer == null ? null : r1(c.metres) - r1(c.engineer), first = NF._t('ui_cable_route', 'Route {m}.').replace('{m}', _cableM(c.metres)) + ' ' + eng;
+      if (d != null) first += ' ' + (Math.abs(d) < 0.05 ? NF._t('ui_cable_same', 'The same length.')
+        : (d > 0 ? NF._t('ui_cable_longer', 'The route is {m} longer.') : NF._t('ui_cable_shorter', 'The route is {m} shorter.')).replace('{m}', _cableM(Math.abs(d))));
+      L.push(first);
+      if (set.end) L.push(NF._t('ui_cable_end', 'The route counts {m} left at each end.').replace('{m}', _cableM(set.end)));
+      if (set.slack) L.push(NF._t('ui_cable_slack', 'Slack is apart: {p} % = {m} more.').replace('{p}', set.slack).replace('{m}', _cableM(c.metres * set.slack / 100)));
+      if (c.inferred === 1) L.push(NF._t('ui_cable_joint_one', '1 joint on this way was found by the walker, not stated in the model.'));
+      else if (c.inferred > 1) L.push(NF._t('ui_cable_joints', '{n} joints on this way were found by the walker, not stated in the model.').replace('{n}', c.inferred));
+      if (c.confirmed === 1) L.push(NF._t('ui_cable_crossing_one', '1 crossing on this way was confirmed by a person.'));
+      else if (c.confirmed > 1) L.push(NF._t('ui_cable_crossings', '{n} crossings on this way were confirmed by a person.').replace('{n}', c.confirmed));
+      return L;
+    }
+    function _cablePoints(run) {
+      try {
+        var q = A.dbQuery("SELECT points FROM cable_routes WHERE run_id = ?", [run]);
+        return (q.length && q[0][0] ? JSON.parse(q[0][0]) : []).map(function(p) { return { x: p[0], y: p[1], z: p[2] }; });
+      } catch (e) { console.warn('§CABLE_POINTS_ERR run=' + run + ' ' + e.message); return []; }
+    }
+    function _cablePick(c, set, note) {
+      A.clearRoutePoints('cable');
+      var pts = c.followed ? _cablePoints(c.run) : [], told = _cableTold(c, set);
+      if (pts.length > 1) {
+        A.drawRoutePoints(pts, [pts[0], pts[pts.length - 1]], { owner: 'cable' });
+        var box = new THREE.Box3().setFromPoints(pts.map(function(p) { var q = A.ifc2three(p.x, p.y, p.z); return new THREE.Vector3(q.x, q.y, q.z); }));
+        var size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(1, 1, 1));   // a straight run is a box without width: give it a metre
+        NF._zoomToBoxFill(box.getCenter(new THREE.Vector3()), size, 'CABLE_ZOOM', 1.4);
+      } else if (c.followed) told.push(NF._t('ui_cable_no_points', 'The file holds no line for this cable.'));
+      note.innerHTML = '';
+      [c.label].concat(told).forEach(function(t, i) {
+        var d = document.createElement('div');
+        d.style.cssText = i === 0 ? 'color:#4fc3f7;font-weight:700' : (i === 1 ? 'color:#ddd' : 'color:#999;font-size:10px');
+        d.textContent = t; note.appendChild(d);
+      });
+      if (A.markDirty) A.markDirty();
+      console.log('§CABLE_PICK run=' + c.run + ' metres=' + c.walked + ' engineer=' + c.engineer + ' points=' + pts.length + ' shown=' + (c.followed ? c.metres.toFixed(1) : 'none') + ' why=' + (c.why || 'none'));
+    }
+    function _buildCableTree(hasRooms) {
+      A.clearRoutePoints('cable');   // a rebuilt list has nothing picked
+      if (NF.elIsoBar) NF.elIsoBar.style.display = 'none';   // a cable is lit, never a filter
+      if (hasRooms) _roomSubToggle();
+      var set = _cableSettings(), list = _cableList(set.end), ok = list.filter(function(c) { return c.followed; }), not = list.filter(function(c) { return !c.followed; });
+      var note = document.createElement('div');
+      note.id = 'find-cable-note';
+      note.style.cssText = 'position:sticky;top:0;z-index:1;background:#1a1a1a;padding:7px 10px;font-size:11px;line-height:1.5;color:#888;border-bottom:1px solid rgba(255,255,255,0.06)';
+      note.textContent = NF._t('ui_cable_pick', 'Pick a cable to see its way.');
+      NF.elTree.appendChild(note);
+      var count = function(n) { return '· ' + (n === 1 ? NF._t('ui_cable_count_one', '1 cable') : NF._t('ui_cable_count', '{n} cables').replace('{n}', n)); };
+      var node = function(name, level, opts) { var f = NF._treeNode(name, '', level, opts); f.firstChild.style.whiteSpace = 'normal'; return f; };   // two panel names, or a reason, run over two lines: never cut off
+      var leaf = function(level) { return function(c) { return node(c.label, level, { badge: c.followed ? '· ' + _cableM(c.metres) : '', onTap: function() { _cablePick(c, set, note); } }); }; };
+      var groupBy = function(rows, key) { var g = {}, order = []; rows.forEach(function(c) { var k = key(c); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(c); }); return order.map(function(k) { return { name: k, rows: g[k] }; }); };
+      var panels = groupBy(ok, function(c) { return c.from; });
+      panels.forEach(function(g) { NF.elTree.appendChild(node(g.name, 0, { badge: count(g.rows.length), children: g.rows.map(leaf(1)) })); });
+      if (not.length) {
+        NF.elTree.appendChild(node(NF._t('ui_cable_not_followed', 'Not followed'), 0, { badge: count(not.length), children: groupBy(not, function(c) { return _cableWhy(c.why); }).map(function(g) {
+          return node(g.name, 1, { badge: count(g.rows.length), children: g.rows.map(leaf(2)) });
+        }) }));
+      }
+      console.log('§CABLE_READ routes=' + list.length + ' followed=' + ok.length + ' not=' + not.length + ' panels=' + panels.length + ' end_m=' + set.end + ' slack_pct=' + set.slack);
     }
 
     // §7 Path sub-mode UI: a From/To room picker + Find button, results rendered as tappable

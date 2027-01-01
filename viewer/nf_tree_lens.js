@@ -19,6 +19,7 @@
   NF._roomGraphFor = _roomGraphFor;
   NF._corridorLabelsFor = _corridorLabelsFor;
   Object.defineProperty(NF, '_roomHasVol', { get: function () { return _roomHasVol; }, set: function (v) { _roomHasVol = v; }, enumerable: true });
+  Object.defineProperty(NF, '_lastPresent', { get: function () { return _lastPresent; }, set: function (v) { _lastPresent = v; }, enumerable: true });
   Object.defineProperty(NF, '_roomsEnsuredBld', { get: function () { return _roomsEnsuredBld; }, set: function (v) { _roomsEnsuredBld = v; }, enumerable: true });
   Object.defineProperty(NF, 'LIFT_KEYWORDS', { get: function () { return LIFT_KEYWORDS; }, set: function (v) { LIFT_KEYWORDS = v; }, enumerable: true });
   Object.defineProperty(NF, 'PLANT_KEYWORDS', { get: function () { return PLANT_KEYWORDS; }, set: function (v) { PLANT_KEYWORDS = v; }, enumerable: true });
@@ -264,7 +265,7 @@
         return _probeCacheResult;
       }
       var bld = _scopeBld();
-      var room = false, material = false, phase = false;
+      var room = false, material = false, phase = false, cable = false;
       _roomHasVol = false;
       try {
         var hasSS = A.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='spatial_structure'");
@@ -323,10 +324,15 @@
         } catch(e) { /* kernel_ops table may not exist yet */ }
         phase = hasElems && (genReady || opsExist);
       } catch(e) { /* phase stays false */ }
+      // §CABLE_READ (prompts/datacentre_cabling.md §B5.5): walked cable routes, written by the Modeller. Most files have no such table.
+      try {
+        cable = A.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cable_routes'").length > 0 &&
+          A.db.exec("SELECT 1 FROM cable_routes LIMIT 1").length > 0;
+      } catch(e) { /* cable stays false */ }
       if (!room) console.log('§FEATURE_INPUT feature=find_room_axis_and_path missing=rooms(spatial_structure IfcSpace or rel_contained_in_space) effect=no Room axis and no room path in Find');
       console.log('[RP-T3] §LENS_PROBE room=' + room + ' roomVol=' + _roomHasVol + ' material=' + material + ' phase=' + phase + ' spaceCount=' + _needleSpaceCount + ' needleState=' + _needleState);
       console.log('[RP-T3] §PERF_PROBE _probeLenses ms=' + ((performance && performance.now) ? (performance.now() - _plT0).toFixed(1) : '?')); // §13
-      _probeCacheResult = { room: room, material: material, phase: phase, spaceCount: _needleSpaceCount, needleState: _needleState };
+      _probeCacheResult = { room: room, material: material, phase: phase, cable: cable, spaceCount: _needleSpaceCount, needleState: _needleState };
       _probeCacheT = _now;
       return _probeCacheResult;
     }
@@ -342,6 +348,7 @@
       var present = _probeLenses();
       _lastPresent = present; // §NEEDLE: cache for _renderNeedle()
       if (present.room) ax.push({ key: 'room', label: NF._t('ui_lens_room', 'Room') });
+      else if (present.cable) ax.push({ key: 'room', label: NF._t('ui_room_cable', 'Cable') });   // no rooms (a tray model): the same axis holds the cables alone, under their own name
       if (present.material) ax.push({ key: 'material', label: NF._t('ui_lens_material', 'Material') });
       if (present.phase) ax.push({ key: 'phase', label: NF._t('ui_lens_phase', 'Phase') });
       return ax;
