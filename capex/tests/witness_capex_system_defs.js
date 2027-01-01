@@ -38,7 +38,7 @@ const ck = (n, ok, i) => { judged++; if (!ok) fails++; log('  §CAPEX_SYSDEFS ' 
   const n11 = H.one('SELECT COUNT(*) AS n FROM c_project WHERE ad_client_id=11').n;
   if (!BREAK) { const r = app(NEW); log('  §CAPEX_SYSDEFS_FACT ' + NEW + ' statements=' + r.statements + ' ok=' + r.ok + ' failed=' + r.failed); }
   const moved = H.one("SELECT COUNT(*) AS n FROM pa_measurecalc WHERE ad_client_id=0 AND pa_measurecalc_uu LIKE '5a0c3e1e-0b7d-4c1e-9f3a-cafe%'").n;
-  ck('the CAPEX calcs are at System (client 0)', moved === 49, moved);
+  ck('the CAPEX calcs are at System (client 0): the 49 moved there by this script + the 7 of 202701011800_CAPEX-WORK-RECEIVED.sql, born there', moved === 56, moved);
   const a17 = tiles(17), a11 = tiles(11); log('  §CAPEX_SYSDEFS_FACT after client=17 ' + JSON.stringify(a17).slice(0, 300) + ' | client=11 ' + JSON.stringify(a11).slice(0, 300));
   ck('AFTER client 17: PA judged > 0 and no errors', a17.judged > 0 && a17.errors.length === 0, { judged: a17.judged, errors: a17.errors.slice(0, 1) });
   ck('AFTER client 17: Total Projects = 1 (its own only)', Number(a17.total) === 1, a17.total);
