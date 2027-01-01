@@ -509,7 +509,7 @@
   // ctx: { sourceFid, insertOps: {fid: GEOM_INSERT params}, classByFid, boxByFid, cutOps (active GEOM_CUT rows), geomOps (active rows,
   //        for the net cut overrides), targetFid, pick: [x,y,z], placementByFid, canCut(fid) → bool, nextId (the id the copy row will
   //        get: kernel_ops ids are contiguous, max(id)+1 — kernel_ops.js commitGroup), cutMove (optional CutMove), kinematics (optional GK) }
-  // → { ok:true, ops:[GEOM_INSERT, GEOM_CUT], centre, void:{c1,c2}, rotDeg, detail } | { ok:false, refusal:{kind, why} }. Never a clamp.
+  // → { ok:true, ops:[GEOM_INSERT, GEOM_CUT, one GEOM_PARAM per turn of a door turned over], centre, void:{c1,c2}, rotDeg, detail } | { ok:false, refusal:{kind, why} }. Never a clamp.
   // §PALETTE (prompts/SPEC_DESIGNER_PARITY.md §5 "Door from a type (one planner, not two)"): the SOURCE the planner copies, as ONE record —
   // { params (the filling's GEOM_INSERT params), fillingBox, hostBox, openingBox {c1,c2} (its CURRENT void), cls, from {fid, cut, host} } — every
   // relation the copy keeps is a difference inside this record, so it is position-free. sourceRecord(ctx) builds it from a scene instance and its
@@ -529,7 +529,9 @@
     var sv = CM && net.byCut[String(sc.id)] ? CM.applyOverrides(scP.void, net.byCut[String(sc.id)]) : scP.void;
     var sb = bx[sh], fb = bx[sf];
     if (!sb || !fb) return refuse('source-unmeasured', 'source host #' + sh + ' or filling #' + sf + ' has no rendered box');
-    return { ok: true, record: { params: sp, fillingBox: fb.slice(), hostBox: sb.slice(), openingBox: { c1: sv.c1.slice(), c2: sv.c2.slice() }, cls: cls[sf], from: { fid: sf, cut: sc.id, host: sh } } };
+    // §12.3 (SPEC_REVIT_LENS.md — Witness: W-DOOR-SWING): what is stated about its swing goes into the copied row, its turns (GEOM_PARAM rows) beside it
+    var tk = ctx.carried ? ctx.carried(sf, sp) : null;
+    return { ok: true, record: Object.assign({ params: tk && tk.swing ? Object.assign({}, sp, { swing: tk.swing }) : sp, fillingBox: fb.slice(), hostBox: sb.slice(), openingBox: { c1: sv.c1.slice(), c2: sv.c2.slice() }, cls: cls[sf], from: { fid: sf, cut: sc.id, host: sh } }, tk && tk.flip ? { flip: tk.flip } : {}) };
   }
   function planInsertWithOpening(ctx) {
     function refuse(kind, why) { return { ok: false, refusal: { kind: kind, why: why } }; }
@@ -615,7 +617,8 @@
     var ins = { op_type: 'GEOM_INSERT', parameters: P };
     var cut = { op_type: 'GEOM_CUT', parameters: { parent: tf, void: vd,
       slide: { opening: null, filling: null, fillingFid: ctx.nextId }, provenance: from.palette ? 'palette-opening:' + from.palette : 'copy-of-opening:' + from.cut } };
-    return { ok: true, ops: [ins, cut], centre: nc, void: vd, rotDeg: rot, detail: { sourceCut: from.cut, sourceHost: from.host, palette: from.palette || null } };
+    var turns = Object.keys(S.flip || {}).sort().map(function (k) { return { op_type: 'GEOM_PARAM', parameters: { parent: ctx.nextId, path: k, value: S.flip[k] } }; });   // §12.3
+    return { ok: true, ops: [ins, cut].concat(turns), centre: nc, void: vd, rotDeg: rot, detail: { sourceCut: from.cut, sourceHost: from.host, palette: from.palette || null } };
   }
   // §8b (prompts/SPEC_DAGEVU_SLIDE.md §8b — Witness: W-INSERT-CURVED): into an ARC wall — a straight door square to the radius at the pick, its opening one
   // straight box turned with it. dw.place = the wall's placement (§WALL-JOINS); dw.P carries its derived end caps. Local x = along the wall, y = through it.
@@ -730,7 +733,7 @@
           wallByFid[o.id] = { P: jc ? Object.assign({}, P0, { _jc: jc }) : P0, drot: 0, place: WJ && WJ.place ? WJ.place[o.id] : null }; } });
         ops.forEach(function (o) { var P = o.parameters || {}, w = wallByFid[P.parent]; if (w && o.op_type === 'GEOM_ROTATE') w.drot += +(P.drot != null ? P.drot : (P.deg || 0)); });
         return Object.assign({ insertOps: ins, classByFid: maps.classByFid, boxByFid: this._buildBoxByFid(), cutOps: this._cutOps(),
-          geomOps: ops, placementByFid: maps.placementByFid, wallByFid: wallByFid,
+          geomOps: ops, placementByFid: maps.placementByFid, wallByFid: wallByFid, carried: window.DoorFlip ? window.DoorFlip.carried : null,
           canCut: function (f) { var o = byId[f]; try { return !!(o && (o.op_type === 'GEOM_WALL' || (o.op_type === 'GEOM_INSERT' && window.Bonsai.canCut(o)))); } catch (e) { return false; } } }, o);
       },
       _plainBoxOf: function (fid) {

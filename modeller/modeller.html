@@ -246,7 +246,7 @@
 <!-- §CUT-MOVE (prompts/SPEC_GEOM_CUT_MOVE.md): the ONE definition of GEOM_CUT_MOVE — zero deps, loaded first; the
      module worker imports the SAME file (self.CutMove); bonsai_ifc / gridmove / itemdrag read window.CutMove at call time. -->
 <script src="cut_move.js?v=ab53884c" onerror="console.warn('§CUT-MOVE LOAD_FAIL cut_move.js')"></script>
-<script src="bonsai_kernel.js?v=3d909e0a" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
+<script src="bonsai_kernel.js?v=e8a80d93" onerror="console.warn('§BONSAI LOAD_FAIL bonsai_kernel.js')"></script>
 <!-- Bonsai 2D sketch front: planegcs constraint solver -> solved profile -> GEOM_EXTRUDE_POLY. -->
 <script src="bonsai_sketch.js?v=de0f190b" onerror="console.warn('§SKETCH LOAD_FAIL bonsai_sketch.js')"></script>
 <!-- Signed op-log engine (shipped kernel_ops: hash chain + edge signature) + sql.js it commits into. -->
@@ -286,16 +286,16 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="modeller_history.js?v=65b96ca9" onerror="console.warn('§MHIST LOAD_FAIL modeller_history.js')"></script>
 <!-- Bonsai IFC export: the authored op-log -> a standards IFC4 file via web-ifc (author->sign->export). -->
 <script src="dxf2ifc.js?v=ffc73d67" onerror="console.warn('§IFC LOAD_FAIL dxf2ifc.js')"></script>
-<script src="open_building_db.js?v=16997048" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
+<script src="open_building_db.js?v=643aa2bc" onerror="console.warn('§PROPS LOAD_FAIL open_building_db.js')"></script>
 <script src="tool_rail.js?v=8c3b885b" onerror="console.warn('§TOOL_GROUPS LOAD_FAIL tool_rail.js')"></script>
 <script src="props_panel.js?v=ebf5a022" onerror="console.warn('§PROPS LOAD_FAIL props_panel.js')"></script>
 <script src="source_shape.js?v=36d61d59" onerror="console.warn('§IFC LOAD_FAIL source_shape.js')"></script>
-<script src="bonsai_ifc.js?v=b7409a2c" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
+<script src="bonsai_ifc.js?v=f1b69fb6" onerror="console.warn('§IFC LOAD_FAIL bonsai_ifc.js')"></script>
 <script src="../common/bcf_write.js?v=413ca62b" onerror="console.warn('§BCF LOAD_FAIL bcf_write.js')"></script>
 <script src="bcf_export.js?v=27201f2e" onerror="console.warn('§BCF LOAD_FAIL bcf_export.js')"></script>
 <!-- DXF2BIM lane L3 (prompts/DXF2BIM_MODELLER_LANE.md §L3): Open ▸ 2D drawings (.dxf) → canvas → Convert. Loads its pipeline lazily. -->
 <script src="dxf_export_ui.js?v=85bd2f5a" onerror="console.warn('§DXF-EXPORT LOAD_FAIL dxf_export_ui.js')"></script>
-<script src="viewer_db_export.js?v=0bd0e13c" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
+<script src="viewer_db_export.js?v=01ff2d11" onerror="console.warn('§VIEWERDB LOAD_FAIL viewer_db_export.js')"></script>
 <script src="dxf_import_ui.js?v=3e970791" onerror="console.warn('§DXF-IMPORT LOAD_FAIL dxf_import_ui.js')"></script>
 <!-- Bonsai architectural authoring grid: column grid on the sketch plane + snap-to-grid (2D correlation). -->
 <script src="bonsai_grid.js?v=33f8308c" onerror="console.warn('§GRID LOAD_FAIL bonsai_grid.js')"></script>
@@ -317,7 +317,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../viewer/standin_box.js?v=d8c5113a" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
 <script src="arc_editable.js?v=5bb85695" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=69171377" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
-<script src="clipboard.js?v=e30aad58" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
+<script src="clipboard.js?v=83c068f6" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
 <script src="sdg_gate.js?v=277371c5" onerror="console.warn('§GATE LOAD_FAIL sdg_gate.js')"></script>
 <!-- §DAGEVU: relationship-edge engine (anchor-default hosted openings) — wraps sdg_cascade + sdg_gate above. -->
 <script src="dagevu_engine.js?v=e49b76c1" onerror="console.warn('§DAGEVU LOAD_FAIL dagevu_engine.js')"></script>
@@ -364,7 +364,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
      real_placement_resolver.js (loaded immediately above) as its up-front gate — both load AFTER their
      dependencies, and both are additive: neither modifies the grid, BOM or walker modules. -->
 <script src="bonsai_roommove.js?v=d60bf7e5" onerror="console.warn('§ROOMMOVE LOAD_FAIL bonsai_roommove.js')"></script>
-<script src="bonsai_itemdrag.js?v=2d5a389c" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
+<script src="bonsai_itemdrag.js?v=370a9d3b" onerror="console.warn('§ITEMDRAG LOAD_FAIL bonsai_itemdrag.js')"></script>
 <!-- RouteWalker (port of RouteWalker.java): routes MEP from real mep_rw.db recipes. rwRouteSegments→rwSweepOps
      bridge the routed runs to signed GEOM_SWEEP ops, so a dropped building's MEP folds into the op-log. -->
 <script src="routewalker.js?v=29a2d33e" onerror="console.warn('§RW LOAD_FAIL routewalker.js')"></script>
@@ -1326,7 +1326,7 @@ const bPalette = document.getElementById('b-palette');
 let _palP = null;
 window.Bonsai.paletteLib = function () {
   if (window.DesignerPalette) return Promise.resolve(window.DesignerPalette);
-  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=2df703ff'; s.onload = () => { window.DesignerPalette.libSrc = 'library/palette_library.json?v=3a9a06d4'; res(window.DesignerPalette); }; s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
+  if (!_palP) _palP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'designer_palette.js?v=1a8045ce'; s.onload = () => { window.DesignerPalette.libSrc = 'library/palette_library.json?v=8401ca92'; res(window.DesignerPalette); }; s.onerror = () => { _palP = null; rej(new Error('designer_palette.js did not load')); }; document.head.appendChild(s); });
   return _palP;
 };
 // §HOST_HOLE (SPEC_PALETTE_LIBRARY.md §2a A): the opening read from the hole in a wall's own mesh, loaded when a model's types are added
@@ -3300,7 +3300,9 @@ const _copyCascade = () => { const R = window.Bonsai.relations.index(), X = wind
 const _activeOps = () => { const O = window.Bonsai.oplog, all = O._geomOps(); return all.slice(0, typeof O.cursor === 'number' ? Math.min(O.cursor, all.length) : all.length); };
 const _nextOpId = async () => { const db = await window.Bonsai.oplog._ensureDb(), mr = db.exec('SELECT COALESCE(MAX(id),0) FROM kernel_ops'); return (mr.length ? Number(mr[0].values[0][0]) : 0) + 1; };
 window.Bonsai.nextOpId = _nextOpId;   // §FAMILY-TYPE (SPEC_PARAMETRIC_FAMILY.md §0.2): a gesture whose later row names its first (Duplicate type: the retype names the new type)
-window.Bonsai.copyCtx = async () => ({ build: window.Clipboard && window.Clipboard.build, ops: _activeOps(), firstId: await _nextOpId(), cascade: _copyCascade() });   // the bay planner's copier (dxf_import_ui.js addBay)
+// §12.3 (SPEC_REVIT_LENS.md): a copied door takes what its file states about its swing; the file's database is read before the copy is planned
+const _swingsReady = async () => { if (window.__dwBuf) await (await window.Bonsai.flipLib()).ready(); };
+window.Bonsai.copyCtx = async () => { await _swingsReady(); return { build: window.Clipboard && window.Clipboard.build, ops: _activeOps(), firstId: await _nextOpId(), cascade: _copyCascade() }; };   // the bay planner's copier (dxf_import_ui.js addBay)
 // Ctrl+C holds the selection (memory only, nothing written). Ctrl+V enters PASTE PLACEMENT (spec §PLACE): a ghost of the held boxes follows the pointer on the plane at their base z,
 // anchored at their box centre and snapped by the grid (the Insert tool's snap); a click commits paste(shift) = ONE gesture (one undo) built from the CURRENT op log; Esc cancels.
 let _clip = null, pasting = false, _paste = null;
@@ -3353,7 +3355,7 @@ function exitInsOpen(quiet) {
 }
 bInsOpen.onclick = () => insOpening ? exitInsOpen() : enterInsOpen();
 async function insOpenAt(targetFid, pick) {
-  const src = _insSrc, firstId = await _nextOpId();
+  const src = _insSrc; await _swingsReady(); const firstId = await _nextOpId();
   const plan = window.Bonsai.itemdrag.planInsertWithOpeningAt(src, targetFid, pick, firstId);
   if (!plan.ok) {
     console.log('§INSOPEN REFUSED kind=' + plan.refusal.kind + ' source=' + src + ' target=' + targetFid + ' — ' + plan.refusal.why);
@@ -3367,7 +3369,7 @@ async function insOpenAt(targetFid, pick) {
     await window.Bonsai.oplog.undo(); console.error('§INSOPEN REFUSED ids ' + JSON.stringify(ids) + ' != [' + firstId + '..' + (firstId + gops.length - 1) + '] — undone');
     setStat('Copy into wall refused: op ids not contiguous (undone)'); return { ok: false, refusal: { kind: 'ids-not-contiguous' } };
   }
-  console.log('§INSOPEN commit gid=' + r.gid + ' source=' + src + ' copy=#' + ids[0] + ' cut=#' + ids[1] + (lk.ok ? ' link=#' + ids[2] : ' link=refused(' + lk.why + ')') + ' target=#' + targetFid + ' rot=' + plan.rotDeg +
+  console.log('§INSOPEN commit gid=' + r.gid + ' source=' + src + ' copy=#' + ids[0] + ' cut=#' + ids[1] + (lk.ok ? ' link=#' + ids[plan.ops.length] : ' link=refused(' + lk.why + ')') + ' target=#' + targetFid + ' rot=' + plan.rotDeg +
     ' centre=' + plan.centre.map(v => v.toFixed(3)).join(',') + ' void=' + JSON.stringify(plan.void) + ' sourceCut=#' + plan.detail.sourceCut + ' verify=' + r.verify);
   exitInsOpen(true); highlight(null); syncHistory(); audioCue('cut');
   setStat('placed a copy of #' + src + ' as #' + ids[0] + ' in wall #' + targetFid + ' with its opening (Ctrl+Z undoes both)');
@@ -3414,6 +3416,7 @@ window.Bonsai.clipboard = {
     if (!window.Clipboard) return { ok: false, why: 'clipboard.js not loaded' };
     const ops = _activeOps(), stairs = ops.some(o => o.op_type === 'GEOM_STAIR' && fids.includes(o.id));
     if (stairs) { const [W] = await Promise.all([_wallTool(), window.Bonsai.wallGeom(), window.Bonsai._needLibs(ops)]); if (!W.ctx) W.toggle(false, _drawCtx()); }
+    await _swingsReady();
     const before = _gateBoxes(), firstId = await _nextOpId(), casc = _copyCascade(), copies = {}, B = { ok: true, ops: [], items: [], riders: [], cuts: 0, edges: [], links: 0, uncut: [], guidOf: {} };
     for (let k = 0; k < shifts.length; k++) {
       const C = window.Clipboard.build(fids, shifts[k], ops, firstId, casc, { nonce: 'p' + firstId + (k ? '.' + k : ''), links: true, at: B.ops.length, openings: stairs ? _stairOpenings : null });

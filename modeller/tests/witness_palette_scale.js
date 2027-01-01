@@ -23,7 +23,7 @@ function memoryIdb() {   // the calls the palette makes, no more
 async function one(key) {
   const P = await require('./node_page.js').page({ src: SRC, also: ['designer_palette.js'] }), w = window, PL = w.DesignerPalette, ID = w.Bonsai.itemdrag;
   const op = await P.openResident(key); if (!op) return { why: 'served geometry not found' };
-  globalThis.indexedDB = memoryIdb(); w.OpenBuildingDb = { get: async () => op.db };
+  globalThis.indexedDB = memoryIdb(); Object.assign(w.OpenBuildingDb, { get: async () => op.db, now: () => op.db });
   const lines = [], log = console.log, ctx = ID._insCtx; let built = 0;
   ID._insCtx = function () { built++; return ctx.apply(this, arguments); }; console.log = (...a) => { lines.push(a.join(' ')); log(...a); };
   const r = await PL.addModelTypes(); ID._insCtx = ctx; console.log = log;

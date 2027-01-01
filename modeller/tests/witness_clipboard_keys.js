@@ -126,5 +126,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok('K4 no page errors', errs.length === 0, 'errors=' + errs.length + (errs[0] ? ' ' + errs[0] : ''));
   } catch (e) { if (!/no pick/.test(String(e && e.message))) ok('K run', false, 'threw ' + String(e && e.stack || e).slice(0, 300)); }
   await br.close(); srv.close();
-  console.log('§W-CLIPBOARD-KEYS ' + (fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE') + ' judged=' + judged + ' fail=' + fails); process.exit(fails || !judged ? 1 : 0);
+  console.log('§W-CLIPBOARD-KEYS ' + (fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE') + ' judged=' + judged + ' fail=' + fails + ' verdict=' + (fails ? 'FAIL' : judged ? 'PASS' : 'INCONCLUSIVE')); process.exit(fails || !judged ? 1 : 0);
 })();

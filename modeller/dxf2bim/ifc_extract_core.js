@@ -199,6 +199,91 @@ function fileLengthScale(ifcApi, modelID, WebIFC) {
   return lengthScale;
 }
 
+// An object's placement chain resolved to world: placementReader(api, model, WebIFC)(id, 0) -> {o, x, y, z} in file units, or null.
+function placementReader(ifcApi, modelID, WebIFC) {
+  const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+  const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
+  const norm = a => { const l = Math.hypot(a[0], a[1], a[2]); return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const dirOf = h => { const d = ifcApi.GetLine(modelID, ref(h)); const r = d.DirectionRatios.map(num); while (r.length < 3) r.push(0); return r; };
+  // IfcAxis2Placement3D/2D -> {o, x, y, z} in file units
+  const axis2 = id => {
+    const p = ifcApi.GetLine(modelID, id);
+    const loc = ifcApi.GetLine(modelID, ref(p.Location)).Coordinates.map(num);
+    while (loc.length < 3) loc.push(0);
+    let z = [0, 0, 1], xr = [1, 0, 0];
+    if (p.type === WebIFC.IFCAXIS2PLACEMENT3D) {
+      if (p.Axis) z = norm(dirOf(p.Axis));
+      if (p.RefDirection) xr = dirOf(p.RefDirection);
+    } else if (p.type === WebIFC.IFCAXIS2PLACEMENT2D) {
+      if (p.RefDirection) xr = dirOf(p.RefDirection);
+    } else return null;
+    const k = dot(xr, z);
+    const x = norm([xr[0] - k * z[0], xr[1] - k * z[1], xr[2] - k * z[2]]);
+    if (!z || !x) return null;
+    return { o: loc, x, y: cross(z, x), z };
+  };
+  const compose = (P, L) => ({   // world = P.o + P.[x y z] * L
+    o: [0, 1, 2].map(i => P.o[i] + P.x[i] * L.o[0] + P.y[i] * L.o[1] + P.z[i] * L.o[2]),
+    x: [0, 1, 2].map(i => P.x[i] * L.x[0] + P.y[i] * L.x[1] + P.z[i] * L.x[2]),
+    y: [0, 1, 2].map(i => P.x[i] * L.y[0] + P.y[i] * L.y[1] + P.z[i] * L.y[2]),
+    z: [0, 1, 2].map(i => P.x[i] * L.z[0] + P.y[i] * L.z[1] + P.z[i] * L.z[2]) });
+  const placement = (id, depth) => {
+    if (depth > 64) return null;
+    const lp = ifcApi.GetLine(modelID, id);
+    if (!lp || lp.type !== WebIFC.IFCLOCALPLACEMENT) return null;
+    const L = axis2(ref(lp.RelativePlacement));
+    if (!L) return null;
+    if (!lp.PlacementRelTo) return L;
+    const P = placement(ref(lp.PlacementRelTo), depth + 1);
+    return P ? compose(P, L) : null;
+  };
+  return placement;
+}
+// The file's doors and how they open (the rules: §DOOR_OP in extractToDb). ONE reader: extractToDb and modeller/tools/harvest_library.js both call it. elements = [{guid, expressID, ifcClass}]; S = file length unit -> metres (null: not resolved);
+// offset = the map offset taken off (metres). -> { rows: [{guid, op, source, x, y, z, o, w, h}] (axes as JSON text), count }
+function readDoorOps(ifcApi, modelID, WebIFC, elements, placement, S, offset, log) {
+  const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
+  const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
+  const doorOps = [], doorOpCount = { style: 0, type: 0, occurrence: 0, none: 0, noPlacement: 0 };
+  // door -> type object (IfcRelDefinesByType; IFC2X3 and IFC4)
+  const doorType = {};
+  const dbt = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYTYPE);
+  for (let i = 0; i < dbt.size(); i++) {
+    const rel = ifcApi.GetLine(modelID, dbt.get(i));
+    if (!rel.RelatingType || !rel.RelatedObjects) continue;
+    for (const o of rel.RelatedObjects) doorType[ref(o)] = ref(rel.RelatingType);
+  }
+  for (const el of elements) {
+    if (el.ifcClass !== 'IfcDoor') continue;
+    const d = ifcApi.GetLine(modelID, el.expressID);
+    let op = null, source = null;
+    const tid = doorType[el.expressID];
+    if (tid != null) {
+      const t = ifcApi.GetLine(modelID, tid);
+      if (t && t.OperationType && ref(t.OperationType)) {
+        if (t.type === WebIFC.IFCDOORSTYLE) { op = ref(t.OperationType); source = 'style'; }
+        else if (t.type === WebIFC.IFCDOORTYPE) { op = ref(t.OperationType); source = 'type'; }
+      }
+    }
+    if (!op && d.OperationType && ref(d.OperationType)) { op = ref(d.OperationType); source = 'occurrence'; }
+    if (!op) { doorOpCount.none++; continue; }
+    doorOpCount[source]++;
+    const pl = d.ObjectPlacement ? placement(ref(d.ObjectPlacement), 0) : null;
+    if (!pl) doorOpCount.noPlacement++;
+    const v3 = a => a ? JSON.stringify(a) : null;
+    const row = { guid: el.guid, op, source,
+      x: pl ? v3(pl.x) : null, y: pl ? v3(pl.y) : null, z: pl ? v3(pl.z) : null,
+      o: (pl && S != null) ? v3(pl.o.map((c, i) => c * S - offset[i])) : null,
+      w: (d.OverallWidth != null && S != null) ? num(d.OverallWidth) * S : null,
+      h: (d.OverallHeight != null && S != null) ? num(d.OverallHeight) * S : null };
+    doorOps.push(row);
+    log(`§DOOR_OP guid=${row.guid} op=${op} source=${source} x=${row.x} y=${row.y} origin=${row.o}`);
+  }
+  return { rows: doorOps, count: doorOpCount };
+}
+
 // §TYPE-DEF (bim-ootb prompts/SPEC_DESIGNER_PARITY.md §5a REFINED 2026-12-13): the model's TYPES, read from the file only. Every IfcRelDefinesByType ->
 // one type per distinct RelatingType + each related object's type; every IfcMaterialLayerSet -> its layers (thickness x the file's length unit, null
 // when that unit is unresolved). A type's layer set = the one its own IfcRelAssociatesMaterial names, else the ONE set all its occurrences' usages
@@ -791,84 +876,13 @@ async function extractToDb(ctx) {
   const storeyElevRows = [];   // §L1.6: { guid, name, attr, z } metres
   let curveRes = null;   // §IFC-CURVES (prompts/RVT_LANE_LOG.md §RVT-SITE-LINES-MODELLER): a site drawing's lines, read by common/ifc_curve_read.js
   let gridRes = null;   // §IFC-GRID (prompts/DISC_WALK_DRAWN_MAINS.md §4.2a): the file's stated grid, read by common/ifc_grid_read.js
-  const doorOpCount = { style: 0, type: 0, occurrence: 0, none: 0, noPlacement: 0 };
   let typeScale = null;   // §TYPE-DEF: the storeys' length rule (uScale below), for layer thicknesses
   try {
     const ref = v => (v && typeof v === 'object' && 'value' in v) ? v.value : v;
-    const num = v => (v && typeof v === 'object') ? Number(v.value) : Number(v);
     const lengthScale = fileLengthScale(ifcApi, modelID, WebIFC);   // §TYPE-DEF: moved verbatim into one function (gen_type_patch.js reads the same rule)
     if (GF) georef = GF.readSite(ifcApi, modelID, WebIFC, lengthScale, log);   // §ONE-FRAME: IfcSite lat/long, TrueNorth, IfcMapConversion — read, never invented
-    const norm = a => { const l = Math.hypot(a[0], a[1], a[2]); return l > 0 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
-    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-    const dirOf = h => { const d = ifcApi.GetLine(modelID, ref(h)); const r = d.DirectionRatios.map(num); while (r.length < 3) r.push(0); return r; };
-    // IfcAxis2Placement3D/2D -> {o, x, y, z} in file units
-    const axis2 = id => {
-      const p = ifcApi.GetLine(modelID, id);
-      const loc = ifcApi.GetLine(modelID, ref(p.Location)).Coordinates.map(num);
-      while (loc.length < 3) loc.push(0);
-      let z = [0, 0, 1], xr = [1, 0, 0];
-      if (p.type === WebIFC.IFCAXIS2PLACEMENT3D) {
-        if (p.Axis) z = norm(dirOf(p.Axis));
-        if (p.RefDirection) xr = dirOf(p.RefDirection);
-      } else if (p.type === WebIFC.IFCAXIS2PLACEMENT2D) {
-        if (p.RefDirection) xr = dirOf(p.RefDirection);
-      } else return null;
-      const k = dot(xr, z);
-      const x = norm([xr[0] - k * z[0], xr[1] - k * z[1], xr[2] - k * z[2]]);
-      if (!z || !x) return null;
-      return { o: loc, x, y: cross(z, x), z };
-    };
-    const compose = (P, L) => ({   // world = P.o + P.[x y z] * L
-      o: [0, 1, 2].map(i => P.o[i] + P.x[i] * L.o[0] + P.y[i] * L.o[1] + P.z[i] * L.o[2]),
-      x: [0, 1, 2].map(i => P.x[i] * L.x[0] + P.y[i] * L.x[1] + P.z[i] * L.x[2]),
-      y: [0, 1, 2].map(i => P.x[i] * L.y[0] + P.y[i] * L.y[1] + P.z[i] * L.y[2]),
-      z: [0, 1, 2].map(i => P.x[i] * L.z[0] + P.y[i] * L.z[1] + P.z[i] * L.z[2]) });
-    const placement = (id, depth) => {
-      if (depth > 64) return null;
-      const lp = ifcApi.GetLine(modelID, id);
-      if (!lp || lp.type !== WebIFC.IFCLOCALPLACEMENT) return null;
-      const L = axis2(ref(lp.RelativePlacement));
-      if (!L) return null;
-      if (!lp.PlacementRelTo) return L;
-      const P = placement(ref(lp.PlacementRelTo), depth + 1);
-      return P ? compose(P, L) : null;
-    };
-    // door -> type object (IfcRelDefinesByType; IFC2X3 and IFC4)
-    const doorType = {};
-    const dbt = ifcApi.GetLineIDsWithType(modelID, WebIFC.IFCRELDEFINESBYTYPE);
-    for (let i = 0; i < dbt.size(); i++) {
-      const rel = ifcApi.GetLine(modelID, dbt.get(i));
-      if (!rel.RelatingType || !rel.RelatedObjects) continue;
-      for (const o of rel.RelatedObjects) doorType[ref(o)] = ref(rel.RelatingType);
-    }
-    for (const el of elements) {
-      if (el.ifcClass !== 'IfcDoor') continue;
-      const d = ifcApi.GetLine(modelID, el.expressID);
-      let op = null, source = null;
-      const tid = doorType[el.expressID];
-      if (tid != null) {
-        const t = ifcApi.GetLine(modelID, tid);
-        if (t && t.OperationType && ref(t.OperationType)) {
-          if (t.type === WebIFC.IFCDOORSTYLE) { op = ref(t.OperationType); source = 'style'; }
-          else if (t.type === WebIFC.IFCDOORTYPE) { op = ref(t.OperationType); source = 'type'; }
-        }
-      }
-      if (!op && d.OperationType && ref(d.OperationType)) { op = ref(d.OperationType); source = 'occurrence'; }
-      if (!op) { doorOpCount.none++; continue; }
-      doorOpCount[source]++;
-      const pl = d.ObjectPlacement ? placement(ref(d.ObjectPlacement), 0) : null;
-      if (!pl) doorOpCount.noPlacement++;
-      const S = lengthScale;
-      const v3 = a => a ? JSON.stringify(a) : null;
-      const row = { guid: el.guid, op, source,
-        x: pl ? v3(pl.x) : null, y: pl ? v3(pl.y) : null, z: pl ? v3(pl.z) : null,
-        o: (pl && S != null) ? v3(pl.o.map((c, i) => c * S - georefOffset[i])) : null,
-        w: (d.OverallWidth != null && S != null) ? num(d.OverallWidth) * S : null,
-        h: (d.OverallHeight != null && S != null) ? num(d.OverallHeight) * S : null };
-      doorOps.push(row);
-      log(`§DOOR_OP guid=${row.guid} op=${op} source=${source} x=${row.x} y=${row.y} origin=${row.o}`);
-    }
+    const placement = placementReader(ifcApi, modelID, WebIFC), DO = readDoorOps(ifcApi, modelID, WebIFC, elements, placement, lengthScale, georefOffset, log), doorOpCount = DO.count;
+    doorOps.push(...DO.rows);
     // §STOREY_ELEVATION (§L1.6 R1'): each storey's ObjectPlacement origin z resolved to world (the frame the geometry is
     // in), and its Elevation attribute, both in metres (file length unit; never assumed: null when the unit is unresolved)
     // §9 item 4 (DISC_WALK_DRAWN_INTEGRATION.md): the geometry frame is metres. A file that declares metres but whose coordinates the span heuristic had to divide by 1000 (autoScale != 1) is a millimetre file with an undeclared unit:
@@ -1304,5 +1318,5 @@ const browserBuf = {
 function sqljsDb(sqlDb) {
   return { exec: sql => { sqlDb.run(sql); }, prepare: sql => { const st = sqlDb.prepare(sql); return { run: (...a) => { st.run(a); } }; }, close: () => {} };
 }
-return { extractToDb, readTypes, fileLengthScale, TYPE_DEF_DDL, MATERIAL_LAYERS_DDL, mergeElements, classifyDisc, DISC_MAP, browserBuf, sqljsDb };
+return { extractToDb, readTypes, fileLengthScale, placementReader, readDoorOps, TYPE_DEF_DDL, MATERIAL_LAYERS_DDL, mergeElements, classifyDisc, DISC_MAP, browserBuf, sqljsDb };
 });

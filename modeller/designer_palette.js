@@ -147,11 +147,11 @@
     guids.forEach(function (g) {
       var f = fbg[g], w = host[g] != null ? fbg[host[g]] : null, bad = function (k, why) { no[k] = why; }; if (f == null) return;
       if (w == null) return bad('no-wall', 'the model names no wall that holds it');
-      var P = ID._insertParams(f), pl = P.placement; if (!pl || !P.realGeomHash) return bad('source-no-real-mesh', 'it has no real mesh');
+      var P = ID._insertParams(f), pl = P.placement, tk = window.DoorFlip ? window.DoorFlip.carried(f, P) : {}; if (tk.swing) P.swing = tk.swing; if (!pl || !P.realGeomHash) return bad('source-no-real-mesh', 'it has no real mesh');
       if (pl.rotX || pl.rotY) return bad('source-tilted', 'each of its parts here is tilted');
       var a = meshAt(w), b = meshAt(f), r = a && b ? H.read(a, b) : { ok: false, reason: 'no-mesh', why: 'its wall is not drawn' }; if (!r.ok) return bad(r.reason, r.why);
       var c = Math.cos(r.yaw), s = Math.sin(r.yaw), x = pl.x - r.origin[0], y = pl.y - r.origin[1];
-      out.push({ params: Object.assign({}, P, { placement: { x: c * x + s * y, y: c * y - s * x, z: pl.z, rot: (Math.round(((pl.rot || 0) - r.yaw * 180 / Math.PI) * 1e6) / 1e6 + 720) % 360 } }), fillingBox: r.fillingBox, hostBox: r.hostBox, openingBox: r.openingBox, cls: P.ifc_class, guid: g });
+      out.push(Object.assign(tk.flip ? { flip: tk.flip } : {}, { params: Object.assign({}, P, { placement: { x: c * x + s * y, y: c * y - s * x, z: pl.z, rot: (Math.round(((pl.rot || 0) - r.yaw * 180 / Math.PI) * 1e6) / 1e6 + 720) % 360 } }), fillingBox: r.fillingBox, hostBox: r.hostBox, openingBox: r.openingBox, cls: P.ifc_class, guid: g }));
     });
     return { records: out, refused: no };
   }
@@ -190,7 +190,7 @@
       e.mesh = { hash: mesh.hash, v: new Float32Array(mesh.v), f: new Uint32Array(mesh.f), bbox: mesh.bbox, anchorOffset: mesh.anchorOffset || [0, 0, 0], layers: mesh.layers || null, uncut: !!mesh.uncut };
       e.params = { realGeomHash: hash, ifc_class: COMP[t.cls] };
       if (!rec) { e.greyed = 'entry-no-opening'; e.why = 'no occurrence has its own opening (' + (firstRefusal ? firstRefusal.kind : 'none') + '): it can be placed free, not into a wall'; }
-      else { e.record = JSON.parse(JSON.stringify(rec)); delete e.record.from; e.params.bbox = rec.params.bbox || null; e.params.opening = dimsOf(rec.openingBox); e.openingSame = sameBox; e.openingOther = otherBox; }
+      else { e.record = JSON.parse(JSON.stringify(rec)); delete e.record.from; e.params.bbox = rec.params.bbox || null; e.params.opening = dimsOf(rec.openingBox); e.openingSame = sameBox; e.openingOther = otherBox; if (e.cls === 'IfcDoorType') e.swing = rec.params.swing ? rec.params.swing.operation_type : null; }
       e.key = keyOf([t.cls, t.name, hash]);
       out.push(e);
     });
@@ -243,7 +243,7 @@
   async function addModelTypes() {
     var t0 = performance.now(), OB = window.OpenBuildingDb, db = OB ? await OB.get() : null, model = window.__dwName || null;
     if (!db) { console.log(TAG + '-REFUSE reason=no-model (no opened building: open a model first)'); return { ok: false, reason: 'no-model', why: 'open a model first: its types are read from its own database' }; }
-    if (window.Bonsai.holeLib) await window.Bonsai.holeLib();
+    if (window.Bonsai.holeLib) await window.Bonsai.holeLib(); if (window.Bonsai.flipLib) await (await window.Bonsai.flipLib()).ready();
     var tp = [performance.now()], mark = function () { tp.push(performance.now()); };
     var D = drawnEntries(db, model); mark(); var C = componentEntries(db, model); mark(); var all = D.entries.concat(C.entries, freeEntries(db, model)); mark(); if (window.Bonsai.wallGeom) await window.Bonsai.wallGeom(); all = all.concat(sectionEntries(db, model).entries); mark();
     if (!all.length) { console.log(TAG + '-REFUSE reason=no-types-in-model model=' + model + ' skipped=' + JSON.stringify(Object.assign({}, D.skipped, C.skipped)) + ' (nothing added)'); return { ok: false, reason: 'no-types-in-model', why: 'this model states no type, no layer set and no door / window type' }; }

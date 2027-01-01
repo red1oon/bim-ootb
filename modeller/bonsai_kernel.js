@@ -158,7 +158,7 @@
     // §FLIP (prompts/SPEC_REVIT_LENS.md §10.4 — Witness: W-DOOR-FLIP): door_flip.js, before the first fold of a log with a door turned over, and at the first door selected
     _flP: null,
     flipLib() {
-      if (!this._flP) this._flP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('door_flip.js?v=e29ce0ef', _self).href; s.onload = () => res(window.DoorFlip); s.onerror = () => { this._flP = null; rej(new Error('load failed door_flip.js')); }; document.head.appendChild(s); });
+      if (!this._flP) this._flP = new Promise((res, rej) => { const s = document.createElement('script'); s.src = new URL('door_flip.js?v=1401c027', _self).href; s.onload = () => res(window.DoorFlip); s.onerror = () => { this._flP = null; rej(new Error('load failed door_flip.js')); }; document.head.appendChild(s); });
       return this._flP;
     },
     _needsFlip(ops) { return !window.DoorFlip && (ops || []).some(o => { if (!o || o.op_type !== 'GEOM_PARAM') return false; const P = typeof o.parameters === 'string' ? JSON.parse(o.parameters) : (o.parameters || {}); return P.path === 'flipHand' || P.path === 'flipSide'; }); },
