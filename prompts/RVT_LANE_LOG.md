@@ -2820,6 +2820,26 @@ The School's 8 edges are two pairs whose neighbour at the STANDING end is on the
 **Only Revit can say (a row for the last stay):** open A, N and the 2024 copy: accepted, with which warnings · which neighbours it cuts again · whether a room beside a changed wall gets a new area · then save, and compare what it wrote with what we wrote.
 **For RvtIO, held** (QUALIFY list first): its height writer refuses all 110 of our samples' walls that were asked; these twins say which refusals Revit's own bytes do not need. It gains their users nothing certain until Revit has opened one.
 
+### §RVT-WALL-SIZE — SPEC of the instrument for HEIGHT, TOP OFFSET and BASE OFFSET, 2027-01-01, written before the code (the length is not in it)
+**Issue:** a wall's height and offsets go into a copy of a `.rvt` by study scripts only; the instrument people download cannot do it.
+**The reading.** The plan needs each number by its schema name. The schema reader is RvtIO's (MIT), reached by `rvtclone`, which already ships beside the instrument. New verb: `rvtclone --walls ID,ID OUT.jsonl SOURCE.rvt`.
+It writes, in the study probe's own line format: every level's height; the three records of each asked wall; the element record of each wall joined to one of them. It writes no `.rvt`.
+**The planner** `plan_wall` in `tools/rvt-vault/src/geom.rs` is `plan_h.py` ported name by name, with the BUILD SPEC's refusals. It makes three record bodies; they go through `rvtmove` as every other kind does, channels 101, 102 and 103 known, none guessed.
+**The change kind `wall_size`:** `value {kind:'top_base_m', top, base}` = metres by which the wall's top and its base move; `expect {height_m, tolerance_m}`. The Modeller scales an opened wall about its low side, so a scale in Z by f = top + (f - 1) x height, base 0;
+a move in Z of a wall that is also scaled in Z is taken into this op, so a scale and a move that leave the top still = base only. A move in plan stays a `move`. A scale on X or Y, or of a turned wall, is listed, not written.
+| the wall's top | asked | written |
+|---|---|---|
+| typed height | top only | height |
+| typed height | top and base by the same | base offset |
+| at a level | top only | top offset |
+| at a level | base only | base offset |
+| either | anything else | refused `top_and_base_together_not_judged` |
+**All walls of a change file are planned together, one write.** The order of every joined pair's tops and bases (below, level, above) must be the same after as before. If not: `joined_wall_order`, with the other wall's number. If that other wall was asked too and was refused: `run_wall_refused`.
+Refusing one wall can break its neighbour's order, so the test is repeated until nothing more is refused. The instrument never changes a wall that was not asked.
+**The capability row** is addressed by `param: WALL_TOP_BASE` under `GEOM_SCALE`, so a pipe's proof says nothing of a wall, nor the other way.
+**Judged by:** (1) a unit test a refusal, on rows taken from the public samples; (2) W-RVT-WALL-PLAN: every wall `plan_h.py` takes in the public 2026 sample and the one saved by 2024, the three bodies and every written number against the Rust planner's, N of N, a planted wrong offset caught;
+(3) W-RVT-WALL-SIZE as the BUILD SPEC states it, the change file made by `modeller/rvt_delta.js`. No version is raised, nothing is released, `revit=not_opened`.
+
 ## §RVT-BOX-WALL — SPEC 2027-01-01, written before any code (row 1 of §RVT-GAP-VIEWS: a wall drawn as the box around it)
 **Issue:** a straight wall that stands at an angle is drawn as the box of its record, many times too big, through the roof, and its `Thickness` is stated as the box's: 3.50 m on a wall of 0.62 m (public Snowdon sample saved by 2026, S11).
 **Measured before the spec** (S11, 82 walls drawn from the trimmed box; Revit's own volume): 8 of the 9 whose box is thicker than their type are wrong, 2 of the 73 others. S12: 2 walls of 50 mm drawn 2.6 m thick.
