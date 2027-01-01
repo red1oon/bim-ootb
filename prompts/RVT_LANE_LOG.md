@@ -2717,3 +2717,28 @@ Tool (private, it goes on the trip): `~/rvt_luggage/next_revit_days/check/gap_vi
 **Jebel** needs no new writer but a standalone copy saved by Revit: that is for the stay (plan §2 row 14). What can be done here: try the whole path on a public file saved standalone from a workshared one, if one is in hand.
 **Done means:** the School's table above, said as X of N by class and kind, from a test on the school file itself, never "write-back works".
 **Beside it, not part of it:** RvtIO #571 (their finish of our #568) is open, its review goes on; watch only. Our pin stays 0.11.0.
+
+## §RVT-W9-2025-2026 — SPEC 2027-01-01, step 1 a measure, written before it (queue item W9; §RVT-WRITE-BACK-FIRST row 1)
+**Issue:** move of a wall with its openings, move of a column, change of a door's type and delete of a column are open on Revit 2024 files only. The School is a 2025 file, so none of them reaches it.
+**Found while reading for this spec, before any run: the releases in the record are not what they were called.** `original_resaved` and `moved_big` (Revit's own move, §RVT-W6-WALL-WITH-OPENINGS, W-RVT-MOVE-ORIGIN, the "2024" rows of §RVT-ONE-WRITE) were SAVED BY REVIT 2026.1
+(the file says so itself: version 2026, and the instrument's own log: "this file is Revit 2026"). Two things follow:
+- there IS a before / after pair of Revit's own on 2026, for walls, columns and doors; the planner's rule was tuned on it;
+- a wall moved WITH its openings was never tried on a file saved by 2024, though the table and the log say 2024. On a real 2024 file stand: a plain wall, a column, a door's type, a column's delete, one of each (W-RVT-APPLY). So 2024 is measured here too, as a third release.
+**Step 1, the measure (no product change).** The rule asked is the shipped one: a probe compiled over `tools/rvt-vault/src/geom.rs` itself plans every wall, column and door of a file and prints which numbers it would change. No port to another language.
+| | question | against what | files (public) |
+|---|---|---|---|
+| M1 | do the records differ between the releases? | the same element in two saves of one model: records by channel and size, the numbers our rule changes in each; the element table's layout | the 2024 sample and its 2026 re-save; five Autodesk samples saved by 2025 and by 2026 |
+| M2 | does the rule find every position, and no other number? | TWIN parts (one type, size, level, lie): a number that differs by exactly the vector between them is a position | the same samples, per class and release |
+| M3 | is M2's method right? | on the 2026 pair the twins' answer is laid beside the numbers Revit itself shifted | `original_resaved`, `moved_big` |
+| M4 | is every copy of a door's type id a type id, and are there others? | two doors of different types, records of equal size: where one holds its type the other must hold its own | the same |
+| M5 | what does a delete take out of the element table? | Revit's own delete of one column on 2026 (`selftest_moved`) against our one row; the layout on each release | the same |
+**What it decides:** per class and release, missed = 0 and ours alone = 0 -> the writer is tried on it (step 3). Else the place is named by record and offset, and gets its own rule with a RED, or the kind is refused by name. A kind with too few twins to judge is not open: INCONCLUSIVE.
+**Controls that can fail:** twins at the vector + 1 ft must find about none; M3; a door's type looked for at the other type's id.
+**Step 2, the gate.** `release_refusal` must ask the class. Today a 2025 row for a wall would open the move of a column, a door and a piece of furniture. Rule: for `move`, `stretch`, `retype`, `delete` an edit is open only where a proven row names that class and that release; the class is the one the file's own IFC
+gives the element, not only the one the change file claims. `set_param` and `insert` answer as today. Whatever this closes that is open today is listed in the result.
+**Step 3, witness W-RVT-W9 (`viewer/tests/witness_rvt_w9.py`), one of each kind and lie, per release:** walls plain, with openings, joined, slanted; columns by type and level; doors by host and by type, to a type of the same family and of another; deletes of columns.
+- R1 each asked for is written, or refused by the name this spec expects; R2 reopened by our reader: the element changed as asked, every other field of it and every other element as before; R3 RvtIO reopens the file and states the same box / type / row count; R4 no byte differs outside the records asked for; R5 a move taken back gives the source's numbers;
+- RED: the unedited file judged as if written; an opening left behind; one element not asked for; an edit of a class with no row on that release refused by the gate. Format gate (bim-compiler `w_rvt_format_gate.py`) on each written file, with the untouched source beside it.
+- REG: the 14 door, window and column moves and the nine walls give `87b94e25452933f8` and `b9f1ec5d37aa5351` still, unless a named fault changes them: then each changed byte is accounted for.
+**Step 4:** the School, a copy: X of N walls, columns, doors, by kind, with each refusal's reason; walls that border a room. Counts only.
+**Known before the run, not hidden:** Revit has not opened any of these files (`revit=not_opened`), and nothing here says it will take them.
