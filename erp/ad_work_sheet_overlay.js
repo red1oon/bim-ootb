@@ -66,9 +66,10 @@
     try { db.run('DROP VIEW IF EXISTS rv_worksheet'); db.run(SQL); db.exec('SELECT * FROM rv_worksheet LIMIT 0'); return 'created'; }
     catch (e) { db.run('DROP VIEW IF EXISTS rv_worksheet'); return 'does not resolve: ' + e.message; }
   }
-  // MProcess.afterSave :515-524: a new process gives every role that is not manual its access row, with the role's own client and organisation (MProcessAccess :89-96)
+  // MProcess.afterSave :515-524: a new process gives every role that is not manual its access row, with the role's own client and organisation (MProcessAccess :89-96). Its key carries ':role:', as the rows a plugin stages:
+  //   ad_role_access_overlay.js, which runs after this, does not count such a row, so a role that was never given anything still gets all it is due.
   function access(db) {
-    db.run("INSERT INTO ad_process_access (ad_process_id, ad_role_id, ad_client_id, ad_org_id, isactive, isreadwrite, created, createdby, updated, updatedby) SELECT 990101, r.ad_role_id, r.ad_client_id, r.ad_org_id, 'Y', 'Y', ?, ?, ?, ? FROM ad_role r " +
+    db.run("INSERT INTO ad_process_access (ad_process_id, ad_role_id, ad_client_id, ad_org_id, isactive, isreadwrite, created, createdby, updated, updatedby, ad_process_access_uu) SELECT 990101, r.ad_role_id, r.ad_client_id, r.ad_org_id, 'Y', 'Y', ?, ?, ?, ?, '30eb6499-ffc8-4f9f-a816-000000990101:role:' || r.ad_role_id FROM ad_role r " +
       "WHERE r.ismanual = 'N' AND NOT EXISTS (SELECT 1 FROM ad_process_access a WHERE a.ad_process_id = 990101 AND a.ad_role_id = r.ad_role_id)", [TS, BY, TS, BY]);
     return Number(q(db, 'SELECT COUNT(*) FROM ad_process_access WHERE ad_process_id = 990101')[0][0]);
   }
