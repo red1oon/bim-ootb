@@ -138,7 +138,7 @@
   "erp/callouts/support_stock.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_callout.js"],"uses":[],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md","layer":"callout"},
   "erp/callouts/tax.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_callout.js"],"uses":[],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md","layer":"callout"},
   "erp/callouts/uom.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_callout.js"],"uses":[],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md","layer":"callout"},
-  "erp/callouts/views.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_callout.js"],"uses":[],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md","layer":"callout"},
+  "erp/callouts/views.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_callout.js"],"uses":["erp/ad_views_overlay.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md","layer":"callout"},
   "erp/chat_lens.js": {"load":"boot","lazyGroup":null,"precache":false,"deps":[],"uses":["erp/user_names.js"],"notDeps":[],"owner":"prompts/MOBILE_CHAT_LENS.md","layer":"plugin"},
   "erp/clog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":"prompts/SQL_DOCTOR.md"},
   "erp/create_from.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":["erp/ad_display.js","erp/layered_registry.js"],"uses":["erp/overlay_kit.js"],"notDeps":[],"owner":"prompts/ERP_IDEMPIERE_UX_PARITY.md","layer":"engine"},
