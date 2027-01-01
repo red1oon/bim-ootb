@@ -81,8 +81,8 @@
       if (have.length) { if (have.some(function (h) { return Number(h[0]) === id; })) out.present++; else out.kept.push(client); return; }
       var v = function (prefix) { return [id, uu(prefix, client), client, TS, BY, TS, BY]; };
       db.run("INSERT INTO ad_userdef_win (ad_userdef_win_id, ad_userdef_win_uu, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, ad_window_id, isdefault, isreadonly, isuserupdateable) VALUES (?, ?, ?, 0, 'Y', ?, ?, ?, ?, 232, 'N', 'N', 'N')", v('4905e465-256e-4141-8f78-'));
-      db.run("INSERT INTO ad_userdef_tab (ad_userdef_tab_id, ad_userdef_tab_uu, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, ad_userdef_win_id, ad_tab_id) VALUES (?, ?, ?, 0, 'Y', ?, ?, ?, ?, ?, 402)", v('6a62ea40-f2f5-4166-98cd-').concat(id));
-      db.run("INSERT INTO ad_userdef_field (ad_userdef_field_id, ad_userdef_field_uu, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, ad_userdef_tab_id, ad_field_id, isdisplayed, seqno) VALUES (?, ?, ?, 0, 'Y', ?, ?, ?, ?, ?, 201897, 'Y', 335)", v('4598ab72-2f0c-4ce9-a59a-').concat(id));
+      db.run("INSERT INTO ad_userdef_tab (ad_userdef_tab_id, ad_userdef_tab_uu, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, ad_userdef_win_id, ad_tab_id, ismultirowonly) VALUES (?, ?, ?, 0, 'Y', ?, ?, ?, ?, ?, 402, 'N')", v('6a62ea40-f2f5-4166-98cd-').concat(id));
+      db.run("INSERT INTO ad_userdef_field (ad_userdef_field_id, ad_userdef_field_uu, ad_client_id, ad_org_id, isactive, created, createdby, updated, updatedby, ad_userdef_tab_id, ad_field_id, isdisplayed, seqno, displaylength, sortno, seqnogrid) VALUES (?, ?, ?, 0, 'Y', ?, ?, ?, ?, ?, 201897, 'Y', 335, 0, 0, 0)", v('4598ab72-2f0c-4ce9-a59a-').concat(id));
       out.added++;
     });
     return out;
