@@ -49,5 +49,16 @@ ok('W-DRAIN-SKIP.pick-skipped', drained.indexOf('PICK') === -1, 'drained=[' + dr
 ok('W-DRAIN-SKIP.kernel-skipped', drained.indexOf('KERNEL_OP') === -1, 'kernel op never read-only-minted');
 ok('W-DRAIN-SKIP.gap-tag-kept', drained.indexOf('KBD_ROUTE') !== -1, 'the uncovered tag still dots');
 
+// ── W-DRAIN-COST: a long log that holds no act is read once, not once per line (bim-compiler prompts/datacentre_cabling.md) ──
+// Issue: the bar asks after every line; each empty answer read the whole stream again, and a page that logged 87,000 lines stood still.
+T.clear(); T.setKnob('mid');
+var N = 3000, reads = 0, got = 0;
+function line(i) { T.feedCrumb('SOME_MEASURE', 'line ' + i); var e = T._all[T._all.length - 1], v = e.t; Object.defineProperty(e, 't', { get: function () { reads++; return v; } }); got += T.historySince(-1, EXPLICIT).length; }
+for (var i = 0; i < N; i++) line(i);
+ok('W-DRAIN-COST.each-line-read-once', T._all.length === N && got === 0 && reads <= 2 * N, 'lines=' + T._all.length + ' reads=' + reads);
+S('XRAY', 'on'); S('KBD_ROUTE', 'Alt+Z → xray');
+T.setKnob('high'); var late = T.historySince(-1, EXPLICIT).map(function (e) { return e.tag; });
+ok('W-DRAIN-COST.knob-turned-reads-again', late.indexOf('KBD_ROUTE') !== -1, 'drained=[' + late + ']');
+
 console.log('§W SUMMARY fails=' + fails);
 process.exit(fails ? 1 : 0);

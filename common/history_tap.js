@@ -167,17 +167,23 @@
   }
   // historySince(t, extraDeny) — the SUBSCRIBER pull: knob-filtered crumbs newer than high-water `t`,
   // minus any tag the host already records explicitly (extraDeny). Pure → the bar drains this into dots.
+  // The bar asks after EVERY line: while nothing passes, its high-water stands still, so the same question again reads on from where the last
+  // empty answer stopped (reading from the start each time froze a page that logged 87,000 lines). An entry's t is its index in `all`.
+  var _empty = null;   // { t, level, deny, upTo } of the last answer without a crumb
   function historySince(t, extraDeny) {
     var pass = level === 'max' ? null : STOPS[level];
-    return all.filter(function (e) {
+    var same = _empty && _empty.t === t && _empty.level === level && _empty.deny === extraDeny && _empty.upTo <= all.length;
+    var out = all.slice(Math.max(t + 1, same ? _empty.upTo : 0)).filter(function (e) {
       if (e.t <= t) return false;
       if (DENY_TAG[e.tag]) return false;
       if (extraDeny && extraDeny[e.tag]) return false;
       if (NOISE_LABEL.test(e.label)) return false;
       return pass === null || pass.indexOf(e.tag) !== -1;
     });
+    _empty = out.length ? null : { t: t, level: level, deny: extraDeny, upTo: all.length };
+    return out;
   }
-  function clear() { all.length = 0; }
+  function clear() { all.length = 0; _empty = null; }
 
   var Tap = { feed: feed, feedCrumb: feedCrumb, sniff: sniff, setKnob: setKnob, getKnob: getKnob, history: history,
               historySince: historySince, onFeed: onFeed, clear: clear,
