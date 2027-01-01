@@ -22,6 +22,7 @@
     approvals: 'COUNT(AD_WF_Activity WHERE WFState=\'OS\' AND Processed=\'N\')',
     last_updated: 'MAX(C_Project.Updated)',
     committed_contract: 'PROPOSED (§6 Q4): SUM(C_Order.GrandTotal) of completed purchase orders (IsSOTrx=\'N\', DocStatus=\'CO\') on the filtered projects, per currency',
+    work_received: 'SUM(C_OrderLine.QtyDelivered x PriceActual) of the completed purchase orders (IsSOTrx=\'N\', DocStatus=\'CO\') on the filtered projects, per currency; share = that / SUM(LineNetAmt) of the same lines (before tax). A reversed receipt takes it back',
     committed_verified: 'PROPOSED (§6 Q4): SUM(ProjectBalanceAmt) of the filtered projects that have a processed C_ProjectIssue, per currency; overlaps Actual Cost (iDempiere adds an issue\'s cost to it)',
     proc_openpo: 'PROPOSED (§5.51): COUNT and SUM(GrandTotal) per currency of C_Order WHERE IsSOTrx=\'N\' AND DocStatus NOT IN (CO, CL, VO, RE) on the filtered projects',
     proc_overcommitted: 'PROPOSED (§5.51): active projects with CommittedAmt > PlannedAmt (PlannedAmt > 0)',
@@ -30,7 +31,7 @@
     handover_done: 'PROPOSED (§5.51): COUNT(C_Project WHERE Processed=\'Y\') on the filtered projects',
     bim_documents: 'issued = COUNT(deliverables whose latest revision has DocStatus=\'CO\'); deliverables = COUNT(DISTINCT C_Project_ID, DeliverableNo) over active BIM_Document rows of the filtered projects; latest = highest Revision'
   };
-  var NEEDS = { active_projects_sub: ['phaseRef'], health: ['phases'], forecast_cost: ['phases'], stage: ['phaseRef'], physical_spent: ['phases'], schedule: ['phases'], approvals: ['wf'], bim_documents: ['bimdocs'], committed_contract: ['orders'], committed_verified: ['issues'], proc_openpo: ['orders'], proc_nopo: ['orders'] };
+  var NEEDS = { active_projects_sub: ['phaseRef'], health: ['phases'], forecast_cost: ['phases'], stage: ['phaseRef'], physical_spent: ['phases'], schedule: ['phases'], approvals: ['wf'], bim_documents: ['bimdocs'], committed_contract: ['orders'], work_received: ['orders', 'orderlines'], committed_verified: ['issues'], proc_openpo: ['orders'], proc_nopo: ['orders'] };
 
   function cents(v) { return v == null || v === '' ? null : Math.round(Number(v) * 100); }
   function day(s) { return s ? String(s).slice(0, 10) : null; }
@@ -112,6 +113,10 @@
     // which tile cannot be judged on this source, and why (an entity the server does not serve): the PA path keeps these states instead of asking a row that has no table to read
     var flags = { closingWhy: blocked('active_projects_sub'), forecast_cost: blocked('forecast_cost'), health: blocked('health'), physical_spent: blocked('physical_spent'), schedule: blocked('schedule'), budget_status: null,
       approvals: blocked('approvals'), committed_contract: !!(blocked('committed_contract') || data.orders == null), committed_verified: !!(blocked('committed_verified') || data.issues == null), procurement: noOrders };
+    flags.work_received = !!(blocked('work_received') || data.orders == null || data.orderlines == null);
+    // by phase needs four more columns of the project line (the road from an order line to its phase); a source read without them says so
+    var ROAD = ['C_ProjectPhase_ID', 'M_Product_ID', 'Description', 'C_OrderPO_ID'], LN = data.lines || [], lk2 = (data.meta && data.meta.lacks_lines) || [];
+    flags.work_phase = un.lines ? 'no read type for lines' : ROAD.some(function (c) { return lk2.indexOf(c) >= 0 || (LN.length && LN.every(function (l) { return l[c] === undefined; })); }) ? 'the project lines are read without their phase, product, description or order' : null;
     return { tiles: T, flags: flags, view: view, stageDrill: stageDrill, pop: { P: P.length, S: S.length, A: A.length }, formula: FORMULA, caveat: CAVEAT };
   }
   // compute(data, f) — a source WITHOUT the CAPEX PA rows. The three not-moved tiles are real; every moved tile is in its empty state and carries noPa (flatten prints "no data (CAPEX PA rows not installed)").
@@ -126,7 +131,7 @@
     T.completed_year = np({ vacuous: true, n: null });
     T.health = np({ inconclusive: NOPA }); T.physical_spent = np({ inconclusive: NOPA }); T.schedule = np({ inconclusive: NOPA }); T.budget_status = np({ inconclusive: NOPA });
     T.approvals = np({ inconclusive: NOPA });
-    T.committed_contract = np({ vacuous: true, cur: {} }); T.committed_verified = np({ vacuous: true, cur: {} });
+    T.committed_contract = np({ vacuous: true, cur: {} }); T.committed_verified = np({ vacuous: true, cur: {} }); T.work_received = np({});
     T.procurement = np({ overcommitted: { n: null }, openpo: { notinstalled: true }, nopo: { notinstalled: true } });
     T.handover = np({ vacuous: true });
     return { tiles: T, drill: fr.stageDrill, pop: fr.pop, formula: fr.formula, caveat: fr.caveat };
@@ -135,6 +140,8 @@
   // canonical strings (what the twin compares and the DOM exposes as data-value)
   function m2s(m) { var k = Object.keys(m).sort(); return k.length ? k.map(function (c) { return c + ':' + (m[c] / 100).toFixed(2); }).join(',') : 'no data'; }
   function r2s(m) { var k = Object.keys(m).sort(); return k.length ? k.map(function (c) { return c + ':' + m[c].toFixed(4); }).join(',') : 'no data'; }
+  var NOTAV = 'no data (not available)';   // §WORK-RECEIVED: the source does not serve the order lines
+  function wk(t, k, f) { return t.notavailable ? NOTAV : t.noPa ? 'no data (' + NOPA + ')' : t.vacuous ? 'no data' : f(t[k]); }   // also one phase of the project page
   function flatten(T) {
     var o = {}, t;
     function st(x, f) { return x.inconclusive ? 'INCONCLUSIVE' : x.vacuous ? 'no data' : x.pending ? 'PENDING' : f(x); }
@@ -157,6 +164,7 @@
     o.approvals = st(T.approvals, function (x) { return x.n; });
     t = T.committed_contract; o.committed_contract = t.notinstalled ? 'no data (not installed)' : t.vacuous ? 'no data' : m2s(t.cur);
     t = T.committed_verified; o.committed_verified = t.notinstalled ? 'no data (not installed)' : t.vacuous ? 'no data' : m2s(t.cur);
+    t = T.work_received; o.work_received = wk(t, 'cur', m2s); o.work_ordered = wk(t, 'ordered', m2s); o.work_received_share = wk(t, 'share', r2s);
     t = T.bim_documents; o.bim_documents = t.notinstalled ? 'no data (not installed)' : t.vacuous ? 'no data' : t.issued + '/' + t.total;
     t = T.procurement; o.proc_openpo = t.openpo.notinstalled ? 'no data (not installed)' : t.openpo.n + ' / ' + m2s(t.openpo.cur); o.proc_overcommitted = t.overcommitted.n; o.proc_nopo = t.nopo.notinstalled ? 'no data (not installed)' : t.nopo.n;
     t = T.handover; o.handover_ready = t.vacuous ? 'no data' : t.ready; o.handover_done = t.vacuous ? 'no data' : t.done;
@@ -164,7 +172,7 @@
     // a source without the CAPEX PA rows: every key of a moved tile says so (§5.75 step 4)
     var KEYS = { total_projects: ['total_projects', 'total_projects_closed'], active_projects: ['active_projects', 'active_projects_closing'], approved_budget: ['approved_budget'], actual_cost: ['actual_cost', 'actual_cost_pct_of_plan'],
       committed_cost: ['committed_cost', 'committed_invoiced'], forecast_cost: ['forecast_cost'], completed_year: ['completed_year'], health: ['health'], physical_spent: ['physical', 'spent'], schedule: ['schedule', 'avg_delay'],
-      budget_status: ['budget_status', 'actual_overrun'], approvals: ['approvals'], committed_contract: ['committed_contract'], committed_verified: ['committed_verified'], procurement: ['proc_openpo', 'proc_overcommitted', 'proc_nopo'], handover: ['handover_ready', 'handover_done'] };
+      budget_status: ['budget_status', 'actual_overrun'], approvals: ['approvals'], committed_contract: ['committed_contract'], committed_verified: ['committed_verified'], work_received: ['work_received', 'work_ordered', 'work_received_share'], procurement: ['proc_openpo', 'proc_overcommitted', 'proc_nopo'], handover: ['handover_ready', 'handover_done'] };
     Object.keys(KEYS).forEach(function (t) { if (T[t] && T[t].noPa) KEYS[t].forEach(function (k) { o[k] = NP; }); });
     Object.keys(o).forEach(function (k) { o[k] = String(o[k]); });
     return o;
@@ -177,7 +185,7 @@
     Object.keys(a).forEach(function (k) {
       var va = a[k], vb = b[k], v;
       if (PER_SOURCE.indexOf(k) >= 0) v = 'PER_SOURCE';
-      else if (va === 'INCONCLUSIVE' || vb === 'INCONCLUSIVE' || vb === undefined || va === 'no data (not installed)' || vb === 'no data (not installed)' || /^no data \(CAPEX PA rows/.test(va) || /^no data \(CAPEX PA rows/.test(String(vb)) || (va === 'PENDING' && vb === 'PENDING')) v = 'INCONCLUSIVE';   // pending/unreadable: nothing was judged
+      else if (va === 'INCONCLUSIVE' || vb === 'INCONCLUSIVE' || vb === undefined || va === 'no data (not installed)' || vb === 'no data (not installed)' || va === NOTAV || vb === NOTAV || /^no data \(CAPEX PA rows/.test(va) || /^no data \(CAPEX PA rows/.test(String(vb)) || (va === 'PENDING' && vb === 'PENDING')) v = 'INCONCLUSIVE';   // pending/unreadable: nothing was judged
       else if (va === 'no data' && vb === 'no data') v = 'INCONCLUSIVE';          // both empty: nothing was judged
       else v = va === vb ? 'MATCH' : 'DIFF';
       if (v === 'MATCH') match++; else if (v === 'DIFF') diff++; else if (v === 'PER_SOURCE') per++; else inc++;
@@ -204,6 +212,10 @@
       var a = Number(x.PlannedAmt) || 0, c = Number(x.CommittedAmt) || 0; pl += a; cm += c; if (end && end <= today) due += a; if (complete) done += a;
       out.phases.push({ id: x.C_ProjectPhase_ID, name: x.Name, seq: x.SeqNo, start: start, end: end, planned: a, committed: c, status: st, lateDays: late, tasks: tasksBy[x.C_ProjectPhase_ID] || 0, taskRows: (taskRowsBy[x.C_ProjectPhase_ID] || []).slice().sort(function (a, b) { return (a.start || '9') < (b.start || '9') ? -1 : (a.start || '9') > (b.start || '9') ? 1 : String(a.name) < String(b.name) ? -1 : 1; }), early: complete && end && end > today });
     });
+    // §WORK-RECEIVED: the project's work received, whole and by phase, as the canonical strings the page carries; the numbers are the PA rows' (R), nothing is added up here
+    var wt = R.tiles.work_received, wr = R.work, ws = function (x) { return { received: wk(x, 'cur', m2s), ordered: wk(x, 'ordered', m2s), share: wk(x, 'share', r2s), cur: x.cur || {}, orderedCur: x.ordered || {}, shareCur: x.share || {} }; };
+    out.work = Object.assign(ws(wt), { state: wt.notavailable || wt.noPa ? wk(wt) : wt.vacuous ? 'no data' : null, doubtful: wr ? wr.doubtful : null, noPhaseWhy: wr ? wr.noPhaseWhy : null, byPhase: !!(wr && wr.byPhase), none: null });
+    if (out.work.byPhase) { out.phases.forEach(function (x) { x.work = ws(wr.byPhase[String(x.id)]); }); if (Object.keys(wr.byPhase['0'].ordered).length) out.work.none = ws(wr.byPhase['0']); }
     var ln = (data.lines || []).filter(function (l) { return String(l.C_Project_ID) === String(id); });
     var sumL = function (k) { return ln.reduce(function (a, l) { return a + (Number(l[k]) || 0); }, 0); };
     out.money = { planned: p.PlannedAmt == null ? null : Number(p.PlannedAmt), spent: p.ProjectBalanceAmt == null ? null : Number(p.ProjectBalanceAmt), due: due, done: done, committed: p.CommittedAmt == null ? null : Number(p.CommittedAmt), invoiced: p.InvoicedAmt == null ? null : Number(p.InvoicedAmt), lineCommitted: sumL('CommittedAmt'), lineInvoiced: sumL('InvoicedAmt'), lines: ln.length };

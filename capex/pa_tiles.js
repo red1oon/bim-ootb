@@ -21,6 +21,10 @@
     forecast_n: U('00010089'),   // CAPEX Forecast projects: the COUNT row over the Forecast row's WHERE (202611141000, pack 1.0.8): it exists so the Forecast number can be drilled
     handover_done: U('00010002')   // CAPEX Closed Projects over S (Handover › done = the processed projects of the filtered set)
   };
+  // §WORK-RECEIVED (202701011800_CAPEX-WORK-RECEIVED.sql, pack 1.1.0). Bound apart from BIND: a source that lacks only these rows keeps every other tile.
+  var WORK = { work_received: U('00010090'), work_ordered: U('00010091'), work_share: U('00010092'),      // CAPEX Work Received / Work Ordered / Work Received share of Ordered
+    phase_received: U('00010093'), phase_ordered: U('00010094'), phase_share: U('00010095'),              // the same three for the phase in the context (0 = no phase)
+    work_doubtful: U('00010096') };                                                                       // CAPEX Work lines with a doubtful Phase
   var SCOPE = { completed_year: '1' };
   // which population a slot reads (data, like the binding): 'P' = the Org / Category / Project filters only; every other slot = 'S', those plus the Status filter. Today's page meaning, kept (§5.66 D2 revised):
   //   the Total / Closed / Active / Closing / Completed-this-year rows state their own status, and Forecast / Over-committed / No-PO read the active projects of P.
@@ -35,7 +39,7 @@
     'budget:within': { slot: 'within' }, 'budget:over': { slot: 'over' }, 'budget:notstarted': { slot: 'notstarted' },
     'proc:openpo': { slot: 'openpo', via: 'order' }, 'proc:overcommitted': { slot: 'overcommitted' }, 'proc:nopo': { slot: 'nopo' }, 'handover:ready': { slot: 'ready' }, 'handover:done': { slot: 'handover_done' } };
   var CHILD = { phases: 'C_Project_ID', lines: 'C_Project_ID', orders: 'C_Project_ID', issues: 'C_Project_ID', receipts: 'C_Project_ID', vinvoices: 'C_Project_ID', payments: 'C_Project_ID', bimdocs: 'C_Project_ID' };
-  var NUMCOL = /(_ID|Amt|Qty|Total|Price|SeqNo|Revision|Precision|HoursBudget)$/;
+  var NUMCOL = /^(Qty|Price)|(_ID|Amt|Qty|Total|Price|SeqNo|Revision|Precision|HoursBudget)$/;
   function yes(v) { return v === 'Y' || v === true || v === 1 || v === '1'; }
 
   // the filtered population (D2): org, category, project (by Value) and status choose the projects; child rows follow their project; reference rows (orgs, C_Phase, currencies, workflow) stay whole
@@ -50,7 +54,7 @@
     });
   }
   function pageDb(deps, data, P, today) {
-    var A = deps.A, db = new deps.SQL.Database(), ids = {}, phIds = {};
+    var A = deps.A, db = new deps.SQL.Database(), ids = {}, phIds = {}, ordIds = {};
     P.forEach(function (p) { ids[String(p.C_Project_ID)] = 1; });
     A.ENTITIES.forEach(function (e) {
       var spec = A.COLS[e]; if (!spec) return;
@@ -61,10 +65,13 @@
       if (CHILD[e]) rows = rows.filter(function (r) { return ids[String(r[CHILD[e]])]; });
       if (e === 'phases') rows.forEach(function (r) { phIds[String(r.C_ProjectPhase_ID)] = 1; });
       if (e === 'tasks') rows = rows.filter(function (r) { return phIds[String(r.C_ProjectPhase_ID)]; });
+      if (e === 'orders') rows.forEach(function (r) { ordIds[String(r.C_Order_ID)] = 1; });
+      if (e === 'orderlines') rows = rows.filter(function (r) { return ordIds[String(r.C_Order_ID)]; });
       if (!rows.length) return;
       var st = db.prepare('INSERT INTO "' + spec.table + '" VALUES (' + spec.cols.map(function () { return '?'; }).join(',') + ')');
       rows.forEach(function (r) { st.run(spec.cols.map(function (c) { var v = r[c]; return v === undefined ? null : v; })); }); st.free();
     });
+    db.run("CREATE INDEX c_projectline_order ON C_ProjectLine (C_OrderPO_ID, M_Product_ID, COALESCE(Description,''))");   // the rows by phase look a project line up by these three, once an order line
     deps.GE.install(db);
     deps.AC.RUNTIME.registerSqlFunctions(function (n, fn) { db.create_function(n, fn); });
     var now = today + ' 00:00:00'; db.create_function('statement_timestamp', function () { return now; }); db.create_function('getdate', function () { return now; });   // the page DB's session clock = the page's day
@@ -82,15 +89,15 @@
     var missing = Object.keys(BIND).filter(function (k) { return byUu[BIND[k]] == null; });
     if (missing.length) { pa.errors.push('CAPEX PA rows not installed on this source: ' + missing.join(',')); log('§PA_TILES_PAGE none (CAPEX PA rows not installed on this source: missing=' + missing.length + ' of ' + Object.keys(BIND).length + '): every moved tile reads "no data (' + deps.T.NOPA + ')"'); db.close(); dbP.close(); return noRows(); }
     function ev(slot, env) {
-      var id = byUu[BIND[slot === 'active_p' ? 'active' : slot]]; if (id == null) { pa.errors.push(slot + ': no active PA_MeasureCalc ' + BIND[slot]); return null; }
+      var id = byUu[WORK[slot] || BIND[slot === 'active_p' ? 'active' : slot]]; if (id == null) { pa.errors.push(slot + ': no active PA_MeasureCalc ' + BIND[slot]); return null; }
       var r = deps.GE.evaluateCalc(POP[slot] === 'P' ? qP : q, id, env ? Object.assign({ env: env }, ctx0) : ctx0, SCOPE[slot] || null); pa.judged++;
-      pa.slots[slot + (env ? '@' + env.$C_Currency_ID : '')] = r.ok ? r.actual + (r.state === 'EMPTY' ? ' (EMPTY)' : '') : 'ERROR ' + r.reason;
+      pa.slots[slot + (env ? '@' + env.$C_Currency_ID : '') + (env && env['#C_ProjectPhase_ID'] != null ? '/' + env['#C_ProjectPhase_ID'] : '')] = r.ok ? r.actual + (r.state === 'EMPTY' ? ' (EMPTY)' : '') : 'ERROR ' + r.reason;
       if (!r.ok) { pa.errors.push(slot + ': ' + r.reason); return null; }
       return r;
     }
     function count(slot) { var r = ev(slot); return r ? r.actual : null; }
     function curs(table, slot) { return (POP[slot] === 'P' ? qP : q)('SELECT DISTINCT C_Currency_ID AS c FROM "' + table + '" WHERE C_Currency_ID IS NOT NULL ORDER BY 1').map(function (r) { return String(r.c); }); }
-    function perCur(slot, table, cents) { var m = {}; curs(table, slot).forEach(function (c) { var r = ev(slot, { $C_Currency_ID: c }); if (r && r.state === 'OK') m[c] = cents ? Math.round(r.actual * 100) : r.actual; }); return m; }
+    function perCur(slot, table, cents, phase) { var m = {}; curs(table, slot).forEach(function (c) { var env = { $C_Currency_ID: c }; if (phase != null) env['#C_ProjectPhase_ID'] = String(phase); var r = ev(slot, env); if (r && r.state === 'OK') m[c] = cents ? Math.round(r.actual * 100) : r.actual; }); return m; }
     var none = Pp.length === 0, nA = count('active'), nAp = count('active_p');
     T.total_projects = { n: count('total'), closed: count('closed'), vacuous: none };
     T.active_projects = FL.closingWhy ? { n: nAp, closing: null, closingWhy: FL.closingWhy, vacuous: none } : { n: nAp, closing: count('closing'), vacuous: none };
@@ -108,6 +115,19 @@
     T.approvals = FL.approvals ? { inconclusive: FL.approvals } : { n: count('approvals') };
     if (FL.committed_contract) T.committed_contract = { notinstalled: true }; else { var cc = perCur('contract', 'C_Order', true); T.committed_contract = { cur: cc }; if (!Object.keys(cc).length) T.committed_contract.vacuous = true; }
     if (FL.committed_verified) T.committed_verified = { notinstalled: true }; else { var cv = perCur('verified', 'C_Project', true); T.committed_verified = { cur: cv }; if (!Object.keys(cv).length) T.committed_verified.vacuous = true; }
+    // §WORK-RECEIVED: the work received on the purchase orders. By phase only for one chosen project (the project page): `work`
+    var work = null, noWork = Object.keys(WORK).filter(function (k) { return byUu[WORK[k]] == null; });
+    if (FL.work_received) T.work_received = { notavailable: true };
+    else if (noWork.length) { T.work_received = { noPa: true }; log('§PA_TILES_WORK rows not installed on this source: ' + noWork.join(',')); }
+    else {
+      T.work_received = { cur: perCur('work_received', 'C_Order', true), ordered: perCur('work_ordered', 'C_Order', true), share: perCur('work_share', 'C_Order', false) };
+      if (!Object.keys(T.work_received.ordered).length) T.work_received.vacuous = true;
+      if (f.project) {
+        work = { byPhase: null, doubtful: FL.work_phase ? null : count('work_doubtful'), noPhaseWhy: FL.work_phase };
+        if (!FL.work_phase) { work.byPhase = {}; q('SELECT C_ProjectPhase_ID AS i FROM C_ProjectPhase').map(function (r) { return r.i; }).concat([0]).forEach(function (ph) {
+          work.byPhase[String(ph)] = { cur: perCur('phase_received', 'C_Order', true, ph), ordered: perCur('phase_ordered', 'C_Order', true, ph), share: perCur('phase_share', 'C_Order', false, ph) }; }); }
+      }
+    }
     T.procurement = { overcommitted: { n: count('overcommitted') } };
     if (FL.procurement) { T.procurement.openpo = { notinstalled: true }; T.procurement.nopo = { notinstalled: true }; }
     else { T.procurement.openpo = { n: count('openpo'), projects: null, cur: perCur('openpo_amt', 'C_Order', true) }; T.procurement.nopo = { n: count('nopo') }; }   // projects: set below from the drill (the orders' projects)
@@ -145,8 +165,8 @@
     pa.drill = { keys: Object.keys(DRILL).length, errors: dErr }; dErr.forEach(function (e) { pa.errors.push('drill ' + e); });
     db.close(); dbP.close();
     log('§PA_TILES_PAGE source=' + (data.source || '?') + ' P=' + Pp.length + ' S=' + P.length + ' active=' + nA + ' judged=' + pa.judged + ' errors=' + pa.errors.length + (pa.errors.length ? ' first=' + JSON.stringify(pa.errors[0]) : ''));
-    return { tiles: T, drill: D, pop: { P: Pp.length, S: P.length, A: nA }, formula: fr.formula, caveat: fr.caveat, pa: pa, members: members };
+    return { tiles: T, drill: D, pop: { P: Pp.length, S: P.length, A: nA }, formula: fr.formula, caveat: fr.caveat, pa: pa, members: members, work: work };
   }
-  var API = { compute: compute, population: population, BIND: BIND, SCOPE: SCOPE, DRILL: DRILL };
+  var API = { compute: compute, population: population, BIND: BIND, WORK: WORK, SCOPE: SCOPE, DRILL: DRILL };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CapexPaTiles = API;
 })(typeof window !== 'undefined' ? window : this);
