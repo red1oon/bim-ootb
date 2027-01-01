@@ -118,7 +118,7 @@
   // references, never built). `alias` = the elements_meta alias in the caller's SQL ('m' or '' for none). Fleet: no reference
   // discipline rows → the predicate selects exactly the rows the old inline clause did. COALESCE: a NULL discipline stays in.
   // §ELEMENT_BOX (§Q.55): every 4D read of "where is an element" goes through the one owner's view, never element_transforms directly.
-  // the length an element states wins over its box (common/stated_length.js, one owner; the page loads it first). A file that states none: the query is unchanged.
+  // a stated length wins over the box (common/stated_length.js); a file that states none: the query is unchanged
   var _SLEN = (typeof module !== 'undefined' && module.exports) ? require('../common/stated_length.js') : null;
   function _lenSql(db, sql, source) { var S = (typeof globalThis !== 'undefined' && globalThis.StatedLen) || _SLEN; return S ? S.sql(db, sql, source) : sql; }
   function _EB(db) {
@@ -383,9 +383,10 @@
     var LEN_EXPR = 'MAX(t.bbox_x,t.bbox_y,t.bbox_z)';
     var r;
     try {
-      r = db.exec(_lenSql(db, "SELECT m.ifc_class, COUNT(*), SUM(" + LEN_EXPR + ") FROM elements_meta m " +
+      var byClass = "SELECT m.ifc_class, COUNT(*), SUM(" + LEN_EXPR + ") FROM elements_meta m " +
         "JOIN " + _EB(db) + " t ON m.guid=t.guid WHERE t.bbox_x IS NOT NULL AND t.bbox_x>0 " +
-        "AND m.ifc_class IN (" + q(mClasses) + ") GROUP BY m.ifc_class", _EB(db)));
+        "AND m.ifc_class IN (" + q(mClasses) + ") GROUP BY m.ifc_class";
+      r = db.exec(_lenSql(db, byClass, _EB(db)));
     } catch (e) {   // no element_transforms table — degrade to flat (no weighting)
       // §S58 (§S58.2): same silent-revert as above — §HEAVY_MEMBER_SPEED_LIMIT stops firing and
       // per-element speed stops scaling with real size, invisibly. Behaviour unchanged, now visible.
@@ -402,8 +403,9 @@
       });
     }
     if (!haveClasses.length) return out;
-    var lr = db.exec(_lenSql(db, "SELECT m.guid, " + LEN_EXPR + " FROM elements_meta m JOIN " + _EB(db) + " t ON m.guid=t.guid " +
-      "WHERE t.bbox_x IS NOT NULL AND t.bbox_x>0 AND m.ifc_class IN (" + q(haveClasses) + ")", _EB(db)));
+    var each = "SELECT m.guid, " + LEN_EXPR + " FROM elements_meta m JOIN " + _EB(db) + " t ON m.guid=t.guid " +
+      "WHERE t.bbox_x IS NOT NULL AND t.bbox_x>0 AND m.ifc_class IN (" + q(haveClasses) + ")";
+    var lr = db.exec(_lenSql(db, each, _EB(db)));
     if (lr.length && lr[0].values.length) lr[0].values.forEach(function (row) { out.length[row[0]] = row[1] || 0; });
     console.log('§HEAVY_MEMBER_SPEED_LIMIT classes=' + haveClasses.length + ' [' +
       haveClasses.map(function (c) { return c + ':avg=' + out.avgLength[c].toFixed(2) + 'm'; }).join(', ') +

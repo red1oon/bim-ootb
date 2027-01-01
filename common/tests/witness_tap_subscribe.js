@@ -60,5 +60,5 @@ S('XRAY', 'on'); S('KBD_ROUTE', 'Alt+Z → xray');
 T.setKnob('high'); var late = T.historySince(-1, EXPLICIT).map(function (e) { return e.tag; });
 ok('W-DRAIN-COST.knob-turned-reads-again', late.indexOf('KBD_ROUTE') !== -1, 'drained=[' + late + ']');
 
-console.log('§W SUMMARY fails=' + fails);
+console.log('§W_TAP_SUBSCRIBE fails=' + fails + ' verdict=' + (fails ? 'FAIL' : 'PASS'));
 process.exit(fails ? 1 : 0);

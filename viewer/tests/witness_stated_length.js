@@ -105,10 +105,11 @@ function readers(root) {
     fs.rmSync(tmp, { recursive: true, force: true });
   } else say('  not run: the readers of an earlier commit beside today\'s (BASE=<commit>)');
   real.forEach((r) => say('  ' + (r.ok ? 'ok  ' : 'FAIL') + ' ' + r.name + ' got=' + r.got + ' want=' + r.want));
-  Witness('stated_length').population(() => real)
+  const V = Witness('stated_length').population(() => real)
     .schema({ type: 'object', required: ['name', 'got', 'want', 'ok'], properties: { name: { type: 'string' }, got: { type: 'string' }, want: { type: 'string' }, ok: { type: 'boolean' } } })
     .invariant('every reader, every case holds', (rs) => rs.every((r) => r.ok))
     .invariant('ten readers were judged', () => names.length === 10)
     .redControl(() => { globalThis.__statedLengthOff = true; try { return judge(); } finally { delete globalThis.__statedLengthOff; } })
     .run(say);
+  say('§W_STATED_LENGTH pass=' + V.pass + ' fail=' + V.fail + ' ran=' + V.ran + ' verdict=' + (V.fail ? 'FAIL' : V.ran ? 'PASS' : 'INCONCLUSIVE'));
 })().catch((e) => { say(String(e && e.stack || e)); stop('the witness itself stopped'); });
