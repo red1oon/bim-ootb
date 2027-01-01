@@ -2739,4 +2739,7 @@ the wall reads the new size in every place the twins named; its solid follows (t
 RED: the geometry record left out: the two readers must disagree. Then the offsets, then the length.
 **What it decides:** writable only for the walls where no place is left unexplained that a writer would have to change, on held-out pairs. A value made from the size that cannot be computed exactly is listed with what leaving it shows.
 Every other wall is refused by a name. What only Revit can say (does it open the file, does it regenerate the neighbours, a room's area) is a row for the last stay, written here.
+**Corrected the same hour, before any result (the coordinator, from the files' own headers):** the pair of Revit's own move was saved by Revit 2026.1, not 2024: control (2) judges a save of 2026. The only save of 2024 in hand is the untouched sample.
+**The current copy only** (§RVT-W9-2025-2026): a file saved many times keeps older copies of an element in older partitions. The probe reads the copy in the HIGHEST partition, RvtIO's own rule for a write
+(it asks that the increment table routes the element's last change to that partition); a wall whose current copy the table does not confirm is counted apart and not read. Every place is named with the copy it was found in.
 **Limits:** public Autodesk samples, saves of 2023, 2024, 2025, 2026; counts only for the School. `revit=not_opened` on every line. Nothing under `modeller/`, `viewer/`, `common/`, `tools/rvt-vault` is changed by this study.
