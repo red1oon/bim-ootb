@@ -9,7 +9,7 @@
 // INCONCLUSIVE, never PASS: no Duplex, the page never ready, a red control that could not be put in. Env: BUILDINGS_DIR · LOAD_MS
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
-const P = require('../../witness_kit/paths.js'), { serveBuilding } = require('../../witness_kit/serve.js');
+const P = require('../../witness_kit/paths.js'), { serveBuilding } = require('../../witness_kit/serve.js'), { noDrawing } = require('../../witness_kit/no_drawing.js');
 const LOGF = path.join(__dirname, 'logs', 'witness_zoom_line.log'); fs.mkdirSync(path.dirname(LOGF), { recursive: true }); fs.writeFileSync(LOGF, '');
 const say = (m) => { console.log(m); fs.appendFileSync(LOGF, m + '\n'); }, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), LOAD_MS = +(process.env.LOAD_MS || 120000);
 let pass = 0, fail = 0, unsure = 0;
@@ -26,6 +26,7 @@ async function session(browser, file, red, C) {
   try {
     if (red) { const B = BREAKS[red], s = fs.readFileSync(P.ootb(B[0]), 'utf8'); if (s.split(B[1]).length !== 2) { h.cannot = 'the broken text is not in ' + B[0] + ' once'; return h; }
       await page.route((u) => u.pathname.endsWith('/' + B[0]), (r) => { h.put = true; r.fulfill({ contentType: 'text/javascript', body: s.replace(B[1], () => B[2]) }); }); }
+    await noDrawing(page);
     const state = () => page.evaluate(() => ({ lit: window.APP.focusedGuids || null, bar: (document.getElementById('find-selected-text') || {}).textContent || '', status: document.getElementById('status').textContent }));
     const wait = async (from) => { for (const t = Date.now() + LOAD_MS; Date.now() < t;) { const l = cons.slice(from).find((x) => /§ZOOM-SCOPE (route|err)|§ZOOM-LINES .* matched=0/.test(x)); if (l) { await sleep(400); return l; } await sleep(200); } return null; };
     await page.goto(srv.page('viewer/viewer.html', 'find=' + encodeURIComponent(C.one.cls) + '&within=' + encodeURIComponent(C.one.pushed.concat(C.other).join(','))), { waitUntil: 'domcontentloaded', timeout: 60000 });

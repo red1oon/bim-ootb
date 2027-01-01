@@ -16,7 +16,7 @@
 // INCONCLUSIVE, never PASS: no Duplex, the page never ready, a red control that could not be put in. Env: BUILDINGS_DIR · LOAD_MS · ONLY (a red control's name, or none)
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
-const P = require('../../witness_kit/paths.js'), { serveBuilding } = require('../../witness_kit/serve.js');
+const P = require('../../witness_kit/paths.js'), { serveBuilding } = require('../../witness_kit/serve.js'), { noDrawing } = require('../../witness_kit/no_drawing.js');
 const LOGF = path.join(__dirname, 'logs', 'witness_cable_erp.log'); fs.mkdirSync(path.dirname(LOGF), { recursive: true }); fs.writeFileSync(LOGF, '');
 const say = (m) => { console.log(m); fs.appendFileSync(LOGF, m + '\n'); }, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LOAD_MS = +(process.env.LOAD_MS || 120000), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'cable-erp-'));
@@ -149,6 +149,7 @@ async function session(browser, name, file, red, fns) {
   try {
     if (red) { const B = BREAKS[red], s = fs.readFileSync(P.ootb(B[0]), 'utf8'); if (s.split(B[1]).length !== 2) { h.cannot = 'the broken text is not in ' + B[0] + ' once'; return h; }
       await page.route((u) => u.pathname.endsWith('/' + B[0]), (r) => { h.put = true; r.fulfill({ contentType: B[0].endsWith('.html') ? 'text/html' : 'text/javascript', body: s.replace(B[1], () => B[2]) }); }); }
+    await noDrawing(page);
     await page.goto(srv.page('viewer/viewer.html'), { waitUntil: 'domcontentloaded', timeout: 60000 });
     if (!await ready(page)) { h.cannot = 'the page was not ready in ' + LOAD_MS + ' ms'; return h; }
     await sleep(1500); for (const f of fns) if (!h.cannot) await f(h);
