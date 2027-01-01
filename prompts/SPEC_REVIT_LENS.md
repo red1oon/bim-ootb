@@ -309,8 +309,8 @@ A door whose shape looks the same turned over (a plain leaf, to 2 mm) and of whi
 **The row:** one `GEOM_PARAM {parent, path: 'flipHand' | 'flipSide', value}`: the upright plane its shape is mirrored in, in the door's own frame. The plane goes through the middle of the hole for the hinges and the middle of the wall for the side, both
 measured on the wall's own mesh (`host_hole.js`), so the door stays in its hole; with no such hole, through the door's own middle. `null` turns it back. One owner: `modeller/door_flip.js`.
 **In the IFC:** the mirrored shape, and what the opened file states about the swing: its operation (IfcDoor.OperationType) with the door's own axes, turned the same way. Until now every door left as NOTDEFINED; now each door of an opened file that states its
-swing keeps it, turned over or not. The 2D plan is drawn from that file, so its arcs follow. A door of the library or of a building that states no operation still leaves as NOTDEFINED, and its plan shows the default: nothing is read into its shape.
-**Not done:** Copy into wall and the Palette take a door as it was before it was turned over; the space bar, Revit's key for this, is not taken.
+swing keeps it, turned over or not. The 2D plan is drawn from that file, so its arcs follow. A door of which no source states an operation still leaves as NOTDEFINED, and its plan shows the default: nothing is read into its shape (the library's doors: §12).
+**Copies** take the turn with them: §12.3. **Not done:** the space bar, Revit's key for this, is not taken.
 **Witness W-DOOR-FLIP** (`modeller/tests/witness_door_flip.js`): by real presses, every corner of the door against its own mirror image; its hole; undo; a reload; the exported file read by our extractor and by the plan writer (`std2d.js`), hinge and swing. Red control `DOOR_FLIP_BREAK=1`.
 
 ### §10.5 Measure between two points
@@ -432,4 +432,12 @@ Red control `DOOR_SWING_BREAK=place`.
 **Copy into wall** and **the Palette** keep, in the source record, what the file states (`params.swing`) and the turns (`flip`: the rows of §10.4, in the door's own frame). The planner writes one `GEOM_PARAM` per turn for the new door, in the same gesture, so one Ctrl+Z takes it all out and Swap hinges on the copy turns it back.
 **Paste** already carried the turns (they are rows on the door); it now carries what the file states too, which was lost because a copy has a GlobalId of its own.
 A palette entry is its type's first door: it has that door's turn.
-**Rows S7 to S9:** a door turned over, copied by each of the three ways: every corner against the source's own, moved (and against its mirror image, which must differ); the exported swing of the copy equals the source's; one undo. Red control `DOOR_SWING_BREAK=copy`.
+**Rows S7 to S9** (`modeller/tests/witness_door_flip.js`, PART=copies, by real keys and clicks beside the opened Duplex): a door of the opened file turned over, then its wall pasted (S7), then the Palette's entry of it set into a drawn wall (S8), then Copy into wall from that one, into the same wall and into one that runs across (S9).
+Each: every corner in the frame of its own hole against the source's in its hole, and against the door as it was before it was turned, which must differ; the operation, direction and width in the exported file; one undo. Red control `DOOR_SWING_BREAK=copy`.
+Copy into wall takes only a door whose hole is a row of the log (one set from the library or the Palette); a door of an opened IFC has its hole in the wall's own shape and is refused, as before.
+
+### §12.4 A double door, and the one door that states nothing
+**A double door:** swapping the hinges of a door with a leaf at each side gives the same door (IFC's DOUBLE_DOOR_SINGLE_SWING has no left and no right), so the press is refused with that reason and nothing is written. Swap side turns it: its opening direction goes the other way, its name stays.
+Where its shape does show a side (a handle on one leaf), the shape is mirrored and the name stays; an operation that names a side (DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT) takes the other one.
+**The 21st door of the library** is the Hospital's "M_Double-Flush-Dbl Acting: 1830 x 2134mm" (type 2HSOtLxCL6QBaERVMjgD7D). Its source file writes `.NOTDEFINED.` on the type and on each of its six doors. Its family name says that its leaves swing both ways, for which IFC has a word (DOUBLE_DOOR_DOUBLE_SWING), but the file does not use it, and a name is not a statement of the operation.
+So it stays unstated: the library keeps `swing: null`, Swap hinges says "nothing says which way it opens", the exported IFC says NOTDEFINED. (W-DOOR-SWING S2, S6b.)
