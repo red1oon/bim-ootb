@@ -71,6 +71,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await pg.keyboard.press('Escape'); await sleep(800); const q5 = await pg.evaluate(() => ({ placing: window.Bonsai.clipboard.placing, n: window.Bonsai.oplog.length }));
     ok('K5 Ctrl+V then Esc: the placement mode is left, 0 ops committed', p5 === true && q5.placing === false && q5.n === n5, 'placing after Ctrl+V=' + p5 + ' after Esc=' + q5.placing + ' ops ' + n5 + '->' + q5.n);
     // K1 place with the pointer on empty ground beside the building
+    // the selection has flown the view to the wall: look straight down on the whole building, so the ground beside it is in sight
+    await pg.evaluate(() => { const bs = Object.values(window.__state().boxes), mid = k => (Math.min(...bs.map(b => b[k])) + Math.max(...bs.map(b => b[k + 3]))) / 2, x = mid(0), y = mid(1); window.Bonsai.lookFrom('Top'); const c = window.A.camera, k = window.A.controls; c.up.set(0, 1, 0); c.position.set(x, y, 70); k.target.set(x, y, 0); k.update(); c.updateMatrixWorld(true); if (window.A.requestRender) window.A.requestRender(); }); await sleep(400);
     const tgt = await pg.evaluate(f => { const st = window.__state(), bs = Object.values(st.boxes), B = [0, 1, 2, 3, 4, 5].map(k => k % 3 === k && k < 3 ? Math.min(...bs.map(b => b[k])) : Math.max(...bs.map(b => b[k])));
       const src = window.__bb(f), z = src[2], cx = (B[0] + B[3]) / 2, cy = (B[1] + B[4]) / 2;
       const hx = (src[3] - src[0]) / 2 + 1, hy = (src[4] - src[1]) / 2 + 1;   // clear of the building by half the copy's size + 1 m
