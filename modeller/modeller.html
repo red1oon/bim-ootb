@@ -1301,7 +1301,7 @@ let _schP = null;
 window.Bonsai.scheduleLib = function () {
   if (window.SchedulePanel && window.SchedulePanel.ctx) return Promise.resolve(window.SchedulePanel);
   const js = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { _schP = null; rej(new Error(src.split('?')[0] + ' did not load')); }; document.head.appendChild(s); });
-  if (!_schP) _schP = Promise.all([js('schedule_category.js?v=614bfe47'), js('schedule_panel.js?v=0cc008ed'), window.Bonsai.paramLib()])
+  if (!_schP) _schP = Promise.all([js('schedule_category.js?v=614bfe47'), js('schedule_panel.js?v=f92f0779'), window.Bonsai.paramLib()])
     .then(() => window.ScheduleCategory.init({ sizeName: _sizeName, drawn: _DRAWN_CLASS })).then(() => window.SchedulePanel.init({ setStat, toast, syncHistory, btn: bSchedule, paramLib: () => window.Bonsai.paramLib(), select: (f) => window.Bonsai.select(f),
       look: (guid) => { if (!window.Bonsai.selectByGuid(guid)) setStat('The file states no place for it'); } }));
   return _schP;

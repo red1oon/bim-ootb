@@ -44,26 +44,15 @@
       if (!this.el) {
         const d = document.createElement('div'); d.id = 'sched-panel';
         d.style.cssText = 'position:fixed;top:64px;right:14px;z-index:42;max-height:60vh;overflow:auto;min-width:420px;padding:8px 10px;background:rgba(20,22,30,0.95);border:1px solid #2c303a;border-radius:10px;color:#c7cdd8;font:11px system-ui,sans-serif;box-shadow:0 8px 30px rgba(0,0,0,0.5)';
-        document.body.appendChild(d); this.el = d;
-        window.addEventListener('resize', () => { if (this.open) this._place(); });
+        document.body.appendChild(d); this.el = d; if (window.ToolRail) window.ToolRail.keepFree(d);   // beside the tool tray, never over it (SPEC_REVIT_LENS.md §10.8)
         d.addEventListener('keydown', (e) => this._key(e));
         d.addEventListener('change', (e) => this._change(e));
         d.addEventListener('click', (e) => { const what = e.target.getAttribute && e.target.getAttribute('data-sch'); if (what === 'close') { this.close(); return; } if (what === 'more') { this.shown += PAGE; this.refresh(); return; }
           const tr = e.target.closest && e.target.closest('tr[data-fid],tr[data-guid]'); if (!tr || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
           if (tr.hasAttribute('data-fid')) { if (C.select) C.select(+tr.getAttribute('data-fid')); } else if (C.look) C.look(tr.getAttribute('data-guid')); });
       }
-      this.open = true; this.el.style.display = ''; this._place(); if (C.btn) C.btn.classList.add('on');
+      this.open = true; this.el.style.display = ''; if (C.btn) C.btn.classList.add('on');
       this.refresh(); return { ok: true };
-    },
-    // never over the toolbar: the Modeller's buttons are a row along the top and a rail down the right edge; the panel sits below the row and to the
-    // left of the rail (the row wraps, and starts below the ribbon when that is on) (W-DESIGNER-CHAIN PART=4 found the table over the rail's Schedule and Section buttons: the click meant to close it selected a row)
-    _place() {
-      const bar = document.getElementById('bar'), W = window.innerWidth; let topRow = 0, railLeft = W;
-      if (bar) for (const b of bar.querySelectorAll('button')) { const r = b.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(b).display === 'none') continue;
-        if (r.right < W - 40) topRow = Math.max(topRow, r.bottom); else railLeft = Math.min(railLeft, r.left); }
-      const top = Math.round(Math.max(64, topRow + 8, (+document.body.dataset.top || 0) + 8)), right = Math.round(W - railLeft + 8);
-      this.el.style.top = top + 'px'; this.el.style.right = right + 'px'; this.el.style.maxHeight = 'calc(100vh - ' + (top + 90) + 'px)';
-      console.log(TAG + ' placed top=' + top + ' right=' + right + ' (top row bottom ' + Math.round(topRow) + ', right rail left ' + Math.round(railLeft) + ')');
     },
     close() { this.open = false; if (this.el) this.el.style.display = 'none'; if (this.ctx.btn) this.ctx.btn.classList.remove('on'); console.log(TAG + ' closed'); return { ok: true }; },
     _top(title) { return '<div style="display:flex;align-items:center;font-size:10px;letter-spacing:.14em;color:#5b6473;margin:2px 2px 6px"><span style="flex:1">SCHEDULE · ' + esc(title) + ' · a cell is the same edit as the typed field</span><button data-sch="close" title="Close the schedule" style="background:none;border:0;color:#7d8696;font-size:14px;cursor:pointer">×</button></div>'; },

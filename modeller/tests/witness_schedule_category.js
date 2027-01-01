@@ -5,6 +5,9 @@
  * PROVES: modeller/schedule_category.js categories; modeller/schedule_category.js table; modeller/schedule_panel.js show; modeller/project_browser.js schedules
  * ISSUE: no schedule of ONE category could be had: the doors with their sizes, the windows, the rooms.
  * The real page, real clicks on the Project Browser's lines and the panel's rows. Wanted numbers come from SQL over the opened file (window.__dwBuf) and from the corners of the meshes on the screen, never from the module.
+ * The panel's place (§10.8): ISSUE, the table stood over the tool tray's buttons. C12 opens each group of the tray with the panel open and asks what a click at the middle of each tool would meet.
+ * PROVES: modeller/tool_rail.js keepFree
+ * SCHEDULE_BREAK=overtray (red control of C12): the panel stays at the default place of its style.
  * SCHEDULE_BREAK=1 (red control): one element is taken out of every category, and a size is read 1 cm off. KEY=<resident> picks the building (Duplex; SampleHouse has no rooms).
  */
 'use strict';
@@ -12,7 +15,8 @@ const { gap, hands } = require('./gap_rig'), KEY = process.env.KEY || 'Duplex';
 gap('W-SCHEDULE-CATEGORY', async (t, row) => {
   const pg = t.pg, H = hands(t); await t.open(KEY); await t.foldSettled(0).catch(() => {}); await t.sleep(1500);
   await H.ribbon(); if (!await H.until(() => pg.evaluate(() => document.querySelectorAll('[data-bnode^="s|c|"]').length > 0), 30000)) return 'no category stands under Schedules';
-  if (process.env.SCHEDULE_BREAK) await pg.evaluate(() => { const S = window.ScheduleCategory, T = S.table, C = S.categories; S.categories = () => C().map(c => ({ name: c.name, n: c.n - 1 }));
+  const BR = process.env.SCHEDULE_BREAK || ''; if (BR === 'overtray') await pg.evaluate(() => { window.ToolRail.keepFree = () => {}; });
+  if (BR === '1') await pg.evaluate(() => { const S = window.ScheduleCategory, T = S.table, C = S.categories; S.categories = () => C().map(c => ({ name: c.name, n: c.n - 1 }));
     S.table = (n, u) => { const R = T(n, u); R.rows = R.rows.slice(1); R.n--; R.rows.forEach(r => ['Length', 'Width', 'Height', 'Thickness'].forEach(h => { if (r.cells[h]) r.cells[h] = Object.assign({}, r.cells[h], { value: String(+r.cells[h].value + 0.01) }); })); return R; }; window.Bonsai.outliner.refresh(); });
   // the file, by hand: a class is its words; two spellings of the wall are one
   const file = await pg.evaluate(() => { const d = new SQL.Database(new Uint8Array(window.__dwBuf)), q = s => { try { const r = d.exec(s); return r.length ? r[0].values : []; } catch (e) { return []; } };
@@ -72,4 +76,11 @@ gap('W-SCHEDULE-CATEGORY', async (t, row) => {
   // the whole list, as before
   const all = '[data-bnode="s|all"]'; await pg.$eval(all, e => e.scrollIntoView({ block: 'center' })); await t.clickSel(all); await t.sleep(500); const A = await read();
   row('C11', 'the line of the whole building opens its old list', [A.heads.join(), A.rows.length], ['#,class,type,w / t,h', want.filter(w => w[0] === 'Doors' || w[0] === 'Windows').reduce((a, w) => a + w[1], 0) + 1]);
+  // the panel beside our own tray: the ribbon off, each group opened in turn
+  await click('Walls'); await t.clickSel('#m-pill'); await H.until(() => pg.evaluate(() => !RevitLens.on), 20000); let met = 0; const under = [];
+  for (const g of await pg.evaluate(() => window.ToolRail.GROUPS.map(x => x.id))) { await pg.evaluate(id => window.ToolRail.show(id, 'C12'), g); await t.sleep(900);
+    const r = await pg.evaluate(() => [].filter.call(document.querySelectorAll('#bar button'), b => b.getBoundingClientRect().width > 0).map(b => { const q = b.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return e && e.closest('button') === b ? '' : (b.id || b.dataset.head) + ' under ' + (e ? e.id || (e.closest('[id]') || {}).id : 'nothing'); }));
+    met += r.length; under.push(...r.filter(Boolean).map(x => g + ': ' + x)); }
+  const at = await pg.evaluate(() => { const q = document.getElementById('sched-panel').getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom, window.innerWidth, window.innerHeight].map(Math.round); });
+  row('C12', 'the panel open, each group of the tray opened: the middle of every tool in sight is that button (' + met + ' looked at; panel ' + at.slice(0, 4) + ' of ' + at.slice(4) + ')', [met > 20, under, at[0] >= 0 && at[2] > at[0] && at[3] <= at[5]], [true, [], true]);
 }, { protocolTimeout: 900000 });

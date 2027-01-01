@@ -119,7 +119,7 @@
   "modeller/rvt_write_capability.json": {"load":"lazy","lazyGroup":"modeller/rvt_params.js","precache":false,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/save_catalog.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/schedule_category.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/arc_editable.js","modeller/bom_tree.js","modeller/bonsai_library.js","modeller/designer_param.js","modeller/family_flex.js","modeller/level_geom.js","modeller/open_building_db.js","modeller/roof_geom.js","modeller/str_walker_outliner.js"],"notDeps":[],"owner":"prompts/SPEC_REVIT_LENS.md"},
-  "modeller/schedule_panel.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/designer_param.js","modeller/schedule_category.js"],"notDeps":[],"owner":["prompts/SPEC_DESIGNER_PARITY.md","prompts/SPEC_REVIT_LENS.md"]},
+  "modeller/schedule_panel.js": {"load":"lazy","lazyGroup":"modeller/modeller.html","precache":true,"deps":[],"uses":["modeller/designer_param.js","modeller/schedule_category.js","modeller/tool_rail.js"],"notDeps":[],"owner":["prompts/SPEC_DESIGNER_PARITY.md","prompts/SPEC_REVIT_LENS.md"]},
   "modeller/sdg_cascade.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/sdg_gate.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
   "modeller/sdg_save.js": {"load":"boot","lazyGroup":null,"precache":true,"deps":[],"uses":[],"notDeps":[],"owner":""},
