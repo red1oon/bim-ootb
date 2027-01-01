@@ -2768,3 +2768,27 @@ geometry 103 both boxes' tops, each upright face's and loop's top corner, the ed
 - **The packed number, borrowed from RvtIO, holds on Revit's own bytes:** the School 3,351 solids of 3,351, advanced 730, basic 287. Inside a `GFilter` whose one face is upright the flag is off and the number 0 (855, 122, 38): left so.
   A `GFilter` is the same one-face group shown only from some directions; it holds no size. The Japanese file: 42 solids and 328 reference groups carry another number; those walls are refused.
 - Revit's own move (497 walls): 8,641 numbers "place", **0 of a size**, 65 not explained by the move (on joins and edges; not looked into, a move is not this study's question).
+
+### §RVT-WALL-SIZE — RESULT of step 2 on the School, and step 3 for height, top offset and base offset, 2027-01-01 (private `runs/wall_size/`: `jh_school_*.log`, `jbo_school_*.log`, `s3/*/judge.log`, `s3/*/back/back.log`, `order_*.log`)
+**The School's "wrong" edge points are an order, not a height.** Number against number, 65 of 2,466 (height) and 88 of 2,567 (base) written edge points differ from the twin. Taken as a set, every edge the plan gives stands in the twin:
+1,316 of 1,316 edges in 32 pairs (height), 1,088 of 1,088 in 26 pairs (base). Revit lists the edges of two like walls in another order. Control, asked 1 ft wrong: 946 and 1,088 edges the twin does not have.
+The set holds an edge's heights on its two sides, not which face it lies on. The base offset has its proof on real pairs in the School alone: the public core sample has no such pair (INCONCLUSIVE there).
+**Step 3, written into copies of a public file (saved by 2026.1) through RvtIO's record door, `revit=not_opened`:**
+| case | what | records, other elements, bytes | solid, both readers | written back |
+|---|---|---|---|---|
+| A | one top offset + 1.25 ft | PASS; 0 of 26,536 other elements differ, 0 bytes outside | PASS: 857 other meshes equal | 9 of 9 streams equal the source |
+| N | twelve walls in one write: height up and down, top offset down, base up and down, two runs of joined walls (3 and 4) | PASS | PASS: every top and base moved as asked, 846 other meshes equal | 9 of 9 |
+| M | six walls, every kind | PASS | INCONCLUSIVE for three: no mesh in either reader, in the source neither | 9 of 9 |
+| RED | A without the geometry record | | FAIL in both readers, as it must | |
+- **The judge was wrong once, and mended:** it read heights from the wall's own placement, so a base moved up read as a top moved down. N failed on it; RvtIO's mesh, read in the building's heights, had passed. With the placement counted N and A pass and RED still fails (`judge3.v1.py` is the old one).
+- RvtIO's full output of case A, 14.7 million lines: 24 differ, all of the one wall.
+**How many walls (top + 1.25 ft), X of N.** A joined wall holds its neighbour's top and base as steps, so a write is exact only if no joined pair changes its order. "With its run" = every joined wall that ends level gets the same new top in the same write.
+| sample | walls | alone | with its run |
+|---|---|---|---|
+| **the School** | 667 | **57** | **229** |
+| Japanese (2025) | 1,260 | 168 | 327 |
+| Snowdon (2025) | 1,150 | 47 | 109 |
+| core (2024; 2026 the same) | 505 | 32 | 151 |
+| advanced, basic (2026) | 146, 51 | 0, 0 | 0, 0 |
+The School's refusals: joined walls whose order would change 106 · a wall of the run refused 99 · geometry not reached 78 · edges on a face not known 55 · slanted faces 37 · top not at level plus offset 31 · the top cut 19 · others 13.
+**Not proven:** a write on a file of 2023, 2024 or 2025 · on the School · that the counts of the base offset equal those of the top · the length, not begun · what Revit does on opening: does it accept the file, does it keep the neighbours and the room's area.
