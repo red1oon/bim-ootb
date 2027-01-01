@@ -256,7 +256,7 @@ async function initViewer() {
         'nf_trees.js?v=2b47ec78',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=d207a110',
-        'nf_panel_search.js?v=9dbf8e7e',
+        'nf_panel_search.js?v=c6833c6a',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=1d41ff5f',
         'navigate_grid.js?v=d1058f02',
