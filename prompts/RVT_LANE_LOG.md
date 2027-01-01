@@ -2810,6 +2810,14 @@ The School's 8 edges are two pairs whose neighbour at the STANDING end is on the
 **Free ends the planner takes (1 ft longer):** core 191 of 195 · Japanese 452 of 611 · **the School 144 of 215** · Snowdon 182 of 501 (43 stand at an angle with faces counted along other axes, 126 sweeps or edited profiles). Only 2 walls at an angle are among the taken.
 **Not done for the length:** nothing written into a file yet; the judge of step 3 looks at heights only.
 
+### §RVT-WALL-SIZE — SPEC of step 3 for the LENGTH, 2027-01-01, written before the first write (private `runs/wall_size/`, files with `len` in their name)
+**Issue:** the length is proven on twins only; nothing was written into a file.
+**The write:** `mk.py` takes `{"edit":"length","end":0|1,"add":ft}` through `plan_l.plan`; RvtIO's record door writes the three records into a COPY. One write holds several walls: start and far end, longer and shorter, with an opening and without, at an angle, bounding a room and not.
+**Picked only if** the planner takes the end, the wall has a mesh in the source, no picked wall is near another, and no other straight wall stands within 1.5 ft of the piece added or taken away.
+**PASS only if:** records as planned · every other element the same bytes · both readers' solids, read along the wall's OWN line: the free end moved as asked, the other end, both sides, base and top where they were · every other mesh equal · written back, every number equals the source's within 1e-9 ft and every other byte is the same.
+**RED:** the geometry record left out must fail. A wall without a mesh makes the run INCONCLUSIVE.
+**Then** the same once on the file saved by 2024 and once on the School. Ends of walls that bound a room are counted apart: a room's stored area does not follow.
+
 ### §RVT-WALL-SIZE — BUILD SPEC for the instrument, for the next session (not built)
 **Where:** `tools/rvt-vault/src/geom.rs`, the prototypes `plan_h.py` and `plan_l.py` ported field by name; written through RvtIO's record door as the pipe's length is. Then a row in `rvt_write_capability.json` and the kind in `modeller/rvt_delta.js`.
 **Taken:** a basic straight wall whose three records walk to their last byte, in the copy the increment table confirms; one solid; every face upright or level; the control number reproduced from the source; for a height or an offset: the order of every joined pair's tops and bases
