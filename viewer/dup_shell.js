@@ -40,8 +40,7 @@
     }
     return b;
   }
-  // Mesh vertices placed in the world as the viewer draws them: the mesh as it stands, at center_*. That point is the placement origin, not always the
-  // middle of the box (schedule_gate.js §ELEMENT_BOX): thousands of parts of one file can share one origin and lie far apart.
+  // Mesh vertices as the viewer draws them: as they stand, at center_*, which is the placement origin and not always the middle (schedule_gate.js §ELEMENT_BOX).
   function _world(v, cx, cy, cz) {
     var o = new Float64Array(v.length), m = [cx, cy, cz], i, a;
     for (i = 0; i < v.length; i += 3) for (a = 0; a < 3; a++) o[i + a] = v[i + a] + m[a];

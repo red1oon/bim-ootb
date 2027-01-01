@@ -55,6 +55,9 @@ for n, r in enumerate(runs, 1):
     db.executemany('INSERT INTO cable_steps VALUES (?,?,?,?,?,?,?,?)', [(rid, x['step'], x['seq'], x['qty'], x['unit'], x['done'], x['start'], x['finish']) for x in r.get('steps', [])])
 db.execute('CREATE TABLE cable_panels (element_guid TEXT PRIMARY KEY, minX REAL, minY REAL, minZ REAL, maxX REAL, maxY REAL, maxZ REAL)')
 db.execute('INSERT INTO cable_panels SELECT m.guid, r.minX, r.minY, r.minZ, r.maxX, r.maxY, r.maxZ FROM elements_meta m JOIN elements_rtree r ON r.id=m.id WHERE m.guid IN (SELECT from_guid FROM cable_runs UNION SELECT to_guid FROM cable_runs)')      # a plain table: the browser's sqlite is not asked for an rtree
+# the middle of each part's box against its placement origin (center_*): thousands of trays share one origin. The apps read this table (bim-ootb viewer/schedule_gate.js §ELEMENT_BOX)
+db.execute('CREATE TABLE IF NOT EXISTS element_box_offset (guid TEXT PRIMARY KEY, ox REAL NOT NULL, oy REAL NOT NULL, oz REAL NOT NULL)')
+db.execute('INSERT OR REPLACE INTO element_box_offset SELECT m.guid, (r.minX+r.maxX)/2-t.center_x, (r.minY+r.maxY)/2-t.center_y, (r.minZ+r.maxZ)/2-t.center_z FROM elements_meta m JOIN element_transforms t ON t.guid=m.guid JOIN elements_rtree r ON r.id=m.id')
 if 'building' not in cols(db, 'elements_meta'): db.execute('ALTER TABLE elements_meta ADD COLUMN building TEXT')
 db.execute('UPDATE elements_meta SET building=?', (a.building,))
 db.execute('ALTER TABLE base_geometries RENAME TO component_geometries')      # the name the apps' own extractor gives the same table: what is written into the file later (modeller/cable_elements.js) has one place

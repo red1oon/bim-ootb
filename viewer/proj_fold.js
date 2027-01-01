@@ -222,7 +222,7 @@ function _scalar(db, sql, params) {
     var id = _allocator(db);
     var created = { projects: 0, phases: 0, tasks: 0, lines: 0, products: 0, categories: 0, order: 0 };
     var notes = [];
-    // a product with tags on some rows only: its untagged line could not be told from a tagged one (found by product and task), so nothing is written
+    // tags on some rows of a product only: its untagged line could not be told from a tagged one
     var tagged = {}; priced.forEach(function (r) { if (_item(r) != null) tagged[productKey(r)] = 1; });
     priced.forEach(function (r) { if (_item(r) == null && tagged[productKey(r)]) throw new Error('product ' + productKey(r) + ' has a tag on some rows and none on others'); });
     if (!SCH) notes.push('NO_4D_SCHEDULE phases carry no dates — the programme is the 4D owner\'s (pass opts.schedule)');

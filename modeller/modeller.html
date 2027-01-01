@@ -309,7 +309,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <!-- Real per-element geometry (component_geometries/base_geometries) — read+recentre, no THREE/DOM deps.
      Loaded BEFORE arc_editable.js (its factory takes window.RealGeometry as a dependency). -->
 <script src="real_geometry.js?v=3221444f" onerror="console.warn('§REALGEOM LOAD_FAIL real_geometry.js')"></script>
-<script src="../viewer/standin_box.js?v=f127ba03" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
+<script src="../viewer/standin_box.js?v=d8c5113a" onerror="console.warn('§LOAD_FAIL standin_box.js')"></script>
 <script src="arc_editable.js?v=5bb85695" onerror="console.warn('§ARC LOAD_FAIL arc_editable.js')"></script>
 <script src="sdg_cascade.js?v=69171377" onerror="console.warn('§SDG LOAD_FAIL sdg_cascade.js')"></script>
 <script src="clipboard.js?v=153ab97c" onerror="console.warn('§CLIPBOARD LOAD_FAIL clipboard.js')"></script>
@@ -348,7 +348,7 @@ if (window.WholeHistory && WholeHistory.mount) WholeHistory.mount({ page: 'model
 <script src="../common/sw_backfill.js?v=48804f3a"></script>
 <script src="edit_delta_ui.js?v=f9e9d521" onerror="console.warn('§S8 LOAD_FAIL edit_delta_ui.js')"></script>
 <!-- §S9 (TM_4D5D_VARIANCE_LANE §S9): "ERP ▸ Project Order" for the selected parts. Lazy: the Viewer-side ERP owners load only when the button is clicked. -->
-<script src="proj_order_ui.js?v=4d54940e" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
+<script src="proj_order_ui.js?v=edb9a29f" onerror="console.warn('§S9 LOAD_FAIL proj_order_ui.js')"></script>
 <!-- Real-placement gate (WalkerDoctrine.md §10): the ONE shared resolveRealPlacement() every leaf placement
      (fixture, pipe, future component) must route through instead of inventing a bbox constant. Loaded BEFORE
      routewalker.js, whose _rwPlaceFromBOM (Path B fixture placement) is its first wired call site. -->

@@ -27,6 +27,10 @@ function perBuilding(db) {
   const by = {}; rows.forEach(r => (by[r[16]] = by[r[16]] || []).push(r));
   return Object.keys(by).map(b => ({ n: by[b].length, r: S.find(by[b], h => box.has(h)) }));
 }
+// C4 parts that share ONE placement origin and lie side by side: none stands in for another once the file says where their middles are; without it the old reading calls them all stand-ins
+{ const N = 200, tray = k => ['t' + k, 'h', '', '', 0, 0, 0, 0, 0, 0, '', 'IfcFlowSegment', 'Tray', 2, 0.1, 0.1], rows = Array.from({ length: N }, (_, k) => tray(k)), off = {}; rows.forEach((r, k) => { off[r[0]] = [1, k, 3]; });
+  const db = { exec: () => [{ values: rows.map(r => [r[0], ...off[r[0]]]) }] }, L = console.log; console.log = () => {}; const kept = S.filterRows(rows, () => true, 'x', db).length, old = S.filterRows(rows, () => true, 'x', null).length; console.log = L;
+  check('C4 ONE ORIGIN', 'trays that share a placement origin are all drawn (bim-compiler prompts/datacentre_cabling.md)', kept === N && old === 0, `drawn=${kept} of ${N}, without the offsets=${old}`); }
 // C1 held out
 let libJudged = 0, libStand = 0, libMax = 0, libDetail = [];
 LIBS.forEach((f, k) => { const tag = 'lib' + (k + 1);

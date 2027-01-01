@@ -167,9 +167,8 @@
   }
   // historySince(t, extraDeny) — the SUBSCRIBER pull: knob-filtered crumbs newer than high-water `t`,
   // minus any tag the host already records explicitly (extraDeny). Pure → the bar drains this into dots.
-  // The bar asks after EVERY line: while nothing passes, its high-water stands still, so the same question again reads on from where the last
-  // empty answer stopped (reading from the start each time froze a page that logged 87,000 lines). An entry's t is its index in `all`.
-  var _empty = null;   // { t, level, deny, upTo } of the last answer without a crumb
+  // The bar asks after EVERY line: the same question again reads on from where the last empty answer stopped (W-DRAIN-COST). An entry's t is its index.
+  var _empty = null;
   function historySince(t, extraDeny) {
     var pass = level === 'max' ? null : STOPS[level];
     var same = _empty && _empty.t === t && _empty.level === level && _empty.deny === extraDeny && _empty.upTo <= all.length;

@@ -2423,7 +2423,7 @@ function setupPanels(A) {
       // tm_sched_xray.js json_4d_template, rates.js loadSequenceRules json_sequence_rules). The rate pack entry follows the active pack.
       { get id() { return 'rates_' + _activePack(); }, get label() { return '5D Rate Pack (' + _activePack() + ')'; },
         get url() { return 'rates/' + _activePack() + '.json'; }, get storageKey() { return 'json_rates_' + _activePack(); },
-        // the rates not set yet are listed too, first (common/work_steps.js withUnset), so that a person can give them
+        // the rates not set yet are listed first (common/work_steps.js withUnset)
         fill: function(raw) {
           return A.lazy('worksteps').then(function() { return window.WorkSteps.withUnset(raw, window.RATES, A.db, friendlyDisc); }).catch(function(e) { console.warn('§RATE_EDIT_UNSET ' + (e && e.message)); return raw; });
         } },
