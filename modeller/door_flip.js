@@ -31,7 +31,7 @@
   }
   /** §12 (SPEC_REVIT_LENS.md — Witness: W-DOOR-SWING) What the file states, in the door's OWN frame (its mesh's, at its placement p): the `swing` a row carries into another wall, model or library. null when none is stated, or the door is tilted. */
   function own(row, p) {
-    var pl = p || {}, s = pl.rotX || pl.rotY ? null : swing(row, null, -(pl.rot || 0)), r9 = function (v) { return v.map(function (q) { return Math.round(q * 1e9) / 1e9 + 0; }); }; return s && { operation_type: s.op, x_axis: r9(s.x), y_axis: r9(s.y), overall_width: +row.overall_width || null };
+    var pl = p || {}, s = pl.rotX || pl.rotY ? null : swing(row, null, -(pl.rot || 0)), r9 = function (v) { return v.map(function (q) { return Math.round(q * 1e9) / 1e9 + 0; }); }; return s && { operation_type: s.op, x_axis: r9(s.x), y_axis: r9(s.y), overall_width: +row.overall_width ? r9([+row.overall_width])[0] : null };
   }
   /** The swing of a door as it stands now: by its row's own word (P.swing), else by the opened file's (row). drot = what it was turned after it was placed. */
   function standing(P, row, flip, drot) { return P.swing ? swing(P.swing, flip, ((P.placement || {}).rot || 0) + (drot || 0)) : swing(row, flip, drot); }
@@ -63,6 +63,7 @@
     var DP = await window.Bonsai.paramLib(), was = (DP.flipOf(fid) || {})[path] || null, r = was ? { value: null } : await planeOf(fid, path), say = function (w) { ctx.setStat('⛔ ' + w); ctx.toast('⛔ ' + w, 'error'); console.log(TAG + '-REFUSE fid=' + fid + ' path=' + path + ' why=' + w + ' (nothing committed)'); return { ok: false, why: w }; };
     if (r.why) return say(r.why); await ready(); var sw = swing(carried(fid, par(DP.rowOf(fid, DP.liveOps()))).swing, null, 0);
     if (r.plain && !sw) return say('This door\'s shape is a plain leaf: it looks the same turned over, and nothing says which way it opens. There is nothing to turn.');
+    if (!was && r.plain && path === 'flipHand' && !/LEFT|RIGHT/.test(sw.op)) return say('This door has a leaf at each side: with its hinges swapped it is the same door. There is nothing to turn.');
     var k = await window.Bonsai.oplog.commit({ op_type: 'GEOM_PARAM', parameters: { parent: fid, path: path, value: r.value } }, {}); ctx.audioCue('commit'); ctx.syncHistory();
     ctx.setStat('Door #' + fid + (was ? ': turned back' : ': ' + NAME[path]) + (r.plain ? '. Its shape looks the same; the plan and the IFC say it' : '') + ' (Ctrl+Z undoes it)'); console.log(TAG + ' commit fid=' + fid + ' path=' + path + ' value=' + JSON.stringify(r.value) + ' plain=' + !!r.plain + ' stated=' + (sw ? sw.op : 'none') + ' hole=' + (r.hole || 'none') + ' verify=' + k.verify); return { ok: true, plain: !!r.plain };
   }

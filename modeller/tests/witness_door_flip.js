@@ -8,14 +8,7 @@
  * DOOR_FLIP_BREAK=1: the shape is not mirrored. usage: [PART=opened|placed] node modeller/tests/witness_door_flip.js
  */
 'use strict';
-const path = require('path'), { gap, hands } = require('./gap_rig'), ROOT = path.join(__dirname, '..', '..'), NM = path.join(process.env.HOME, 'bim-compiler', 'node_modules');
-/** The exported file as the Viewer reads it and as the plan draws it: { op: guid → row, arc: guid → {h, y} }. */
-async function plan(bytes) {
-  const WebIFC = require(path.join(NM, 'web-ifc')), SQL = await require(path.join(NM, 'sql.js'))(), Core = require(path.join(ROOT, 'modeller/dxf2bim/ifc_extract_core.js')), IOD = require(path.join(ROOT, 'modeller/ifc_open_db.js')), S = require(path.join(ROOT, 'modeller/dxf2bim/std2d.js')), api = new WebIFC.IfcAPI(); await api.Init();
-  const o = await IOD.open({ WebIFC, ifcApi: api, SQL, Core, GridRead: require(path.join(ROOT, 'common/ifc_grid_read.js')), bytes, name: 'flip', log: () => {} }), db = o.db instanceof SQL.Database ? o.db : new SQL.Database(o.db || o.bytes || o.buffer);
-  const q = sql => { const r = db.exec(sql); return r.length ? r[0].values.map(v => Object.fromEntries(r[0].columns.map((c, i) => [c, v[i]]))) : []; }, op = {}, arc = {}; q('SELECT * FROM door_operation').forEach(r => { op[r.guid] = { op: r.operation_type, x: JSON.parse(r.x_axis), y: JSON.parse(r.y_axis) }; });
-  const R = S.writeStdSet(q, 'W', {}); R.log.filter(l => /§DOOR_ARC/.test(l)).forEach(l => { const m = /guid=(\S+) .*hinge=\(([-\d.]+),([-\d.]+)\) width=([\d.]+) swing=\+Y\(([-\d.]+),([-\d.]+)\)/.exec(l); if (m) arc[m[1]] = { h: [+m[2], +m[3]], y: [+m[5], +m[6]] }; }); return { op, arc };
-}
+const { gap, hands } = require('./gap_rig'), { plan } = require('./plan_read');
 gap('W-DOOR-FLIP', async (t, row) => {
   const pg = t.pg, H = hands(t), part = p => !process.env.PART || process.env.PART === p, brk = async () => process.env.DOOR_FLIP_BREAK && pg.evaluate(async () => { const F = await Bonsai.flipLib(); F.mirror = (p, i) => ({ positions: Float32Array.from(p), indices: Uint32Array.from(i) }); });
   const corners = f => pg.evaluate(f => Array.from(Bonsai.meshFor(f).geometry.attributes.position.array), f), shown = () => pg.evaluate(() => { const b = document.getElementById('dim-flip'); return !!b && b.style.display === 'flex'; }), stat = () => pg.evaluate(() => document.getElementById('stat').textContent);
