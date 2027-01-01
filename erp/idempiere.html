@@ -5518,6 +5518,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     });
     return out;
   }
+  // Plugin Manager (WPluginManager.java): the list of bundles with Install, Start, Stop, Uninstall. Its access is the form's own (AD_Form.AccessLevel 4 = System); what may be written is the registry's rule (W-PLUGIN-ROLE).
+  _registerForm('org.adempiere.webui.apps.form.WPluginManager', function (form) {
+    var pane = el('div', 'idmp-procpane idmp-procform'); pane.appendChild(el('h3', null, form.name)); _showProcPane(pane); window.PluginRelease.mount(pane);
+  });
   _registerForm('org.compiere.apps.form.VFileImport', function (form) {
     var pane = el('div', 'idmp-procpane idmp-procform');
     pane.appendChild(el('h3', null, form.name));

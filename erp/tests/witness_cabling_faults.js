@@ -8,6 +8,8 @@
 //   5 ISSUE "Generate PO's result has no link to the order it made, and 500 lines of the same words". Claim: each line of the answer shows the order's date, the order line's number and the order as a link, and the link opens that order
 //     (legacy: ProjectGenPO.java addBufferLog(order, DateOrdered, Line, text, Table_ID, Record_ID); ProcessDialog.appendRecordLogInfo draws date, number and a DocumentLink).
 //   3 ISSUE "the CAPEX Dashboard plugin is not offered; its address must be typed". Claim: System sees it by name under "Available on this page"; one press installs and starts it, its dashboard rows are there, and it is offered no more.
+//   4 ISSUE "the menu's Plugin Manager answers Not available, and the sign-in page's console is read-only until System has signed in and out again". Claim: System, signed in, opens Plugin Manager from the menu, gets the console with its
+//     Install button, and the CAPEX Dashboard is installed there without signing out; a tenant's user gets no Plugin Manager in the menu (AD_Form 200015, AccessLevel 4: WPluginManager.java) and no Install button.
 //   7 ISSUE "the Dashboard's Projects list does not open a project". Claim: in the Projects list and in the Budget list every project's name is a link, and pressing it opens that project's page.
 // INCONCLUSIVE, never PASS: a section that judged nothing. Run: node devtools/code-facts/code-facts.js run erp/tests/witness_cabling_faults.js     (FAULTS=5,7 = only those)
 'use strict';
@@ -20,6 +22,7 @@ let brk = null, url = '', br = null;
 /** Red controls: one text of one served file put back. A text that is not there stops the section: a control that changes nothing proves nothing. */
 const BREAKS = { nokeys: ['/erp/idempiere.html', '_logKeys(res.result, cr); show = draw;', 'show = draw;'],
   nooffer: ['/erp/osgi_console.js', "id: 'org.bimootb.capex', name: 'CAPEX Dashboard'", "id: 'org.bimootb.none', name: 'none'"],
+  noform: ['/erp/idempiere.html', "_registerForm('org.adempiere.webui.apps.form.WPluginManager'", "_registerForm('none'"],
   noprojlink: ['/capex/dash.js', "projLink(p.C_Project_ID, p.Value)", 'esc(p.Value)'] };
 
 /** The project the Viewer pushes: CABLES cables of one step; each line names its cable. */
@@ -82,6 +85,17 @@ const FAULT = {
       const a = await offers(); ck('the CAPEX Dashboard is offered by its name', a.offers.some(x => x === 'org.bimootb.capex CAPEX Dashboard') && !a.there.length, a);
       const b = p.locator('#pr-root [data-oc-offer="org.bimootb.capex"]'); if (await b.count()) { await b.click(); await p.waitForFunction(() => /CAPEX/.test((document.querySelector('#pr-root .oc-t') || {}).textContent || ''), null, { timeout: 120000 }).catch(() => {}); await sleep(3000); }
       const z = await offers(); ck('one press: installed, Active, its rows there, offered no more', z.there.length === 1 && /Active/.test(z.there[0]) && z.rows > a.rows && !z.offers.some(x => /capex/.test(x)), { before: a.rows, after: z, errs: p.errs.slice(0, 2) });
+    } finally { await cx.close(); } return R; } },
+  4: { red: 'noform', rows: async () => { const cx = await br.newContext({ viewport: { width: 1500, height: 900 }, serviceWorkers: 'block' }), R = [], ck = (claim, ok, got) => R.push({ claim, ok: !!ok, got: J(got).slice(0, 600) });
+    try { const p = await signIn(await open(cx, '/erp/idempiere.html'), 'System', 'System'); await menu(p, 'Plugin Manager'); await sleep(1500);
+      const see = q => q.evaluate(() => { const c = document.getElementById('idmp-content'); return { text: c.textContent.replace(/\s+/g, ' ').slice(0, 160), install: !!c.querySelector('[data-oc-installtoggle]'), bundles: c.querySelectorAll('.oc-t tbody tr').length, capex: [].map.call(c.querySelectorAll('.oc-t tbody tr'), r => r.textContent).filter(t => /capex/i.test(t)).join() }; });
+      const a = await see(p); ck('System: the menu opens the console with Install', a.install && a.bundles > 5 && !/Not available/.test(a.text), a);
+      const b = p.locator('#idmp-content [data-oc-offer="org.bimootb.capex"]'); if (await b.count()) { await b.click(); await p.waitForFunction(() => /CAPEX/.test((document.querySelector('#idmp-content .oc-t') || {}).textContent || ''), null, { timeout: 120000 }).catch(() => {}); await sleep(3000); }
+      const z = await see(p); ck('the CAPEX Dashboard is installed from there, Active', /Active/.test(z.capex), { capex: z.capex, errs: p.errs.slice(0, 2) }); await p.close();
+      const g = await signIn(await open(cx, '/erp/idempiere.html'), 'GardenWorld', 'GardenAdmin'), none = await menu(g, 'Plugin Manager').then(() => false, e => /not in the menu/.test(e.message)); await g.evaluate(() => window.PluginRelease.open()); await g.waitForSelector('#pr-root .oc', { timeout: 60000 });
+      const w = await g.evaluate(() => ({ install: !!document.querySelector('#pr-root [data-oc-installtoggle]'), readonly: !!document.querySelector('#pr-root [data-oc-readonly]'), capex: [].map.call(document.querySelectorAll('#pr-root .oc-t tbody tr'), r => r.textContent).filter(t => /capex/i.test(t)).join() }));
+      ck('a tenant\'s user: not in the menu, and the console stays read-only', none && !w.install && w.readonly, { none, w });
+      ck('what System installed is there for the next person in this browser', /Active/.test(w.capex), w.capex);
     } finally { await cx.close(); } return R; } },
   7: { red: 'noprojlink', rows: async () => { const cx = await br.newContext({ viewport: { width: 1500, height: 900 }, serviceWorkers: 'block' }), R = [], p = await open(cx, '/capex/index.html?today=' + TODAY + '&snapshot=__none.json&db=../erp/ad_seed.db');
     try { await p.waitForFunction(() => window.__capex && window.__capex.rendered, null, { timeout: 120000 });
