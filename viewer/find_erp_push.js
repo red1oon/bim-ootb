@@ -146,7 +146,7 @@
         box.style.cssText = 'background:#1e2530;color:#eee;padding:16px 18px;border-radius:8px;min-width:300px;max-width:380px;box-shadow:0 4px 24px #000a';
         var h = document.createElement('div'); h.textContent = 'Push again?'; h.style.cssText = 'font-weight:bold;margin-bottom:8px'; box.appendChild(h);
         var t = document.createElement('div'); t.style.cssText = 'margin-bottom:10px;line-height:1.4';
-        t.textContent = ask.label + ' is already a Project Order. A second push adds only what is not there yet.'; box.appendChild(t);
+        t.textContent = ask.label + ' is already a Project Order. The same selection again adds nothing. A different one replaces its lines, unless something is already ordered or issued.'; box.appendChild(t);
         var bt = document.createElement('div'); bt.style.cssText = 'text-align:right';
         var no = document.createElement('button'); no.type = 'button'; no.id = 'find-erp-again-cancel'; no.textContent = 'Cancel'; no.style.marginRight = '6px';
         var ok = document.createElement('button'); ok.type = 'button'; ok.id = 'find-erp-again-push'; ok.textContent = 'Push again';
@@ -178,7 +178,7 @@
         var url = '../erp/idempiere.html?client=garden&window=130&record=' + encodeURIComponent(pid);
         _showOrderLink(A.activeBuilding, pid, url, 'existing', 'open it (no need to push again)');
         var btn = document.getElementById('find-erp-btn');
-        if (btn) btn.title = 'Already a Project Order — use the “open ↗” link, or push to add more';
+        if (btn) btn.title = 'Already a Project Order — use the “open ↗” link. Pushing a different selection replaces its lines';
         console.log('[RP-C] §PROJ_LINK_EXISTING building="' + A.activeBuilding + '" project=' + pid + ' url=' + url);
       }).catch(function () { /* additive — never impact Find */ });
     }
@@ -429,10 +429,10 @@
       if (p.capped) return { capped: true, elements: p.elements };
       if (_CENTS_BREAK === 'introws') return { capped: false, elements: p.elements, totalExact: String(p.rows.reduce(function (s, r) { return s + r.cost; }, 0)), lines: p.rows.length, tasks: b.sched4D ? b.sched4D.tasks.length : 0 };   // falsifier: the old whole units per row (must FAIL B1, B3)
       var LA = PF.lineAmounts(p.rows);
-      // detail: the lines summed per class key (a class's lines across 4D tasks), exact — what Ask's Details table lists
+      // detail: the lines summed per product (a class's lines across 4D tasks, a step's across its tags), exact — what Ask's Details table lists
       var dBy = {}, dOrder = [], unpriced = {}, ZERO = _BD().ZERO;
       LA.lines.forEach(function (l) {
-        var d = dBy[l.key]; if (!d) { d = dBy[l.key] = { cls: l.key, unit: l.rows[0].unit, rate: l.rate, qty: 0, amount: ZERO }; dOrder.push(l.key); }
+        var d = dBy[l.product]; if (!d) { d = dBy[l.product] = { cls: l.product, unit: l.rows[0].unit, rate: l.rate, qty: 0, amount: ZERO }; dOrder.push(l.product); }
         d.qty += l.qty; d.amount = d.amount.add(l.amount);
       });
       p.rows.forEach(function (r) { if (!r.rate) unpriced[r.cls] = (unpriced[r.cls] || 0) + r.count; });   // a class billed at rate 0 (the pack lists none, or lists 0) is named, never guessed at
@@ -481,6 +481,14 @@
           ' tasks=+' + r.created.tasks + ' lines=+' + r.created.lines + ' products=+' + r.created.products +
           ' order=' + (r.orderId || '-') + ' plannedAmt=' + r.plannedAmt +
           ' notes=' + ((r.notes || []).length ? JSON.stringify(r.notes.map(function (n) { return String(n).slice(0, 160); })) : '-'));   // 2026-11-25 SPEC claim 7 (prompts/CAPEX_DASHBOARD.md): the fold's notes (NO_CONV_RATE, CUR_FALLBACK, ...) were set and never printed
+        // refused (proj_fold.js: lines already ordered, or material issued): nothing was written, so nothing is stored, sent on or called a success; the person is told why
+        if (r.version && r.version.state === 'refused') {
+          var no = r.version.refused, why = [];
+          if (no.ordered) why.push(no.ordered + (no.ordered === 1 ? ' line is' : ' lines are') + ' already ordered');
+          if (no.issued) why.push(no.issued + (no.issued === 1 ? ' issue is' : ' issues are') + ' already booked on it');
+          console.log('[RP-C] §PROJ_PUSH_REFUSED project=' + r.projectId + ' ordered=' + no.ordered + ' issued=' + no.issued);
+          _pushReject('Project Order not changed: ' + why.join(' and ') + '.'); return;
+        }
         // The order links back to its source. §8.10: BIM_ViewerURL = the "BIM Model" link field (filled only when empty: an existing link stays); the legacy push carries the SAME stored
         // value (erp_push_plan.planFromDb). §ZOOM-LINKBACK: Note = the pushed GUID set (union with earlier pushes), read by Zoom Across on Project lines (§ZOOM-SAME-ITEM).
         try {
