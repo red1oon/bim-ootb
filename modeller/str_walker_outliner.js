@@ -198,6 +198,7 @@
       // Same rule as ensureRooms' 'zero' state: only when the db has NO IfcSpace at all (real or curated RM_ are never
       // touched), compile from walls/doors with the SAME shared walker, into this handle AND the stashed buffer below.
       buf = _injectRoomsIfNone(db, buf, name, opts && opts.roomsFrom);
+      if (window.CableWalker) window.CableWalker.close();   // its panel belongs to the building it read
       window.__dwBuf = buf; window.__dwName = name;
       // §NOGEO_COMPOSE (Modeller trigger — see the function's own doc above): compose geometry-less
       // aggregate-parents from their real IfcRelAggregates children NOW, so swbInit, the BOM-graph
@@ -1257,6 +1258,7 @@
   // `__arcFidByGuid` bridge and could silently exclude/misjudge a clash using stale-building adjacency.
   function onClear() {
     ready = false; lastEx = [];
+    if (window.CableWalker) window.CableWalker.close();
     window.__dwBuf = null; window.__dwName = null;
     window.swXEdges = null;
     // §GRIDSCOPE-FIX (2026-07-09, same §GRID-CLEAR-LEAK family): __arcGuidByFid/__arcFidByGuid (arc_editable.js
