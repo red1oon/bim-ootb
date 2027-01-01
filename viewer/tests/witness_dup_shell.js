@@ -39,6 +39,11 @@ chk('U4 one place, two materials: both kept, logged', !R.hidden.D2 && verdict('D
 chk('U5 different class is never a pair', !R.hidden.E2 && !verdict('E2'));
 chk('U6 chain of three: the first stays, two hidden', !R.hidden.F1 && R.hidden.F2 && R.hidden.F3, JSON.stringify(R.pairs.filter(p => /^F/.test(p.hidden))));
 chk('U7 an instance rotation is unjudged and kept', !R.hidden.G2 && verdict('G2') === 'unjudged', verdict('G2'));
+// Trays of one file: one placement origin for all, each mesh drawn where it lies (bim-compiler prompts/datacentre_cabling.md). Equal boxes, other places.
+const at = (v, x) => v.map((n, i) => i % 3 ? n : n + x), O = { o1: at(M.w, 20), o2: at(M.w, 60), o3: at(M.w, 20) };
+const org = D.find(['o1', 'o2', 'o3'].map(h => row('J' + h, h, O[h], 700, 0, 0, 'IfcFlowSegment', 'x')), h => O[h]);
+chk('U10 one origin, two places: both drawn', !org.hidden.Jo2 && org.pairs.some(p => p.hidden === 'Jo2'), JSON.stringify(org.hidden));
+chk('U11 one origin, one place: the later one is hidden', !!org.hidden.Jo3 && !org.hidden.Jo1, JSON.stringify(org.hidden));
 const noMesh = D.find([row('H1', 'w', M.w, 0, 0, 0, 'IfcWall', 'x'), row('H2', 'w', M.w, 0, 0, 0, 'IfcWall', 'x')], null);
 const disc = D.find([['I1', 'w', null, 'ARC', 0, 0, 0, 0, 0, 0, 'L', 'IfcDoor', 'I1', 6, 0.2, 3, 'x'], ['I2', 'w', null, 'STR', 0, 0, 0, 0, 0, 0, 'L', 'IfcDoor', 'I2', 6, 0.2, 3, 'x']], of);
 chk('U9 one place, two disciplines: both kept, logged', !Object.keys(disc.hidden).length && disc.pairs[0].verdict === 'different-discipline', disc.pairs[0].verdict);

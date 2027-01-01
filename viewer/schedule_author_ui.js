@@ -365,7 +365,8 @@
     });
     html += '<div class="sa-total">5D total <b>' + cur + fmt(total) + '</b>' +
       (cost && cost.unmappedClasses.length ? ' <span title="classes using the default rate">(' +
-        cost.unmappedClasses.length + ' unmapped)</span>' : '') + '</div>';
+        cost.unmappedClasses.length + ' unmapped)</span>' : '') +
+      (cost && cost.rateNotSet && cost.rateNotSet.length ? ' <span title="' + cost.rateNotSet.join(', ') + '">(' + cost.rateNotSet.length + ' rate not set)</span>' : '') + '</div>';
     body.innerHTML = html;
 
     // wire start date — in blank mode just remember it (the "Schedule now" button originates dates);

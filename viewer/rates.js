@@ -38,6 +38,9 @@ var RATES = {
   IfcPipeFitting:{rate:95,unit:'EA',desc:'Pipe Fittings'},
   IfcCableCarrier:{rate:78,unit:'M',desc:'Cable Tray System (300mm)'},
   IfcCableCarrierSegment:{rate:78,unit:'M',desc:'Cable Tray Segment'},
+  // bim-compiler prompts/datacentre_cabling.md §B6.3: a cable is billed by the metre (common/stated_length.js) and no pack states its price. rate null = NOT SET: the readers
+  //   bill 0 and say "rate not set" (as civilPricing below). Never type a number here without its source; a person sets theirs in Settings > Edit Project JSON > 5D Rate Pack.
+  IfcCableSegment:{rate:null,unit:'M',desc:'Cable'},
   IfcBeam:{rate:680,unit:'M',desc:'Structural Steel I-Beam'},
   IfcColumn:{rate:1250,unit:'M',desc:'Structural Steel Column'},
   IfcSlab:{rate:285,unit:'M2',desc:'RC Slab 250mm'},
@@ -102,10 +105,10 @@ var RATES = {
 };
 var RATES_DEFAULT = {rate:500,unit:'EA',desc:'Misc Element'};
 
-// Helper: get rate value for an IFC class
+// Helper: get rate value for an IFC class (0 when its rate is not set)
 function getRate(ifcClass) {
   var r = RATES[ifcClass];
-  return r ? r.rate : RATES_DEFAULT.rate;
+  return r ? (r.rate != null ? r.rate : 0) : RATES_DEFAULT.rate;
 }
 
 // Helper: get SMM section for an IFC class (populated from JSON template)
@@ -701,6 +704,7 @@ var DISC_COLORS = {
   // §CIVIL_DISC (#1844) — civil discipline codes from file names; presentation colours only
   ROAD:'#777777',FURNITURE:'#d9a441',LIGHTING:'#f2e85c',DRAINAGE:'#3d8fd1',SIGNAGE:'#e0503c',MARKING:'#f5f5f5',EARTHWORK:'#8b6b3e',
   GEOTECH:'#a0522d',GABION:'#8f8f6e',CHAINAGE:'#ffd27a',ROW:'#d04fd0',   // §PARTNER_DISCS
+  CABLE:'#ff5fa2',   // cabling, as viewer/config.js
 };
 var PHASE_COLORS = {
   'Substructure':'#A5A5A5','Superstructure':'#4472C4','MEP Rough-in':'#70AD47',

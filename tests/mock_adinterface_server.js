@@ -76,7 +76,7 @@ function createMockServer(opts) {
     return tagAll(dataRowXml, 'field').map(function (f) {
       var col = (f.attrs.match(/column="([^"]*)"/) || [])[1];
       var val = tag(f.body, 'val');
-      return { column: col, val: val };
+      return { column: col, val: val == null ? val : val.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&') };
     });
   }
   // DataRow key binding, as queryData does: *_ID columns `=?`, every other (CHAR) column `LIKE ?` — so `_`/`%` in a key are wildcards.
@@ -105,7 +105,7 @@ function createMockServer(opts) {
   function windowTabData(res, rows, error) {
     var dataRows = rows.map(function (r) {
       return '<DataRow>' + Object.keys(r).map(function (k) {
-        return '<field column="' + k + '"><val>' + r[k] + '</val></field>';
+        return '<field column="' + k + '"><val>' + String(r[k]).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</val></field>';   // XMLBeans escapes the text it writes
       }).join('') + '</DataRow>';
     }).join('');
     xmlResponse(res, 200,
@@ -155,7 +155,7 @@ function createMockServer(opts) {
       }
       if (op === 'create_data') {
         var fields = parseFields(tag(body, 'DataRow'));
-        var allowed = WHITELIST[tableName] || [];
+        var allowed = (opts.whitelist || WHITELIST)[tableName] || [];
         for (var i = 0; i < fields.length; i++) {
           if (allowed.indexOf(fields[i].column) === -1) {
             console.log('§MOCK_ADINTERFACE_REJECT table=' + tableName + ' column=' + fields[i].column);
@@ -163,7 +163,7 @@ function createMockServer(opts) {
               'Web service type BIMOOTB: input column ' + fields[i].column + ' not allowed');
           }
         }
-        var row = {}; fields.forEach(function (f) { row[f.column] = f.val; });
+        var row = {}; fields.forEach(function (f) { row[f.column] = /^@#/.test(f.val || '') && opts.login ? opts.login[f.val.slice(1)] : f.val; });   // ModelADServiceImpl.parseVariable :1146: `@#X` = the login's own #X
         var id = allocId(tableName);
         row[tableName + '_ID'] = id;
         table(tableName).push(row);

@@ -36,6 +36,7 @@
     if (!rows(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='component_geometries'").length) throw new Error('this file holds no component_geometries: make it again with tools/cabling/cabling_db.py');
     db.run('CREATE TABLE IF NOT EXISTS element_pset_common (guid TEXT, pset TEXT, name TEXT, value TEXT, source TEXT, PRIMARY KEY (guid, pset, name))');
     db.run('CREATE TABLE IF NOT EXISTS element_steps (guid TEXT, step TEXT, seq INTEGER, qty REAL, unit TEXT, done_qty REAL, start TEXT, finish TEXT, PRIMARY KEY (guid, step))');      // the work an element takes, for any element: nothing in it says cable
+    var named = rows(db, 'PRAGMA table_info(elements_meta)').some(function (c) { return c[1] === 'building'; }), house = named ? (rows(db, "SELECT building FROM elements_meta WHERE building IS NOT NULL AND guid NOT LIKE 'cable\\_%' ESCAPE '\\' LIMIT 1")[0] || [null])[0] : null;   // a cable belongs to the building of the trays it lies in
     var storey = {}; rows(db, 'SELECT guid, storey FROM elements_meta').forEach(function (v) { storey[v[0]] = v[1]; });
     Object.keys(storey).filter(function (g) { return g.indexOf('cable_') === 0; }).forEach(function (g) {      // written again: replaced, nothing twice
       DictSave.remove(db, 'elements_meta', { guid: g });
@@ -49,6 +50,7 @@
     model.runs.forEach(function (run, i) {
       var r = routes[i], g = guidOf(run.id), L = stated(run, r, settings);
       DictSave.insert(db, 'elements_meta', { guid: g, ifc_class: 'IfcCableSegment', element_name: 'Cable ' + run.id, storey: storey[run.from_guid] || storey[run.to_guid] || null, discipline: 'CABLE' });
+      if (house) DictSave.update(db, 'elements_meta', { building: house }, { guid: g });
       if (L) { say(g, QTO, 'Length', L.m, L.source); say(g, OWN, 'Each', L.each, L.source); }
       say(g, OWN, 'Cables', run.cables > 0 ? run.cables : 'not stated', 'list');
       if (run.od_mm > 0) say(g, OWN, 'Diameter_mm', run.od_mm, 'list');

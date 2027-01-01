@@ -62,6 +62,9 @@
   function _pvPT() { return (typeof globalThis !== 'undefined' && globalThis.ProvTotals) || null; }
   function _pvC(db) { var P = _pvPT(); return P ? P.count(db, 'm.guid', 'sidecar.cnt') : 'COUNT(*)'; }
   function _pvS(db, e) { var P = _pvPT(); return P ? P.sum(db, e, 'm.guid', 'sidecar.sum') : 'SUM(' + e + ')'; }
+  // the length an element states wins over its box (common/stated_length.js, one owner; the page loads it first). A file that states none: the query is unchanged.
+  var _SLEN = (typeof module !== 'undefined' && module.exports) ? require('../common/stated_length.js') : null;
+  function _slen() { return (typeof globalThis !== 'undefined' && globalThis.StatedLen) || _SLEN; }
   function compute5D(db, building) {
     var bld = String(building).replace(/'/g, "''");
     var areaExpr =
@@ -78,7 +81,7 @@
       "FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid " +
       "WHERE m.building='" + bld + "' AND t.bbox_x IS NOT NULL AND t.bbox_x>0 " +
       "GROUP BY m.discipline, m.ifc_class, m.storey";
-    var res = db.exec(sql);
+    var SL = _slen(), res = db.exec(SL ? SL.sql(db, sql) : sql);
     var rows = (res.length ? res[0].values : []).map(function (r) {
       return {
         disc: r[0], cls: r[1], storey: r[2],
@@ -90,7 +93,7 @@
 
   // Lazy bake: OPFS hit → return it; else compute, persist, return.
   function get5D(db, building) {
-    var name = building + '_5d.json';
+    var SL = _slen(), name = building + (SL ? SL.key(db) : '') + '_5d.json';   // a saved copy with stated lengths has the building's own name: never the other file's numbers
     return sidecarRead(name).then(function (sc) {
       if (sc && sc.rows) {
         console.log('§5D_SIDECAR source=opfs building=' + building + ' rows=' + sc.rows.length);
@@ -113,17 +116,19 @@
     return sidecar.rows.map(function (r) {
       var rt = RATES[r.cls];
       var unit = rt ? rt.unit : 'EA';
-      var rate = rt ? rt.rate : 0;
+      var unpriced = !!rt && rt.rate == null, rate = rt && !unpriced ? rt.rate : 0;   // a rate row without a price: rate not set
       var qty;
       if (unit === 'M') qty = r.length_m;
       else if (unit === 'M2') qty = r.area_m2;
       else if (unit === 'M3') qty = r.vol_m3;
       else { unit = rt ? unit : 'EA'; qty = r.count; }   // EA / KG / unmapped → count
       var cost = Math.round(rate * qty);
-      return {
+      var out = {
         disc: r.disc, cls: r.cls, storey: r.storey, count: r.count,
         unit: unit, qty: qty, rate: rate, cost: cost, currency: currency || ''
       };
+      if (unpriced) out.unpriced = true;
+      return out;
     });
   }
 
