@@ -651,7 +651,7 @@
       var b2 = barNow(); if (!fin) b2.cost = '';   // still repainting after 30 s: say no cost rather than a transitional figure
       console.log('§FIND_TALK bar text=' + JSON.stringify(b2.text) + ' cost=' + JSON.stringify(b2.cost) + ' title=' + JSON.stringify(b2.title) + ' looks=' + i); return b2;
     }
-    var PUSH_END = /^(Project Order: |Project Order push failed|Select something|Nothing costable|ERP push engine|ERP db unavailable|The ERP data is not on this device|ERP push module)/;
+    var PUSH_END = /^(Project Order: |Project Order not changed|Project Order push failed|Select something|Nothing costable|ERP push engine|ERP db unavailable|The ERP data is not on this device|ERP push module)/;
     // run the button's / the prompt's own handler by clicking it; resolve with what the PAGE then reports: the prompt (again), its status line (pushed | rejected), or a timeout
     function settle(act) {
       return new Promise(function (res) {
