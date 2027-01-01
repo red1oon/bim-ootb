@@ -35,11 +35,13 @@
    * @returns {{rows:object[], schedule:object, elements:number, unpriced:number, label:string}} rows and schedule as viewer/proj_fold.js foldProjectOrder takes them; unpriced = elements with a step whose rate is not set
    */
   function priced(db, guids, rates, label) {
-    var got = [], names = {}, out = [], tasks = {}, order = [], discs = {}, els = {}, unset = {}, first = null, R = rates || {}, L = label || function (d) { return d; };
+    var got = [], twins = {}, out = [], tasks = {}, order = [], discs = {}, els = {}, unset = {}, first = null, R = rates || {}, L = label || function (d) { return d; };
     inParts(guids, function (c, ph) {
       got = got.concat(rows(db, 'SELECT s.guid, s.step, s.seq, s.qty, s.unit, s.start, s.finish, m.element_name, m.ifc_class, m.discipline, m.storey FROM element_steps s JOIN elements_meta m ON m.guid=s.guid WHERE s.guid IN (' + ph + ') ORDER BY m.rowid, s.seq, s.step', c));
     });
-    got.forEach(function (r) { var n = r[7] || r[0]; (names[n] = names[n] || {})[r[0]] = 1; var s = day(r[5]); if (s !== null && (first === null || s < first)) first = s; var f = day(r[6]); if (f !== null && (first === null || f < first)) first = f; });
+    // a name two elements of the FILE bear, not of this selection only: a tag must be the same whatever is picked with it, or the next push takes the line for a new one
+    rows(db, "SELECT m.element_name FROM elements_meta m WHERE m.element_name <> '' AND m.guid IN (SELECT guid FROM element_steps) GROUP BY m.element_name HAVING COUNT(DISTINCT m.guid) > 1").forEach(function (r) { twins[r[0]] = 1; });
+    got.forEach(function (r) { var s = day(r[5]); if (s !== null && (first === null || s < first)) first = s; var f = day(r[6]); if (f !== null && (first === null || f < first)) first = f; });
     got.forEach(function (r) {
       var disc = r[9] || '_', key = disc + ':' + r[1], n = r[7] || r[0], rt = R[key], set = !!rt && rt.rate != null && rt.unit === r[4], rate = set ? rt.rate : 0, qty = Number(r[3]) || 0;
       var T = tasks[key]; if (!T) { T = tasks[key] = { id: key, phase: r[1], storey: L(disc), sDays: null, eDays: null, guids: [], seq: r[2] }; order.push(key); }
@@ -48,7 +50,7 @@
       if (s !== null) { s = Math.round((s - first) / DAY); if (T.sDays === null || s < T.sDays) T.sDays = s; }
       if (f !== null) { f = Math.round((f - first) / DAY); if (T.eDays === null || f > T.eDays) T.eDays = f; }
       var row = { disc: disc, cls: r[8] || '_', storey: r[10] || '_', count: 1, unit: r[4], qty: qty, rate: rate, cost: Math.round(rate * qty), taskId: key, guids: [r[0]],
-        product: { value: key, name: L(disc) + ' ' + r[1], type: 'S' }, item: Object.keys(names[n]).length > 1 ? n + ' ' + r[0] : n };   // two elements of one name: the guid tells them apart
+        product: { value: key, name: L(disc) + ' ' + r[1], type: 'S' }, item: twins[n] === 1 ? n + ' ' + r[0] : n };   // two elements of one name: the guid tells them apart
       if (!set) { row.unpriced = true; unset[r[0]] = 1; }
       out.push(row); els[r[0]] = 1; discs[disc] = 1;
     });
