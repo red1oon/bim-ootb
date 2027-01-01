@@ -32,6 +32,7 @@
   function rowsFor(fid, ctx) {
     var m = rowsFor0(fid, ctx), pr = ctx && ctx.params ? ctx.params(fid) : null, ty = ctx && ctx.typeOf ? ctx.typeOf(fid) : null;
     if (pr && pr.length) m.params = pr;
+    var lb = ctx && ctx.bearing ? ctx.bearing(fid) : null; if (lb) m.head.push(['Load-bearing', lb]);   // §MARK (structural_mark.js, the one owner)
     var fr = ctx && ctx.familyRules ? ctx.familyRules(fid) : null; if (fr && fr.rules && fr.rules.length) m.rules = fr.rules;   // §2 THE YELLOW LADDER
     if (ty && !ty.missing) m.type = { key: ty.key, name: ty.name, n: ty.n, layers: ty.layers ? ty.layers.map(function (l) { return (l.material || '') + ' ' + (+l.thickness); }).join(' | ') : null };
     return m;
@@ -104,7 +105,15 @@
     (m.params ? ' params=' + m.params.map(function (r) { return r.path + '=' + r.value + '(' + r.source + ')'; }).join(',') : '') + (m.rules ? ' rules=' + m.rules.map(function (r) { return r.key + ':' + r.level; }).join(',') : '') + (m.type ? ' type=' + m.type.key + '(' + m.type.name + ',n=' + m.type.n + ')' : ''); }
 
   // ---- browser only below ----
-  var panel = null, closedFor = null;
+  var panel = null, closedFor = null, shownFor = null, KEY = 'dagevu_modeller_props', off = false;   // off: the person's own switch (SPEC_REVIT_LENS.md §10.1), kept on this machine; the content is still made, only not shown
+  try { off = localStorage.getItem(KEY) === '0'; } catch (e) { /* a private window, or Node: shown */ }
+  /** The switch: hide the panel, or show it (also when its × closed it for this selection). @returns {boolean} on */
+  function toggle() {
+    var hid = panel && shownFor != null && panel.style.display === 'none'; off = !off && !hid; closedFor = null; try { localStorage.setItem(KEY, off ? '0' : '1'); } catch (e) { /* as above */ }
+    if (panel && shownFor != null) { panel.style.display = off ? 'none' : 'block'; if (!off) place(panel); }
+    console.log(TAG + ' switch=' + (off ? 'off' : 'on') + ' fid=' + shownFor); if (btn) btn.classList.toggle('on', !off); return !off;
+  }
+  var btn = typeof document !== 'undefined' && document.getElementById ? document.getElementById('b-props') : null; if (btn) { btn.classList.toggle('on', !off); btn.onclick = toggle; }   // its button stands in the page before this file
   function ensure() {
     if (panel) return panel;
     var st = document.createElement('style');
@@ -137,16 +146,16 @@
   if (typeof window !== 'undefined') window.addEventListener('resize', function () { if (panel && panel.style.display === 'block') place(panel); });
   // ids: the selection; primary: the part shown. Called by the Modeller's setSelectionIds (its one owner of the selection).
   function update(ids, primary, ctx) {
-    var P = ensure(), key = (ids || []).join(',') + '|' + primary;
+    var P = ensure(), key = (ids || []).join(',') + '|' + primary; shownFor = primary == null ? null : primary;
     if (primary == null) { P.style.display = 'none'; closedFor = null; return null; }
     if (closedFor === key) return null;
     closedFor = null;
     var m = rowsFor(primary, ctx);
-    P.innerHTML = render(m, (ids || []).length); P.style.display = 'block'; place(P);
+    P.innerHTML = render(m, (ids || []).length); P.style.display = off ? 'none' : 'block'; if (!off) place(P);
     P.querySelector('#pp-close').onclick = function () { closedFor = key; P.style.display = 'none'; console.log(TAG + ' closed fid=' + primary); };
     Array.prototype.forEach.call(P.querySelectorAll('select[data-pp-rule]'), function (sel) { sel.onchange = function () { if (ctx && ctx.switchRule) ctx.switchRule(primary, sel.getAttribute('data-pp-rule'), JSON.parse(sel.value)); }; });   // §2.2 a switch = one row
     console.log(logLine(m));
     return m;
   }
-  return { rowsFor: rowsFor, buildingRows: buildingRows, render: render, update: update, logLine: logLine, GROUPS: GROUPS };
+  return { rowsFor: rowsFor, buildingRows: buildingRows, render: render, update: update, toggle: toggle, get on() { return !off; }, logLine: logLine, GROUPS: GROUPS };
 });

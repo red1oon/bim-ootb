@@ -484,6 +484,8 @@
         if (FF.bomOf) console.log(FF.bomLine(FF.bomOf(plan, { w: P.flex.w, h: P.flex.h }), 'fid ' + op.id));   // §2.0 the part as a BOM (derived, nothing stored)
         base = { positions: FX.positions, indices: FX.indices || base.indices, bbox: plan.axes.w && plan.axes.w.slope && P.flex.w != null ? FX.bbox : fb };   // §2.4 a slope moves the high end in z too: its bbox is the flexed mesh's
       }
+      // §FLIP (prompts/SPEC_REVIT_LENS.md §10.4): a door turned over is its shape mirrored about its own middle; the box the seat, the yaw and the moves below read stays the unmirrored one
+      if (P.flip) { const D = typeof window !== 'undefined' ? window.DoorFlip : null; if (!D) throw new Error('§FLIP-REFUSE door_flip.js not loaded: a door turned over is never drawn as it was'); base = Object.assign({}, base, D.mirror(base.positions, base.indices, base.bbox, P.flip)); }
       // §REAL-GEOM RE-SEAT + §ARC-ANCHOR: P.placement.z was computed at SEED TIME assuming the box/catalog seat
       // half-height (arc_editable.js buildSeedOps deliberately does NOT know whether real geometry will actually
       // be registered by fold time — registration is browser-side/optional). Recover the measured anchor z from

@@ -379,6 +379,11 @@
   function arrNeeded(R) { return R.items.some(function (it) { return it.tintFinal || (it.view && lacksOf(it).length && it.stages.length > 1 && maxDiff(it.stages[it.stages.length - 1], it.stages[0]) > 1e-12 && !(state.canvas && state.canvas[it.name]))
     || (it.view && it.stages.length > 1 && !(state.canvas && state.canvas[it.name])); }); }   // §D96: never hand over to a canvas that does not draw the placed sheet (no set name yet: the canvas is empty)
   function handOver(why) { console.log(TAGA + ' hand-over to the canvas (' + why + ')'); arrClear(); if (state.panel) renderPanel(); if (window.A && window.A.requestRender) window.A.requestRender(); }
+  // the end of the two panels' slide, asked of the slide itself: a fixed wait of 280 ms was over before a loaded machine had drawn its first frame, and the build was framed under the unfolding panel (W-ARRANGE A13)
+  function panelsStill() {
+    var L = []; ['dxf-panel', 'dm-panel'].forEach(function (id) { var e = document.getElementById(id); if (e && e.getAnimations) L = L.concat(e.getAnimations()); });
+    return Promise.all(L.map(function (a) { return a.finished.catch(function () { /* the slide was replaced by the next one */ }); }));
+  }
   function minimise(on) { var p = document.getElementById('dxf-panel'); if (p) p.classList.toggle('dxf-min', !!on); state.playSlim = !!on; applySlim(); }
   // §D39 the slim bar: folded by the user (state.slim) or while the Arrange play stands; the metadata panel follows through body.dxf-slim
   function applySlim() {
@@ -477,7 +482,7 @@
     var pb = {}; ME.pvSet({ bands: pb });
     var bx = viewBoxOf(items, function (it) { return it.stages[0]; }) || boxOf(items.map(function (it) { return it.stages[0]; }));
     R.done = (async function () {
-      await new Promise(function (r) { setTimeout(r, 280); });   // §D42 the panels finish their slide (D39) before the frame is computed against the free strip
+      await panelsStill();   // §D42 the panels finish their slide (D39) before the frame is computed against the free strip
       if (bx) { var c0 = camTween(camFor(bx, null, true)); c0(1); gridFollow(bx); }
       arrStyle(null); await tween(holdMs, function () {});
       var p1 = [];
@@ -511,7 +516,8 @@
       R.lacks = {}; items.forEach(function (it) { var L = lacksOf(it); R.lacks[it.name] = L;
         if (!it.view) console.log(TAGA + ' skip sheet=' + it.name + ' why=' + L[0]);
         else console.log(TAGA + ' stands sheet=' + it.name + ' placed=' + (state.canvas && state.canvas[it.name] ? 'canvas' : it.place && it.steps.length && it.need.every(function (k) { return it.steps.some(function (s) { return s.key === k; }); }) ? 'full-preview' : 'partial') + (it.tintFinal ? ' tint=yellow' : '') + (it.defFinal ? ' face=panel.plane-default' : '') + ' lacks=' + (L.join('; ') || 'nothing')); });
-      await new Promise(function (r) { setTimeout(r, 280); });   // §D42 the panels are back at their width: the final frame is fitted to the strip they leave
+      await panelsStill();   // §D42 the panels are back at their width: the final frame is fitted to the strip they leave
+      if (state.arr && state.arr !== R) { console.log(TAGA + ' tail left out: a newer play has begun'); return null; }   // its frame and hand-over would fall into the new play
       var fb = viewBoxOf(items, function (it) { return it.stages[it.stages.length - 1]; }); if (fb) { var cf = camTween(camFor(fb, null, true)); cf(1); gridFollow(fb); }
       R.ms = Math.round(performance.now() - t0); R.cmp = cmp; state.arrLast = { final: R.final, cmp: cmp, steps: R.steps, lacks: R.lacks, ms: R.ms, tinted: items.filter(function (it) { return it.tintFinal; }).map(function (it) { return it.name; }) };
       console.log(TAGA + ' done steps=' + R.steps.length + '/' + all.length + ' ms=' + R.ms + ' final_equal=' + cmp.equal + ' compared=' + cmp.compared + ' worst=' + cmp.worst + (cmp.bad.length ? ' bad=' + cmp.bad.join(',') : '') + ' tinted=' + items.filter(function (it) { return it.tintFinal; }).length);

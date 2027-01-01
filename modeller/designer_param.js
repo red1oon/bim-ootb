@@ -95,7 +95,7 @@
       byId.set(String(o.id), o);
       var t = o.op_type;
       if (t === 'GEOM_PARAM') {
-        var P = par(o); if (P.parent == null || !P.path) continue;
+        var P = par(o); if (P.parent == null || !P.path) continue; if (P.path === 'loadBearing') { rows++; continue; }   // §MARK (structural_mark.js): a fact, not a dimension: no shape is made again for it
         var k = String(P.parent), a = by.get(k); if (!a) by.set(k, a = []);
         a.push({ id: o.id, path: P.path, value: P.value, mesh: P.mesh || null }); rows++; continue;
       }
@@ -138,6 +138,11 @@
     if (a) a.forEach(function (r) { if (FAMILY_PATHS.indexOf(r.path) >= 0) last[r.path] = r; });
     Object.keys(last).forEach(function (p) { var r = last[p]; if (r.value == null || !r.mesh) return; out = out || {}; out[p] = { value: +r.value, mesh: r.mesh, id: r.id, from: 'override' }; });
     return out;
+  }
+  // §FLIP (SPEC_REVIT_LENS.md §10.4, door_flip.js): the planes a door is turned over in now, latest row per path: {flipHand?, flipSide?} | null
+  function flipOf(fid, ops) {
+    var a = index(ops || liveOps()).by.get(String(fid)), F = {}; (a || []).forEach(function (r) { if (r.path === 'flipHand' || r.path === 'flipSide') { if (r.value) F[r.path] = r.value; else delete F[r.path]; } });
+    return Object.keys(F).length ? F : null;
   }
   // the hosts of the openings tied to these fillings (a family change re-cuts them) — paramTouch / touchOf
   function hostsOfFillings(fids, ops) {
@@ -261,11 +266,12 @@
   function resolve(o, ops) {
     var I = index(ops); if ((!I.size && !I.typed && !I.topBound && !I.splits) || !o) return o;
     if (o.op_type === 'GEOM_INSERT') {   // §FAMILY: the fold reads parameters.flex = {w, h} (bonsai_library.js foldInsert)
-      var fam = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? familyOf(o.id, ops) : null, rl = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? ruleFor(o.id, ops) : null; if (!fam && !rl) return o;
+      var fam = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? familyOf(o.id, ops) : null, rl = (I.by.has(String(o.id)) || I.of.has(String(o.id))) ? ruleFor(o.id, ops) : null, fl = flipOf(o.id, ops); if (!fam && !rl && !fl) return o;
       fam = fam || {};
       var IP = clone(par(o)); IP.flex = { w: fam.w ? fam.w.value : null, h: fam.h ? fam.h.value : null };
       if (rl) IP.flex.rule = rl;   // §2.2: the switched SPAN band / count strategy (the fold re-derives the plan with it)
       IP._pk = fnv(JSON.stringify(rl ? [IP.flex.w, IP.flex.h, rl] : [IP.flex.w, IP.flex.h]));
+      if (fl) { IP.flip = fl; IP._pk = fnv(IP._pk + JSON.stringify(fl)); }   // §FLIP: foldInsert mirrors the shape
       return Object.assign({}, o, { parameters: IP });
     }
     if (o.op_type === 'GEOM_CUT' && (I.size || I.typed)) {   // §FAMILY (+ §0.2: a door sized by its TYPE — W-FAMILY-TYPE T3 found the hole stayed when only a type row sized it): an opening tied to a flexed filling follows it (the same map, world box); _pk re-keys its host
@@ -879,7 +885,7 @@
     TAG: TAG, WHITELIST: WHITELIST, ALIAS: ALIAS, LABEL: LABEL, POSITIVE: POSITIVE, JUSTIFY: JUSTIFY,
     par: par, getPath: getPath, setPath: setPath, index: index, liveOps: liveOps, rowOf: rowOf, overridesOf: overridesOf,
     effective: effective, effectiveOf: effectiveOf, thinAxis: thinAxis, resolve: resolve, resolveAll: resolveAll, rows: rows, parseTyped: parseTyped,
-    check: check, commit: commit, commitTyped: commitTyped, familyOf: familyOf, familyVoid: familyVoid, paramTouch: paramTouch, checkFamily: checkFamily, FAMILY_PATHS: FAMILY_PATHS, RULE_PATHS: RULE_PATHS, chosenOf: chosenOf, ruleFor: ruleFor, familyRules: familyRules, commitRule: commitRule, ladderLib: ladderLib, duplicateType: duplicateType, checkTypeFamily: checkTypeFamily, hostsOfFillings: hostsOfFillings,
+    check: check, commit: commit, commitTyped: commitTyped, familyOf: familyOf, flipOf: flipOf, familyVoid: familyVoid, paramTouch: paramTouch, checkFamily: checkFamily, FAMILY_PATHS: FAMILY_PATHS, RULE_PATHS: RULE_PATHS, chosenOf: chosenOf, ruleFor: ruleFor, familyRules: familyRules, commitRule: commitRule, ladderLib: ladderLib, duplicateType: duplicateType, checkTypeFamily: checkTypeFamily, hostsOfFillings: hostsOfFillings,
     TYPE_OPS: TYPE_OPS, TYPE_CLS: TYPE_CLS, INHERIT: INHERIT, TYPE_EDIT: TYPE_EDIT, typeEffective: typeEffective, typeOf: typeOf, typesFor: typesFor, touchOf: touchOf,
     parseTypeTyped: parseTypeTyped, checkType: checkType, commitType: commitType, commitTypeTyped: commitTypeTyped, checkRetype: checkRetype, retype: retype,
     newTypeRow: newTypeRow, parseLayers: parseLayers, sumLayers: sumLayers

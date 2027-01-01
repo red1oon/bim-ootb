@@ -39,6 +39,8 @@
     if (opType === 'GEOM_INSERT') return 'Insert';
     if (opType === 'GEOM_OPENING') return 'Opening';
     if (opType === 'GEOM_SWEEP') return 'Sweep';
+    if (opType === 'GEOM_PARAM' && p.path === 'loadBearing') return (p.value ? 'Load-bearing' : 'Not load-bearing') + ' #' + p.parent;   // §MARK
+    if (opType === 'GEOM_PARAM' && (p.path === 'flipHand' || p.path === 'flipSide')) return (p.path === 'flipHand' ? 'Door hinges' : 'Door side') + (p.value ? ' swapped #' : ' back #') + p.parent;   // §FLIP
     if (opType === 'GEOM_PARAM') return 'Edit #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §PARAM
     if (opType === 'GEOM_TYPE_OVERRIDE') return 'Edit type #' + p.parent + ' ' + p.path + ' = ' + p.value;   // §TYPE
     if (opType === 'GEOM_RETYPE') return 'Change type of #' + p.parent + ' to #' + p.typeRef;   // §TYPE (a gesture of N: its first row labels the node)
