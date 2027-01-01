@@ -514,3 +514,5 @@ figure, "not available by phase" · no completed purchase order = "no data".
 **Known limits:** a CLOSED order (`CL`) leaves the contract figure, so it leaves this one too; if `CL` is ever let in, note that closing appends "Close (n)" to the line's description (`MOrder.java:2928`), which breaks the key.
 The contract figure is `GrandTotal`, with tax; the share is of the lines, without.
 **Legacy:** read types `capex/legacy/ws/work/` (`QueryCOrderLine` + four outputs on `QueryCProjectLine`), not yet run on a server.
+**Stored expectations changed, and why:** `pa_flat_golden.json`: three new keys in each of the 11 cases, all "no data (not available)" (the sample snapshot holds no order lines); no recorded value touched · `witness_capex_system_defs.js`: 49 rows
+at System → 56, the 7 new ones are born there · `witness_pa_render.js` B2: the packs 1.0.0 to 1.1.0.
