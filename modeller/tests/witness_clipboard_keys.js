@@ -90,8 +90,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const meta = await pg.evaluate(ids => { const ops = window.Bonsai.oplog._geomOps(); return ids.map(id => { const o = ops.find(q => q.id === id); return { id, cls: o.parameters.ifc_class, copyOf: o.parameters.copyOf }; }); }, added);
     const pw = (meta.find(m => m.copyOf === pick.wall) || {}).id, pd = (meta.find(m => m.copyOf === pick.door) || {}).id;
     const sh = pw != null ? [0, 1, 2].map(k => (S1.boxes[pw][k] - S0.boxes[pick.wall][k])) : [0, 0, 0];
-    const V1 = pw != null ? await pg.evaluate(f => window.__verts(f), pw) : [], shifted = new Set(V0.map(s => s.split(',').map((v, k) => (+v + sh[k]).toFixed(3)).join(',')));
-    const vOff = V1.filter(s => !shifted.has(s)).length + V0.length - V1.length;
+    // both lists are text rounded to 1 mm, so the same vertex may read up to 1 mm apart after the shift: judged by distance, never by comparing the rounded text (a shift of 1.6585 m turned every vertex "off")
+    const V1 = pw != null ? await pg.evaluate(f => window.__verts(f), pw) : [], P0 = V0.map(s => s.split(',').map((v, k) => +v + sh[k])), P1 = V1.map(s => s.split(',').map(Number)), vSame = (p, q) => p.every((v, k) => Math.abs(v - q[k]) <= 1.1 * MM);
+    const vOff = P1.filter(p => !P0.some(q => vSame(p, q))).length + P0.filter(q => !P1.some(p => vSame(p, q))).length;
     const hb0 = S0.boxes[pick.wall];   // the anchor = the held selection's box centre (the wall; its fillings ride)
     const landed = [(hb0[0] + hb0[3]) / 2 + sh[0], (hb0[1] + hb0[4]) / 2 + sh[1]], placeOff = Math.max(Math.abs(landed[0] - tgt.snapped[0]), Math.abs(landed[1] - tgt.snapped[1]));
     const dOk = pd != null && S1.boxes[pd].every((v, i) => Math.abs(v - (S0.boxes[pick.door][i] + sh[i % 3])) <= MM);
