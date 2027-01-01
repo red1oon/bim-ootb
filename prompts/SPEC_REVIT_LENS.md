@@ -339,3 +339,28 @@ beside the sizes, in metres to the millimetre. They stay until the next measure 
 a drawing tool started on an empty page read a log that was not there yet (`designer_wall.js _live`; W-COLUMN-PAGE, one run in two). Diff reviewed: no fault found. **To land it:** `~/.cache/jasad_beta/easy2_all/verdicts.log` (every test its gate names, on the final commit): all PASS → `impact --changed --gate`, CI, merge, the live files. Not PASS: read it first.
 **After that, in order:** ~~those runs~~ · the `?v=` codes (`node scripts/gen_manifest.js --write modeller`; three new lazy files stand with `?v=00000000`, a fourth is in `bonsai_kernel.js`) · the swing of the library's doors, read from their source files by `harvest_library.js`, so that Swap hinges works on them and the plan knows them ·
 the View tab's face, where the Project Browser and Properties switches have their rows · Copy into wall and the Palette with a door that was turned over.
+
+## §12 The library's doors know how they open
+**Issue:** 20 of the 21 doors of the shipped library look the same with their hinges swapped, and their rows do not say how they open. So Swap hinges refuses them, the exported IFC says NOTDEFINED, and the plan has no arc of theirs to draw.
+And a door turned over is copied into another wall, or taken into the Palette, as it stood before it was turned.
+**What was found first (2026-12-31 / 2027-01-01):** the source files do say it. Every door of `Duplex_ARC.ifc` (14) and `SampleHouse_ARC.ifc` (3) names its operation, and 426 of the 440 of the Hospital's file; the other 14 say NOTDEFINED. The served databases do not carry it.
+
+### §12.1 The harvest reads the swing from the source file
+`harvest_library.js` opens each model's source IFC and reads its doors with the extractor's own reader (`ifc_extract_core.js readDoorOps`, the code the browser's Open runs, moved into one function). The rows go into the opened database in memory as the table Open makes (`door_operation`),
+and the page's own "Add this model's types" takes them from there, so a model a person opens gives the same.
+**The row:** `record.params.swing = {operation_type, x_axis, y_axis, overall_width}`: the file's words, with the door's two axes turned into the door's own frame (the frame of its mesh), so they hold wherever it is set. The entry says `swing: <the operation>`, or `null` where the file states none (NOTDEFINED and USERDEFINED are none).
+A swing whose opening direction does not point across the wall the door stands in is not taken, and is counted: the two files would then not stand in one frame.
+A source file that is not on the machine: the swings of the shipped file are kept, and the log says so for that model. `HARVEST_IFC=<folder>` names another folder for the Hospital's file.
+**Witness W-DOOR-SWING** (`modeller/tests/witness_door_swing.js`, node), rows S1 to S3: X of N doors with a stated swing; each against the operation read from the IFC's own text by another reader (the lines of the file, no extractor); each opening direction across its wall. Red control `DOOR_SWING_BREAK=harvest`.
+
+### §12.2 A door placed from the library carries it
+The placed row is the record's own (`params.swing` travels in it). `door_flip.js` is the one owner of reading it: `standing(P, row, flip, drot)` = the swing of a door as it stands now, from its row's own word, else from the opened file's. Swap hinges and Swap side ask it, and the IFC writer does.
+**In the IFC:** the door's operation with a placement of its own, as §10.4. IFC reads a typed door's operation from its type, so the doors of one type that open in different ways leave as one IfcDoorType for each operation, all with the type's name; the first keeps the GlobalId. The plan is drawn from that file, so its arc follows.
+**Rows S4 to S6:** every library door that states a swing is set into a drawn wall, half of them in walls that run the other way: the exported file, read by our extractor, states the operation, the direction across the wall; the plan draws its arc; Swap hinges gives the other name and puts the hinge at the mirror image, Swap side the other direction. A door that states none is still refused.
+Red control `DOOR_SWING_BREAK=place`.
+
+### §12.3 A copy takes the turn with it
+**Copy into wall** and **the Palette** keep, in the source record, what the file states (`params.swing`) and the turns (`flip`: the rows of §10.4, in the door's own frame). The planner writes one `GEOM_PARAM` per turn for the new door, in the same gesture, so one Ctrl+Z takes it all out and Swap hinges on the copy turns it back.
+**Paste** already carried the turns (they are rows on the door); it now carries what the file states too, which was lost because a copy has a GlobalId of its own.
+A palette entry is its type's first door: it has that door's turn.
+**Rows S7 to S9:** a door turned over, copied by each of the three ways: every corner against the source's own, moved (and against its mirror image, which must differ); the exported swing of the copy equals the source's; one undo. Red control `DOOR_SWING_BREAK=copy`.
