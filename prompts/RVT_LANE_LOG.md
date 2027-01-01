@@ -2743,3 +2743,28 @@ Every other wall is refused by a name. What only Revit can say (does it open the
 **The current copy only** (§RVT-W9-2025-2026): a file saved many times keeps older copies of an element in older partitions. The probe reads the copy in the HIGHEST partition, RvtIO's own rule for a write
 (it asks that the increment table routes the element's last change to that partition); a wall whose current copy the table does not confirm is counted apart and not read. Every place is named with the copy it was found in.
 **Limits:** public Autodesk samples, saves of 2023, 2024, 2025, 2026; counts only for the School. `revit=not_opened` on every line. Nothing under `modeller/`, `viewer/`, `common/`, `tools/rvt-vault` is changed by this study.
+
+### §RVT-WALL-SIZE — RESULT of step 1, the census, 2027-01-01 (counts only; private `runs/wall_size/census_*.log`; second agent, each log read again)
+**The brief's first case (no room, no join, no opening) is nearly empty:** 0 walls in every public sample, **14 of 667 in the School**, all 14 with the top at a level. So the order of the work follows what the walls are: top at a level first, joined walls first.
+| sample (saved by) | walls | basic, straight | top typed / at a level | joined | with an opening | named by a room | plain |
+|---|---|---|---|---|---|---|---|
+| core (2024; 2026) | 1,209 | 505 | 206 / 299 | 489 | 274 | 449 | 0 |
+| Snowdon (2025) | 1,248 | 1,150 | 510 / 640 | 1,142 | 595 | 670 | 0 |
+| Japanese (2025) | 1,316 | 1,260 | 303 / 957 | 1,258 | 423 | 397 | 0 |
+| basic (2023; 2026) | 60 | 51 | 9 / 42 | 51 | 27 | 35 | 0 |
+| advanced (2023; 2026) | 180 | 146 | 0 / 146 | 146 | 61 | 126 | 0 |
+| the School | 667 (691 in its dump) | 667 | **152 / 515** | 640 | 201 | 220 | 14 |
+- **A typed height serves 152 of the School's 667 walls; a top offset serves the other 515.** The records are the same but for one number (below), so both are one piece of work, the top offset first.
+- The School keeps older copies of 632 walls; 4 have a current copy the increment table does not confirm (not read, not written).
+
+### §RVT-WALL-SIZE — RESULT of step 2 for the height, 2027-01-01 (`tw_*.log`, `judge2.log`, `judge_h_red.log`, `ctl.log`, `tree.log`)
+**The places** (all found by the twins; each is in RvtIO's own list): header 101 the box's top · element 102 the computed height (parameter -1001101), the typed height (-1001105, top free) or the top offset (-1001109, top at a level), the top corner of the reference planes ·
+geometry 103 both boxes' tops, each upright face's and loop's top corner, the edge points on upright faces (read along the face's OWN axis), the height of a level face at the top, a fill pattern's origin, and one packed number a solid (`m_controlCommand`, made from its box).
+- **Twins, then a stricter judge.** The twins alone are few: 11 pairs in the core sample, 7 in the School, none in Snowdon, the Japanese, basic; advanced had one pair and it was skipped, so its log is INCONCLUSIVE though it does not print so.
+  So the PLANNER is judged: wall A planned to its twin B's height, then every upright number must be the one Revit stored in B. Core sample: 122 ordered pairs of 72 walls, **9,734 written numbers right, 0 wrong, 0 upright number left that differs**.
+- **Controls:** B's height + 1 ft: all written numbers wrong (9,598 of 9,598; run before the top offset was written too). Nothing planned: 10,036 followers missed. In the twin runs the + 1 ft control leaves no height kind in any log.
+- **The School's HL run rests nothing on length:** its control found 35 fields still because that mode shifts the height's difference alone; the 35 are all length and place kinds. Length had no control there.
+- **The 87 unexplained of the core sample's HL run** are 24 + 40 + 4 edge points, 6 loop and 6 plane corners, 4 plane origins, 3 fill origins. In the judge every such number lies along a LEVEL axis (852 of them, 0 upright): an opening standing elsewhere along the wall, not a height.
+- **The packed number, borrowed from RvtIO, holds on Revit's own bytes:** the School 3,351 solids of 3,351, advanced 730, basic 287. Inside a `GFilter` whose one face is upright the flag is off and the number 0 (855, 122, 38): left so.
+  A `GFilter` is the same one-face group shown only from some directions; it holds no size. The Japanese file: 42 solids and 328 reference groups carry another number; those walls are refused.
+- Revit's own move (497 walls): 8,641 numbers "place", **0 of a size**, 65 not explained by the move (on joins and edges; not looked into, a move is not this study's question).
