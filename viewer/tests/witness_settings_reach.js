@@ -9,7 +9,7 @@
 //   R4 Find, Settings, editor and menu open: each Escape closes one, the last used first; Settings opened again over the editor goes first     R5 Escape in a field of the editor closes the editor only
 //   R6 a building file opened through the page's own Open: no console error names import://, the model is drawn whole; any other error is printed, not judged
 //   R7 a phone (412 x 823): Settings stands in the window, every entry is reached, one scroller and not two
-// Red controls, every run, each MUST fail its row: noscroll (R1) · oldcolumn (R3) · deaf (R4) · findtoo (R4) · asks (R6).     BEFORE=<git ref> runs the rows on that ref's viewer files: on 50d80932f R1 to R6 are red.
+// Red controls, every run, each MUST fail its row: noscroll (R1) · oldcolumn (R3) · deaf (R4) · findtoo (R4) · asks (R6).     BEFORE=<git ref> runs the rows on that ref's viewer files: on 50d80932f R1 to R4 and R6 are red, R5 is not reached (the editor lies over the menu).
 // INCONCLUSIVE, never PASS: no Duplex, a page never ready, a row that met nothing to judge, a control that could not be put in. Env: BUILDINGS_DIR · LOAD_MS · ONLY=R1,noscroll
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process');

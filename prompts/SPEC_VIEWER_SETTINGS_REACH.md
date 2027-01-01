@@ -25,7 +25,7 @@ On a phone the panel is a bottom sheet that scrolls already, so there the box ha
 **Who closes on Escape already.** One handler owns it for panels: `viewer/scene.js`, the window's keydown. It looked for `.glass-panel`, `#find-panel`, `#issues-panel` and `#cmd-palette`, never for `.bim-panel`, which is what `A.createPanel` makes.
 Beside it `navigate_controls.js` closed Find on any Escape, whatever stood above it. Dialogs, the export menu, the Ask bar and the still overlay have their own and keep them.
 **The rule now.** In that one handler: of the registered panels in sight, Escape closes the one opened or pressed last (`_panelUsed`, written when a panel opens and when it takes the focus), by the close it was registered with. Escape typed in a field
-closes the panel that holds the field. No such panel: the menu rail, then the rest, as before. `navigate_controls.js` keeps its Find rule for phones only, where the window's handler does not run.
+closes the panel that holds the field, and a value typed there is kept, as it is when the × is pressed (the browser sends the field's `change` when the panel goes). No such panel: the menu rail, then the rest, as before. `navigate_controls.js` keeps its Find rule for phones only, where the window's handler does not run.
 `A.createPanel` registers one close (hide, then the caller's `onClose`) for the ×, the arrow keys' owner and the focus list; two of the three called `onClose` alone, which for Settings hid nothing.
 **Rows.** With all four open, each Escape closes exactly one: editor, Settings, Find, menu. Settings opened again over an open editor goes first. In a field of the editor, Escape closes the editor. Red controls: `deaf`, `findtoo`.
 
