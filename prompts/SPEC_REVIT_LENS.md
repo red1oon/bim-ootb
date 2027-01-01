@@ -261,7 +261,7 @@ W-SCHEDULE-EDIT 9/0, W-PROJECT-BROWSER 14/0, W-BEAM-PAGE 3/0, W-E2E-MOVE 7/0, th
 | 4 | A door cannot be turned to open the other way | Architecture ▸ Door | the commonest correction after placing one |
 | 5 | A wall opening is cut in the middle, not to a drawn size; no shaft | Architecture, Structure ▸ Opening | an archway or a hole through floors cannot be made where wanted |
 | 6 | A stair is one straight flight, with no landing, turn or railing | Architecture ▸ Stair, Railing | most houses have a turn, and a stair needs a rail |
-| 7 | Drawn floors, roofs and stairs are not copied; no array | Modify ▸ Copy, Paste, Array | repeating a floor or a bay means drawing it again |
+| 7 | Drawn floors, roofs and stairs are not copied; no array (built: §11) | Modify ▸ Copy, Paste, Array | repeating a floor or a bay means drawing it again |
 | 8 | No elevation view, and no section where you draw it | View ▸ Elevation, Section | heights of windows and doors are hard to check |
 | 9 | A duct or pipe cannot be drawn | Systems ▸ Duct, Pipe, Conduit, Cable Tray | moving a bathroom or kitchen leaves its pipes behind |
 | 10 | A face cannot be given another finish | Modify ▸ Paint, Split Face | a change of finish means changing the whole element's type |
