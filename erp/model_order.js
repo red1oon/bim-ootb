@@ -9,6 +9,7 @@
   else root.ModelOrder = factory(root.ModelLayer, root.ModelTrade, root.BigDecimal);
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this), function (ML, T, BigDecimal) {
   var RMA_BREAK = (typeof process !== 'undefined' && process.env && process.env.RMA_BREAK) || '';   // witness negative controls only (bridge arm RMA): noconfirm = no confirmation is made; norows = a customer return goes back at the movement date
+  var RCPT_BREAK = (typeof process !== 'undefined' && process.env && process.env.RCPT_BREAK) || '';   // witness negative controls only (W-RECEIPT-REVERSAL): keepmatch = the order match is left unreversed; keepresv = the reservation is not given back
   var LBL_BREAK_O = (typeof process !== 'undefined' && process.env && process.env.LBL_BREAK) || '';   // witness negative control only (W-ASI-BATCHREV): fullpolicy = the material policy ignores the user's own allocation
   function ASI() { return (typeof module !== 'undefined' && module.exports) ? require('./model_asi') : (typeof window !== 'undefined' ? window : globalThis).ModelAsi; }
   var D = T.D, N = T.N, Y = T.Y, nz = T.nz, HU = T.HU, Z = T.Z;
@@ -520,7 +521,7 @@
           var resv = D(sl.movementqty);                                                         // :1748-1760 storageReservationToUpdate
           if (ol && !rev) { if (resv.compareTo(D(ol.qtyreserved)) > 0) resv = D(ol.qtyreserved); }
           else if (ol && rev) { if (resv.negate().add(D(ol.qtyreserved)).compareTo(D(ol.qtyordered)) > 0) resv = D(ol.qtyordered).subtract(D(ol.qtyreserved)); }
-          var resvGate = ol && ((!rev && D(ol.qtyreserved).signum() > 0) || (rev && D(ol.qtyordered).signum() > 0));   // :1819-1820 / :1917-1918
+          var resvGate = ol && !(rev && RCPT_BREAK === 'keepresv') && ((!rev && D(ol.qtyreserved).signum() > 0) || (rev && D(ol.qtyordered).signum() > 0));   // :1819-1820 / :1917-1918
           var mtrx = null;
           if (!nz(sl.m_attributesetinstance_id)) {
             trx.find('m_inoutlinema', { m_inoutline_id: sl.m_inoutline_id }).forEach(function (ma) {   // :1750-1790
@@ -542,7 +543,7 @@
               m_attributesetinstance_id: sl.m_attributesetinstance_id || 0, movementqty: N(qty), movementdate: io.movementdate, m_inoutline_id: sl.m_inoutline_id }));
           }
         }
-        if (p && ol && !closed && D(ol.qtyordered).signum() >= 0) {                          // :1961-1971 correct order line
+        if (p && ol && !closed && D(ol.qtyordered).signum() >= 0 && !(rev && RCPT_BREAK === 'keepresv')) {                          // :1961-1971 correct order line
           var nr = D(ol.qtyreserved).subtract(D(sl.movementqty));
           if (nr.signum() < 0 || D(ol.qtydelivered).compareTo(D(ol.qtyordered)) > 0) nr = Z;
           trx.update('c_orderline', ol, { qtyreserved: N(nr) });
@@ -672,7 +673,8 @@
     if (!T.periodOpen(trx, reversalDate, dt.docbasetype, io.ad_org_id)) { T.msg(trx, '@PeriodClosed@'); return null; }   // :2750-2754
     if (!backDateAllowed(trx, reversalDate)) { T.msg(trx, '@BackDateTrxNotAllowed@'); return null; }       // :2755-2759
     var bd = backDateCostingNamed(trx); if (bd) { T.msg(trx, bd); return null; }                // :2761-2773
-    if (!Y(io.issotrx)) { T.msg(trx, 'MInOut.reverseMatching → MMatchInv/MMatchPO.reverse (MInOut.java:2898-2934) not ported — receipt reversal named (P2P lane)'); return null; }   // :2776-2780
+    var outer = trx._docsPost, matches = trx._docsPost = [], unmatched = Y(io.issotrx) || reverseMatching(trx, io, reversalDate); trx._docsPost = outer;   // :2776-2780
+    if (!unmatched) return null;
     var C = ctorMod();
     var rv = MInOut_copyFrom(trx, io, reversalMovementDate, reversalDate, io.c_doctype_id, Y(io.issotrx), false, true);   // :2783-2789 Deep Copy
     if (!rv) { T.msg(trx, 'Could not create Ship Reversal'); return null; }
@@ -701,6 +703,7 @@
     var hr = ML.save(trx, 'm_inout', rv, { c_order_id: io.c_order_id, m_rma_id: io.m_rma_id, reversal_id: io.m_inout_id,     // :2858-2864
       description: rv.description == null || rv.description === '' ? '{->' + io.documentno + ')' : rv.description + ' | {->' + io.documentno + ')' });
     if (!hr.ok) throw new Error('SaveError m_inout: ' + hr.error);
+    (trx._docsPostOf = trx._docsPostOf || {})['m_inout:' + revId] = matches;                    // :2866 reversal.docsPostProcess = this.docsPostProcess: posted after the reversal
     var res = ML.processIt(trx, 'm_inout', revId, 'CO');                                       // :2869-2874
     rv = trx.get('m_inout', revId);
     if (!res.ok || rv.docstatus !== 'CO') { T.msg(trx, 'Reversal ERROR: ' + (res.msg || res.status)); return null; }
@@ -711,6 +714,17 @@
     trx.update('m_inout', trx.get('m_inout', io.m_inout_id), { docstatus: 'RE', reversal_id: revId });
     var vc = voidConfirmations(trx, io); if (vc) { T.msg(trx, vc); return null; }
     return trx.get('m_inout', revId);
+  }
+  // MInOut.reverseMatching(reversalDate) :2901-2936 — the receipt's invoice matches first, then its order matches; one reversed before is passed over
+  function reverseMatching(trx, io, reversalDate) {
+    var M = matchMod(), all = function (table, rows, reverseOne) {
+      return rows.every(function (m) {
+        if (nz(m.reversal_id) || /<-\)$/.test(m.description || '')) return true;
+        var r = reverseOne(trx, m, reversalDate); if (!r) { T.msg(trx, 'Failed to create reversal for ' + table + ' ' + m.documentno); return false; }
+        addDocsPostProcess(trx, table, r); return true;
+      });
+    };
+    return all('m_matchinv', M.miGetInOut(trx, io.m_inout_id), M.miReverse) && (RCPT_BREAK === 'keepmatch' || all('m_matchpo', M.mpoGetInOut(trx, io.m_inout_id), M.mpoReverse));
   }
   // MInOut.copyFrom(from, dateDoc, dateAcct, C_DocType_ID, isSOTrx, counter, trxName, setOrder) :436-522
   function MInOut_copyFrom(trx, from, dateDoc, dateAcct, dtId, isSOTrx, counter, setOrder) {
