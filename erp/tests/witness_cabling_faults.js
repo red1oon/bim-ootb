@@ -13,6 +13,7 @@
 //   6 ISSUE "the day sheet of an order that is still a draft is empty and says nothing". Claim: the sheet ends with legacy's own row count, "Row count: 0" when it is empty and the number of its lines when it is not (ZkReportViewer.java:711-715).
 //     Legacy gives no reason either: the view RV_WorkSheet takes orders that are completed or closed. A reason would be a change of the plugin's pack, and is not made here.
 //   7 ISSUE "the Dashboard's Projects list does not open a project". Claim: in the Projects list and in the Budget list every project's name is a link, and pressing it opens that project's page.
+//   1 is no fault: legacy hides the tab "Project Line" at Line Level "Task" too (AD_Tab 797, @ProjectLineLevel@=P; CompositeADTabbox.java:572-580). 2 is proven by W-WORK-STEPS S18 and W-CABLE-ERP C7.
 // INCONCLUSIVE, never PASS: a section that judged nothing. Run: node devtools/code-facts/code-facts.js run erp/tests/witness_cabling_faults.js     (FAULTS=5,7 = only those)
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), KIT = require('../../witness_kit/paths.js'), { Witness } = require('../../witness_kit/contract.js'), ROOT = KIT.ootb(), J = JSON.stringify;
@@ -46,9 +47,12 @@ const server = http.createServer((q, r) => {
   r.writeHead(200, { 'Content-Type': MIME[path.extname(u)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(b);
 }), HIT = {};
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
-const open = async (cx, rel) => { const p = await cx.newPage(); p.logs = []; p.errs = []; p.on('console', m => { const t = m.text(); if (t[0] === '§') p.logs.push(t); }); p.on('pageerror', e => p.errs.push(String(e))); await p.goto(url + rel, { waitUntil: 'load', timeout: 180000 }); return p; };
-const signIn = async (p, client, user) => {
+const open = async (cx, rel) => { const p = await cx.newPage(); p.logs = []; p.errs = []; p.on('console', m => { const t = m.text(); if (t[0] === '§') p.logs.push(t); }); p.on('pageerror', e => p.errs.push(String(e))); let navs = 0; p.on('framenavigated', f => { if (f === p.mainFrame() && navs++ && !f.url().includes('#')) out('  §CABLING_NAV the page went to ' + f.url().replace(url, '') + ' by itself · last log ' + p.logs.slice(-2).join(' | ').slice(0, 300)); }); await p.goto(url + rel, { waitUntil: 'load', timeout: 180000 }); return p; };
+/** Signs in. The page sometimes loads itself again just then (seen about one time in four, §CABLING_NAV says it): signed in once more, and not a third time. */
+const signIn = (p, client, user) => signInOnce(p, client, user).catch(async e => { if (!/context was destroyed/.test(e.message)) throw e; await sleep(3000); return signInOnce(p, client, user); });
+const signInOnce = async (p, client, user) => {
   await p.waitForFunction(() => { const c = document.querySelector('#idmp-login-clients'); return c && c.children.length > 0; }, null, { timeout: 120000 });
+  await sleep(800); const C = "#idmp-login-clients .idmp-login-user:has(.nm:text-is('" + client + "'))"; if (!await p.locator(C).isVisible() && await p.locator('#idmp-login-tenants-back').isVisible()) await p.click('#idmp-login-tenants-back');   // the page opens on the tenant used last
   await p.click("#idmp-login-clients .idmp-login-user:has(.nm:text-is('" + client + "'))"); await p.click("#idmp-login-users .idmp-login-user:has(.nm:text-is('" + user + "'))"); await p.click('#idmp-login-ok');
   await p.waitForFunction(() => window.APP && window.APP.roleId != null && window.__crud && document.querySelector('#idmp-login').style.display === 'none', null, { timeout: 60000 }); await p.evaluate(() => new Promise(ok => window.__crud.withSidecar ? window.__crud.withSidecar(ok) : ok())); await sleep(3000); return p; };
 /** A new browser profile that holds the pushed project, signed in at the ERP page. */
