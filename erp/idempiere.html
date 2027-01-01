@@ -5922,7 +5922,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   }
   // ProcessParameterPanel.processDependencies :1088 - a lookup whose AD_Val_Rule names another parameter (C_DocType.DocBaseType='@ReplenishmentCreate@') is re-queried when that parameter changes
   function _procRuleWhere(code, vals) {
-    var open = false, w = String(code || '').replace(/@([A-Za-z0-9_]+)@/g, function (m, n) { if (vals && vals[n] != null) return String(vals[n]).replace(/'/g, "''"); open = true; return m; });
+    var open = false, w = String(code || '').replace(/@(#?[A-Za-z0-9_]+)@/g, function (m, n) { var g = n.charAt(0) === '#' ? _resolveDefault(m) : ''; if (g !== '') return g.replace(/'/g, "''"); if (vals && vals[n] != null) return String(vals[n]).replace(/'/g, "''"); open = true; return m; });
     return open ? null : w;
   }
   function _procTableDirSelect(pp, dflt, orderBy, ruleCode, getVals) {
@@ -6105,10 +6105,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         inp.value = defaults[pp.columnName];
       } else if (Number(pp.ad_reference_id) === 18 && pp.ad_reference_value_id != null) {
         // Table reference (WTableDirEditor over MLookupFactory.getLookup_Table): the AD_Ref_Table's key column of its table, identifiers shown, its OrderByClause kept.
-        var rt = _sqlRows("SELECT k.columnname AS kc, o.orderbyclause AS ob, lower(t.tablename) AS tn FROM ad_ref_table o JOIN ad_table t ON t.ad_table_id=o.ad_table_id JOIN ad_column k ON k.ad_column_id=o.ad_key WHERE o.ad_reference_id=" + Number(pp.ad_reference_value_id))[0];
+        var rt = _sqlRows("SELECT k.columnname AS kc, o.orderbyclause AS ob, o.whereclause AS w, lower(t.tablename) AS tn FROM ad_ref_table o JOIN ad_table t ON t.ad_table_id=o.ad_table_id JOIN ad_column k ON k.ad_column_id=o.ad_key WHERE o.ad_reference_id=" + Number(pp.ad_reference_value_id))[0];
         if (rt && String(rt.kc).toLowerCase() === String(pp.columnName).toLowerCase()) {
           var ob = rt.ob ? String(rt.ob).replace(new RegExp('^' + rt.tn + '\\.', 'i'), '').replace(/\b[A-Za-z_]+\./g, '') : null;
-          inp = _procTableDirSelect(pp, defaults[pp.columnName], ob);
+          inp = _procTableDirSelect(pp, defaults[pp.columnName], ob, rt.w, curVals);   // the reference's own WhereClause restricts the list (MLookupFactory.getLookup_Table :580-596)
         }
       } else if (Number(pp.ad_reference_id) === 19) {
         // FS-9 (bim-compiler prompts/ERP_FIRST_SETUP_GUIDE.md §FS2i — Witness: W-ERP-FIRST-SETUP S24b). TableDir =
@@ -6176,7 +6176,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         return;
       }
       console.log('§PROC_PARAM_VALIDATE proc=' + proc.AD_Process_ID + ' ok required=[' + v.required.join(',') + '] supplied=[' + v.supplied.join(',') + ']');
-      var recId = _procRecord ? _procRecord.recordId : undefined, extra = _procExtra, opt = rep ? rep.values() : null, noType = job.missing(); if (noType) { err.textContent = noType; console.log('§PROC_JOB no notification type → REJECTED (no dispatch)'); return; }
+      var recId = _procRecord ? _procRecord.recordId : undefined, extra = _procExtra, opt = rep ? Object.assign(rep.values(), { info: instance.readForm().info }) : null, noType = job.missing(); if (noType) { err.textContent = noType; console.log('§PROC_JOB no notification type → REJECTED (no dispatch)'); return; }
       if (job.isJob()) { _procExtra = null; AdProcessOptions.runJob(H, proc, job.type(), instance.record, function (done) { runProcess(proc, params, recId, { extra: extra, done: done }, opt); }, opt); return; }
       instance.record(opt, function () { runProcess(proc, params, recId, null, opt); });   // the run's AD_PInstance (unnamed) is written first, as legacy does
     });
