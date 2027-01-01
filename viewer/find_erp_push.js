@@ -160,9 +160,10 @@
     }
     function _surfaceExistingOrder(set) {
       if (!elErpOpen || !set || !set.size) return;
+      var building = _projectOf(_ownLabel(set));   // the project this selection belongs to
       if (_served()) {   // served: re-show this session's legacy link, never the Kernel one
-        var lg = _linked[A.activeBuilding];
-        if (lg && lg.route === 'legacy') _showOrderLink(A.activeBuilding, lg.id, lg.url, 'legacy', 'open it in iDempiere');
+        var lg = _linked[building];
+        if (lg && lg.route === 'legacy') _showOrderLink(building, lg.id, lg.url, 'legacy', 'open it in iDempiere');
         else console.log('[RP-C] §PROJ_LINK_LABEL skipped reason=served-no-legacy-id route=existing');
         return;
       }
@@ -171,15 +172,15 @@
         if (!db || mySet !== D.getLastSelSet()) return;  // db not available, or selection moved on
         var pid = null;
         try {
-          var r = db.exec("SELECT C_Project_ID FROM C_Project WHERE Value=?", [A.activeBuilding]);
+          var r = db.exec("SELECT C_Project_ID FROM C_Project WHERE Value=?", [building]);
           pid = (r.length && r[0].values.length) ? r[0].values[0][0] : null;
         } catch (e) { return; }
         if (pid == null) return;                          // building not folded yet → keep create-push as-is
         var url = '../erp/idempiere.html?client=garden&window=130&record=' + encodeURIComponent(pid);
-        _showOrderLink(A.activeBuilding, pid, url, 'existing', 'open it (no need to push again)');
+        _showOrderLink(building, pid, url, 'existing', 'open it (no need to push again)');
         var btn = document.getElementById('find-erp-btn');
         if (btn) btn.title = 'Already a Project Order — use the “open ↗” link. Pushing a different selection replaces its lines';
-        console.log('[RP-C] §PROJ_LINK_EXISTING building="' + A.activeBuilding + '" project=' + pid + ' url=' + url);
+        console.log('[RP-C] §PROJ_LINK_EXISTING building="' + building + '" project=' + pid + ' url=' + url);
       }).catch(function () { /* additive — never impact Find */ });
     }
     // §2026-07-04 thread A ("zoom to iDempiere" from Room/storey) — a Building already compiles onto a real
@@ -413,17 +414,32 @@
     // pushBasis(set): the rows the push folds (bim-compiler prompts/CLI_ERP_IVR.md §32 F1) — ONE place, used by the push and by the Find bar's cost.
     // the programme the viewer already holds (prompts/CAPEX_DASHBOARD.md §5.5 R1-f): the active schedule in the building db, if any — the order then carries the
     // Gantt's own dates, one task per bar, rows split per bar; none → the fold writes no dates (NO_4D_SCHEDULE). Never a computed schedule.
+    // Elements that state their own steps (common/work_steps.js, bim-compiler prompts/datacentre_cabling.md §B7.3) are ordered step by step, in a project of their own beside the building's:
+    //   picked alone, `own` is its name; picked with others they are left out of the building's project and counted (`apart`), so nothing is ordered twice.
+    function _discLabel(d) { return typeof global.friendlyDisc === 'function' ? global.friendlyDisc(d) : d; }
+    function _ownSteps(set) {
+      var W = global.WorkSteps, s = W && A.db && set && set.size ? W.split(A.db, Array.from(set)) : null;
+      return s && { steps: s.steps, rest: s.rest, W: W };
+    }
+    function _ownLabel(set) { var st = _ownSteps(set); return st && !st.rest.length ? st.W.priced(A.db, st.steps, {}, _discLabel).label : null; }
+    function _projectOf(own) { return A.activeBuilding + (own ? ' · ' + own : ''); }
     function _pushBasis(set, opts) {
-      var PF = global.ProjFold, sched4D = null;
+      var PF = global.ProjFold, sched4D = null, st = _ownSteps(set), apart = null;
+      if (st) {
+        var sp = st.W.priced(A.db, st.steps, global.RATES || {}, _discLabel);
+        if (!st.rest.length) return { sched4D: sp.schedule, priced: { capped: false, elements: sp.elements, rows: sp.rows, parts: sp.schedule.tasks.length }, own: sp.label };
+        apart = { n: sp.elements, label: sp.label }; set = new Set(st.rest);
+      }
       try { sched4D = (PF && PF.scheduleFromDb && A.db) ? PF.scheduleFromDb(A.db, global._4dTemplate || null, global.ScheduleAuthor) : null; } catch (e) { sched4D = null; console.log('[RP-C] §PROJ_PUSH_SCHEDULE_ERR ' + e.message); }
       if (_CENTS_BREAK === 'nosplit') sched4D = null;   // W-FIND-CENTS falsifier: the bar ignores the schedule (must FAIL B2)
       var priced = D.selectionPriced(set, opts);   // the whole selection first: keeps _selectionPriced's size cap (a capped result is refused below, as before)
       if (sched4D && priced && !priced.capped && priced.rows.length)
         priced = PF.pricedPerTask(Array.from(set), sched4D, function (sub) { return D.selectionPriced(new Set(sub), opts); });
-      return { sched4D: sched4D, priced: priced };
+      return { sched4D: sched4D, priced: priced, apart: apart };
     }
     // elements whose rate is not set (row.unpriced: a civil discipline or a class whose rate row states no price): billed 0, and said wherever their cost is
-    function _notSet(rows) { return rows.reduce(function (s, r) { return s + (r.unpriced ? r.count : 0); }, 0); }
+    //   an element ordered step by step has several rows and counts once
+    function _notSet(rows) { var seen = {}; return rows.reduce(function (s, r) { if (!r.unpriced) return s; if (r.item == null) return s + r.count; if (seen[r.guids[0]]) return s; seen[r.guids[0]] = 1; return s + 1; }, 0); }
     // basisAmount(set): what the push would post for this selection — ProjFold.lineAmounts over the push's own rows (§32 F1); null = nothing to price; capped = too large
     function _basisAmount(set, opts) {
       var PF = global.ProjFold; if (!PF || !PF.lineAmounts || !set || !set.size) return null;
@@ -438,8 +454,8 @@
         var d = dBy[l.product]; if (!d) { d = dBy[l.product] = { cls: l.product, unit: l.rows[0].unit, rate: l.rate, qty: 0, amount: ZERO }; dOrder.push(l.product); }
         d.qty += l.qty; d.amount = d.amount.add(l.amount);
       });
-      p.rows.forEach(function (r) { if (!r.rate) unpriced[r.cls] = (unpriced[r.cls] || 0) + r.count; });   // a class billed at rate 0 (the pack lists none, or lists 0) is named, never guessed at
-      return { capped: false, elements: p.elements, notSet: notSet, totalExact: LA.total.toString(), lines: LA.lines.length, tasks: b.sched4D ? b.sched4D.tasks.length : 0,
+      p.rows.forEach(function (r) { var k = r.product ? r.product.value : r.cls; if (!r.rate) unpriced[k] = (unpriced[k] || 0) + r.count; });   // a class billed at rate 0 (the pack lists none, or lists 0) is named, never guessed at
+      return { capped: false, elements: p.elements, notSet: notSet, apart: b.apart || null, totalExact: LA.total.toString(), lines: LA.lines.length, tasks: b.sched4D ? b.sched4D.tasks.length : 0,
         detail: dOrder.map(function (k) { var d = dBy[k]; return { cls: d.cls, unit: d.unit, rate: d.rate, qty: Math.round(d.qty * 1000) / 1000, amount: d.amount.toString() }; }), unpriced: unpriced };
     }
     // the order currency's precision (C_Currency.StdPrecision), found as the fold finds the currency (ISO_Code, else CurSymbol: 'RM' -> MYR), read once from the ERP db the push opens; null = not known yet / not found
@@ -462,8 +478,10 @@
       var set = D.getLastSelSet();
       if (!set || !set.size) { _pushReject('Select something to push to ERP'); return; }
       if (!window.ProjFold) { _pushReject('ERP push engine not loaded'); console.log('[RP-C] §PROJ_PUSH_DEFER ProjFold absent'); return; }
-      var building = A.activeBuilding;
-      var basis = _pushBasis(set), sched4D = basis.sched4D, priced = basis.priced;
+      var basis = _pushBasis(set), sched4D = basis.sched4D, priced = basis.priced, building = _projectOf(basis.own), apart = basis.apart;
+      if (apart) console.log('[RP-C] §PROJ_PUSH_APART n=' + apart.n + ' label="' + apart.label + '"');
+      var apartText = apart ? ' · ' + apart.n + ' ' + apart.label + ' items are ordered apart: pick ' + apart.label + ' alone' : '';
+      if (apart) { set = new Set(_ownSteps(set).rest); }   // the project's Note holds what its lines hold
       console.log('[RP-C] §PROJ_PUSH_SCHEDULE ' + (sched4D ? 'from=' + sched4D.source + ' tasks=' + sched4D.tasks.length + ' start=' + sched4D.start + ' parts=' + (priced && priced.parts) : 'none → NO_4D_SCHEDULE'));
       // no priced rows = nothing costable (e.g. a single element, or an old-schema model whose transforms
       // carry no bbox sizes). Say so + a low cue, instead of looking like the push silently did nothing.
@@ -537,7 +555,7 @@
           console.log('[RP-C] §PROJ_PUSH_PERSIST opfs=' + ok + ' store=bim_project_orders.db');
           var revised = ctrl ? Number(ctrl.contract.revised) : Number(r.plannedAmt), notSet = _notSet(priced.rows);
           if (A.status) A.status.textContent = 'Project Order: ' + r.created.lines + ' lines · contract ' + D.cur() + ' ' +
-            revised.toLocaleString(undefined, { maximumFractionDigits: 0 }) + (notSet ? ' · rate not set for ' + notSet + ' elements' : '') + (ok ? ' (saved)' : '');
+            revised.toLocaleString(undefined, { maximumFractionDigits: 0 }) + (notSet ? ' · rate not set for ' + notSet + ' elements' : '') + apartText + (ok ? ' (saved)' : '');
           // BIM→Project (find-erp-deeplink): surface the created record's deep-link at the ERP spot. The OPFS
           // store above is overlaid onto GardenWorld at iDempiere boot (bim_orders_overlay.js), so this URL
           // lands on the real C_Project (window 130) AFTER the standard GW login (role/access kept by design).
@@ -547,7 +565,9 @@
             _pushSfx('erp_pushed');   // happy chime — Project Order folded + deep-link ready
             console.log('[RP-C] §PROJ_PUSH_LINK project=' + r.projectId + ' order=' + (r.orderId || '-') + ' url=' + url);
           }
-          return _pushLegacy(db, building);   // §8.6 P5: the local fold is done and persisted — now the real iDempiere (if there is a target)
+          // the real iDempiere finds a line by phase, product and task (erp_rest_push.js): the second item of one step would be taken for the first. Until it reads the tag (§B7 part 5) these are not sent, and it is said
+          if (basis.own) { console.log('[RP-C] §PROJ_PUSH_LEGACY_SKIP project="' + building + '" reason=tagged-lines'); var to = _legacyTarget(); if (to && to.base && A.status) A.status.textContent += ' · not sent to iDempiere'; return; }
+          return _pushLegacy(db, building).then(function (sent) { if (sent && apart && A.status) A.status.textContent += apartText; return sent; });   // §8.6 P5: the local fold is done and persisted — now the real iDempiere (if there is a target)
         });
       }).catch(function (e) { _pushReject('Project Order push failed: ' + (e && e.message)); console.log('[RP-C] §PROJ_PUSH_ERR ' + (e && e.stack || e)); });
     }
@@ -555,7 +575,7 @@
     // › ERP: when the selection's model already has a linked Project Order (_linked, above) ask "Push again?" first; Cancel = nothing runs, Push again = _pushToErpNow unchanged.
     // ONE place for both routes: the legacy iDempiere push is the tail of _pushToErpNow.
     function _pushToErp() {
-      var set = D.getLastSelSet(), building = A.activeBuilding, lk = _linked[building];
+      var set = D.getLastSelSet(), building = _projectOf(_ownLabel(set)), lk = _linked[building];
       if (!set || !set.size || !lk) return _pushToErpNow();
       console.log('[RP-C] §PROJ_PUSH_AGAIN_ASK project=' + lk.id + ' model="' + building + '" route=' + lk.route);
       return Promise.resolve((D.askPushAgain || _askPushAgainDom)({ label: building + ' #' + lk.id, project: lk.id, route: lk.route })).then(function (yes) {

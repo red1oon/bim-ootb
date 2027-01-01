@@ -2427,8 +2427,12 @@ function setupPanels(A) {
         fill: function(raw) {
           var R = window.RATES || {}, M = raw.materials || {}, unset = {};
           Object.keys(R).forEach(function(c) { if (R[c] && R[c].rate == null && !M[c]) unset[c] = { rate: null, unit: R[c].unit, desc: R[c].desc }; });
-          raw.materials = Object.assign(unset, M);
-          return raw;
+          // and the steps the open file's elements state (common/work_steps.js): a service has a rate of its own
+          var done = function() { raw.materials = Object.assign(unset, M); return raw; };
+          if (!A.db || !A.lazy) return done();
+          return A.lazy('worksteps').then(function() {
+            window.WorkSteps.services(A.db).forEach(function(s) { if (!M[s.key]) unset[s.key] = { rate: null, unit: s.unit, desc: friendlyDisc(s.disc) + ' ' + s.step }; });
+          }).catch(function(e) { console.warn('§RATE_EDIT_STEPS ' + (e && e.message)); }).then(done);
         } },
       { id: '4d_template', label: '4D Schedule Template (phases, durations)', url: 'rates/4D_template.json', storageKey: 'json_4d_template' },
       { id: 'sequence_rules', label: '4D Sequence & Labour Rules', url: 'rates/sequence_rules.json', storageKey: 'json_sequence_rules' },

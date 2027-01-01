@@ -238,7 +238,8 @@ async function initViewer() {
         // ERP-push block, extracted from navigate_find.js. Must load BEFORE navigate_find.js — its
         // init() calls FindErpPush.create() at closure-build time (honest §ERP_PUSH_MODULE_ABSENT
         // no-op if missing, but then every › ERP surface is inert).
-        'find_erp_push.js?v=bc9be67d',
+        '../common/work_steps.js?v=6b71dd7c',   // the steps an element states, priced for the order: read by find_erp_push.js
+        'find_erp_push.js?v=b1b8a888',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
@@ -249,7 +250,7 @@ async function initViewer() {
         'nf_ui_history.js?v=95c4a87e',
         'nf_tree_lens.js?v=5bc75a3b',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=9398260e',
+        'nf_highlight_cost.js?v=415aa77c',
         'nf_room.js?v=3f602c75',
         'nf_trees.js?v=2b47ec78',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
@@ -1562,6 +1563,8 @@ async function initViewer() {
     // mission (viewer/task_mission.js loadMission), never for a pick mission
     tasks: { src: ['route_line.js?v=451335d6', 'task_mission.js?v=1e1e1c04'],
       init: function() { window.setupRouteLine(APP); window.setupTaskMission(APP); }, ready: function() { return !!(APP.loadMission && APP.drawRoutePoints); } },
+    // the rate editor (viewer/panels.js) lists the steps the open file's elements state; Find loads the same file with its own list above
+    worksteps: { src: ['../common/work_steps.js?v=6b71dd7c'], ready: function() { return !!window.WorkSteps; } },
     sitetasks: { src: ['task_arrival.js?v=c730e031', 'task_form.js?v=b96f6ead'], ready: function() { return !!(window.TaskArrival && window.TaskForm); } },
     // SHARD: the WAREHOUSE shard - the pick walk (route verb + lens). Boot keeps only its data gate (viewer/panels.js §WH_GATE, one query); loaded through APP.shard('warehouse', why) on the pill's tap,
     // a pick mission (task_mission.js / HQ's prepare, mission_processor.js) or the Menu's "Do you want to start picking?" yes. A model without bins never requests it.

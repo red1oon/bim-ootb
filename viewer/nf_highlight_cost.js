@@ -494,7 +494,7 @@
       var t0 = Date.now(), p = _erpPush && _erpPush.basisAmount ? _erpPush.basisAmount(set) : null;
       if (!p) return null;
       if (p.capped) { console.log('[RP-C] §FIND_COST_SKIP elems=' + p.elements + ' > cap=' + _SELCOST_CAP); return { capped: true, elements: p.elements, cost: 0, cur: _cur(), pack: _pack() }; }
-      return { capped: false, elements: p.elements, notSet: p.notSet, costExact: p.totalExact, lines: p.lines, tasks: p.tasks, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
+      return { capped: false, elements: p.elements, notSet: p.notSet, apart: p.apart, costExact: p.totalExact, lines: p.lines, tasks: p.tasks, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
     }
     // ── §COST_ONE_BASIS (owner 2026-11-22): the cost of a model is rate x quantity in the rate's own unit, ONE function. Every readout
     // that shows a model/selection cost (the Find bar, the > ERP push, Ask "total cost") goes through here: _pushBasis -> ProjFold.lineAmounts.
@@ -503,7 +503,7 @@
     A.costBasis = function (set) {
       var t0 = Date.now(), p = _erpPush && _erpPush.basisAmount ? _erpPush.basisAmount(set, { uncapped: true }) : null;
       if (!p) return null;
-      return { exact: p.totalExact, elements: p.elements, notSet: p.notSet, lines: p.lines, tasks: p.tasks, detail: p.detail, unpriced: p.unpriced, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
+      return { exact: p.totalExact, elements: p.elements, notSet: p.notSet, apart: p.apart, lines: p.lines, tasks: p.tasks, detail: p.detail, unpriced: p.unpriced, cur: _cur(), pack: _pack(), ms: Date.now() - t0 };
     };
     A.costText = function (cur, exact) {
       if (!_erpPush) return Promise.resolve(cur + ' ' + exact);
@@ -533,6 +533,7 @@
           if (NF._lastSelSet !== set) return;   // the selection moved on while the precision was read
           var txt = _erpPush.centsText(res.cur, res.costExact, prec), ns = res.notSet;
           el.textContent = ns && ns === res.elements ? 'rate not set' : txt + (ns ? ' · rate not set for ' + ns : '');   // never a silent 0
+          if (res.apart) el.textContent += ' · ' + res.apart.n + ' ' + res.apart.label + ' apart';   // ordered in a project of their own (find_erp_push.js _pushBasis)
           console.log('[RP-C] §FIND_COST scope="' + (scopeLabel || '') + '" elements=' + res.elements + (ns ? ' rateNotSet=' + ns : '') + ' cost=' + txt.replace(/^\S+\s/, '').replace(/,/g, '') +
             ' costExact=' + res.costExact + ' basis=' + (res.tasks ? 'tasks:' + res.tasks : 'none') + ' lines=' + res.lines + ' precision=' + prec + ' cur=' + res.cur + ' pack=' + res.pack + ' ms=' + res.ms);
         };

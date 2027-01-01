@@ -8,7 +8,7 @@
 //   K2 a file without the tables: no Cable button, the three others there, no line about cables in the log
 //   K3 a file with routes and NO rooms: the axis is reached under the name Cable, no room is made, no needless button
 //   K4 rooms named but without volumes: {Room | Cable}, both lists work
-//   K5 (CABLE_DB=/path, a real file; starts as soon as its first parts stand, a large one takes long in software GL) counts and sums against its rows, and N picks spread over them; only counts are printed, never a name
+//   K5 (CABLE_DB=/path, a real file, all of it drawn; CABLE_EARLY=1 starts as soon as its first parts stand) counts and sums against its rows, and N picks spread over them; only counts are printed, never a name
 // Clearing: another pick leaves one line; another sub-mode, another axis and closing the panel leave none, and the scene (visibility, opacity, x-ray) is then what it was before the pick.
 // Red controls, run every time, each MUST make its own check fail: wrongrun (draws another cable) · always (the button without the tables) · noclear (the line stays when the panel closes) · noend (the metres left at each end are forgotten)
 // INCONCLUSIVE, never PASS: no Duplex, the page never ready, or a red control that could not be put in. Env: BUILDINGS_DIR · CABLE_DB · CABLE_PICKS (default 6) · LOAD_MS
@@ -90,7 +90,7 @@ async function session(browser, name, serve, brk, fn) {
       if (src.split(B[1]).length !== 2) { h.cannot = 'the broken text is not in ' + B[0] + ' once'; return h; }
       await page.route((u) => u.pathname.endsWith('/' + B[0]), (r) => { h.put = true; r.fulfill({ contentType: 'text/javascript', body: src.replace(B[1], () => B[2]) }); }); }
     await page.goto(srv.page('viewer/viewer.html'), { waitUntil: 'domcontentloaded', timeout: 60000 });
-    const ready = await page.waitForFunction((early) => { const A = window.APP; return !!(A && A.db && A.guidMap && Object.keys(A.guidMap).length && (A.streaming === false || early)); }, name === 'K5', { timeout: LOAD_MS, polling: 500 }).then(() => true, () => false);
+    const ready = await page.waitForFunction((early) => { const A = window.APP; return !!(A && A.db && A.guidMap && Object.keys(A.guidMap).length && (A.streaming === false || early)); }, name === 'K5' && !!process.env.CABLE_EARLY, { timeout: LOAD_MS, polling: 500 }).then(() => true, () => false);
     if (!ready) { h.cannot = 'the page was not ready in ' + LOAD_MS + ' ms (streaming=' + await page.evaluate(() => String(window.APP && APP.streaming) + ' db=' + !!(window.APP && APP.db)).catch(() => '?') + ')'; return h; }
     await sleep(1500);
     await fn(h);
@@ -100,7 +100,7 @@ async function session(browser, name, serve, brk, fn) {
 }
 
 // ── the person's hands and eyes ──
-const openFind = async (page) => { await page.keyboard.press('f'); await page.waitForSelector('#find-axis-toggle', { state: 'visible', timeout: 30000 }); await sleep(600); };
+const openFind = async (page) => { await page.keyboard.press('f'); await page.waitForSelector('#find-axis-toggle', { state: 'visible', timeout: process.env.CABLE_DB ? 150000 : 30000 }); await sleep(600); };
 const axis = (page) => page.evaluate(() => { const b = document.getElementById('find-axis-toggle'); return { key: b.getAttribute('data-axis'), name: b.querySelectorAll('span')[1].textContent }; });
 const seenAxes = async (page) => { const s = []; for (let i = 0; i < 6; i++) { const a = await axis(page); if (s.some((x) => x.key === a.key)) break; s.push(a); await page.click('#find-axis-toggle'); await sleep(350); } return s; };
 const toAxis = async (page, key) => { for (let i = 0; i < 6; i++) { if ((await axis(page)).key === key) return true; await page.click('#find-axis-toggle'); await sleep(400); } return false; };
