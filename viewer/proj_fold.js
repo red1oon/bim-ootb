@@ -609,6 +609,14 @@ function _scalar(db, sql, params) {
   function lineKey(r) { var it = _item(r); return productKey(r) + (it == null ? '' : '\u001f' + it + '\u001f'); }
   // a stored line's description: a tag, or the text the fold writes for a class ("… · 12 ea · per M2", "12 ea · discipline ROAD"), which changes with the count
   function isTag(description) { return !!description && !/(^| · )\d+ ea · (discipline |per )/.test(String(description)); }
+  // the reading side of lineKey (bim-compiler prompts/datacentre_cabling.md §B7.6; Witness: W-ZOOM-LINE): the elements the keys of stored lines stand for, among `within`, the ones the project was made of (none given = the whole model).
+  // A key with a tag = the element of that name, or of that name and guid where two share it (common/work_steps.js writes it so); any other key = the elements the fold gives that key.
+  function elementsOf(db, keys, within) {
+    var products = new Set(), tags = new Set();
+    keys.forEach(function (k) { var p = String(k).split('\u001f'); if (p.length > 1 && isTag(p[1])) tags.add(p[1]); else products.add(p[0]); });
+    var r = within && within.length ? db.exec('SELECT guid, ifc_class, discipline, element_name FROM elements_meta WHERE guid IN (SELECT value FROM json_each(?))', [JSON.stringify(within)]) : db.exec('SELECT guid, ifc_class, discipline, element_name FROM elements_meta');
+    return (r.length ? r[0].values : []).filter(function (v) { var n = v[3] || v[0]; return products.has(productKey({ cls: v[1], disc: v[2] })) || tags.has(n) || tags.has(n + ' ' + v[0]); }).map(function (v) { return v[0]; });
+  }
   function lineQty(q) { return Math.round(q * 1000) / 1000; }
   // rows: pricedPerTask's rows (each with taskId when it is in a 4D task). Returns { lines:[{key, product, taskId, rate, qty, amount:BigDecimal, rows}], total:BigDecimal, share(row) -> BigDecimal }.
   // share(row) = the row's part of its line, amount × qty_row / Σ qty_line (10 dp), so any grouping of rows adds up to the lines' exact total.
@@ -639,7 +647,7 @@ function _scalar(db, sql, params) {
     return { rows: out, elements: elements, parts: order.length };
   }
 
-  var API = { _modelTag: _modelTag, _allocator: _allocator, foldProjectOrder: foldProjectOrder, foldAuthoredPhases: foldAuthoredPhases, scheduleFromDb: scheduleFromDb, scheduleFromRun: scheduleFromRun, pricedPerTask: pricedPerTask, lineKey: lineKey, isTag: isTag, lineQty: lineQty, lineAmounts: lineAmounts, BIM_BASE: BIM_BASE };
+  var API = { _modelTag: _modelTag, _allocator: _allocator, foldProjectOrder: foldProjectOrder, foldAuthoredPhases: foldAuthoredPhases, scheduleFromDb: scheduleFromDb, scheduleFromRun: scheduleFromRun, pricedPerTask: pricedPerTask, lineKey: lineKey, isTag: isTag, elementsOf: elementsOf, lineQty: lineQty, lineAmounts: lineAmounts, BIM_BASE: BIM_BASE };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else global.ProjFold = API;
 })(typeof self !== 'undefined' ? self : this);
