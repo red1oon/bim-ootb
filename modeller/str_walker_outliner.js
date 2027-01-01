@@ -252,7 +252,8 @@
       // §LOCAL-OPEN-EDITABLE (DXF2BIM architect review SEAM-6 / SEAM-7): a building .db opened from disk (not a native op-log .db: that one returns before __dwBuf is set) gets its OWN
       // editable instance, as a resident does (_forkEditable) and an .ifc open does (§IFC-OPEN-KEY-FIX / §IFC-OPEN-SEED-FIX). Before, it stayed read-only and its walks committed into whatever
       // key was active, e.g. a DXF convert session's ops ("GEOM_CUT parent 72 not found" on the kernel fold).
-      if (ok && window.__dwBuf && window.__dwBuf !== before) _forkLocal(name.replace(/\.(db|sqlite)$/i, ''));
+      // ok is false for a file with no wall and no column (trays only): opened all the same, as the .ifc open takes it.
+      if ((ok || window.__dwName === name) && window.__dwBuf && window.__dwBuf !== before) _forkLocal(name.replace(/\.(db|sqlite)$/i, ''));
     };
     fr.readAsArrayBuffer(file);
   }
@@ -789,6 +790,8 @@
     if (window.FileServices) { go(); return Promise.resolve(); }
     return new Promise(function (res) { var s = document.createElement('script'); s.src = 'file_services.js?v=f9f6f444'; s.onload = function () { go(); res(); }; s.onerror = function () { console.warn(TAG + ' §FILE-SERVICES FAIL file_services.js did not load: the file\'s services are not shown'); res(); }; document.head.appendChild(s); });
   }
+  // §CABLING (bim-compiler prompts/datacentre_cabling.md §B5): a .db that states its trays' ends is opened to be walked, so its own services are seen as a raw file's are
+  function _statesEnds(db) { try { return db.exec('SELECT 1 FROM port_boxes LIMIT 1').length > 0; } catch (e) { return false; } }
   function _seedArcEditable(O, key, geoBuf, geoIndex, how) {
     var settle = function (why) { if (window.__arcSeedDone) window.__arcSeedDone(why); };
     if (!(window.ArcEditable && window.__dwBuf && window.SQL && window.KernelOps && O && O.commitSeedGroup)) { settle('not-seedable'); return; }
@@ -853,7 +856,7 @@
           window.__gmSeedAudit[key] = r.geomap;
         }
         if (window.Bonsai && window.Bonsai.outliner) window.Bonsai.outliner.refresh();
-        if (how && how.raw) { var shown = _showFileServices(bdb, gdb, key); _seedStrWalk(O, key, r.structure); return shown; }
+        if ((how && how.raw) || _statesEnds(bdb)) { var shown = _showFileServices(bdb, gdb, key); _seedStrWalk(O, key, r.structure); return shown; }
         _seedStrWalk(O, key, r.structure);   // §8E-1b — overlay the walked STR skeleton (columns + girders) onto the laid ARC
       // §LOD400-STALL: a seed failure here used to be console.warn-only — easy to miss (no pageerror, no UI
       // hint) and the exact way Terminal silently never loaded any geometry. console.error makes it a loud,

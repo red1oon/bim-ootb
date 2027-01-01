@@ -1,4 +1,4 @@
-// Cuts a piece out of the ends file gen_joint_walk_ends.py makes: every part that has an end inside a window. A joint to a part outside it is dropped, so that end is open.
+// Cuts a piece out of the ends file tools/cabling/ends_from_ifc.py makes: every part that has an end inside a window. A joint to a part outside it is dropped, so that end is open.
 // usage: node gen_joint_walk_fixture.js <ends.json.gz> <out.json.gz> <parts wanted>      Spec: bim-compiler prompts/datacentre_cabling.md §B2
 'use strict';
 const fs = require('fs'), zlib = require('zlib');
