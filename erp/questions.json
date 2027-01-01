@@ -6,6 +6,7 @@
   {"question":"takes capex/adapters.js"},
   {"question":"takes capex/dash.js"},
   {"question":"takes capex/pa_tiles.js"},
+  {"question":"takes capex/plugin/capex_dashboard.mjs"},
   {"question":"takes capex/tiles.js"},
   {"question":"takes modeller/lib/pdfjs/pdf.min.js"},
   {"question":"takes modeller/lib/pdfjs/pdf.worker.min.js"},
