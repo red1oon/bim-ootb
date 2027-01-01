@@ -3,6 +3,7 @@
 #   runs.json: [{"id", "f": from, "t": to, "length": metres of ONE cable or null, "A": guid or null, "B": guid or null}]   A / B = the panel's element in --panels
 #     and, where the list states them (§B6.1b): "cables": how many cables the run is, "od_mm", "spec", "steps": [{"step", "seq", "qty", "unit", "done", "start", "finish"}]
 #   --neutral: no name of the project leaves: elements become Tray / Tray fitting / Panel n, runs are numbered.
+#   --building: the name every element carries (elements_meta.building, which the Viewer's Find reads and the Project Order is named by); default: Data Centre
 # Spec: bim-compiler prompts/datacentre_cabling.md §B5.1. The sources are opened read only; --out must not exist. READ the § lines after every run.
 # Coordinates: every *_db has its own origin (table site_normalization, world = file + offset). All that is written here is in the frame of --trays.
 import argparse, collections, json, os, shutil, sqlite3, sys
@@ -10,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ends_from_ifc
 ap = argparse.ArgumentParser()
 for a in ('trays', 'ifc', 'panels', 'runs', 'out'): ap.add_argument('--' + a, required=True)
-ap.add_argument('--neutral', action='store_true'); a = ap.parse_args()
+ap.add_argument('--neutral', action='store_true'); ap.add_argument('--building', default='Data Centre'); a = ap.parse_args()
 if os.path.exists(a.out): sys.exit('§CABLING_DB verdict=REFUSED %s exists already' % a.out)
 offset = lambda db: [db.execute("SELECT value FROM site_normalization WHERE key='offset_%s'" % k).fetchone()[0] for k in 'xyz']
 shutil.copyfile(a.trays, a.out); db = sqlite3.connect(a.out); pan = sqlite3.connect('file:%s?mode=ro' % a.panels, uri=True)
@@ -54,6 +55,8 @@ for n, r in enumerate(runs, 1):
     db.executemany('INSERT INTO cable_steps VALUES (?,?,?,?,?,?,?,?)', [(rid, x['step'], x['seq'], x['qty'], x['unit'], x['done'], x['start'], x['finish']) for x in r.get('steps', [])])
 db.execute('CREATE TABLE cable_panels (element_guid TEXT PRIMARY KEY, minX REAL, minY REAL, minZ REAL, maxX REAL, maxY REAL, maxZ REAL)')
 db.execute('INSERT INTO cable_panels SELECT m.guid, r.minX, r.minY, r.minZ, r.maxX, r.maxY, r.maxZ FROM elements_meta m JOIN elements_rtree r ON r.id=m.id WHERE m.guid IN (SELECT from_guid FROM cable_runs UNION SELECT to_guid FROM cable_runs)')      # a plain table: the browser's sqlite is not asked for an rtree
+if 'building' not in cols(db, 'elements_meta'): db.execute('ALTER TABLE elements_meta ADD COLUMN building TEXT')
+db.execute('UPDATE elements_meta SET building=?', (a.building,))
 db.execute('ALTER TABLE base_geometries RENAME TO component_geometries')      # the name the apps' own extractor gives the same table: what is written into the file later (modeller/cable_elements.js) has one place
 db.commit(); db.execute('VACUUM')
 n = {t: db.execute('SELECT COUNT(*) FROM ' + t).fetchone()[0] for t in ('elements_meta', 'port_elements', 'port_connections', 'port_boxes', 'cable_runs', 'cable_steps', 'cable_panels')}

@@ -2554,7 +2554,7 @@ function setupPanels(A) {
     // rows its cost came from (with ?rates=<pack>, the pack the Modeller priced with). The SAME editor the hub opens; nothing new is edited here.
     try { if (new URLSearchParams(location.search).get('edit') === 'rates') (function wait(n) {
       var pk = window.RATE_TEMPLATE_NAME, want = new URLSearchParams(location.search).get('rates');
-      if (!pk || (want && pk !== want)) { if (n < 240) setTimeout(function () { wait(n + 1); }, 250); else console.warn('§EDIT_RATES_LINK no pack loaded in 60 s (want ' + want + ')'); return; }
+      if (!pk || (want && pk !== want) || (!A.db && n < 60)) { if (n < 240) setTimeout(function () { wait(n + 1); }, 250); else console.warn('§EDIT_RATES_LINK no pack loaded in 60 s (want ' + want + ')'); return; }
       var e = _jsonRegistry.filter(function (x) { return /^rates_/.test(x.id); })[0];
       if (!e) { console.warn('§EDIT_RATES_LINK no rate-pack entry'); return; }
       _openJsonEditor(e); console.log('§EDIT_RATES_LINK opened pack=' + pk + ' entry=' + e.id + ' storage=' + e.storageKey);

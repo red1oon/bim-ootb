@@ -7205,7 +7205,7 @@ function _registerDiscRoster() {
 var _cableLoad = null;
 function _cabling() {
   const load = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => no(new Error(u + ' failed to load')); document.head.appendChild(s); });
-  _cableLoad = _cableLoad || load('../common/joint_walk.js?v=1f23a55a').then(() => load('../common/cable_route.js?v=a903c225')).then(() => load('../common/cabling_model.js?v=c1ae52a8')).then(() => load('cable_elements.js?v=35a5f729')).then(() => load('cable_walker.js?v=93d62fdb'));
+  _cableLoad = _cableLoad || load('../common/joint_walk.js?v=1f23a55a').then(() => load('../common/cable_route.js?v=a903c225')).then(() => load('../common/cabling_model.js?v=c1ae52a8')).then(() => load('cable_elements.js?v=4d9742ed')).then(() => load('cable_walker.js?v=93d62fdb'));
   return _cableLoad.then(() => window.CableWalker.open()).catch(e => { _cableLoad = null; console.warn('§CABLE-WALK load failed ' + (e && e.message)); setStat('Cabling could not be loaded: ' + (e && e.message)); });
 }
 // BUILDING-CLASS → disc-rule standard (mirrors rules_meta.building_class in each *_rules.db):
