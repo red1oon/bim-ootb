@@ -198,7 +198,7 @@
       // Same rule as ensureRooms' 'zero' state: only when the db has NO IfcSpace at all (real or curated RM_ are never
       // touched), compile from walls/doors with the SAME shared walker, into this handle AND the stashed buffer below.
       buf = _injectRoomsIfNone(db, buf, name, opts && opts.roomsFrom);
-      if (window.CableWalker) window.CableWalker.close();   // its panel belongs to the building it read (SPEC_REVIT_LENS §10.7)
+      if (window.CableWalker) window.CableWalker.close();   // its panel belongs to the building it read
       window.__dwBuf = buf; window.__dwName = name;
       // §NOGEO_COMPOSE (Modeller trigger — see the function's own doc above): compose geometry-less
       // aggregate-parents from their real IfcRelAggregates children NOW, so swbInit, the BOM-graph
