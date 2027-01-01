@@ -339,3 +339,18 @@ beside the sizes, in metres to the millimetre. They stay until the next measure 
 a drawing tool started on an empty page read a log that was not there yet (`designer_wall.js _live`; W-COLUMN-PAGE, one run in two). Diff reviewed: no fault found. **To land it:** `~/.cache/jasad_beta/easy2_all/verdicts.log` (every test its gate names, on the final commit): all PASS → `impact --changed --gate`, CI, merge, the live files. Not PASS: read it first.
 **After that, in order:** ~~those runs~~ · the `?v=` codes (`node scripts/gen_manifest.js --write modeller`; three new lazy files stand with `?v=00000000`, a fourth is in `bonsai_kernel.js`) · the swing of the library's doors, read from their source files by `harvest_library.js`, so that Swap hinges works on them and the plan knows them ·
 the View tab's face, where the Project Browser and Properties switches have their rows · Copy into wall and the Palette with a door that was turned over.
+
+### §10.7 What a second reader found before this batch went live, and the cabling walker with it (2027-01-01)
+Read by someone who had not written it. Each line: what went wrong, the rule now, the row that is red without it.
+| # | what went wrong | the rule now | proof |
+|---|---|---|---|
+| 1 | The cabling panel left open while another building was opened: "Yes, keep" wrote the first building's cables into the second one's log, "Save for the Viewer" into its file | The panel belongs to the building it read. Another building opened, or Clear, closes it and takes its lines off the screen | W-CABLE-WALKER W11 |
+| 2 | A wall drawn as load-bearing, unticked, then split: the second piece said Yes again, in the IFC too. And a mark put on one piece later showed on the other | A piece is written with what its wall says at that moment; after that each piece has its own mark | W-STRUCTURAL-MARK S16, S17 |
+| 3 | Measure pressed while Insert, Paste, Route or Sketch was on: one click set down a part and took a point. The same the other way round | One tool has the hand at a time: Measure puts away what is on, and any other tool puts Measure away | W-MEASURE M14, M15, over every tool of the page |
+| 4 | "Gap a joint may close" set to 0 walked with 1 m, while the panel and the saved file said 0 | 0 means 0: ends at one point or pushed into each other still join, no gap is closed | W-JOINT-WALK J5, two cases more |
+| 5 | Many walls selected on a large building: the log was read again for each of them (500 walls, 35,000 rows: half a second at every click) | The log is read once for a look, whatever is selected; a part that takes no mark ends the look | W-STRUCTURAL-MARK S18 (reads counted, not seconds) |
+| 6 | Measure went through the opened file's own trays and pipes and took the wall behind them, without a word | They are met like any other part, their corners and edges too | W-MEASURE M16 |
+| 7 | The Opening tool read the whole log and every shape again at each key typed | Once, until the log changes | W-WALL-OPENING O14 |
+| 8 | If the mark's file could not be loaded once, every export and drawing tool failed until the page was loaded again | The next press tries again | read in the code, no row: `modeller.html markLib` |
+A door turned over and then copied stands a little off (the same reader's seventh finding): §12's work, where a copy takes the turn with it.
+**Left open, older than this batch:** two other tools can still both be on (Insert, then Route); only Measure asks.
