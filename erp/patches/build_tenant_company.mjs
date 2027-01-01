@@ -37,32 +37,32 @@ const MORE = `m_storageonhand m_storagereservation m_costhistory m_attributeinst
 // GardenWorld's and were dropped at the bake (INSERT OR IGNORE). It is in TABLES
 const THERE = `c_order c_orderline c_ordertax c_invoice c_invoiceline c_invoicetax c_bpartner m_product m_product_category c_tax c_bp_customer_acct m_product_category_acct c_tax_acct c_validcombination c_elementvalue
  fact_acct ad_client ad_org ad_role ad_user ad_user_roles ad_role_orgaccess`.split(/\s+/);
-const OWN = { ad_preference: 'ad_user_id IS NULL' };   // the company's own defaults (the document type a window starts with); a user's rows are that user's screens
+const OWN = { ad_preference: (r) => r.ad_user_id == null };   // the company's own defaults (the document type a window starts with); a user's rows are that user's screens
 const NODE = { EV: 'c_elementvalue', OO: 'ad_org', PJ: 'c_project', SR: 'c_salesregion', MC: 'c_campaign' };   // AD_Tree.TreeType -> the table its AD_TreeNode rows name (MTree_Base.getNodeTableName); BP and PR have their own node tables
 const FACT = { 224: ['gl_journal', 'gl_journalline'], 319: ['m_inout', 'm_inoutline'], 323: ['m_movement', 'm_movementline'], 335: ['c_payment', null], 392: ['c_bankstatement', 'c_bankstatementline'], 472: ['m_matchinv', null], 735: ['c_allocationhdr', 'c_allocationline'] };   // 259 / 318 were moved in 2026
 
 const ALL = TABLES.concat(MORE).filter(Boolean), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tenant13-')), rawFile = path.join(tmp, 'raw.db');
 execFileSync(process.execPath, [path.join(ERP, 'idempiere_agent', 'migrate_agent.js')], { env: Object.assign({}, process.env, { ERP_PG_DB: PGDB, ERP_PG_CONTAINER: CONT, ERP_OUT: rawFile, ERP_TABLES: ALL.concat(THERE).join(',') }), stdio: ['ignore', 'pipe', 'inherit'] });
-const raw = new Database(rawFile, { readonly: true });
+const raw = new Database(rawFile, { readonly: true }), srcRows = (t) => { try { return raw.prepare(`SELECT * FROM "${t}" WHERE ad_client_id=${SRC}`).all(); } catch (e) { return []; } };   // a table that was not extracted: no row of it is carried
 const FK = {};
 execFileSync('docker', ['exec', CONT, 'psql', '-U', 'adempiere', '-d', PGDB, '-tA', '-F', '\t', '-c', `SELECT con.conrelid::regclass::text, a.attname, con.confrelid::regclass::text FROM pg_constraint con
  JOIN pg_attribute a ON a.attrelid=con.conrelid AND a.attnum=con.conkey[1] JOIN pg_namespace n ON n.oid=con.connamespace WHERE con.contype='f' AND n.nspname='adempiere' AND array_length(con.conkey,1)=1`], { maxBuffer: 1e8 })
   .toString().trim().split('\n').forEach((l) => { const [t, c, f] = l.split('\t'); (FK[t] = FK[t] || {})[c] = f; });
 // the twin as it boots: its columns, and its dictionary for the references without a foreign key
 const K = require(path.join(ERP, 'ws_kernel.js')), say = console.log; console.log = () => {}; K.shell({ skipOverlays: { 'ad_tenant_company_overlay.js': 1 } }); const db = (await K.load()).db; console.log = say;
-const twin = (sql) => { const r = db.exec(sql); return r.length ? r[0].values : []; };
-const AD = {}; twin(`SELECT lower(t.tablename), lower(c.columnname), c.ad_reference_id, (SELECT lower(x.tablename) FROM ad_ref_table rt JOIN ad_table x ON x.ad_table_id=rt.ad_table_id WHERE rt.ad_reference_id=c.ad_reference_value_id)
+const q = (sql) => { const r = db.exec(sql); return r.length ? r[0].values : []; };
+const AD = {}; q(`SELECT lower(t.tablename), lower(c.columnname), c.ad_reference_id, (SELECT lower(x.tablename) FROM ad_ref_table rt JOIN ad_table x ON x.ad_table_id=rt.ad_table_id WHERE rt.ad_reference_id=c.ad_reference_value_id)
  FROM ad_column c JOIN ad_table t ON t.ad_table_id=c.ad_table_id`).forEach(([t, c, r, v]) => {
   r = Number(r); const own = /_id$/.test(c) ? c.slice(0, -3) : null, to = (r === 18 || r === 30) && v ? v : r === 25 ? 'c_validcombination' : r === 35 ? 'm_attributesetinstance' : r === 31 ? 'm_locator' : r === 21 ? 'c_location' : (r === 19 || r === 30) ? own : null;
   if (to) (AD[t] = AD[t] || {})[c] = to; });
 const target = (t, c) => (c === 'ad_client_id' ? null : (FK[t] || {})[c] || (AD[t] || {})[c] || null);
-const ids = {}, owned = (t) => { if (!ids[t]) { let v = []; try { v = raw.prepare(`SELECT "${t}_id" v FROM "${t}" WHERE ad_client_id=${SRC}`).all(); } catch (e) { /* not extracted: no row of it is carried */ } ids[t] = new Set(v.map((r) => String(r.v))); } return ids[t]; };
+const ids = {}, owned = (t) => { if (!ids[t]) ids[t] = new Set(srcRows(t).map((r) => String(r[t + '_id']))); return ids[t]; };
 const up = (t, v) => (v != null && t && owned(t).has(String(v)) ? Number(v) + OFF : v);
 const lit = (v) => v == null ? 'NULL' : typeof v === 'number' ? String(v) : Buffer.isBuffer(v) ? "x'" + v.toString('hex') + "'" : "'" + String(v).replace(/'/g, "''").replace(/\r/g, "'||char(13)||'").replace(/\n/g, "'||char(10)||'") + "'";
 
 const out = [], log = [], gone = []; let total = 0;
 ALL.forEach((t) => {
-  const cols = twin(`PRAGMA table_info("${t}")`).map((r) => ({ name: String(r[1]).toLowerCase(), dflt: r[4] })), rows = raw.prepare(`SELECT * FROM "${t}" WHERE ad_client_id=${SRC}${OWN[t] ? ' AND ' + OWN[t] : ''}`).all();
+  const cols = q(`PRAGMA table_info("${t}")`).map((r) => ({ name: String(r[1]).toLowerCase(), dflt: r[4] })), rows = srcRows(t).filter(OWN[t] || (() => true));
   if (!cols.length || !rows.length) { gone.push(t + (cols.length ? '(no source row)' : '(no table here)')); return; }
   const have = new Set(cols.map((c) => c.name)), lost = Object.keys(rows[0]).filter((c) => !have.has(c) && rows.some((r) => r[c] != null)); if (lost.length) gone.push(t + '.' + lost.join('+') + '(no column here)');
   const keep = cols.filter((c) => c.name in rows[0] && (c.dflt != null || rows.some((r) => r[c.name] != null))).map((c) => c.name);
@@ -74,20 +74,19 @@ ALL.forEach((t) => {
     if (/^ad_treenode/.test(t) && (c === 'node_id' || c === 'parent_id')) return up(nodeT || treeOf[r.ad_tree_id], r[c]);
     if (t === 'ad_preference' && c === 'value') { const a = String(r.attribute).toLowerCase(), of = Object.keys(FK).filter((x) => FK[x][a])[0]; return up(of && FK[of][a], r[c]); }   // the id of the row the attribute names
     return up(target(t, c), r[c]); }));
-  const key = have.has(t + '_id') ? `${t}_id` : null, taken = key ? twin(`SELECT ${key} FROM "${t}" WHERE ${key} IN (${lines.map((l) => l[keep.indexOf(key)]).join(',')})`) : [];
+  const key = have.has(t + '_id') ? `${t}_id` : null, taken = key ? q(`SELECT ${key} FROM "${t}" WHERE ${key} IN (${lines.map((l) => l[keep.indexOf(key)]).join(',')})`) : [];
   if (taken.length) throw new Error(`§TENANT_BUILD STOP ${t}: ${taken.length} ids are taken here already (${taken.slice(0, 5)})`);
   for (let i = 0; i < lines.length; i += 200) out.push(`INSERT OR IGNORE INTO ${t} (${keep.map((c) => (/^(limit|order|group|default|index|values|to|from)$/.test(c) ? '"' + c + '"' : c)).join(',')}) VALUES\n` + lines.slice(i, i + 200).map((l) => '(' + l.map(lit).join(',') + ')').join(',\n') + ';');
   total += rows.length; log.push(`${t}=${rows.length}`);
 });
 // the references of the rows that are there
+const move = (t, c, to, and) => out.push(`UPDATE ${t} SET ${c}=${c}+${OFF} WHERE ad_client_id=${CL}${and || ''} AND ${c} IN (SELECT x.${to}_id-${OFF} FROM ${to} x WHERE x.ad_client_id=${CL});`);
 const moved = []; let seen = 0;
-THERE.forEach((t) => Object.keys(raw.prepare(`SELECT * FROM "${t}" LIMIT 1`).get() || {}).forEach((c) => {
-  const to = target(t, c); if (!to || !twin(`PRAGMA table_info("${t}")`).some((r) => String(r[1]).toLowerCase() === c)) return;
-  const n = raw.prepare(`SELECT "${c}" v FROM "${t}" WHERE ad_client_id=${SRC}`).all().filter((r) => r.v != null && owned(to).has(String(r.v))).length; if (!n) return;
-  out.push(`UPDATE ${t} SET ${c}=${c}+${OFF} WHERE ad_client_id=${CL} AND ${c} IN (SELECT x.${to}_id-${OFF} FROM ${to} x WHERE x.ad_client_id=${CL});`); seen += n; moved.push(t + '.' + c); }));
-Object.entries(FACT).forEach(([id, [h, l]]) => {
-  out.push(`UPDATE fact_acct SET record_id=record_id+${OFF} WHERE ad_client_id=${CL} AND ad_table_id=${id} AND record_id IN (SELECT x.${h}_id-${OFF} FROM ${h} x WHERE x.ad_client_id=${CL});`);
-  if (l) out.push(`UPDATE fact_acct SET line_id=line_id+${OFF} WHERE ad_client_id=${CL} AND ad_table_id=${id} AND line_id IN (SELECT x.${l}_id-${OFF} FROM ${l} x WHERE x.ad_client_id=${CL});`); });
+THERE.forEach((t) => Object.keys(srcRows(t)[0] || {}).forEach((c) => {
+  const to = target(t, c); if (!to || !q(`PRAGMA table_info("${t}")`).some((r) => String(r[1]).toLowerCase() === c)) return;
+  const n = srcRows(t).filter((r) => r[c] != null && owned(to).has(String(r[c]))).length; if (!n) return;
+  move(t, c, to); seen += n; moved.push(t + '.' + c); }));
+Object.entries(FACT).forEach(([id, [h, l]]) => { move('fact_acct', 'record_id', h, ` AND ad_table_id=${id}`); if (l) move('fact_acct', 'line_id', l, ` AND ad_table_id=${id}`); });
 const file = path.join(HERE, `tenant_${CL}.sql`);
 fs.writeFileSync(file, `-- Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>\n-- SPDX-License-Identifier: MIT\n-- GENERATED by erp/patches/build_tenant_company.mjs from client ${SRC} of the database ${PGDB}: do not edit. Applied once by erp/ad_tenant_company_overlay.js; not part of the Team base.\n` + out.join('\n') + '\n');
 fs.rmSync(tmp, { recursive: true });
