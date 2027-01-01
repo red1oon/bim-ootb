@@ -238,7 +238,7 @@ async function initViewer() {
         // ERP-push block, extracted from navigate_find.js. Must load BEFORE navigate_find.js — its
         // init() calls FindErpPush.create() at closure-build time (honest §ERP_PUSH_MODULE_ABSENT
         // no-op if missing, but then every › ERP surface is inert).
-        '../common/work_steps.js?v=2699f9e2',   // for find_erp_push.js
+        '../common/work_steps.js?v=2699f9e2',
         'find_erp_push.js?v=b1b8a888',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
@@ -250,7 +250,7 @@ async function initViewer() {
         'nf_ui_history.js?v=95c4a87e',
         'nf_tree_lens.js?v=5bc75a3b',
         'route_line.js?v=451335d6',
-        'nf_highlight_cost.js?v=415aa77c',
+        'nf_highlight_cost.js?v=64b2f601',
         'nf_room.js?v=3f602c75',
         'nf_trees.js?v=2b47ec78',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
@@ -510,7 +510,7 @@ async function initViewer() {
             "WHERE m.building = '" + bld + "' GROUP BY m.discipline, m.ifc_class, m.storey " +
             "ORDER BY m.discipline, m.storey, cnt DESC"
           );
-          var dimRows = APP.db.exec(StatedLen.sql(APP.db,
+          var dimSql =
             "SELECT m.discipline, m.ifc_class, m.storey, " +
             ProvTotals.sum(APP.db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z)", 'm.guid', 'relay.len') + " as total_length, " +
             ProvTotals.sum(APP.db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z) * " +
@@ -524,8 +524,8 @@ async function initViewer() {
             ProvTotals.sum(APP.db, "t.bbox_x * t.bbox_y * t.bbox_z", 'm.guid', 'relay.vol') + " as total_vol " +
             "FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid " +
             "WHERE m.building = '" + bld + "' AND t.bbox_x IS NOT NULL AND t.bbox_x > 0 " +
-            "GROUP BY m.discipline, m.ifc_class, m.storey"
-          ));
+            "GROUP BY m.discipline, m.ifc_class, m.storey";
+          var dimRows = APP.db.exec(StatedLen.sql(APP.db, dimSql));
           // S253d: Also relay per-element GUIDs for ghostglass GUID resolution
           var guidRows = APP.db.exec(
             "SELECT guid, ifc_class, storey FROM elements_meta WHERE building = '" + bld + "'"

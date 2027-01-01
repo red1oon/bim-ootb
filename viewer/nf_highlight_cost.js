@@ -461,13 +461,14 @@
       for (var i = 0; i < guids.length; i += 900) {
         var chunk = guids.slice(i, i + 900);
         var ph = chunk.map(function () { return '?'; }).join(',');
-        var rows = A.dbQuery(StatedLen.sql(A.db,
+        var text =
           "SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.count(A.db, 'm.guid', 'selcost.cnt') + " cnt, " +
           ProvTotals.sum(A.db, 'MAX(t.bbox_x,t.bbox_y,t.bbox_z)', 'm.guid', 'selcost.len') + " len, " + ProvTotals.sum(A.db, _AREA_EXPR_SC, 'm.guid', 'selcost.area') + " area, " +
           ProvTotals.sum(A.db, 't.bbox_x*t.bbox_y*t.bbox_z', 'm.guid', 'selcost.vol') + " vol " +
           "FROM elements_meta m JOIN element_transforms t ON m.guid=t.guid " +
           "WHERE m.guid IN (" + ph + ") AND t.bbox_x IS NOT NULL AND t.bbox_x>0 " +
-          "GROUP BY m.discipline, m.ifc_class, m.storey"), chunk) || [];
+          "GROUP BY m.discipline, m.ifc_class, m.storey";
+        var rows = A.dbQuery(StatedLen.sql(A.db, text), chunk) || [];
         rows.forEach(function (r) {
           var k = (r[0] || '_') + '|' + (r[1] || '_') + '|' + (r[2] || '_');
           var a = agg[k] || (agg[k] = { disc: r[0] || '_', cls: r[1] || '_', storey: r[2] || '_', cnt: 0, len: 0, area: 0, vol: 0 });

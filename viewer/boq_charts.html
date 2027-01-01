@@ -1187,7 +1187,7 @@ async function init() {
     );
 
     try {
-      const dimRows = db.exec(StatedLen.sql(db,
+      const dimSql =
         "SELECT m.discipline, m.ifc_class, m.storey," +
         " " + ProvTotals.sum(db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z)", 'm.guid', 'boq.len') + " as total_length," +
         " " + ProvTotals.sum(db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z) * CASE WHEN t.bbox_x >= t.bbox_y AND t.bbox_x >= t.bbox_z THEN MAX(t.bbox_y, t.bbox_z)" +
@@ -1196,8 +1196,8 @@ async function init() {
         " " + ProvTotals.sum(db, "t.bbox_x * t.bbox_y * t.bbox_z", 'm.guid', 'boq.vol') + " as total_vol" +   // §FOOTING_M3
         " FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid" +
         " WHERE m.building = '" + _bldSafe + "' AND t.bbox_x IS NOT NULL AND t.bbox_x > 0" +
-        " GROUP BY m.discipline, m.ifc_class, m.storey"
-      ));
+        " GROUP BY m.discipline, m.ifc_class, m.storey";
+      const dimRows = db.exec(StatedLen.sql(db, dimSql));
       if (dimRows.length) {
         for (const r of dimRows[0].values) {
           const key = r[0] + '|' + r[1] + '|' + r[2];

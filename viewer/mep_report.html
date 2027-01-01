@@ -279,7 +279,8 @@ async function init() {
   } else {
     countRows = db.exec("SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.count(db, 'm.guid', 'mep.cnt') + " as cnt FROM elements_meta m WHERE m.building = '" + bldSafe + "' GROUP BY m.discipline, m.ifc_class, m.storey");
     try {
-      var linR = db.exec(StatedLen.sql(db, "SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.sum(db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z)", 'm.guid', 'mep.len') + " FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.building = '" + bldSafe + "' AND t.bbox_x IS NOT NULL AND t.bbox_x > 0 GROUP BY m.discipline, m.ifc_class, m.storey"));
+      var linSql = "SELECT m.discipline, m.ifc_class, m.storey, " + ProvTotals.sum(db, "MAX(t.bbox_x, t.bbox_y, t.bbox_z)", 'm.guid', 'mep.len') + " FROM elements_meta m JOIN element_transforms t ON m.guid = t.guid WHERE m.building = '" + bldSafe + "' AND t.bbox_x IS NOT NULL AND t.bbox_x > 0 GROUP BY m.discipline, m.ifc_class, m.storey";
+      var linR = db.exec(StatedLen.sql(db, linSql));
       if (linR.length) for (var i = 0; i < linR[0].values.length; i++) { var v = linR[0].values[i]; linearMap[v[0]+'|'+v[1]+'|'+v[2]] = v[3]; }
     } catch(e) {}
     try {
