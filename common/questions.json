@@ -49,6 +49,8 @@
   {"question":"writes ad_tab","owners":["common/door/erp_cli.js"]},
   {"question":"writes ad_table","owners":["common/door/erp_cli.js"]},
   {"question":"writes ad_window","owners":["common/door/erp_cli.js"]},
+  {"question":"writes cable_routes","owners":["common/cabling_model.js"]},
+  {"question":"writes cable_settings","owners":["common/cabling_model.js"]},
   {"question":"writes cl_box","owners":["common/comm/comm_store.js"]},
   {"question":"writes cl_boxseq","owners":["common/comm/comm_store.js"]},
   {"question":"writes cl_ckpt","owners":["common/comm/comm_store.js"]},

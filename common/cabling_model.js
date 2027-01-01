@@ -10,7 +10,7 @@
   'use strict';
   var J = typeof module !== 'undefined' && module.exports ? require('./joint_walk.js') : root.JointWalk;
   var C = typeof module !== 'undefined' && module.exports ? require('./cable_route.js') : root.CableRoute;
-  var S = typeof module !== 'undefined' && module.exports ? require('./dict_save.js') : root.DictSave;
+  var DictSave = root.DictSave || (typeof module !== 'undefined' && module.exports ? require('./dict_save.js') : null);
 
   // the settings of a walk, as the person sees them (§B3). slack is told apart and never in a length
   var SETTINGS = [
@@ -32,7 +32,10 @@
     m.ends = rows(db, 'SELECT port_guid, element_guid, local_x, local_y, local_z, dir_x, dir_y, dir_z FROM port_elements ORDER BY rowid').map(function (v) { return { id: v[0], part: v[1], p: [v[2], v[3], v[4]], o: [v[5], v[6], v[7]] }; });
     m.joints = rows(db, 'SELECT port_a_guid, port_b_guid FROM port_connections ORDER BY rowid').map(function (v) { return [v[0], v[1]]; });
     m.sides = rows(db, 'SELECT element_guid, cx, cy, cz, ux, uy, uz, vx, vy, vz, wx, wy, wz, hu, hv, hw FROM port_boxes ORDER BY rowid').map(function (v) { return { part: v[0], c: [v[1], v[2], v[3]], ax: [[v[4], v[5], v[6]], [v[7], v[8], v[9]], [v[10], v[11], v[12]]], h: [v[13], v[14], v[15]] }; });
-    try { m.runs = rows(db, 'SELECT run_id, label_from, label_to, from_guid, to_guid, length_m FROM cable_runs ORDER BY rowid').map(function (v) { return { id: v[0], label_from: v[1], label_to: v[2], from_guid: v[3], to_guid: v[4], length_m: v[5] }; }); } catch (e) { m.runs = []; }      // a file with trays and no list: joints can be walked, no cable offered
+    try { m.runs = rows(db, 'SELECT run_id, label_from, label_to, from_guid, to_guid, length_m FROM cable_runs ORDER BY rowid').map(function (v) { return { id: v[0], label_from: v[1], label_to: v[2], from_guid: v[3], to_guid: v[4], length_m: v[5], cables: null, od_mm: null, spec: null, steps: [] }; }); } catch (e) { m.runs = []; }      // a file with trays and no list: joints can be walked, no cable offered
+    var of = new Map(); m.runs.forEach(function (r) { of.set(r.id, r); });
+    try { rows(db, 'SELECT run_id, cables, od_mm, spec FROM cable_runs').forEach(function (v) { var r = of.get(v[0]); r.cables = v[1]; r.od_mm = v[2]; r.spec = v[3]; }); } catch (e) { /* a file made before §B6.1b: a run is one cable */ }
+    try { rows(db, 'SELECT run_id, step, seq, qty, unit, done_qty, start, finish FROM cable_steps ORDER BY seq, rowid').forEach(function (v) { var r = of.get(v[0]); if (r) r.steps.push({ step: v[1], seq: v[2], qty: v[3], unit: v[4], done_qty: v[5], start: v[6], finish: v[7] }); }); } catch (e) { /* the list states no steps */ }
     if (m.runs.length) rows(db, 'SELECT element_guid, minX, minY, minZ, maxX, maxY, maxZ FROM cable_panels').forEach(function (v) { m.box.set(v[0], { min: [v[1], v[2], v[3]], max: [v[4], v[5], v[6]] }); });
     return m;
   }
@@ -90,20 +93,27 @@
     return best;
   }
 
+  // the way as it is seen: from the middle of the one panel over the trays to the middle of the other. Two panels at one tray have no way between them but this (32 of 151 on the Data Centre)
+  function wayOf(model, run, route) {
+    var mid = function (g) { var b = model.box.get(g); return b ? [[0, 1, 2].map(function (k) { return (b.min[k] + b.max[k]) / 2; })] : []; };
+    return mid(run.from_guid).concat(route.points, mid(run.to_guid)).map(function (p) { return p.map(function (x) { return Math.round(x * 1e4) / 1e4; }); });
+  }
+
   // the result into a building file (a copy: the caller's). Every run of the list has a row: followed, or why not
   function write(db, model, routes, settings) {
     db.run('CREATE TABLE IF NOT EXISTS cable_routes (run_id TEXT PRIMARY KEY, metres REAL, tray_m REAL, drops_m REAL, joints_m REAL, inferred INTEGER, confirmed INTEGER, why TEXT, gap_m REAL, points TEXT)');
     db.run('CREATE TABLE IF NOT EXISTS cable_settings (key TEXT PRIMARY KEY, value TEXT)');
-    S.clear(db, 'cable_routes'); S.clear(db, 'cable_settings');
-    var st = S.prepare(db, 'insert', 'cable_routes', ['run_id', 'metres', 'tray_m', 'drops_m', 'joints_m', 'inferred', 'confirmed', 'why', 'gap_m', 'points']);
-    routes.forEach(function (r) { var v = function (x) { return x === undefined || x === Infinity ? null : x; };
-      st.run([r.id, v(r.metres), v(r.tray_m), v(r.drops_m), v(r.joints_m), r.why ? null : r.inferred, r.why ? null : r.confirmed, r.why || null, v(r.gap_m), r.points ? JSON.stringify(r.points.map(function (p) { return p.map(function (x) { return Math.round(x * 1e4) / 1e4; }); })) : null]); });
+    DictSave.clear(db, 'cable_routes');
+    DictSave.clear(db, 'cable_settings');
+    var st = DictSave.prepare(db, 'insert', 'cable_routes', ['run_id', 'metres', 'tray_m', 'drops_m', 'joints_m', 'inferred', 'confirmed', 'why', 'gap_m', 'points']);
+    routes.forEach(function (r, i) { var v = function (x) { return x === undefined || x === Infinity ? null : x; };
+      st.run([r.id, v(r.metres), v(r.tray_m), v(r.drops_m), v(r.joints_m), r.why ? null : r.inferred, r.why ? null : r.confirmed, r.why || null, v(r.gap_m), r.points ? JSON.stringify(wayOf(model, model.runs[i], r)) : null]); });
     st.free();
-    SETTINGS.forEach(function (s) { S.insert(db, 'cable_settings', { key: s.key, value: String(settings[s.key]) }); });
+    SETTINGS.forEach(function (s) { DictSave.insert(db, 'cable_settings', { key: s.key, value: String(settings[s.key]) }); });
     return routes.length;
   }
 
-  var API = { SETTINGS: SETTINGS, defaults: defaults, states: states, read: read, walk: walk, follow: follow, told: told, usual: usual, crossing: crossing, write: write };
+  var API = { SETTINGS: SETTINGS, defaults: defaults, states: states, read: read, walk: walk, follow: follow, told: told, usual: usual, crossing: crossing, write: write, wayOf: wayOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.CablingModel = API;
 })(typeof window !== 'undefined' ? window : this);

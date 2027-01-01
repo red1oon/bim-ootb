@@ -99,7 +99,7 @@
     S.phase = 'all'; S.routes = []; wipe(); paint(function () { return REST; }); if (!quiet) { frame(S.model.sides.map(function (s) { return s.c; }), 1); } draw();
     var k = ++S.playing;
     for (var i = 0; i < S.model.runs.length; i++) {
-      var r = M.follow(S.model, S.walked, S.model.runs[i], S.settings); S.routes.push(r); if (!r.why) way(r.points, 0.05, r.inferred || r.confirmed ? 0xfacc15 : WAY, 'all').userData.run = S.model.runs[i].id;
+      var r = M.follow(S.model, S.walked, S.model.runs[i], S.settings); S.routes.push(r); if (!r.why) way(M.wayOf(S.model, S.model.runs[i], r), 0.05, r.inferred || r.confirmed ? 0xfacc15 : WAY, 'all').userData.run = S.model.runs[i].id;
       if (i % (S.fast ? 50 : 3) === 2) { count(); await rest(); if (!S || S.playing !== k) return; }
     }
     var f = S.routes.filter(function (r) { return !r.why; }).length, why = {}; S.routes.forEach(function (r) { if (r.why) why[r.why] = (why[r.why] || 0) + 1; }); S.why = why; S.followed = f;
@@ -150,7 +150,7 @@
   }
   function restore(k) {
     S.settings = Object.assign(M.defaults(), k.head.settings); S.confirmed = k.head.confirmed.slice(); S.refused = k.head.refused.slice(); S.saidEnds = true; S.walked = M.walk(S.model, S.settings, S.confirmed); S.by = {}; S.walked.joined.forEach(function (s) { S.by[s.rule] = (S.by[s.rule] || 0) + 1; }); S.seen = { joints: S.walked.joined.length, parts: S.walked.after.largest };
-    S.routes = fromKept(k); S.followed = k.head.followed; S.why = {}; S.routes.forEach(function (r) { if (r.why) S.why[r.why] = (S.why[r.why] || 0) + 1; }); S.kept = k.head.walk; S.phase = 'kept'; wipe(); S.routes.forEach(function (r) { if (!r.why) way(r.points, 0.05, r.inferred || r.confirmed ? 0xfacc15 : WAY, 'all').userData.run = r.id; });
+    S.routes = fromKept(k); S.followed = k.head.followed; S.why = {}; S.routes.forEach(function (r) { if (r.why) S.why[r.why] = (S.why[r.why] || 0) + 1; }); S.kept = k.head.walk; S.phase = 'kept'; wipe(); S.routes.forEach(function (r, i) { if (!r.why) way(M.wayOf(S.model, S.model.runs[i], r), 0.05, r.inferred || r.confirmed ? 0xfacc15 : WAY, 'all').userData.run = r.id; });
     console.log(TAG + ' restored walk=' + S.kept + ' followed=' + S.followed + ' of=' + S.routes.length);
   }
   window.addEventListener('bonsai:oplog', function () {
@@ -159,7 +159,7 @@
   });
   // the opened file with the result in it, for the Viewer
   async function save() {
-    var db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), bytes; try { var n = M.write(db, S.model, S.routes, S.settings); bytes = db.export(); console.log(TAG + ' saved rows=' + n + ' bytes=' + bytes.length); } finally { db.close(); }
+    var db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), bytes; try { var n = M.write(db, S.model, S.routes, S.settings); window.CableElements.write(db, S.model, S.routes, S.settings); bytes = db.export(); console.log(TAG + ' saved rows=' + n + ' bytes=' + bytes.length); } finally { db.close(); }
     var f = String(window.__dwName || 'building').replace(/\.(db|sqlite)$/i, '').replace(/_cabled$/, '') + '_cabled.db', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })); a.download = f; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     if (window.setStat) window.setStat('Saved ' + f + ': open it in the Viewer, Find, Cable'); window.__cableSaved = bytes; return bytes;
   }

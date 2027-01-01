@@ -251,7 +251,7 @@ async function initViewer() {
         'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=9398260e',
         'nf_room.js?v=3f602c75',
-        'nf_trees.js?v=541ba2c2',
+        'nf_trees.js?v=2b47ec78',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=d207a110',
         'nf_panel_search.js?v=9dbf8e7e',
