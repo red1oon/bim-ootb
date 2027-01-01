@@ -90,13 +90,16 @@
   function ensure(db) {
     var o = { view: view(db), added: 0, present: 0, skipped: 0, roles: null, windows: null };
     if (/^does not/.test(o.view)) { log('§WORK_SHEET_OVERLAY view ' + o.view + ': no row added'); return o; }   // a report that cannot be read is not offered
-    ROWS.forEach(function (t) { t[3].forEach(function (r) {
-      var u = uu(r[1], r[0]);
-      try {
-        if (q(db, 'SELECT 1 FROM ' + t[0] + ' WHERE ' + t[1] + ' = ? OR ' + t[0] + '_uu = ? LIMIT 1', [r[0], u]).length) { o.present++; return; }
-        db.run(t[2], [r[0], u, TS, BY, TS, BY].concat(r[2])); o.added++; if (t[0] === 'ad_process') o.roles = access(db);
-      } catch (e) { o.skipped++; log('§WORK_SHEET_OVERLAY ' + t[0] + ' ' + r[0] + ' skipped: ' + (e && e.message)); }
-    }); });
+    ROWS.forEach(function (t) {
+      var ids = {}, uus = {}, W = t[3].map(function (r) { return uu(r[1], r[0]); });
+      try { q(db, 'SELECT ' + t[1] + ', ' + t[0] + '_uu FROM ' + t[0] + ' WHERE ' + t[1] + ' IN (' + t[3].map(function (r) { return r[0]; }).join(',') + ') OR ' + t[0] + "_uu IN ('" + W.join("','") + "')").forEach(function (x) { ids[x[0]] = 1; uus[x[1]] = 1; }); }   // one reading a table: 24 columns asked one by one took a tenth of a second at every start
+      catch (e) { o.skipped += t[3].length; log('§WORK_SHEET_OVERLAY ' + t[0] + ' skipped: ' + (e && e.message)); return; }
+      t[3].forEach(function (r, i) {
+        if (ids[r[0]] || uus[W[i]]) { o.present++; return; }
+        try { db.run(t[2], [r[0], W[i], TS, BY, TS, BY].concat(r[2])); o.added++; if (t[0] === 'ad_process') o.roles = access(db); }
+        catch (e) { o.skipped++; log('§WORK_SHEET_OVERLAY ' + t[0] + ' ' + r[0] + ' skipped: ' + (e && e.message)); }
+      });
+    });
     try { o.windows = customise(db); } catch (e) { o.skipped++; log('§WORK_SHEET_OVERLAY window customisation skipped: ' + (e && e.message)); }
     var w = o.windows || { added: 0, present: 0, kept: [] };
     log('§WORK_SHEET_OVERLAY view=' + o.view + ' added=' + o.added + ' present=' + o.present + ' skipped=' + o.skipped + ' roles=' + (o.roles == null ? 'as they were' : o.roles) + ' request_window_customised=' + w.added + ' present=' + w.present +
