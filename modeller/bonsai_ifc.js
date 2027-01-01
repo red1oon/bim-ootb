@@ -475,9 +475,10 @@
       const walkSets = new Map(), WALK_SET = 'BIMOOTB_Walk';
       const AP = window.Dxf2Ifc ? window.Dxf2Ifc.appearance({ api, T, mID, enumOf, label, gid: spatialGid }) : null;   // §L26 colours + the evidence set Dxf2Bim_Evidence from the body's typing
       let seedColoured = 0, seedPsets = 0, seedGlass = 0;
-      // the file's own word on its doors, read once: guid → row, turned as each door stands (door_flip.js, the one owner)
-      let _swings = null; if (window.__dwBuf && window.OpenBuildingDb && window.Bonsai.flipLib) { const db = await window.OpenBuildingDb.get(); if (db && window.OpenBuildingDb.has(db, 'door_operation')) { const DF = await window.Bonsai.flipLib(), net = window.Bonsai._netMaps(ops).moveBy;
-        _swings = (op, g) => { const r = g ? window.OpenBuildingDb.doorOf(db, g) : null, m = net.get(op.id), s = r ? DF.swing(r, op.parameters.flip, m && m.drot) : null; return s && Object.assign(s, { width: op.parameters.flex && op.parameters.flex.w ? null : +r.overall_width || null }); }; } }
+      // what is stated about how a door opens, by its own row (§12, a door of the library or a copy) or by the opened file, as it stands now (door_flip.js, the one owner)
+      let _swings = null; const _swingOf = new Map(); if (window.Bonsai.flipLib) { const OB = window.OpenBuildingDb, db0 = window.__dwBuf && OB ? await OB.get() : null, db = db0 && OB.has(db0, 'door_operation') ? db0 : null;
+        if (db || ops.some(o => o.op_type === 'GEOM_INSERT' && o.parameters && o.parameters.swing)) { const DF = await window.Bonsai.flipLib(), net = window.Bonsai._netMaps(ops).moveBy;
+          _swings = (op, g) => { const P = op.parameters, r = P.swing || (db && g ? OB.doorOf(db, g) : null), m = net.get(op.id), s = r ? DF.standing(P, r, P.flip, m && m.drot) : null; if (s) _swingOf.set(op.id, s.op); return s && Object.assign(s, { width: P.flex && P.flex.w ? null : +r.overall_width || null }); }; } }
       const mark = _mk ? await _mk.writer(_mkOps, { api, T, mID, label, gid: n => spatialGid(5500000 + n) }) : { add() {}, write() {} };
       let derivedSkipped = 0, carriedIns = 0, carriedCuts = 0, carriedCutNoHost = 0;
       for (const op of ops) {
@@ -680,7 +681,7 @@
         const TENT = { IfcWallType: 'IFCWALLTYPE', IfcSlabType: 'IFCSLABTYPE', IfcCoveringType: 'IFCCOVERINGTYPE', IfcRoofType: 'IFCROOFTYPE', IfcColumnType: 'IFCCOLUMNTYPE', IfcBeamType: 'IFCBEAMTYPE', IfcStairType: 'IFCSTAIRTYPE', IfcDoorType: 'IFCDOORTYPE', IfcWindowType: 'IFCWINDOWTYPE', IfcFurnitureType: 'IFCFURNITURETYPE', IfcSystemFurnitureElementType: 'IFCSYSTEMFURNITUREELEMENTTYPE', IfcSanitaryTerminalType: 'IFCSANITARYTERMINALTYPE', IfcElectricApplianceType: 'IFCELECTRICAPPLIANCETYPE' }, TENUM = { IfcWallType: 'IfcWallTypeEnum', IfcSlabType: 'IfcSlabTypeEnum', IfcCoveringType: 'IfcCoveringTypeEnum', IfcRoofType: 'IfcRoofTypeEnum', IfcDoorType: 'IfcDoorTypeEnum', IfcWindowType: 'IfcWindowTypeEnum' };
         // §PALETTE (SPEC_DESIGNER_PARITY.md §5): a door / window type (a palette component type) adds its operation / partitioning enum (IFC4: NOTDEFINED, the
         // file states nothing more here); an EXTRACTED type keeps its source GlobalId when no element of this file already carries it (the §M3B-CARRY reserve rule)
-        const TEXTRA = { IfcDoorType: () => [enumOf('IfcDoorTypeOperationEnum', 'NOTDEFINED'), null, null], IfcWindowType: () => [enumOf('IfcWindowTypePartitioningEnum', 'NOTDEFINED'), null, null] }, usedTypeGuid = new Set();
+        const TEXTRA = { IfcDoorType: (op) => [enumOf('IfcDoorTypeOperationEnum', op || 'NOTDEFINED'), null, null], IfcWindowType: () => [enumOf('IfcWindowTypePartitioningEnum', 'NOTDEFINED'), null, null] }, usedTypeGuid = new Set();
         const typeGuid = (TE) => { const g = TE.source && TE.source.type_guid; if (g && /^[0-9A-Za-z_$]{22}$/.test(g) && !(_reserved && _reserved.has(g)) && !usedTypeGuid.has(g)) { usedTypeGuid.add(g); tst.sourceGuids++; return g; } return guid(gn++); };
         const tst = { types: 0, instances: 0, layerSets: 0, layers: 0, usages: 0, skipped: 0, sourceGuids: 0, components: 0 }, matByName = new Map();
         const material = (nm) => { if (!matByName.has(nm)) { const m = api.CreateIfcEntity(mID, T.IFCMATERIAL, label(nm), null, null); api.WriteLine(mID, m); matByName.set(nm, m); } return matByName.get(nm); };
@@ -689,9 +690,13 @@
           const TE = _types.DP.typeEffective(key, _types.ops); if (!TE || !TENT[TE.cls] || T[TENT[TE.cls]] == null) { tst.skipped++; return; }
           const prods = fids.map(f => ({ f, p: wallByFeature.get(+f) || wallByFeature.get(f) || productByFeature.get(+f) })).filter(x => x.p);
           if (!prods.length) return;
-          const ty = api.CreateIfcEntity(mID, T[TENT[TE.cls]], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, typeGuid(TE)), null, label(String(TE.name)), null, null, null, null, null, null, ...(TE.cls === 'IfcFurnitureType' ? [enumOf('IfcAssemblyPlaceEnum', 'NOTDEFINED')] : []), enumOf(TENUM[TE.cls] || TE.cls + 'Enum', 'NOTDEFINED'), ...(TEXTRA[TE.cls] ? TEXTRA[TE.cls]() : []));
-          api.WriteLine(mID, ty); tst.types++; tst.instances += prods.length; if (TEXTRA[TE.cls]) tst.components++;
-          api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYTYPE, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, prods.map(x => new T.Handle(x.p.expressID)), new T.Handle(ty.expressID)));
+          // §12.2 (SPEC_REVIT_LENS.md — Witness: W-DOOR-SWING): a typed door's operation is read from its type, so its doors that open another way get a type of their own, with the same name
+          const byOp = new Map(); prods.forEach(x => { const k = _swingOf.get(+x.f) || ''; (byOp.get(k) || byOp.set(k, []).get(k)).push(x); });
+          let ty = null; byOp.forEach((some, op) => {
+            const one = api.CreateIfcEntity(mID, T[TENT[TE.cls]], api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, typeGuid(TE)), null, label(String(TE.name)), null, null, null, null, null, null, ...(TE.cls === 'IfcFurnitureType' ? [enumOf('IfcAssemblyPlaceEnum', 'NOTDEFINED')] : []), enumOf(TENUM[TE.cls] || TE.cls + 'Enum', 'NOTDEFINED'), ...(TEXTRA[TE.cls] ? TEXTRA[TE.cls](op) : []));
+            api.WriteLine(mID, one); ty = ty || one; tst.types++; tst.instances += some.length; if (TEXTRA[TE.cls]) tst.components++;
+            api.WriteLine(mID, api.CreateIfcEntity(mID, T.IFCRELDEFINESBYTYPE, api.CreateIfcType(mID, T.IFCGLOBALLYUNIQUEID, guid(gn++)), null, null, null, some.map(x => new T.Handle(x.p.expressID)), new T.Handle(one.expressID)));
+          });
           const L = Array.isArray(TE.params.layers) && TE.params.layers.length ? TE.params.layers : null;
           if (!L) return;
           const ml = L.map(l => api.CreateIfcEntity(mID, T.IFCMATERIALLAYER, material(String(l.material || 'Layer')), api.CreateIfcType(mID, T.IFCNONNEGATIVELENGTHMEASURE, +l.thickness), null, label(String(l.material || 'Layer')), null, null, null));

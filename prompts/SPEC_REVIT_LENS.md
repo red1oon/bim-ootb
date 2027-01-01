@@ -309,8 +309,8 @@ A door whose shape looks the same turned over (a plain leaf, to 2 mm) and of whi
 **The row:** one `GEOM_PARAM {parent, path: 'flipHand' | 'flipSide', value}`: the upright plane its shape is mirrored in, in the door's own frame. The plane goes through the middle of the hole for the hinges and the middle of the wall for the side, both
 measured on the wall's own mesh (`host_hole.js`), so the door stays in its hole; with no such hole, through the door's own middle. `null` turns it back. One owner: `modeller/door_flip.js`.
 **In the IFC:** the mirrored shape, and what the opened file states about the swing: its operation (IfcDoor.OperationType) with the door's own axes, turned the same way. Until now every door left as NOTDEFINED; now each door of an opened file that states its
-swing keeps it, turned over or not. The 2D plan is drawn from that file, so its arcs follow. A door of the library or of a building that states no operation still leaves as NOTDEFINED, and its plan shows the default: nothing is read into its shape.
-**Not done:** Copy into wall and the Palette take a door as it was before it was turned over; the space bar, Revit's key for this, is not taken.
+swing keeps it, turned over or not. The 2D plan is drawn from that file, so its arcs follow. A door of which no source states an operation still leaves as NOTDEFINED, and its plan shows the default: nothing is read into its shape (the library's doors: §12).
+**Copies** take the turn with them: §12.3. **Not done:** the space bar, Revit's key for this, is not taken.
 **Witness W-DOOR-FLIP** (`modeller/tests/witness_door_flip.js`): by real presses, every corner of the door against its own mirror image; its hole; undo; a reload; the exported file read by our extractor and by the plan writer (`std2d.js`), hinge and swing. Red control `DOOR_FLIP_BREAK=1`.
 
 ### §10.5 Measure between two points
@@ -405,9 +405,58 @@ Boxes of light show where the copies will stand. Enter makes them; Escape leaves
 **`impact --changed --gate`:** the batch went to main as #4493, the same content to the byte as the branch joined here; main is merged, so the gate asks only for the witnesses of what this branch changed. Its records are kept by witness name for all folders of the machine: the same test run in another folder makes a PASS here STALE. Ask the gate last, on the code that goes up.
 **Red, one row: `clipboard_keys` K1, 7 rows judged, 6 green.** It stopped at "no empty ground point in view", and the reason was not the view: the drawings' metadata panel stood over every point it tried. The test closes the drawings' panels now, and K1 is judged again. What is left is the test's own rounding: it compares corners rounded to 1 mm, and the click gives a shift of 1.6585 m, half-way between two millimetres (8 of 24 corners "off"). Measured without rounding, the pasted wall's 72 corners lie at most 0.00000009 m from the source's corners shifted; the same test on `modeller/land-easy-gaps` is red in the same row with the same numbers. Next: K1 compares by distance, not by rounded text.
 **Run on the branch before the join only:** `wall_copy`, `mirror`, `offset_copy`, `split`, `bay_ride`; the two red controls.
-**Next:** K1's comparison; then the merge with `modeller/door-swing`, which also changes `clipboard.js`; after it W-COPY-DRAWN and W-ROW-OF-COPIES once more.
+**Next:** ~~K1's comparison; the merge with `modeller/door-swing`~~: done, §12.5.
 
 **Not done:** a mirrored wall, column or beam still refuses a copy · copies up keep the level of the source, so they follow that level's height and stand in that storey in the file · a stair moved, mirrored or turned under another floor opens nothing there (only a copy does) · no copies round a centre.
+
+## §12 The library's doors know how they open
+**Issue:** 20 of the 21 doors of the shipped library look the same with their hinges swapped, and their rows do not say how they open. So Swap hinges refuses them, the exported IFC says NOTDEFINED, and the plan has no arc of theirs to draw.
+And a door turned over is copied into another wall, or taken into the Palette, as it stood before it was turned.
+**What was found first (2026-12-31 / 2027-01-01):** the source files do say it. Every door of `Duplex_ARC.ifc` (14) and `SampleHouse_ARC.ifc` (3) names its operation, and 426 of the 440 of the Hospital's file; the other 14 say NOTDEFINED. The served databases do not carry it.
+
+### §12.1 The harvest reads the swing from the source file
+`harvest_library.js` opens each model's source IFC and reads its doors with the extractor's own reader (`ifc_extract_core.js readDoorOps`, the code the browser's Open runs, moved into one function). The rows go into the opened database in memory as the table Open makes (`door_operation`),
+and the page's own "Add this model's types" takes them from there, so a model a person opens gives the same.
+**The row:** `record.params.swing = {operation_type, x_axis, y_axis, overall_width}`: the file's words, with the door's two axes turned into the door's own frame (the frame of its mesh), so they hold wherever it is set. The entry says `swing: <the operation>`, or `null` where the file states none (NOTDEFINED and USERDEFINED are none).
+A swing whose opening direction does not point across the wall the door stands in is not taken, and is counted: the two files would then not stand in one frame.
+A source file that is not on the machine: the swings of the shipped file are kept, and the log says so for that model. `HARVEST_IFC=<folder>` names another folder for the Hospital's file.
+**Witness W-DOOR-SWING** (`modeller/tests/witness_door_swing.js`, node), rows S1 to S3: X of N doors with a stated swing; each against the operation read from the IFC's own text by another reader (the lines of the file, no extractor); each opening direction across its wall. Red control `DOOR_SWING_BREAK=harvest`.
+
+### §12.2 A door placed from the library carries it
+The placed row is the record's own (`params.swing` travels in it). `door_flip.js` is the one owner of reading it: `standing(P, row, flip, drot)` = the swing of a door as it stands now, from its row's own word, else from the opened file's. Swap hinges and Swap side ask it, and the IFC writer does.
+**In the IFC:** the door's operation with a placement of its own, as §10.4. IFC reads a typed door's operation from its type, so the doors of one type that open in different ways leave as one IfcDoorType for each operation, all with the type's name; the first keeps the GlobalId. The plan is drawn from that file, so its arc follows.
+**Rows S4 to S6:** every library door that states a swing is set into a drawn wall, half of them in walls that run the other way: the exported file, read by our extractor, states the operation, the direction across the wall; the plan draws its arc; Swap hinges gives the other name and puts the hinge at the mirror image, Swap side the other direction. A door that states none is still refused.
+Red control `DOOR_SWING_BREAK=place`.
+
+### §12.3 A copy takes the turn with it
+**Copy into wall** and **the Palette** keep, in the source record, what the file states (`params.swing`) and the turns (`flip`: the rows of §10.4, in the door's own frame). The planner writes one `GEOM_PARAM` per turn for the new door, in the same gesture, so one Ctrl+Z takes it all out and Swap hinges on the copy turns it back.
+**Paste** already carried the turns (they are rows on the door); it now carries what the file states too, which was lost because a copy has a GlobalId of its own.
+A palette entry is its type's first door: it has that door's turn.
+**Rows S7 to S9** (`modeller/tests/witness_door_flip.js`, PART=copies, by real keys and clicks beside the opened Duplex): a door of the opened file turned over, then its wall pasted (S7), then the Palette's entry of it set into a drawn wall (S8), then Copy into wall from that one, into the same wall and into one that runs across (S9).
+Each: every corner in the frame of its own hole against the source's in its hole, and against the door as it was before it was turned, which must differ; the operation, direction and width in the exported file; one undo. Red control `DOOR_SWING_BREAK=copy`.
+Copy into wall takes only a door whose hole is a row of the log (one set from the library or the Palette); a door of an opened IFC has its hole in the wall's own shape and is refused, as before.
+
+### §12.4 A double door, and the one door that states nothing
+**A double door:** swapping the hinges of a door with a leaf at each side gives the same door (IFC's DOUBLE_DOOR_SINGLE_SWING has no left and no right), so the press is refused with that reason and nothing is written. Swap side turns it: its opening direction goes the other way, its name stays.
+Where its shape does show a side (a handle on one leaf), the shape is mirrored and the name stays; an operation that names a side (DOUBLE_DOOR_SINGLE_SWING_OPPOSITE_LEFT) takes the other one.
+**The 21st door of the library** is the Hospital's "M_Double-Flush-Dbl Acting: 1830 x 2134mm" (type 2HSOtLxCL6QBaERVMjgD7D). Its source file writes `.NOTDEFINED.` on the type and on each of its six doors. Its family name says that its leaves swing both ways, for which IFC has a word (DOUBLE_DOOR_DOUBLE_SWING), but the file does not use it, and a name is not a statement of the operation.
+So it stays unstated: the library keeps `swing: null`, Swap hinges says "nothing says which way it opens", the exported IFC says NOTDEFINED. (W-DOOR-SWING S2, S6b.)
+
+### §12.5 State (2027-01-01, branch `modeller/door-swing`, `modeller/copy-drawn` merged in)
+| item | state | proof |
+|---|---|---|
+| §12.1 the harvest reads the swing | done: 20 of 21 library doors state one | W-DOOR-SWING S1 to S3; red with `DOOR_SWING_BREAK=harvest` |
+| §12.2 a placed door carries it, into the IFC and the plan | done | W-DOOR-SWING S4 to S6c (10 rows PASS); red with `=place` |
+| §12.3 a copy takes the turn and the swing | done: Ctrl+V, the Palette, Copy into wall | W-DOOR-FLIP S7 to S9 (37/0, 33 rows PASS); red with `DOOR_SWING_BREAK=copy` |
+| §12.4 a double door, the 21st door | done as written there | W-DOOR-SWING S2, S6b, S6c |
+
+**clipboard.js joined:** a drawn element, a stair's hole and a row of copies as §11, and a copied door's swing as §12.3, both in `build()`; `modeller.html pasteRow` reads the opened file's swings once, before the copies are planned. On the joined code: W-COPY-DRAWN 46/0, W-ROW-OF-COPIES 23/0, W-CLIPBOARD-KEYS 7 of 7 (K1 green), W-CLIPBOARD 6 of 6.
+**What the tests needed:** W-DOOR-SWING stood its doors on no level (the plan is drawn by storey) and lacked the page's file writer; W-DOOR-FLIP G5 read a door without its placement; W-PALETTE-FURNITURE and W-PALETTE-SCALE gave the opened database by `get()` only.
+**`impact --changed --gate --base modeller/copy-drawn`** asks for 34 witnesses. Each was run on this branch: 31 PASS. The harvest's save was written through DictSave after them (the library comes out the same bytes, `harvest_library.js --check` PASS); only W-DOOR-SWING, W-PALETTE-LIBRARY and W-DICT-SAVE, which read that file, were run again after it, so the gate calls the others stale. Ask it last, on the code that goes up.
+Not green, three: W-PROPOSER-GUIDE ran into the runner's limit of 30 minutes on a full machine and judged nothing (it proves the grid tools' printed figures, no file of this branch) · `viewer/tests/witness_beta_v1_terminal.js` INCONCLUSIVE, as its last run before this branch's · `witness_grid_clear_lines.js` is the night run's.
+**`check --ci`:** 25 of 26 steps PASS; the one red, the ratchet on hand-written saves, is mended and PASS on its own since, as are the table contract and W-DICT-SAVE.
+**Not proven:** the turned door whose shape shows its hinge side, copied: no door of the Duplex has such a shape, so S7 to S9 turn its side (22 mm of the shape move). Add a bay (`copyCtx`) and a row of copies take the swing by the same `build()`, with no row of their own.
+**Next:** Copy into wall from a door of an opened IFC (its hole is in the wall's shape, `host_hole.js` can read it).
 
 ## §14 A schedule for one category (§4e named it "not in this slice"; specified before the code, 2027-01-01)
 **Issue:** Schedules held one list for the whole building, of doors, windows and drawn walls. Who wants the doors with their sizes, or the rooms, could not get them.
