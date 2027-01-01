@@ -5,7 +5,7 @@
 // ISSUE D: a company made by Initial Tenant Setup taxed its sales at 9 percent; legacy makes its tax with 0 (MSetup.java:1252). A company is born, merged, and sells 2 x 1.00: the order must come to 2.00.
 // ISSUE C: a new Document Type got no Document Action Access, so a document of that type offered no action (MDocType.afterSave :352-383). A type is saved new as a copy of Material Movement, through the model layer,
 //   and its rows are counted against the dictionary: actions of reference 135 x the tenant's roles that are not manual; then the actions a movement of that type offers, then the type's deletion (:385-393).
-// PROVES: erp/genesis.js birthTenant, erp/model_master.js docTypeAfterNew, docTypeBeforeDelete
+// PROVES: erp/genesis.js birthTenant, erp/model_master.js docTypeAfterNew, erp/model_master.js docTypeBeforeDelete
 // Command: node erp/tests/witness_course_tenant.js      (ERP_DIR=<another erp folder> judges that code: the red run is the code before the mend)
 'use strict';
 const fs = require('fs'), path = require('path'), ERP = process.env.ERP_DIR || path.join(__dirname, '..'), need = (f) => require(path.join(ERP, f)), say = (s) => process.stdout.write(s + '\n');
