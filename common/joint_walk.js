@@ -9,6 +9,7 @@
 //   touch     they stand at one point
 //   straight  they face each other along one line
 //   bend      their axes meet at a point in front of both
+//   overlap   they face each other along one line but were pushed into each other, no more than OVERLAP_M
 // and each is the other's best; a second candidate nearly as near is a tie, and a tie is refused. An end that meets no other end may
 //   side      run into the long face of a straight part: a branch. Only within SIDE_REACH_M, far less than the ends' reach
 // Every joint found is a PROPOSAL (inferred: true) with its rule and distance. Nothing is written, no gap is bridged beyond the reach.
@@ -19,6 +20,7 @@
 
   var TOUCH_M = 0.002;     // ends at one point
   var LINE_M = 0.010;      // how far off one line (straight) or off one crossing point (bend) two ends may be
+  var OVERLAP_M = 0.2;     // beyond it an overlap is no longer clearly meant (§B2 RESULT 2)
   var TIE_RATIO = 1.2;     // the second best must be this much farther, or it is a tie
   var TIE_M = 0.001;
   var DEFAULT_REACH_M = 1.0;
@@ -35,15 +37,16 @@
     if (r < TOUCH_M) return { rule: 'touch', distance_m: r, at: a.p };
     if (c < -0.999) {
       var ahead = dot(v, a.o);
-      if (ahead <= 0 || ahead > reach || len(sub(v, [a.o[0] * ahead, a.o[1] * ahead, a.o[2] * ahead])) >= LINE_M) return null;
+      if (ahead > reach || ahead < -OVERLAP_M || len(sub(v, [a.o[0] * ahead, a.o[1] * ahead, a.o[2] * ahead])) >= LINE_M) return null;
+      if (ahead <= 0) return { rule: 'overlap', distance_m: -ahead, at: along(a.p, a.o, ahead / 2) };
       return { rule: 'straight', distance_m: ahead, at: along(a.p, a.o, ahead / 2) };
     }
     if (Math.abs(c) >= 0.95) return null;
     var va = dot(v, a.o), vb = dot(v, b.o), den = 1 - c * c;
     var s = (va - c * vb) / den, t = (c * va - vb) / den;     // nearest points of the two axes
-    if (!(s > 0 && s <= reach && t > 0 && t <= reach)) return null;
+    if (!(s > -LINE_M && s <= reach && t > -LINE_M && t <= reach)) return null;      // an end may stand on the crossing point itself
     var pa = along(a.p, a.o, s), pb = along(b.p, b.o, t);
-    return len(sub(pa, pb)) < LINE_M ? { rule: 'bend', distance_m: s + t, at: pa } : null;
+    return len(sub(pa, pb)) < LINE_M ? { rule: 'bend', distance_m: Math.max(0, s) + Math.max(0, t), at: pa } : null;
   }
 
   // where an end, going forward, enters the long face of a straight part (ax[2] = along the run): {rule, distance_m, at} or null
@@ -162,7 +165,7 @@
       verdict: open.length ? 'WALKED' : 'INCONCLUSIVE' };
   }
 
-  var API = { walk: walk, fitEnds: fitEnds, fitSide: fitSide, DEFAULT_REACH_M: DEFAULT_REACH_M, SIDE_REACH_M: SIDE_REACH_M };
+  var API = { walk: walk, fitEnds: fitEnds, fitSide: fitSide, DEFAULT_REACH_M: DEFAULT_REACH_M, SIDE_REACH_M: SIDE_REACH_M, OVERLAP_M: OVERLAP_M };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JointWalk = API;
 })(typeof window !== 'undefined' ? window : this);
