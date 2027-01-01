@@ -383,9 +383,9 @@
         issummary: 'N', issold: 'Y', ispurchased: 'Y', isstocked: 'Y', producttype: 'I' }),
       create('m_productprice', { m_productprice_id: ppId, m_pricelist_version_id: plvId, m_product_id: prodId, ad_client_id: clientId,
         pricelist: 1, pricestd: 1, pricelimit: 1 }),
-      // ValidFrom: MTax.java:177 (the constructor MSetup.java:1252 goes through) sets 1990-01-01. C_Tax.ValidFrom is mandatory; a NULL here made Tax.getByCategory (a verbatim port) throw
+      // Rate: MSetup.java:1252 makes the tax with Env.ZERO. ValidFrom: MTax.java:177 (the constructor MSetup.java:1252 goes through) sets 1990-01-01. C_Tax.ValidFrom is mandatory; a NULL here made Tax.getByCategory (a verbatim port) throw
       //   on `tax.getValidFrom().after(billDate)` for every order line of a born tenant, so no tax was derived (W-ERP-FIRST-SETUP S15b, found 2026-10-28).
-      create('c_tax', { c_tax_id: taxId, ad_client_id: clientId, name: 'Standard', rate: 9, c_taxcategory_id: taxCatId, isdefault: 'Y', validfrom: '1990-01-01' }),
+      create('c_tax', { c_tax_id: taxId, ad_client_id: clientId, name: 'Standard', rate: 0, c_taxcategory_id: taxCatId, isdefault: 'Y', validfrom: '1990-01-01' }),
       // FS-4: MSetup.java:1418-1426 — the 'Immediate' term, every day/discount 0, IsDefault=Y.
       create('c_paymentterm', { c_paymentterm_id: payTermId, ad_client_id: clientId, value: 'Immediate', name: 'Immediate',
         netdays: 0, gracedays: 0, discountdays: 0, discount: 0, discountdays2: 0, discount2: 0, isdefault: 'Y',
@@ -699,11 +699,11 @@
       try { r.vals.forEach(function (v) { st.run(v); }); } finally { st.free(); } });
     return raw;
   }
-  // postSampleInvoice(o) — merge the born tenant into o.raw (column-intersect), create the $100 + $9 tax sales invoice on its OWN BP/product/tax
+  // postSampleInvoice(o) — merge the born tenant into o.raw (column-intersect), create the $100 sales invoice on its OWN BP/product/tax (o.taxAmt: a tax amount on it; none by default, the company's tax is 0 percent)
   //   with the dictionary's columns, and post it through the REAL poster on a Trx that is never committed. o = { raw, born, ML, MP, invId?, onQuery? }
   //   -> { merged, invId, pf, gl:{ lines:[{account_id,value,name,amtacctdr,amtacctcr}], balanced, sumDr, sumCr (cents), basis, absent } } (the page's render shape)
   function postSampleInvoice(o) {
-    var raw = o.raw, db = b3(raw), born = o.born, R = born.refs, cid = R.clientId, inv = o.invId || 9000001, D = String(born.input.dateAcct || '2024-01-15').slice(0, 10) + ' 00:00:00';
+    var raw = o.raw, db = b3(raw), born = o.born, R = born.refs, cid = R.clientId, inv = o.invId || 9000001, D = String(born.input.dateAcct || '2024-01-15').slice(0, 10) + ' 00:00:00', tax = Number(o.taxAmt) || 0;
     var merged = mergeGenesisInto(born.groups.map(function (g) { return { seq: g.seq, label: g.label, ops: (g.ops || []).map(function (o) { return { op: o.op, table: o.table, row: activeRow(Object.assign({}, o.row)) }; }) }; }), db);
     function colsOf(t) { var r = raw.exec('PRAGMA table_info("' + t + '")'); return r.length ? r[0].values.map(function (c) { return String(c[1]); }) : []; }
     function ins(t, f) { var cs = colsOf(t), lcMap = {}; cs.forEach(function (c) { lcMap[c.toLowerCase()] = c; }); var ks = Object.keys(f).filter(function (k) { return lcMap[k]; });
@@ -711,10 +711,10 @@
     var cur = born.input.currencyId;
     ins('c_invoice', { c_invoice_id: inv, ad_client_id: cid, ad_org_id: R.orgId, isactive: 'Y', issotrx: 'Y', documentno: 'G7-' + inv, docstatus: 'CO', docaction: 'CL', processed: 'Y',
       c_doctype_id: R.doctypeAriId, c_doctypetarget_id: R.doctypeAriId, c_bpartner_id: R.bpartnerId, c_bpartner_location_id: R.bpLocationId, c_currency_id: cur, c_conversiontype_id: 114,
-      dateinvoiced: D, dateacct: D, grandtotal: 109, totallines: 100, m_pricelist_id: R.priceListId, c_paymentterm_id: R.paymentTermId, posted: 'N', istaxincluded: 'N', ispaid: 'N', isapproved: 'Y', paymentrule: 'P' });
+      dateinvoiced: D, dateacct: D, grandtotal: 100 + tax, totallines: 100, m_pricelist_id: R.priceListId, c_paymentterm_id: R.paymentTermId, posted: 'N', istaxincluded: 'N', ispaid: 'N', isapproved: 'Y', paymentrule: 'P' });
     ins('c_invoiceline', { c_invoiceline_id: inv, ad_client_id: cid, ad_org_id: R.orgId, isactive: 'Y', c_invoice_id: inv, line: 10, m_product_id: R.productId, c_uom_id: 100, qtyentered: 1, qtyinvoiced: 1,
       priceentered: 100, priceactual: 100, linenetamt: 100, c_tax_id: R.taxId });
-    ins('c_invoicetax', { ad_client_id: cid, ad_org_id: R.orgId, isactive: 'Y', c_invoice_id: inv, c_tax_id: R.taxId, taxbaseamt: 100, taxamt: 9 });
+    ins('c_invoicetax', { ad_client_id: cid, ad_org_id: R.orgId, isactive: 'Y', c_invoice_id: inv, c_tax_id: R.taxId, taxbaseamt: 100, taxamt: tax });
     function q(sql, params) { var st = raw.prepare(sql), out = []; try { if (params && params.length) st.bind(params.map(function (x) { return x === undefined ? null : x; }));
       while (st.step()) { var g = st.getAsObject(), r = {}; for (var k in g) r[k.toLowerCase()] = g[k]; out.push(r); } } finally { st.free(); } if (o.onQuery) o.onQuery(sql, params || [], out); return out; }
     var uu = 0, env = { client: cid, org: R.orgId, user: R.userId || 100, role: R.roleAdminId, date: D, now: D.slice(0, 10) + ' 09:00:00', nowMillis: Date.parse(D.slice(0, 10) + 'T09:00:00Z'),

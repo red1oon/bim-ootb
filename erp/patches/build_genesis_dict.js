@@ -38,7 +38,7 @@ initSqlJs().then(function (SQL) {
     if (/\bad_ddl_default\b/i.test(sql)) ddlDefault[String(params[0]).toLowerCase()] = 1;
     if (ts.length === 1) { var t = ts[0], pk = t + '_id'; out.forEach(function (r) { if (Number(r.ad_client_id) === 0 && r[pk] != null) (sysRows[t] || (sysRows[t] = {}))[r[pk]] = 1; }); }
   }
-  var res = G.postSampleInvoice({ raw: raw, born: rb, ML: ML, MP: MP, onQuery: onQuery });
+  var res = G.postSampleInvoice({ raw: raw, born: rb, ML: ML, MP: MP, onQuery: onQuery, taxAmt: 9 });   // with a tax amount, so the subset holds the tax accounts a tenant's own tax needs
   log('§GDICT probe client=' + rb.clientId + ' merged=' + res.merged + ' state=' + res.pf.state + ' facts=' + res.pf.facts.length + ' lines=' + res.gl.lines.map(function (l) { return l.value + (l.amtacctdr ? ' Dr ' + l.amtacctdr : ' Cr ' + l.amtacctcr); }).join(' | '));
   if (res.pf.state !== 'posted' || res.gl.lines.length !== 3 || !res.gl.balanced) { log('§GDICT ABORT the probe did not post the sample invoice on the full seed - nothing written'); process.exit(1); }
   // (1) DDL: what the path read + what the born tenant writes + the dictionary tables themselves
