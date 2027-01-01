@@ -339,3 +339,29 @@ beside the sizes, in metres to the millimetre. They stay until the next measure 
 a drawing tool started on an empty page read a log that was not there yet (`designer_wall.js _live`; W-COLUMN-PAGE, one run in two). Diff reviewed: no fault found. **To land it:** `~/.cache/jasad_beta/easy2_all/verdicts.log` (every test its gate names, on the final commit): all PASS → `impact --changed --gate`, CI, merge, the live files. Not PASS: read it first.
 **After that, in order:** ~~those runs~~ · the `?v=` codes (`node scripts/gen_manifest.js --write modeller`; three new lazy files stand with `?v=00000000`, a fourth is in `bonsai_kernel.js`) · the swing of the library's doors, read from their source files by `harvest_library.js`, so that Swap hinges works on them and the plan knows them ·
 the View tab's face, where the Project Browser and Properties switches have their rows · Copy into wall and the Palette with a door that was turned over.
+
+## §14 A schedule for one category (§4e named it "not in this slice"; specified before the code, 2027-01-01)
+**Issue:** Schedules held one list for the whole building, of doors, windows and drawn walls. Who wants the doors with their sizes, or the rooms, could not get them.
+
+### §14.1 One line for each category
+**A person** sees under Schedules, after "Doors, windows and walls", one line for each category the open building holds, with its count: Walls (57), Doors (14), Rooms (21). A click opens the schedule panel with that category only.
+**Where the lines come from:** the classes of the open building's elements (`elements_meta`), its spaces (`spatial_structure`), and what was drawn or placed here (the live rows of the log). No list of categories is kept.
+A class is read as its words: `IfcWall` and `IfcWallStandardCase` are Walls, `IfcStairFlight` is Stair Flights; `IfcSpace` is Rooms, as in the rest of the app. Floors are under Slabs, the file's word. A hole (`IfcOpeningElement`) is no category.
+**Columns:** number, name or type, level, host, and the sizes. A column no row has a value for is left out; a cell with no value is empty.
+| column | read from |
+|---|---|
+| number, type, level | the element's name in the file (`BOMTree.partName`), the type given here or the file's `element_type`, `elements_meta.storey` or the level it was drawn on |
+| Length / Width, Height, Thickness | the Properties panel's own rows (`DesignerParam.rows`), under the size boxes' own words; what the panel does not offer for change is read from the part's own shape and stands as text. A part that stands at an angle to its own axes gives no length and no thickness: empty |
+| host | what fills an opening of what: `Bonsai.relations.hostOf` |
+| area of a room | drawn here: the area of its outline, as the IFC export states it. Of a file: **"Area of its box"**, length × width of the box, for the opened building holds no outline. In Duplex it is the room's area for 13 of 21; for the 8 that are not rectangles it is too large. So the column says what it is |
+One owner: `modeller/schedule_category.js` (which elements, which columns, which values). The panel draws them.
+
+### §14.2 A row, and an edit
+A click on a row selects the element, as the whole list does. An element that the model shows without its own row in the log (a beam of an opened building) and a room are looked at, not selected. A size is changed in its cell by the same call as before: one signed row, one Ctrl+Z.
+Lines, counts and rows are read again after every change of the log, so a deletion takes one off and an undo puts it back. A long category shows its first 500 rows and a button for the next.
+
+### §14.3 Leaving as a file
+The panel has no way out to a file today, neither CSV nor another. None is added here.
+
+**Witness W-SCHEDULE-CATEGORY** (`modeller/tests/witness_schedule_category.js`), ISSUE: "no schedule of one category". On the real page, by real clicks: every line against a count by SQL over the opened file (X of N categories); every row's sizes against the corners of its own mesh on the screen; level and host against the file;
+a click selects; an edit in a cell is one row and one Ctrl+Z; a deletion and its undo move the count. `KEY=<resident>` picks the building: Duplex and SampleHouse. Red control `SCHEDULE_BREAK=1`: one element is left out of every category and sizes are read 1 cm off.
