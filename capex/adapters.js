@@ -79,10 +79,11 @@
   // o = { seedUrl, client, modules(name) -> Promise: loads 'key' (erp/seed_key.js) or 'start' (the rest) }. -> the normalised data, or null when this browser's ERP holds no work
   async function loadOwn(SQL, o) {
     await o.modules('key');
-    var books = await idbRead('erp_cache', 'blobs', function (s) { return s.get(root.ERP_SEED_KEY); }), entries = await idbRead('glassbowl_kernel_ops', 'ops', function (s) { return s.count(); }), pushed = await hasPushed();
+    var books = await idbRead('erp_cache', 'blobs', function (s) { return s.get(root.ERP_SEED_KEY); }), entries = await idbRead('glassbowl_kernel_ops', 'ops', function (s) { return s.count(); }), pushed = await hasPushed(),
+      packs = await idbRead('fold_plugins', 'kv', function (s) { return s.get('packs'); }) || {}, reads = ENTITIES.map(function (e) { return COLS[e].table.toLowerCase(); });
     if (!books && !entries && !pushed) { console.log('§DASH_OWN none (this browser has no ERP data)'); return null; }
     await o.modules('start');
-    var db = new SQL.Database(new Uint8Array(books || await (await fetch(o.seedUrl)).arrayBuffer())), LC = null, K, packs, i, t0 = Date.now();
+    var db = new SQL.Database(new Uint8Array(books || await (await fetch(o.seedUrl)).arrayBuffer())), LC = null, K, i, t0 = Date.now();
     try {
       if (entries) {
         K = root.KernelOps.create();
@@ -90,19 +91,18 @@
         await new Promise(function (ok) { LC.withSidecar(ok); });
         if (!LC.SIDE) throw new Error('the ledger could not be opened');
       }
-      var worked = LC ? LC.sideTables(LC.SIDE).filter(function (t) { return t !== 'ad_session'; }) : [];
-      var companies = pushed || worked.length ? 'not asked' : await newCompanies(SQL, db, o.seedUrl);
+      var worked = LC ? LC.sideTables(LC.SIDE).filter(function (t) { return reads.indexOf(t) >= 0; }) : [];   // a sign-in alone writes entries too, on tables this page does not read
+      var companies = pushed || worked.length || Object.keys(packs).length ? 'not asked' : await newCompanies(SQL, db, o.seedUrl);
       if (companies === 0) { console.log('§DASH_OWN none (the ERP was opened here, no work in it) entries=' + (entries || 0)); return null; }
       for (i = 0; i < root.BootOverlays.PATCHES.length; i++) {
         var r = await fetch(o.seedUrl.replace(/[^/]*$/, '') + 'patches/' + root.BootOverlays.PATCHES[i]); if (!r.ok) throw new Error('patch ' + root.BootOverlays.PATCHES[i] + ' HTTP ' + r.status);
         root.SeedPatch.apply(db, await r.text());
       }
       root.ErpExportSafe.registerCoreUdfs(db, root.AdCallout);
-      await root.BootOverlays.run(db, { page: true, SQL: SQL });
-      packs = await idbRead('fold_plugins', 'kv', function (s) { return s.get('packs'); }) || {};
+      var laid = await root.BootOverlays.run(db, { page: true, SQL: SQL }); if (laid.errors.length) throw new Error('overlay ' + laid.errors.join(','));
       Object.keys(packs).forEach(function (id) { var x = root.PipoPackIn.replay(db, packs[id].delta || []); console.log('§DASH_OWN pack=' + id + ' statements=' + x.statements + (x.ok ? '' : ' LEFT OUT ' + x.error)); });
       var read = function () { return fromSqlite(db, { own: true, client: o.client }); }, out = LC ? LC.withTipQuery(read) : read();
-      console.log('§DASH_OWN read books=' + (books ? 'browser' : 'shipped') + ' pushed=' + pushed + ' companies=' + companies + ' entries=' + (entries || 0) + ' tables=' + worked.length + ' ms=' + (Date.now() - t0));
+      console.log('§DASH_OWN read books=' + (books ? 'browser' : 'shipped') + ' pushed=' + pushed + ' companies=' + companies + ' entries=' + (entries || 0) + ' worked=[' + worked.join(',') + ']' + ' ms=' + (Date.now() - t0));
       return out;
     } finally { if (LC && LC.SIDE) LC.SIDE.close(); db.close(); }
   }
