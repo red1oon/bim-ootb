@@ -32,7 +32,10 @@
     m.ends = rows(db, 'SELECT port_guid, element_guid, local_x, local_y, local_z, dir_x, dir_y, dir_z FROM port_elements ORDER BY rowid').map(function (v) { return { id: v[0], part: v[1], p: [v[2], v[3], v[4]], o: [v[5], v[6], v[7]] }; });
     m.joints = rows(db, 'SELECT port_a_guid, port_b_guid FROM port_connections ORDER BY rowid').map(function (v) { return [v[0], v[1]]; });
     m.sides = rows(db, 'SELECT element_guid, cx, cy, cz, ux, uy, uz, vx, vy, vz, wx, wy, wz, hu, hv, hw FROM port_boxes ORDER BY rowid').map(function (v) { return { part: v[0], c: [v[1], v[2], v[3]], ax: [[v[4], v[5], v[6]], [v[7], v[8], v[9]], [v[10], v[11], v[12]]], h: [v[13], v[14], v[15]] }; });
-    try { m.runs = rows(db, 'SELECT run_id, label_from, label_to, from_guid, to_guid, length_m FROM cable_runs ORDER BY rowid').map(function (v) { return { id: v[0], label_from: v[1], label_to: v[2], from_guid: v[3], to_guid: v[4], length_m: v[5] }; }); } catch (e) { m.runs = []; }      // a file with trays and no list: joints can be walked, no cable offered
+    try { m.runs = rows(db, 'SELECT run_id, label_from, label_to, from_guid, to_guid, length_m FROM cable_runs ORDER BY rowid').map(function (v) { return { id: v[0], label_from: v[1], label_to: v[2], from_guid: v[3], to_guid: v[4], length_m: v[5], cables: null, od_mm: null, spec: null, steps: [] }; }); } catch (e) { m.runs = []; }      // a file with trays and no list: joints can be walked, no cable offered
+    var of = new Map(); m.runs.forEach(function (r) { of.set(r.id, r); });
+    try { rows(db, 'SELECT run_id, cables, od_mm, spec FROM cable_runs').forEach(function (v) { var r = of.get(v[0]); r.cables = v[1]; r.od_mm = v[2]; r.spec = v[3]; }); } catch (e) { /* a file made before §B6.1b: a run is one cable */ }
+    try { rows(db, 'SELECT run_id, step, seq, qty, unit, done_qty, start, finish FROM cable_steps ORDER BY seq, rowid').forEach(function (v) { var r = of.get(v[0]); if (r) r.steps.push({ step: v[1], seq: v[2], qty: v[3], unit: v[4], done_qty: v[5], start: v[6], finish: v[7] }); }); } catch (e) { /* the list states no steps */ }
     if (m.runs.length) rows(db, 'SELECT element_guid, minX, minY, minZ, maxX, maxY, maxZ FROM cable_panels').forEach(function (v) { m.box.set(v[0], { min: [v[1], v[2], v[3]], max: [v[4], v[5], v[6]] }); });
     return m;
   }

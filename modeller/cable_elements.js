@@ -14,8 +14,11 @@
   var DRAWN_M = 0.06;      // how thick a cable is DRAWN. No size of it: the walk does not know the diameter, and the element says so (Width = drawing)
   var QTO = 'Qto_CableSegmentBaseQuantities', OWN = 'BIMOOTB_Cable';
   function guidOf(run_id) { return 'cable_' + encodeURIComponent(run_id); }      // no blank and no comma: a project's Note is a comma list of guids
-  // the length to order: the engineer's own, and only where he gave none the walked one
-  function stated(run, route, settings) { return run.length_m > 0 ? { m: run.length_m, source: 'list' } : route.why ? null : { m: M.told(route, settings).metres, source: 'walked' }; }
+  // the length to order: the engineer's own, and only where he gave none the walked one; a run is several cables (§B6.1b), all of them are ordered. A number not stated = one
+  function stated(run, route, settings) {
+    var each = run.length_m > 0 ? run.length_m : route.why ? null : M.told(route, settings).metres, n = run.cables > 0 ? run.cables : 1;
+    return each === null ? null : { m: each * n, each: each, cables: n, source: run.length_m > 0 ? 'list' : 'walked' };
+  }
   // a bar of six sides along each stretch of the way, in metres around `c`
   function pipe(points, c, r) {
     var V = [], F = [];
@@ -32,10 +35,12 @@
   function write(db, model, routes, settings) {
     if (!rows(db, "SELECT 1 FROM sqlite_master WHERE type='table' AND name='component_geometries'").length) throw new Error('this file holds no component_geometries: make it again with tools/cabling/cabling_db.py');
     db.run('CREATE TABLE IF NOT EXISTS element_pset_common (guid TEXT, pset TEXT, name TEXT, value TEXT, source TEXT, PRIMARY KEY (guid, pset, name))');
+    db.run('CREATE TABLE IF NOT EXISTS element_steps (guid TEXT, step TEXT, seq INTEGER, qty REAL, unit TEXT, done_qty REAL, start TEXT, finish TEXT, PRIMARY KEY (guid, step))');      // the work an element takes, for any element: nothing in it says cable
     var storey = {}; rows(db, 'SELECT guid, storey FROM elements_meta').forEach(function (v) { storey[v[0]] = v[1]; });
     Object.keys(storey).filter(function (g) { return g.indexOf('cable_') === 0; }).forEach(function (g) {      // written again: replaced, nothing twice
       DictSave.remove(db, 'elements_meta', { guid: g });
       DictSave.remove(db, 'element_pset_common', { guid: g });
+      DictSave.remove(db, 'element_steps', { guid: g });
       DictSave.remove(db, 'element_transforms', { guid: g });
       DictSave.remove(db, 'element_instances', { guid: g });
       DictSave.remove(db, 'component_geometries', { geometry_hash: g });
@@ -44,7 +49,11 @@
     model.runs.forEach(function (run, i) {
       var r = routes[i], g = guidOf(run.id), L = stated(run, r, settings);
       DictSave.insert(db, 'elements_meta', { guid: g, ifc_class: 'IfcCableSegment', element_name: 'Cable ' + run.id, storey: storey[run.from_guid] || storey[run.to_guid] || null, discipline: 'CABLE' });
-      if (L) say(g, QTO, 'Length', L.m, L.source);
+      if (L) { say(g, QTO, 'Length', L.m, L.source); say(g, OWN, 'Each', L.each, L.source); }
+      say(g, OWN, 'Cables', run.cables > 0 ? run.cables : 'not stated', 'list');
+      if (run.od_mm > 0) say(g, OWN, 'Diameter_mm', run.od_mm, 'list');
+      if (run.spec) say(g, OWN, 'Spec', run.spec, 'list');
+      run.steps.forEach(function (t) { DictSave.insert(db, 'element_steps', { guid: g, step: t.step, seq: t.seq, qty: t.qty, unit: t.unit, done_qty: t.done_qty, start: t.start, finish: t.finish }); });
       if (r.why) { say(g, OWN, 'Why', r.why, 'walked'); return; }
       say(g, OWN, 'Walked', M.told(r, settings).metres, 'walked'); say(g, OWN, 'Inferred', r.inferred, 'walked'); say(g, OWN, 'Confirmed', r.confirmed, 'walked'); say(g, OWN, 'Width', 'drawing', 'walked');
       var pts = M.wayOf(model, run, r), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; pts.forEach(function (p) { for (var k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); } });
