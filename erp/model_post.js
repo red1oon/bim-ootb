@@ -498,7 +498,7 @@
     if (nz(inv.chargeamt) && D(inv.chargeamt).signum() !== 0) return named((cm ? 'APC ' : 'API ')+'header charge not ported');
     if (Y(as.istradediscountposted)) return named((cm ? 'APC ' : 'API ')+'trade-discount posting not ported');
     var taxes = trx.find('c_invoicetax', { c_invoice_id: inv.c_invoice_id }), i;
-    var dims = function (l) { var o = {}; DIMCOLS.forEach(function (c) { if (c !== 'c_bpartner_id') o[c] = l && nz(l[c]) ? l[c] : nz(inv[c]) ? inv[c] : null; }); return o; }; base = Object.assign({}, base, dims(null));   // FactLine.setDocumentInfo :433-497 the line's own project, phase, campaign ... else the invoice's
+    var dims = function (l) { var o = {}; DIMCOLS.forEach(function (c) { var v = l && nz(l[c]) ? l[c] : inv[c]; if (c !== 'c_bpartner_id' && nz(v)) o[c] = v; }); return o; }; base = Object.assign({}, base, dims(null));   // FactLine.setDocumentInfo :433-497 the line's own project, phase, campaign ... else the invoice's
     for (i = 0; i < taxes.length; i++) { var tx = trx.get('c_tax', taxes[i].c_tax_id); if (tx && (Y(tx.issummary) || Y(tx.issalestax))) return named((cm ? 'APC ' : 'API ')+'summary / sales-expense tax not ported'); }
     taxes.forEach(function (t) { F.line(ACCT.taxCredit(trx, t.c_tax_id, sch), cur, cm ? null : t.taxamt, cm ? t.taxamt : null, Object.assign({ c_tax_id: t.c_tax_id, qty: 0 }, base)); });   // APC: the same account on the CR side (:775-)
     var lines = trx.find('c_invoiceline', { c_invoice_id: inv.c_invoice_id }, ['line']).filter(function (l) { return !Y(l.isdescription); });
