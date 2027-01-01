@@ -511,6 +511,6 @@ never move for a purchase order on legacy (measured, 27 of 27), so nothing is re
 a line found more than once is said and counted once. Asked with `#C_ProjectPhase_ID` in the context, only when one project is chosen (the project page).
 **States:** order lines not served = "not available" · rows not installed = "CAPEX PA rows not installed", and every other tile stays (`pa_tiles.js WORK` is bound apart from `BIND`) · project lines read without the four columns = the whole
 figure, "not available by phase" · no completed purchase order = "no data".
-**Known limits:** a CLOSED order (`CL`) leaves the contract figure, so it leaves this one too; if `CL` is ever let in, note that closing appends "Close (n)" to the line's description (`MOrder.java:2923`), which breaks the key.
+**Known limits:** a CLOSED order (`CL`) leaves the contract figure, so it leaves this one too; if `CL` is ever let in, note that closing appends "Close (n)" to the line's description (`MOrder.java:2928`), which breaks the key.
 The contract figure is `GrandTotal`, with tax; the share is of the lines, without.
 **Legacy:** read types `capex/legacy/ws/work/` (`QueryCOrderLine` + four outputs on `QueryCProjectLine`), not yet run on a server.
