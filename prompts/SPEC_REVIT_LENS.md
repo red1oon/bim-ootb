@@ -339,3 +339,22 @@ beside the sizes, in metres to the millimetre. They stay until the next measure 
 a drawing tool started on an empty page read a log that was not there yet (`designer_wall.js _live`; W-COLUMN-PAGE, one run in two). Diff reviewed: no fault found. **To land it:** `~/.cache/jasad_beta/easy2_all/verdicts.log` (every test its gate names, on the final commit): all PASS → `impact --changed --gate`, CI, merge, the live files. Not PASS: read it first.
 **After that, in order:** ~~those runs~~ · the `?v=` codes (`node scripts/gen_manifest.js --write modeller`; three new lazy files stand with `?v=00000000`, a fourth is in `bonsai_kernel.js`) · the swing of the library's doors, read from their source files by `harvest_library.js`, so that Swap hinges works on them and the plan knows them ·
 the View tab's face, where the Project Browser and Properties switches have their rows · Copy into wall and the Palette with a door that was turned over.
+
+## §15 A room from one click
+**Issue:** a person who has drawn walls, or opened a building, could not make a room by clicking inside it. A room was an outline drawn by hand, or a closed chain of drawn walls picked at one of them (SPEC_DESIGNER_PARITY.md §9b); an opened building's walls gave none.
+
+### §15.1 What the one room walker answers for one point (measured before any code, 2027-01-01)
+Asked of the two public buildings that state their rooms, `IFC/Duplex_ARC.ifc` and `IFC/SampleHouse_ARC.ifc`: a point in the middle of every stated room, `RoomWalker.compileRooms`, the room that covers the point, its area against the area of the stated room's own shape.
+(Duplex's "GSA BIM Area" is measured to the middle of the walls, so it is not the number to compare with; SampleHouse's NetFloorArea is its shape's.)
+| building | rooms stated | the walker has a room there | area within 5 % |
+|---|---|---|---|
+| Duplex | 21 | 9 | 2 (both bathrooms of Level 2, -2.8 %) |
+| SampleHouse | 4 | 3 | 3 (-1.7 to -3.0 %) |
+
+**So it cannot answer.** It works on cells of 0.2 m over a whole building, leaves out what is under 4 m² or covered by a stair, and gives rectangles. The nearest functions are `floodRooms` (which cells belong together) and, for drawn walls only, `RoofGeom.wallChainRing` (the exact outline, when every wall is
+joined at its ends to the next: a wall that only touches another stops it). What is missing in both is the outline round ONE point along the faces of whatever walls stand there.
+That is added as `modeller/room_click.js outline`: no second list of what bounds a room (it takes the walker's own, `RoomWalker.BOUNDS`) and no search over the building. The walker goes on finding the rooms of a whole building.
+
+**The same points, asked of `spaceAt`:** every room that its own walls close is found with its area: Duplex 10 of 10 within 0.04 %, SampleHouse 2 of 3 within 0.04 % and the living room -1.0 % (the posts of its glass wall stand in the room). The other 11 rooms of Duplex are not closed by walls: living room, kitchen, foyer and stair of each
+flat are one open space (59.64 m² found, 60.01 stated for the four together), the hallway is open to the stair well, and the roof has no wall on its level (refused). Revit parts such a space with a room separator; we have none (the row `room-separator` says so).
+**Witness W-ROOM-OUTLINE** (`modeller/tests/witness_room_outline_click.js`, no page): these numbers again, from the two files.
