@@ -570,7 +570,7 @@ self.onmessage = async function(e) {
           // Implementing IFC_LARGE_PRIVATE_STRESS_TEST.md §NEXT_SESSION item 2 — Witness: W-BBOX-BIGMESH
           // §BBOX_SCALAR: was three vxs/vys/vzs arrays + Math.max.apply(null, arr). `apply` spreads the
           // whole array onto the call stack AS ARGUMENTS; measured limit 125,570 args (poc_apply_overflow.js),
-          // and KUL070 meshes reach 248,782 verts — those threw "Maximum call stack size exceeded" and the
+          // and a private data centre's meshes reach 248,782 verts — those threw "Maximum call stack size exceeded" and the
           // element was §GEOM_SKIPped. This is NOT a rare fallback: nothing in this pipeline reads
           // IfcBoundingBox (grep IFCBOUNDINGBOX = 0 in the KUL files; extractIFCtoDB.py and Bonsai's
           // federation_preprocessor both derive AABBs from the geometry pass), so this is the STANDARD

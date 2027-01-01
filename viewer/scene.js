@@ -1234,7 +1234,7 @@ async function setupScene(A) {
     var before = 0, after = 0;
     try { before = dst.exec('SELECT COUNT(*) FROM "' + table + '"')[0].values[0][0]; } catch (e) {}
     // Stream row-by-row rather than materialising the whole table first — component_geometries is
-    // ~100MB of BLOBs on Clinic and 311MB-class on KUL070 (§SM-5 memory is the real ceiling).
+    // ~100MB of BLOBs on Clinic and 311MB-class on a private data centre (§SM-5 memory is the real ceiling).
     var srcRows = 0, errs = 0, skipped = 0;
     try {
       var st = src.prepare('SELECT ' + q + ' FROM "' + table + '"');
@@ -2221,6 +2221,7 @@ async function setupScene(A) {
     try {
       if (/[?&]prebake=0/.test(location.search)) { console.log('§PREBAKE sidecar ignored (&prebake=0)'); return; }
       var url = A.DB_URL || ''; if (!url) { console.log('§PREBAKE sidecar skip (no DB_URL)'); return; }
+      if (url.startsWith('import://')) { console.log('§PREBAKE sidecar skip (local file)'); return; }
       var dir = url.slice(0, url.lastIndexOf('/') + 1), own = url.slice(url.lastIndexOf('/') + 1).split('?')[0], u = dir + 'patches/' + own + '.prebake.json';
       var r = await fetch(u); if (!r.ok) { console.log('§PREBAKE sidecar none ' + own + ' (' + r.status + ')'); return; }
       var j = await r.json();
@@ -2242,6 +2243,7 @@ async function setupScene(A) {
       for (var w = 0; !A.activeBuilding && w < 40; w++) await new Promise(function (r) { setTimeout(r, 250); });
       var bld = A.activeBuilding, url = A.DB_URL || '';
       if (!bld || !url) { console.log('§LIGHT_FIELD_BY_BUILDING skip bld=' + bld + ' url=' + (url ? 'yes' : 'none')); return; }
+      if (url.startsWith('import://')) { console.log('§LIGHT_FIELD_BY_BUILDING skip (local file)'); return; }
       var dir = url.slice(0, url.lastIndexOf('/') + 1), own = url.slice(url.lastIndexOf('/') + 1).split('?')[0];
       var names = [bld + '_meta.db', bld + '_extracted.db'].filter(function (n) { return n !== own; });
       for (var i = 0; i < names.length; i++) {
@@ -2268,6 +2270,7 @@ async function setupScene(A) {
   // sql.js Database, each wrapped in a SAVEPOINT so a failing patch is rolled back without losing the earlier ones and without
   // a re-open. No applicable patch => the original buffer is returned untouched, opens=0.
   A._applyPendingPatch = async function(buf, url) {
+    if (url.startsWith('import://')) { console.log('[S203] §PATCH_NONE ' + url + ' (a local file has nothing published beside it)'); return buf; }
     var dir = url.slice(0, url.lastIndexOf('/') + 1);
     var dbFile = url.slice(url.lastIndexOf('/') + 1).split('?')[0];
     var patchUrl = dir + 'patches/' + dbFile + '.sql', lfUrl = dir + 'patches/' + dbFile + '.lightfield.bin', qUrl = dir + 'patches/' + dbFile + '.qto.sql';
@@ -3457,6 +3460,18 @@ async function setupScene(A) {
   var _panels = [];
   var _focusedPanel = null;
   var _focusStack = [];  // Esc pops back to previous panel
+  var _useSeq = 0;
+  function _markPanelUsed(el) { el._panelUsed = ++_useSeq; }   // when it opens (panels.js) and when it takes the focus
+  // The panel Escape closes: the one that holds the field being typed in, else the one in sight used last (prompts/SPEC_VIEWER_SETTINGS_REACH.md §3)
+  function _escPanel(target) {
+    var inField = _kbdEditable(target), best = null;
+    _panels.forEach(function(p) {
+      if (!p.close || p.el.style.display === 'none' || !p.el.offsetWidth) return;
+      if (inField) { if (!best && p.el.contains(target)) best = p; }
+      else if (p.el._panelUsed && (!best || p.el._panelUsed > best.el._panelUsed)) best = p;
+    });
+    return best;
+  }
 
   function _registerPanel(id, el, nav, closeFn) {
     _panels.push({ id: id, el: el, nav: nav, close: closeFn || null });
@@ -3466,7 +3481,7 @@ async function setupScene(A) {
       el.addEventListener('pointerdown', function() { _focusPanel(id); });
     }
   }
-  function _focusPanel(id) {
+  function _focusPanel(id, popped) {
     // Push current to stack before switching — §G2 fix: deduplicate
     var prevId = _focusedPanel ? _focusedPanel.id : 'none';
     if (_focusedPanel) {
@@ -3488,6 +3503,7 @@ async function setupScene(A) {
     }
     if (_focusedPanel) {
       _focusedPanel.el.style.boxShadow = 'inset 3px 0 0 #4fc3f7';
+      if (!popped) _markPanelUsed(_focusedPanel.el);
       var body = _focusedPanel.el.querySelector('.panel-body');
       var expanded = false;
       if (body && body.classList.contains('collapsed')) {
@@ -3509,7 +3525,7 @@ async function setupScene(A) {
     if (_focusStack.length) {
       var prevId = _focusStack.pop();
       console.log('§PANEL_BLUR id=' + id + ' → pop stack → ' + prevId + ' remaining=[' + _focusStack.join(',') + ']');
-      _focusPanel(prevId);
+      _focusPanel(prevId, true);
     } else {
       console.log('§PANEL_BLUR id=' + id + ' → stack empty → unfocused');
     }
@@ -3530,6 +3546,7 @@ async function setupScene(A) {
   window._focusPanel = _focusPanel;
   window._blurPanel = _blurPanel;
   window._cyclePanel = _cyclePanel;
+  window._markPanelUsed = _markPanelUsed;
   window._zoomStep = _zoomStep;   // §S281: audit-visible (was a +/- false "dead" — fn is closure-local)
   window._cycleRoom = _cycleRoom; // §S281: audit-visible (was an r false "dead" — fn is closure-local)
   window._shortcuts = _shortcuts; // §S281: exposed so InputReg.checkShortcuts() can self-audit
@@ -3623,6 +3640,17 @@ async function setupScene(A) {
       return;
     }
 
+    if (e.key === 'Escape' && !e.defaultPrevented) {   // defaultPrevented: a dialog, the walk or a field's own handler took it
+      var _top = _escPanel(e.target);
+      if (_top) {
+        e.preventDefault();
+        _top.close();
+        if (_focusedPanel && _focusedPanel.el === _top.el) _blurPanel();
+        console.log('§KBD_ESC → close ' + (_top.el.id || _top.id));
+        return;
+      }
+    }
+
     // Panel-focused keys: arrows, space, ctrl+space, escape, typeahead
     if (_focusedPanel && _focusedPanel.nav) {
       if (_kbdPanelRouteConsumes(e, noMod)) {
@@ -3633,8 +3661,7 @@ async function setupScene(A) {
       }
       if (e.key === 'Escape') {
         e.preventDefault();
-        console.log('§KBD_ROUTE esc panel=' + _focusedPanel.id + ' hasClose=' + !!_focusedPanel.close);
-        if (_focusedPanel.close) { _focusedPanel.close(); console.log('§PANEL_CLOSE id=' + _focusedPanel.id); }
+        console.log('§KBD_ROUTE esc panel=' + _focusedPanel.id + ' (nothing to close)');
         _blurPanel();
         return;
       }
@@ -3684,7 +3711,7 @@ async function setupScene(A) {
     // ? — command palette
     if (e.key === '?') { e.preventDefault(); console.log('§KBD_ROUTE ? → palette'); showCommandPalette(); return; }
 
-    // §S280: Esc universal — close pill, then close any visible panel
+    // §S280: Esc universal — no registered panel in sight (above): close pill, then any other visible panel
     if (e.key === 'Escape') {
       e.preventDefault();
       // Close pill if open
@@ -3693,8 +3720,8 @@ async function setupScene(A) {
         console.log('§KBD_ESC → close pill');
         return;
       }
-      // Close last visible dynamic panel (find, clash, issues, etc.)
-      var _dynPanels = document.querySelectorAll('#find-panel, #issues-panel, .glass-panel, #cmd-palette');
+      // Close last visible dynamic panel (issues, tour scrub, help)
+      var _dynPanels = document.querySelectorAll('#issues-panel, .glass-panel, #cmd-palette');
       for (var _di = _dynPanels.length - 1; _di >= 0; _di--) {
         var _dp = _dynPanels[_di];
         if (_dp.style.display !== 'none' && _dp.offsetWidth > 0) {
