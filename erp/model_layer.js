@@ -770,7 +770,9 @@
         ev(trx, 'DOC:prepareIt', table); var ps = impl.prepareIt(trx, doc); setStatus(ps);
         if (ps !== 'IP') return { ok: false, status: ps, msg: trx._msg };
       }
-      var outer = trx._docsPost; trx._docsPost = [];                       // this document's IDocsPostProcess list
+      var outer = trx._docsPost, dk = table + ':' + id, given = trx._docsPostOf && trx._docsPostOf[dk];
+      if (given) delete trx._docsPostOf[dk];                               // the list another document handed over (MInOut.reverse :2866)
+      trx._docsPost = given || [];                                         // this document's IDocsPostProcess list
       ev(trx, 'DOC:completeIt', table); var cs = impl.completeIt(trx, doc); setStatus(cs);
       var docsPost = trx._docsPost; trx._docsPost = outer;
       var ok = cs === 'CO' || cs === 'IP' || cs === 'WP' || cs === 'WC';  // :330-333

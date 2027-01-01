@@ -35,6 +35,7 @@
     { file: 'ad_printfont_overlay.js', of: function () { return NODE ? require('./ad_printfont_overlay.js') : global.AdPrintFontOverlay; } },    // the System's print fonts (W-LF-TOOLBARFEAT); after the overlay that makes the table
     { file: 'ad_lookup_overlay.js', of: function () { return NODE ? require('./ad_lookup_overlay.js') : global.AdLookupOverlay; } },          // rows and tables the displayed lookups point at; after the empty tables above (§LF-FORMFIELDS g)
     { file: 'ad_views_overlay.js', of: function () { return NODE ? require('./ad_views_overlay.js') : global.AdViewsOverlay; } },             // legacy's views; after the tables they read (W-VIEWS-OVERLAY)
+    { file: 'ad_work_sheet_overlay.js', of: function () { return NODE ? require('./ad_work_sheet_overlay.js') : global.AdWorkSheetOverlay; }, arrival: true }, // the report Work Order Day Sheet: a view and its rows; after the tables they stand in (W-WORK-SHEET)
     { file: 'ad_role_access_overlay.js', of: function () { return NODE ? require('./ad_role_access_overlay.js') : global.AdRoleAccessOverlay; }, arrival: true } // an arrived tenant's roles get legacy's access rows; last: after every overlay that adds a window, process, workflow (W-ROLE-ACCESS-TENANTS)
   ];
   // run(db, ctx) -> Promise {ran, missing, errors}. ctx.page = this is a page (ctx.SQL = its sql.js); ctx.skip = {file:1}, a falsifier's or a caller's named omission.

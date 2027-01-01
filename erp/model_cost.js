@@ -371,13 +371,13 @@
         if (mx != null && mx > today) today = mx;
         r.isbackdate = day(r.dateacct) < today ? 'Y' : 'N';
       }
-      h.row = trx.insert('m_costdetail', ML.newPO(trx, 'm_costdetail', r)); h.isNew = false;
+      h.row = Object.assign({}, trx.insert('m_costdetail', ML.newPO(trx, 'm_costdetail', r))); h.isNew = false;   // a copy: cdSet writes on h.row, and the Trx must still see the old value at the next save
     } else {
       // h.row was mutated by cdSet as the Java setters do; Trx.update must see the PRE-change row (its old values) or it records no change
       // (§MODEL-COST-UPD: CostCreate re-processed details were never written — 'upd 2/0'). h.orig holds the pre-change value of each touched column.
       var base = Object.assign({}, h.row, h.orig || {});
       trx.update('m_costdetail', base, h.changes || {});
-      h.row = trx.get('m_costdetail', base.m_costdetail_id) || h.row;
+      h.row = Object.assign({}, trx.get('m_costdetail', base.m_costdetail_id) || h.row);
     }
     h.changes = {}; h.orig = {};
     return true;
@@ -584,5 +584,5 @@
     getQueue: getQueue, adjustQty: adjustQty, queueCosts: queueCosts, isDelta: isDelta, getOrder: getOrder, getInvoice: getInvoice, getShipment: getShipment, getMovement: getMovement, createMovement: createMovement, getInventory: getInventory, createInventory: createInventory, getProjectIssue: getProjectIssue, getProduction: getProduction, createProjectIssue: createProjectIssue, currentCostPriceForCA: currentCostPriceForCA, caSchema: caSchema,
     getMatchInvoice: getMatchInvoice, createOrder: createOrder, createInvoice: createInvoice, createShipment: createShipment, createMatchInvoice: createMatchInvoice,
     processProduct: processProduct, processProductAll: processProductAll, currencyConvert: currencyConvert,
-    cdNew: cdNew, cdSave: cdSave, cdProcess: cdProcess, cdSet: cdSet, cdSetAmtQty: cdSetAmtQty };   // the MCostDetail record primitives, for model classes that create details of their own kind (Libero CostEngine)
+    seqCmp: seqCmp, cdNew: cdNew, cdSave: cdSave, cdProcess: cdProcess, cdSet: cdSet, cdSetAmtQty: cdSetAmtQty };   // the MCostDetail record primitives, for model classes that create details of their own kind (Libero CostEngine)
 });

@@ -224,6 +224,35 @@
   ML.registerModel('m_matchpo', { beforeDelete: matchBeforeDelete('m_matchpo', 473, 'MXP') });
   ML.registerModel('m_matchinv', { beforeDelete: matchBeforeDelete('m_matchinv', 472, 'MXI') });
 
+  // ══ reverse — MMatchInv.reverse(reversalDate) :422-443 / MMatchPO.reverse(reversalDate) :1334-1428 (reverseMatchingOnly=false; the true road, a match taken apart while its receipt stays, is not ported) ══
+  //   A new row with the quantity negated on the SAME receipt line, both rows pointing at each other. → the reversal's row, or null (not processed, or reversed before).
+  function linkReversal(trx, table, row, rv) {
+    var r = rv.saveEx() && rv.row, o = rec(trx, table, trx.get(table, row[table + '_id']));
+    o.set('description', '(' + r.documentno + '<-)').set('reversal_id', rv.id()).saveEx();
+    return rv.row;
+  }
+  function reversible(r) { return Y(r.processed) && !nz(r.reversal_id); }
+  function miReverse(trx, mi, reversalDate) {
+    if (!reversible(mi)) return null;
+    var rv = ML.newRecord(trx, 'm_matchinv', {});
+    ML.copyValues(trx, 'm_matchinv', mi, rv, mi.ad_client_id, mi.ad_org_id);
+    rv.set('description', '(->' + mi.documentno + ')').set('qty', D(mi.qty).negate()).set('dateacct', reversalDate).set('datetrx', reversalDate).set('documentno', null).set('posted', 'N').set('reversal_id', mi.m_matchinv_id);
+    return linkReversal(trx, 'm_matchinv', mi, rv);
+  }
+  function mpoReverse(trx, mpo, reversalDate) {
+    if (!reversible(mpo)) return null;
+    var line = { c_invoiceline_id: mpo.c_invoiceline_id, m_product_id: mpo.m_product_id, m_attributesetinstance_id: mpo.m_attributesetinstance_id || 0, ad_org_id: mpo.ad_org_id, description: null, processed: 'Y', posted: 'N' };
+    var iol = nz(mpo.c_orderline_id) ? null : trx.get('m_inoutline', mpo.m_inoutline_id);
+    var rv = ML.newRecord(trx, 'm_matchpo', Object.assign({}, line, { m_inoutline_id: mpo.m_inoutline_id, c_orderline_id: iol ? iol.c_orderline_id : mpo.c_orderline_id, description: '(->' + mpo.documentno + ')',
+      qty: N(D(mpo.qty).negate()), dateacct: reversalDate, datetrx: reversalDate, ref_matchpo_id: mpo.ref_matchpo_id, reversal_id: mpo.m_matchpo_id }));
+    var r = linkReversal(trx, 'm_matchpo', mpo, rv);
+    if (!nz(r.c_invoiceline_id) || !nz(r.m_inoutline_id)) return r;
+    var open = mpoGetOrderLine(trx, r.c_orderline_id).filter(function (m) { return !nz(m.reversal_id) && !Y(m.posted) && sameId(m.c_invoiceline_id, r.c_invoiceline_id) && !nz(m.m_inoutline_id); })[0];   // :1386-1424 the invoice stays matched to the order alone
+    if (open) rec(trx, 'm_matchpo', open).set('qty', D(open.qty).add(D(mpo.qty))).saveEx();
+    else if (D(mpo.qty).signum() !== 0) ML.newRecord(trx, 'm_matchpo', Object.assign({}, line, { c_orderline_id: mpo.c_orderline_id, qty: mpo.qty, dateacct: mpo.dateacct, datetrx: mpo.datetrx })).saveEx();
+    return r;
+  }
+
   // ══ MatchPOAutoMatch.getNotMatchedMatchPOList :43-140 ══════════════════════════════════════════════════════════════
   function getNotMatchedMatchPOList(trx, olId) {
     var notMatched = [], creditMemo = [];
@@ -444,6 +473,6 @@
   }
 
   return { factDeleteEx: factDeleteEx, create: create, createMatchInv: createMatchInv, getNotMatchedMatchPOList: getNotMatchedMatchPOList, autoMatch: autoMatch, newMatchInv: newMatchInv,
-    newMatchPOFromShip: newMatchPOFromShip, newMatchPOFromInv: newMatchPOFromInv, mpoGetOrderLine: mpoGetOrderLine, mpoGetInOut: mpoGetInOut, mpoGetInvoice: mpoGetInvoice,
+    newMatchPOFromShip: newMatchPOFromShip, newMatchPOFromInv: newMatchPOFromInv, mpoGetOrderLine: mpoGetOrderLine, mpoGetInOut: mpoGetInOut, mpoGetInvoice: mpoGetInvoice, miReverse: miReverse, mpoReverse: mpoReverse,
     miGetInvoiceLine: miGetInvoiceLine, miGetInOutLine: miGetInOutLine, miGet: miGet, miGetInOut: miGetInOut, miGetInvoice: miGetInvoice, Rec: Rec, rec: rec };
 });
