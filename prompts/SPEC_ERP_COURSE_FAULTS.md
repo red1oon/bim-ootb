@@ -14,5 +14,7 @@ Claim: on Inventory Move, From a warehouse To another, each of the two buttons l
 **D. A new company starts with a tax of 0 percent.** `MSetup.java:1252`: `new MTax(ctx, "Standard", Env.ZERO, …)`. Claim: a born company's only tax has rate 0, and its first sale has Grand Total = Total Lines.
 
 **C. A new Document Type gives its document actions to every role.** `MDocType.afterSave` :352-383: one AD_Document_Action_Access row for each action of reference 135 and each role of the tenant with IsManual = N;
-`beforeDelete` :385-393 takes the rows away. Ported as the model class of `c_doctype` in `model_master.js`, beside `MRole.updateAccessRecords` (a new role's rows, already ported there).
+`beforeDelete` :385-393 takes the rows away. The page's role context (`idempiere.html` `_roleCtxFor`) reads over the session's own signed rows, as MRole reads the database, so the new rows count at once. Ported as the model class of `c_doctype` in `model_master.js`, beside `MRole.updateAccessRecords` (a new role's rows, already ported there).
 Claim: a new type (New, or Copy Record) holds actions × automatic roles rows, a manual role none, another tenant's role none; deleting the type leaves no row; and the Document Action of a document of that type offers what legacy's role check leaves.
+
+Witnesses: W-COURSE-VIEWS (A) · W-COURSE-TENANT (D, and C in the headless kernel) · W-COURSE-MOVE (B, and C on the page).

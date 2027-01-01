@@ -4716,7 +4716,10 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
   window.addEventListener('ad:access-changed', function () { _daRc = null; });
   function _roleCtxFor(rid) {   // the page's per-role cache of the MRole context (dropped on commit / ad:access-changed); DocActions.legal asks for it only when the doctype check is reached
     if (!SES || !SES.roleContextFor) return null;
-    if (!_daRc || _daRc.id !== rid) _daRc = { id: rid, rc: SES.roleContextFor(window.__idmpDb, rid) };
+    if (!_daRc || _daRc.id !== rid) {   // read over the signed tip, as MRole reads the database: a document type or a role made in this session has its access rows there
+      var C = window.__crud, later = false, rc = null; if (C && C.withTipQuery) C.withTipQuery(function () { rc = SES.roleContextFor(window.__idmpDb, rid); });
+      _daRc = { id: rid, rc: rc || SES.roleContextFor(window.__idmpDb, rid) }; if (C && C.withSidecar) C.withSidecar(function () { if (later) _daRc = null; }); later = true;   // built before the session's ops were loaded: built again
+    }
     return _daRc.rc;
   }
   function _fsmCtx(tab, rec) {
