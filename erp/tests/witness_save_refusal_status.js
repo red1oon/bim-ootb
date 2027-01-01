@@ -94,7 +94,7 @@ async function probe(PW, mut) {
   let mut = '';
   if (process.env.SRS_MUTANTS === '1') {
     const base = { j: T.judged, f: T.failed }, res = [];
-    const m1 = await probe(PW, { '/erp/crud_overlay.js': (s) => s.replace('if (rt) { if (s0) s0.textContent = \'\'; _statusLineError(rt); toast(rt); }', 'if (rt) { if (s0) s0.textContent = \'\'; toast(rt); }') });
+    const m1 = await probe(PW, { '/erp/crud_overlay.js': (s) => s.replace('_statusLineError(text); toast(text);', 'toast(text);') });
     res.push(m1.page.status !== want); say('§SRS-MUTANT M1 status-write-removed caught=' + (m1.page.status !== want ? 'Y' : 'N') + ' status="' + m1.page.status + '"');
     const m2 = await probe(PW, { '/erp/crud_core.js': (s) => s.replace("if (!Object.prototype.hasOwnProperty.call(spec, 'default') && !sqlDefault) {", "if (!Object.prototype.hasOwnProperty.call(spec, 'default')) {") });
     res.push(m2.lineDefault !== '10'); say('§SRS-MUTANT M2 sql-deferral-removed caught=' + (m2.lineDefault !== '10' ? 'Y' : 'N') + ' line=' + m2.lineDefault);

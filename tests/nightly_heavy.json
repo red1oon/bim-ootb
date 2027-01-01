@@ -9,6 +9,7 @@
   {"file": "erp/tests/witness_lf_toolbarfeat.js", "cwd": "erp/tests", "seconds": 1412},
   {"file": "erp/tests/witness_ordertype_ctx.js", "cwd": "erp/tests", "seconds": 151},
   {"file": "erp/tests/witness_period_status.js", "cwd": "erp", "seconds": 152},
+  {"file": "erp/tests/witness_save_refused_says_so.js", "cwd": "erp/tests", "seconds": 432},
   {"file": "erp/tests/witness_till.js", "cwd": "erp/tests", "seconds": 121},
   {"file": "erp/tests/witness_views_parity.js", "cwd": "erp", "seconds": 224},
   {"file": "modeller/tests/witness_e2e_cut.js", "cwd": "modeller/tests", "seconds": 138},

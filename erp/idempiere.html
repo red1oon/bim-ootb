@@ -3648,7 +3648,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
           })();
         }
         else { console.log('§GT-NAV autosave table=' + tn + ' verdict=blocked reason=' + (res && res.reason) + (res && res.error ? ' error="' + res.error + '"' : '') + ' → stay');
-          status('Save failed — ' + ((res && res.error) || (res && res.reason) || 'not saved') + ' (stayed on this record)'); }
+          if (_frame === 'P' || !$('idmp-status-main').getAttribute('data-error')) status('Save failed — ' + ((res && res.error) || (res && res.reason) || 'not saved') + ' (stayed on this record)'); }
       }));
       return;
     }
