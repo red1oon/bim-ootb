@@ -17,7 +17,7 @@
 //   ALONE (no other record names its id) or the clone is refused (--allow-named: study runs only, logged); R2 every id SET of Global/Latest
 //   (walked by RvtIO's schema walker, ADocument) that holds the template id gets the new ids appended, by the splice RvtIO itself uses on this
 //   stream for its warning registry, then the stream is re-walked and compared capture by capture. --no-latest skips R2 (the witness's RED).
-// usage: rvtclone SOURCE.rvt OUTPUT.rvt TEMPLATE_ID [COUNT] [--allow-named] [--no-latest] [--spec SPEC.json]  |  rvtclone --check ID,ID,… SOURCE.rvt   → prints §RVTCLONE lines; exit 0 ok, 5 refused
+// usage: rvtclone SOURCE.rvt OUTPUT.rvt TEMPLATE_ID [COUNT] [--allow-named] [--no-latest] [--spec SPEC.json]  |  rvtclone --check ID,ID,… SOURCE.rvt  |  rvtclone --walls ID,ID,…|all OUT.jsonl SOURCE.rvt   → prints §RVTCLONE lines; exit 0 ok, 5 refused
 using System.Buffers.Binary;
 using OpenMcdf;
 using RvtIO.Parsing;
@@ -30,6 +30,8 @@ bool allowNamed = args.Contains("--allow-named"), noLatest = args.Contains("--no
 string? specPath = null; { int si = Array.IndexOf(args, "--spec"); if (si >= 0 && si + 1 < args.Length) { specPath = args[si + 1]; args = args.Where((_, i) => i != si && i != si + 1).ToArray(); } }
 // --check ID,ID,… SOURCE.rvt (§RVT-CREATE-INSERT): which of these could be a template (R1 + R2 preconditions), ONE pass over the file; writes nothing.
 { int ci = Array.IndexOf(args, "--check"); if (ci >= 0 && args.Length >= ci + 3) return Check(args[ci + 2], args[ci + 1].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).Distinct().ToArray()); }
+// --walls ID,ID,…|all OUT.jsonl SOURCE.rvt (§RVT-WALL-SIZE): the records of these walls, every number by its schema name, for the instrument's planner; writes OUT.jsonl, no .rvt.
+{ int wi = Array.IndexOf(args, "--walls"); if (wi >= 0 && args.Length >= wi + 4) return WallRecords.Dump(args[wi + 3], args[wi + 2], args[wi + 1]); }
 args = args.Where(a => !a.StartsWith("--")).ToArray();
 if (args.Length < 3) { Console.Error.WriteLine("usage: rvtclone SOURCE.rvt OUTPUT.rvt TEMPLATE_ID [COUNT]"); return 2; }
 string src = Path.GetFullPath(args[0]), dst = Path.GetFullPath(args[1]);

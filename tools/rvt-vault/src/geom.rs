@@ -532,6 +532,400 @@ pub fn plan_stretch(doc: &Doc, source: &Doc, eid: u64, axis: usize, factor: f64,
     Ok(Plan { edits, streams: vec![], detail, guesses: vec![103, 102] })
 }
 
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// §RVT-WALL-SIZE (prompts/RVT_LANE_LOG.md, BUILD SPEC and the instrument's SPEC; Witnesses: W-RVT-WALL-PLAN, W-RVT-WALL-SIZE): a wall's height, top offset
+// and base offset. The records are read by RvtIO's own schema walker (`rvtclone --walls`): every number has its class and field name, so nothing here looks
+// for a value. Credit: RvtIO (MIT, IOExtend / mahach666), whose WallHeightWriter names these places; the frame rule of a face and the packed control number are its own.
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+/// One field of a record: the object it stands in (-1 = the record's own), its name, its kind (r number, i integer, d element id, p pointer, t text), its place, its value, the object it points to.
+struct Cap { q: i64, kind: u8, off: i64, int: i64, real: f64, tgt: i64 }
+pub struct WallRec { part: u32, objs: Vec<String>, caps: Vec<Cap>, at: HashMap<(i64, String), Vec<usize>>, body: Vec<u8> }
+pub struct Wall { head: Option<WallRec>, el: Option<WallRec>, geo: Option<WallRec>, exact: bool, confirmed: bool }
+pub struct WallMap { pub levels: HashMap<i64, f64>, pub walls: BTreeMap<u64, Wall> }
+/// What is asked of one wall, in feet: how far its top and its base move; the height the change file expects, with its tolerance.
+pub struct WallAsk { pub id: u64, pub top: f64, pub base: f64, pub height: Option<(f64, f64)> }
+
+const P_HEIGHT: i64 = -1001105;        // the typed height (top free)
+const P_HEIGHT_MADE: i64 = -1001101;   // the height as computed, whatever the top is set by
+const P_TOP_OFFSET: i64 = -1001109;
+const P_BASE_OFFSET: i64 = -1001108;
+const P_BASE_MADE: i64 = -1001111;     // RvtIO ComputedWallBaseOffset
+const OPEN_STEPS: [&str; 6] = ["WallCutoutGStep", "WallRectOpeningGStep", "WallShadowCutoutGStep", "ExtrusionGStep", "WallEmbedWallGStep", "FaceSplittingGStep"];
+const CONTROL_FLAG: u32 = 0x4000;
+type Res<T> = Result<T, String>;
+fn same(a: f64, b: f64) -> bool { (a - b).abs() < 1e-9 }   // RvtIO GeometryCoordinateTolerance
+fn lost(what: impl std::fmt::Display) -> String { format!("geometry_not_reached ({what})") }
+
+impl WallRec {
+    fn read(r: &Value) -> Option<WallRec> {
+        let body = b64(r["b64"].as_str()?)?;
+        let objs = r["q"].as_array()?.iter().map(|x| x.as_str().unwrap_or("?").to_string()).collect();
+        let (mut caps, mut at) = (Vec::new(), HashMap::<(i64, String), Vec<usize>>::new());
+        for c in r["caps"].as_array()? {
+            let (q, off) = (c[0].as_i64()?, c[3].as_i64()?);
+            let kind = match c[2].as_str()? { "id" => b'd', k => *k.as_bytes().first()? };
+            // a number is taken from the record's own bytes, not from its printed form
+            let real = if kind == b'r' && off >= 0 && off as usize + 8 <= body.len() { f64le(&body, off as usize) } else { f64::NAN };
+            at.entry((q, c[1].as_str()?.to_string())).or_default().push(caps.len());
+            caps.push(Cap { q, kind, off, int: c[4].as_i64().unwrap_or(0), real, tgt: c[5].as_i64().unwrap_or(-1) });
+        }
+        Some(WallRec { part: r["part"].as_u64()? as u32, objs, caps, at, body })
+    }
+    fn one(&self, q: i64, k: &str) -> Option<&Cap> { match self.at.get(&(q, k.to_string())).map(|v| v.as_slice()) { Some([i]) => self.caps.get(*i), _ => None } }
+    fn f(&self, q: i64, k: &str) -> Res<&Cap> { self.one(q, k).ok_or_else(|| lost(format!("{k} not once in object {q}"))) }
+    fn real(&self, q: i64, k: &str) -> Res<f64> { self.f(q, k).map(|c| c.real) }
+    fn target(&self, q: i64, k: &str) -> Option<i64> { self.one(q, k).filter(|c| c.kind == b'p' && c.int != 0 && c.tgt >= 0).map(|c| c.tgt) }
+    fn obj(&self, q: i64) -> &str { usize::try_from(q).ok().and_then(|i| self.objs.get(i)).map(|s| s.as_str()).unwrap_or("") }
+    fn nodes(&self, name: &str) -> Vec<i64> { self.objs.iter().enumerate().filter(|(_, n)| *n == name).map(|(i, _)| i as i64).collect() }
+    /// The wall's own parameters: (id, where its value stands, value); the id stands 8 bytes before its value.
+    fn params(&self) -> HashMap<i64, (i64, f64)> {
+        let mut out = HashMap::new();
+        for q in self.nodes("ParamValueSetDouble") {
+            let ids: HashMap<i64, i64> = self.caps.iter().filter(|c| c.q == q && (c.kind == b'i' || c.kind == b'd')).map(|c| (c.off, c.int)).collect();
+            for v in self.caps.iter().filter(|c| c.q == q && c.kind == b'r') { if let Some(id) = ids.get(&(v.off - 8)) { out.insert(*id, (v.off, v.real)); } }
+        }
+        out
+    }
+}
+fn b64(s: &str) -> Option<Vec<u8>> {   // standard alphabet, padded
+    let (mut out, mut acc, mut n) = (Vec::with_capacity(s.len() / 4 * 3), 0u32, 0u32);
+    for c in s.bytes() {
+        let v = match c { b'A'..=b'Z' => c - b'A', b'a'..=b'z' => c - b'a' + 26, b'0'..=b'9' => c - b'0' + 52, b'+' => 62, b'/' => 63, b'=' => break, _ => return None };
+        acc = acc << 6 | u32::from(v); n += 6;
+        if n >= 8 { n -= 8; out.push((acc >> n) as u8); acc &= (1 << n) - 1; }
+    }
+    Some(out)
+}
+/// The lines `rvtclone --walls` writes: every level's height (its bits), the asked walls with their three records, the walls joined to one of them.
+pub fn wall_map(text: &str) -> Res<WallMap> {
+    let mut m = WallMap { levels: HashMap::new(), walls: BTreeMap::new() };
+    for l in text.lines().filter(|l| !l.trim().is_empty()) {
+        let v: Value = serde_json::from_str(l).map_err(|e| format!("wall_records_not_read: {e}"))?;
+        match v["k"].as_str() {
+            Some("level") => if let (Some(id), Some(z)) = (v["id"].as_i64(), v["zbits"].as_i64()) { m.levels.insert(id, f64::from_bits(z as u64)); },
+            Some("wall") if v["intable"] == true => {
+                let rec = |k: &str| WallRec::read(&v[k]);
+                let exact = ["r101", "r102", "r103"].iter().all(|k| v[*k].is_null() || v[*k]["exact"] == true);
+                let confirmed = v["copies"].as_i64().unwrap_or(1) <= 1 || (v["route"].is_i64() && v["route"] == v["cur"]);
+                if let Some(id) = v["id"].as_u64() { m.walls.insert(id, Wall { head: rec("r101"), el: rec("r102"), geo: rec("r103"), exact, confirmed }); }
+            }
+            _ => {}
+        }
+    }
+    Ok(m)
+}
+/// What the wall's own record states (feet): its base level's height, its base offset, its height, its top offset; `up` = the height of the level its top is set to (Some even when that level is not read).
+pub struct WallFacts { zl: f64, bo: f64, h: f64, to: Option<f64>, up: Option<Option<f64>> }
+impl WallFacts { fn base(&self) -> f64 { self.zl + self.bo } fn top(&self) -> f64 { self.zl + self.bo + self.h } }
+pub fn wall_facts(m: &WallMap, id: u64) -> Option<WallFacts> {
+    let r = m.walls.get(&id)?.el.as_ref()?;
+    let p = r.params();
+    let g = r.target(*r.nodes("VWallDriver").first()?, "CurveDriver.m_pCrv")?;
+    for k in ["GLine.m_origin@0", "GLine.m_dirVec@0", "GCurve.m_endParams@0", "GCurve.m_endParams@1"] { r.one(g, k)?; }
+    let up = r.one(-1, "VWall.m_upToLevelId").map(|c| c.int).filter(|u| *u > 0);
+    Some(WallFacts { zl: *m.levels.get(&r.one(-1, "Element.m_assocLevelId")?.int)?, bo: p.get(&P_BASE_OFFSET)?.1, h: p.get(&P_HEIGHT_MADE)?.1, to: p.get(&P_TOP_OFFSET).map(|x| x.1), up: up.map(|u| m.levels.get(&u).copied()) })
+}
+
+/// A record body being changed: every place written, with the number before and after.
+struct Sheet<'a> { r: &'a WallRec, b: Vec<u8>, wrote: BTreeMap<usize, (u64, u64)> }
+impl<'a> Sheet<'a> {
+    fn new(r: &'a WallRec) -> Self { Sheet { r, b: r.body.clone(), wrote: BTreeMap::new() } }
+    fn put(&mut self, off: i64, v: f64) -> Res<()> {
+        let o = usize::try_from(off).ok().filter(|o| *o >= 2 && o + 8 <= self.b.len()).ok_or_else(|| lost("offset"))?;
+        let old = f64le(&self.b, o);
+        if v != old { put_f64(&mut self.b, o, v); self.wrote.insert(o, (old.to_bits(), v.to_bits())); }
+        Ok(())
+    }
+    fn put_u32(&mut self, off: i64, v: u32) -> Res<()> {
+        let o = usize::try_from(off).ok().filter(|o| *o >= 2 && o + 4 <= self.b.len()).ok_or_else(|| lost("offset"))?;
+        let old = u32le(&self.b, o);
+        if v != old { self.b[o..o + 4].copy_from_slice(&v.to_le_bytes()); self.wrote.insert(o, (u64::from(old), u64::from(v))); }
+        Ok(())
+    }
+    fn handle(&self, q: i64, k: &str) -> Res<i64> {
+        let o = usize::try_from(self.r.f(q, k)?.off).ok().filter(|o| o + 4 <= self.b.len()).ok_or_else(|| lost("handle"))?;
+        Ok(i64::from(u32le(&self.b, o)))
+    }
+}
+/// How a plane's own two axes read against the world's up: which of them is upright (None = the plane is level), which way it runs, the height of its origin.
+#[derive(Clone, Copy)]
+struct Frame { axis: Option<usize>, dir: f64, oz: f64 }
+fn frame(r: &WallRec, plane: i64) -> Res<Frame> {
+    let (u, v, oz) = (r.real(plane, "Plane.m_xVec@2")?, r.real(plane, "Plane.m_yVec@2")?, r.real(plane, "Plane.m_origin@2")?);
+    let unit = |x: f64| x == 0.0 || x == 1.0 || x == -1.0;
+    if !unit(u) || !unit(v) || (u != 0.0 && v != 0.0) { return Err("slanted_face (a face of the wall is neither upright nor level)".into()); }
+    Ok(if u != 0.0 { Frame { axis: Some(0), dir: u, oz } } else if v != 0.0 { Frame { axis: Some(1), dir: v, oz } } else { Frame { axis: None, dir: 0.0, oz } })
+}
+fn control_axis(lo: f64, hi: f64, largest: f64, signbit: u32) -> Option<u32> {
+    let (mid, lower, upper, mut step) = (lo * 0.5 + hi * 0.5, lo - 1e-9, hi + 1e-9, 4.0f64);
+    for scale in 0..signbit {
+        let index = mid.abs() / step;
+        let mut mag = index.trunc();
+        if index - mag > 0.5 { mag += 1.0; }
+        let cell = mag.min(largest);
+        let center = if mid < 0.0 { -cell } else { cell } * step;
+        let dist = (center - lower).max(upper - center);
+        if dist < step || (scale == signbit - 1 && dist == step) { return Some(cell as u32 * (signbit * 2) | if mid < 0.0 { signbit } else { 0 } | scale); }
+        step *= 4.0;
+    }
+    None
+}
+/// The packed control number of a solid, from its box (RvtIO EncodeGeometryControl); None = the solid carries none.
+fn control(b: &[(f64, f64); 3]) -> Option<u32> {
+    let (x, y, z) = (control_axis(b[0].0, b[0].1, 254.0, 8)?, control_axis(b[1].0, b[1].1, 254.0, 8)?, control_axis(b[2].0, b[2].1, 30.0, 4)?);
+    Some(x | y << 12 | z << 24)
+}
+/// The wall's old and new base and top; every other height met inside it is kept in `inner` and stays.
+struct Lift { zb: f64, zt: f64, zb2: f64, zt2: f64, inner: Vec<f64> }
+impl Lift {
+    fn mv(&mut self, z: f64) -> f64 { if same(z, self.zt) { self.zt2 } else if same(z, self.zb) { self.zb2 } else { self.inner.push(z); z } }
+    fn uv(&mut self, s: &mut Sheet, off: i64, val: f64, fr: Frame) -> Res<()> {
+        let wz = fr.oz + val * fr.dir;
+        let (nz, no) = (self.mv(wz), self.mv(fr.oz));
+        if nz != wz || no != fr.oz { s.put(off, (nz - no) * fr.dir)?; }
+        Ok(())
+    }
+}
+/// One wall planned: its three record bodies, its new base and top, and what was written where.
+pub struct WallPlan { pub plan: Plan, pub base: f64, pub top: f64, pub wrote: [BTreeMap<usize, (u64, u64)>; 3] }
+
+/// Plan ONE wall alone, its joined walls not looked at (plan_walls does that). A port of the study's plan_h.py, name by name.
+pub fn plan_wall(m: &WallMap, ask: &WallAsk) -> Res<WallPlan> {
+    let wall = m.walls.get(&ask.id).ok_or("wall_not_read")?;
+    let (Some(head), Some(el), Some(geo)) = (&wall.head, &wall.el, &wall.geo) else { return Err("only_basic_straight_walls".into()) };
+    if !wall.confirmed { return Err("current_copy_not_confirmed (the file holds older copies of this wall and its tables do not say which one is current)".into()); }
+    if !wall.exact { return Err(lost("a record of the wall does not read to its last byte")); }
+    let f = wall_facts(m, ask.id).ok_or("facts_not_read")?;
+    if let Some((want, tol)) = ask.height { if !((f.h - want).abs() <= tol) { return Err(format!("expect_mismatch:height (the file has the wall {:.4} ft high, the change file expects {want:.4} ft)", f.h)); } }
+    let (top, base) = (ask.top.abs() > 1e-9, ask.base.abs() > 1e-9);
+    if !ask.top.is_finite() || !ask.base.is_finite() { return Err("value (top and base)".into()); }
+    if !top && !base { return Err("unchanged: the wall already stands there".into()); }
+    let (edit, was, to, new_h) = match f.up {
+        None if top && !base => ("height", f.h, f.h + ask.top, f.h + ask.top),
+        None if same(ask.top, ask.base) => ("base_offset", f.bo, f.bo + ask.base, f.h),
+        Some(up) if top != base => {
+            let (Some(up), Some(off)) = (up, f.to) else { return Err("top_level_not_read".into()) };
+            if top { let v = off + ask.top; ("top_offset", off, v, up + v - f.bo - f.zl) } else { let v = f.bo + ask.base; ("base_offset", f.bo, v, up + off - v - f.zl) }
+        }
+        _ => return Err("top_and_base_together_not_judged (only the top, or only the base, was proven in one change)".into()),
+    };
+    // the header: its box. The base and the top as it STORES them (they can stand a rounding step off level + offset + height); the new top is counted from the stored base
+    let boxes = head.nodes("Outline");
+    let [o] = boxes[..] else { return Err(lost("header box")) };
+    let (zb, zt) = (head.real(o, "Outline.m_minmax@0/2")?, head.real(o, "Outline.m_minmax@1/2")?);
+    if !same(zb, f.base()) || !same(zt, f.top()) { return Err("box_is_not_the_wall (its box does not start at the base and end at the top: a sweep, an attached top, a profile)".into()); }
+    if !(new_h >= 0.1) { return Err("height_under_0.1_ft".into()); }
+    let zb2 = if edit == "base_offset" { f.zl + to } else { zb };
+    let zt2 = zb2 + new_h;
+    if let (Some(Some(up)), Some(off)) = (f.up, f.to) { if !same(up + off, zt) { return Err("top_is_not_level_plus_offset".into()); } }
+    let mut z = Lift { zb, zt, zb2, zt2, inner: Vec::new() };
+    let mut h = Sheet::new(head);
+    h.put(head.f(o, "Outline.m_minmax@1/2")?.off, zt2)?;
+    h.put(head.f(o, "Outline.m_minmax@0/2")?.off, zb2)?;
+    // the element: the height as typed and as computed, the offsets, the reference planes
+    let (mut e, p) = (Sheet::new(el), el.params());
+    for id in if f.up.is_some() { &[P_HEIGHT_MADE][..] } else { &[P_HEIGHT, P_HEIGHT_MADE][..] } {
+        let Some((off, v)) = p.get(id) else { return Err(lost("the height")) };
+        if !same(*v, f.h) { return Err(lost("the typed height is not the height")); }
+        e.put(*off, new_h)?;
+    }
+    if edit == "top_offset" { e.put(p.get(&P_TOP_OFFSET).ok_or_else(|| lost("top offset"))?.0, to)?; }
+    if edit == "base_offset" {
+        for id in [P_BASE_OFFSET, P_BASE_MADE] { match p.get(&id) { Some((off, v)) if *v == f.bo => e.put(*off, to)?, _ => return Err(lost("the base offset and its copy")) } }
+    }
+    let nref = el.f(-1, "VWall.m_pRefFaces#")?.int;
+    if nref < 4 { return Err(lost("reference faces")); }
+    let mut planes = BTreeSet::new();
+    for i in 0..nref {
+        let plane = el.target(-1, &format!("VWall.m_pRefFaces@{i}")).and_then(|q| el.target(q, "Face.m_pSurf")).filter(|q| el.obj(*q) == "Plane" && planes.insert(*q)).ok_or_else(|| lost("reference plane"))?;
+        let fr = frame(el, plane)?;
+        if fr.axis != Some(1) || fr.dir != 1.0 || !same(fr.oz, zb) { return Err(lost("a reference plane is not upright from the base")); }
+        let c = el.f(plane, "Envelope.m_corners@1/1")?;
+        if !same(c.real, f.h) { return Err(lost("a reference plane does not end at the top")); }
+        e.put(c.off, new_h)?;
+        e.put(el.f(plane, "Plane.m_origin@2")?.off, zb2)?;
+    }
+    if planes != el.nodes("Plane").into_iter().collect() { return Err("other_planes_in_the_record (a sweep, a join to a roof, an edited profile)".into()); }
+    for t in el.nodes("GeometryTopology") {
+        if el.f(t, "GBRep.m_pFaces#")?.int != 0 || el.f(t, "Geometry.m_pEdges#")?.int != 0 { return Err(lost("faces saved in the element's record")); }
+    }
+    // the geometry: its two boxes, each solid's control number, each face's plane and outline, each edge's points on its two faces, the fill pattern
+    let mut g = Sheet::new(geo);
+    for k in ["GRep.m_bBox", "GRep.m_tightbBox"] {
+        let (lo, hi) = (geo.f(-1, &format!("{k}@0/2"))?, geo.f(-1, &format!("{k}@1/2"))?);
+        if !same(lo.real, zb) || !same(hi.real, zt) { return Err("box_is_not_the_wall (the box of its geometry does not start at the base and end at the top)".into()); }
+        g.put(hi.off, zt2)?;
+        g.put(lo.off, zb2)?;
+    }
+    let (mut solids, mut wrapped, mut nwrap) = (Vec::<(i64, bool)>::new(), BTreeSet::new(), 0usize);
+    for i in 0..geo.f(-1, "GGroup.m_subNodes#")?.int {
+        let mut t = geo.target(-1, &format!("GGroup.m_subNodes@{i}")).ok_or_else(|| lost("geometry group"))?;
+        let filtered = geo.obj(t) == "GFilter";   // the same one-face group, shown only from some directions (GConditionDir holds a direction, no size)
+        if filtered {
+            if geo.f(t, "GGroup.m_subNodes#")?.int != 1 || geo.f(t, "GFilter.m_oConditions#")?.int != 1 { return Err(lost("filter")); }
+            let cond = geo.target(t, "GFilter.m_oConditions@0").filter(|q| geo.obj(*q) == "GConditionDir");
+            t = geo.target(t, "GGroup.m_subNodes@0").filter(|q| cond.is_some() && geo.obj(*q) == "GGroup").ok_or_else(|| lost("a filter holds something else"))?;
+            nwrap += 2;
+        }
+        match geo.obj(t) {
+            "GGroup" => {
+                nwrap += 1;
+                if geo.f(t, "GGroup.m_subNodes#")?.int != 1 { return Err(lost("auxiliary group")); }
+                let s = geo.target(t, "GGroup.m_subNodes@0").ok_or_else(|| lost("auxiliary group"))?;
+                solids.push((s, false));
+                if filtered { wrapped.insert(s); }
+            }
+            "Geometry" => solids.push((t, true)),
+            other => return Err(lost(format!("a {other} in the geometry"))),
+        }
+    }
+    if solids.iter().filter(|s| s.1).count() != 1 { return Err(lost("not one solid")); }
+    let (mut faces, mut edges) = (Vec::<(i64, i64, bool)>::new(), Vec::new());   // (handle, face, of the solid itself)
+    for &(s, body) in &solids {
+        if geo.obj(s) != "Geometry" || geo.f(s, "Geometry.m_sharedSurfInfo#")?.int != 0 { return Err(lost("solid")); }
+        for i in 0..geo.f(s, "GBRep.m_pFaces#")?.int {
+            let k = format!("GBRep.m_pFaces@{i}");
+            let fq = geo.target(s, &k).ok_or_else(|| lost("face"))?;
+            let hnd = g.handle(s, &k)?;
+            if faces.iter().any(|x| x.0 == hnd) { return Err("curved_or_shared_face".into()); }
+            faces.push((hnd, fq, body));
+        }
+        for i in 0..geo.f(s, "Geometry.m_pEdges#")?.int { edges.push(geo.target(s, &format!("Geometry.m_pEdges@{i}")).ok_or_else(|| lost("edge"))?); }
+    }
+    let (mut frames, mut seen_planes, mut seen_loops, mut seen_fill) = (HashMap::<i64, Frame>::new(), BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
+    for &(hnd, fq, _) in &faces {
+        let plane = geo.target(fq, "Face.m_pSurf").filter(|q| geo.obj(*q) == "Plane" && seen_planes.insert(*q)).ok_or("curved_or_shared_face")?;
+        let fr = frame(geo, plane)?;
+        frames.insert(hnd, fr);
+        if let Some(ax) = fr.axis { for c in 0..2 { let x = geo.f(plane, &format!("Envelope.m_corners@{c}/{ax}"))?; z.uv(&mut g, x.off, x.real, fr)?; } }
+        let no = z.mv(fr.oz);
+        if no != fr.oz { g.put(geo.f(plane, "Plane.m_origin@2")?.off, no)?; }
+        let mut at = geo.target(fq, "GFace.m_pFirstLoop");
+        while let Some(l) = at {
+            if !seen_loops.insert(l) || geo.f(l, "GEdgeLoop.m_pFace")?.int != hnd { return Err(lost("loop")); }
+            if let Some(ax) = fr.axis { for c in 0..2 { let x = geo.f(l, &format!("Envelope.m_corners@{c}/{ax}"))?; z.uv(&mut g, x.off, x.real, fr)?; } }
+            at = geo.target(l, "GEdgeLoop.m_nextLoop");
+        }
+        if let Some(fl) = geo.target(fq, "GFace.m_pGFilling") {
+            if !seen_fill.insert(fl) || geo.f(fl, "GFilling.m_pGFace")?.int != hnd { return Err(lost("filling")); }
+            let rel = z.mv(fr.oz) - fr.oz;
+            if let Some(ax) = fr.axis.filter(|_| rel != 0.0) { let x = geo.f(fl, &format!("FillPatternPlacer.m_origin@{ax}"))?; g.put(x.off, x.real - rel * fr.dir)?; }
+        }
+    }
+    for &eq in &edges {
+        if geo.f(eq, "GEdge.m_interiorEdgePnts#")?.int != 0 { return Err("curved_or_shared_face (a curved edge)".into()); }
+        for side in 0..2 {
+            let hnd = geo.f(eq, &format!("GEdge.m_pFace@{side}"))?.int;
+            if hnd == 0 { continue; }
+            let fr = *frames.get(&hnd).ok_or_else(|| lost("the face of an edge"))?;
+            let Some(ax) = fr.axis else { continue };
+            let pts: Vec<(i64, f64)> = geo.at.get(&(eq, format!("EdgePnt.uv@{side}/{ax}"))).into_iter().flatten().map(|i| (geo.caps[*i].off, geo.caps[*i].real)).collect();
+            if pts.len() != 2 { return Err(lost("the points of an edge")); }
+            for (off, v) in pts { z.uv(&mut g, off, v, fr)?; }
+        }
+    }
+    let covered = solids.len() + nwrap + faces.len() + edges.len() + seen_planes.len() + seen_loops.len() + seen_fill.len();
+    if covered != geo.objs.len() { return Err(lost(format!("{} objects of {} are not of the wall's solid", geo.objs.len() as i64 - covered as i64, geo.objs.len()))); }
+    let tops = faces.iter().filter(|(hnd, _, body)| *body && frames.get(hnd).is_some_and(|fr| fr.axis.is_none() && same(fr.oz, zt))).count();
+    if tops != 1 { return Err(format!("top_is_cut ({tops} top faces: an opening or a part goes through the top)")); }
+    let crosses = |z: f64, a: f64, b: f64| (z - a) * (z - b) <= 0.0 || ((z - b).abs() < 0.1 && (z - b).abs() < (z - a).abs());
+    if z.inner.iter().map(|v| (v * 1e6).round() / 1e6).any(|v| (zt2 != zt && crosses(v, zt, zt2)) || (zb2 != zb && crosses(v, zb, zb2))) {
+        return Err("would_pass_an_opening (a height inside the wall, of an opening or a step, lies beyond the new top or base)".into());
+    }
+    if edit == "base_offset" && el.objs.iter().any(|n| OPEN_STEPS.contains(&n.as_str())) { return Err("would_pass_an_opening (the wall has openings, and one can stand on its base)".into()); }
+    // the control number: first it must be the one the SOURCE's own box gives, else the rule is not known for this solid
+    let bounds = |s: i64, body: bool, up: (f64, f64)| -> Res<[(f64, f64); 3]> {
+        let mut r = [(0.0, 0.0), (0.0, 0.0), up];
+        let plane = if body { -1 } else { geo.target(s, "GBRep.m_pFaces@0").and_then(|q| geo.target(q, "Face.m_pSurf")).ok_or_else(|| lost("reference group"))? };
+        for (a, slot) in r.iter_mut().enumerate().take(2) {
+            if body { *slot = (geo.real(-1, &format!("GRep.m_tightbBox@0/{a}"))?, geo.real(-1, &format!("GRep.m_tightbBox@1/{a}"))?); continue; }
+            let (o, u, v) = (geo.real(plane, &format!("Plane.m_origin@{a}"))?, geo.real(plane, &format!("Plane.m_xVec@{a}"))?, geo.real(plane, &format!("Plane.m_yVec@{a}"))?);
+            let c = |i: usize, j: usize| geo.real(plane, &format!("Envelope.m_corners@{i}/{j}"));
+            let (u0, u1, v0, v1) = (u * c(0, 0)?, u * c(1, 0)?, v * c(0, 1)?, v * c(1, 1)?);
+            *slot = (o + u0.min(u1) + v0.min(v1), o + u0.max(u1) + v0.max(v1));
+        }
+        Ok(r)
+    };
+    for &(s, body) in &solids {
+        let (flags, cc) = (geo.f(s, "GInfo.m_flags")?, geo.f(s, "GInfo.m_controlCommand")?);
+        let (fl, now) = (flags.int as u32, cc.int as u32);
+        let has = fl & CONTROL_FLAG != 0;
+        if !has && now == 0 && wrapped.contains(&s) { continue; }   // inside a GFilter the flag is off and the number 0, whatever the box
+        let was = control(&bounds(s, body, (zb, zt))?);
+        if was.is_some() != has || was.is_some_and(|w| w != now) { return Err("control_number_not_reproduced (the packed number of a solid is not the one its box gives)".into()); }
+        let new = control(&bounds(s, body, (zb2, zt2))?);
+        g.put_u32(cc.off, new.unwrap_or(0))?;
+        g.put_u32(flags.off, if new.is_some() { fl | CONTROL_FLAG } else { fl & !CONTROL_FLAG })?;
+    }
+    let detail = json!({ "edit": edit, "was_ft": was, "to_ft": to, "base_ft": [zb, zb2], "top_ft": [zt, zt2], "numbers_per_record": [h.wrote.len(), e.wrote.len(), g.wrote.len()] });
+    let rows = [(101u32, head.part, h.b), (102, el.part, e.b), (103, geo.part, g.b)];
+    let edits = rows.into_iter().map(|(ch, part, body)| Edit { partition: part, channel: Some(ch), owner: ask.id, size: body.len(), body }).collect();
+    Ok(WallPlan { plan: Plan { edits, streams: vec![], detail, guesses: vec![] }, base: zb2, top: zt2, wrote: [h.wrote, e.wrote, g.wrote] })
+}
+
+/// Which walls are joined to which, as their own element records name each other (either way).
+fn joined_walls(m: &WallMap) -> HashMap<u64, BTreeSet<u64>> {
+    let mut out: HashMap<u64, BTreeSet<u64>> = HashMap::new();
+    for (&i, w) in &m.walls {
+        for j in w.el.iter().flat_map(|r| &r.caps).filter(|c| c.kind == b'i' || c.kind == b'd').filter_map(|c| u64::try_from(c.int).ok()).filter(|j| *j != i && m.walls.contains_key(j)) {
+            out.entry(i).or_default().insert(j);
+            out.entry(j).or_default().insert(i);
+        }
+    }
+    out
+}
+/// The heights of two walls against each other: below, level or above, for each pair of their bases and tops.
+fn order_of(a: (f64, f64), b: (f64, f64)) -> [i8; 4] {
+    let sg = |x: f64, y: f64| if (x - y).abs() < 1e-6 { 0 } else if x > y { 1 } else { -1 };
+    [sg(a.0, b.0), sg(a.0, b.1), sg(a.1, b.0), sg(a.1, b.1)]
+}
+/// All the walls of a change file, planned together: joined walls carry each other's tops and bases as steps, so a change is right only if the order of every joined
+/// pair is the same after it. A wall that would change it is refused; that can break its neighbour's order in turn, so the test runs until nothing more is refused.
+pub fn plan_walls(m: &WallMap, asks: &[WallAsk]) -> Vec<Res<WallPlan>> {
+    let mut seen = BTreeSet::new();
+    let mut out: Vec<Res<WallPlan>> = asks.iter().map(|a| if seen.insert(a.id) { plan_wall(m, a) } else { Err("asked_twice".into()) }).collect();
+    let near = joined_walls(m);
+    let was = |i: u64| wall_facts(m, i).map(|f| (f.base(), f.top()));
+    loop {
+        let now: HashMap<u64, (f64, f64)> = asks.iter().zip(&out).filter_map(|(a, r)| r.as_ref().ok().map(|p| (a.id, (p.base, p.top)))).collect();
+        let mut bad = Vec::new();
+        for (k, a) in asks.iter().enumerate().filter(|(k, _)| out[*k].is_ok()) {
+            let (Some(a0), Some(a1)) = (was(a.id), now.get(&a.id)) else { continue };
+            for j in near.get(&a.id).into_iter().flatten() {
+                let why = match was(*j) {
+                    None => format!("joined_wall_order (wall {j} is joined to it and is curved, a curtain wall or stacked: its heights are not read)"),
+                    Some(b0) if order_of(a0, b0) == order_of(*a1, now.get(j).copied().unwrap_or(b0)) => continue,
+                    Some(_) => match asks.iter().position(|x| x.id == *j).map(|p| &out[p]) {
+                        Some(Err(e)) => format!("run_wall_refused (wall {j} is joined to it and was refused: {})", e.split(' ').next().unwrap_or("")),
+                        _ => format!("joined_wall_order (wall {j} is joined to it: their tops or bases would no longer stand to each other as they do)"),
+                    },
+                };
+                bad.push((k, why));
+                break;
+            }
+        }
+        if bad.is_empty() { return out; }
+        for (k, why) in bad { out[k] = Err(why); }
+    }
+}
+/// W-RVT-WALL-PLAN's door (the program's --wall-plan): every basic straight wall of a map asked alone for a new top, then a new base; one line a question, every number written.
+pub fn wall_plan_file(text: &str, ft: f64, out: &mut dyn std::io::Write) -> Res<(usize, usize)> {
+    let m = wall_map(text)?;
+    let (mut asked, mut taken) = (0, 0);
+    for &id in m.walls.iter().filter(|(_, w)| w.el.is_some()).map(|(i, _)| i) {
+        let level = wall_facts(&m, id).is_some_and(|f| f.up.is_some());
+        for (edit, top, base) in [("top", ft, 0.0), ("base", if level { 0.0 } else { ft }, ft)] {
+            asked += 1;
+            let line = match plan_wall(&m, &WallAsk { id, top, base, height: None }) {
+                Err(e) => json!({ "id": id, "edit": edit, "refused": e }),
+                Ok(p) => { taken += 1; json!({ "id": id, "edit": edit, "sha256": p.plan.edits.iter().map(|e| crate::apply::hex(&e.body)).collect::<Vec<_>>(), "wrote": p.wrote.iter().map(|w| w.iter().map(|(o, (a, b))| json!([o, a, b])).collect::<Vec<_>>()).collect::<Vec<_>>() }) }
+            };
+            writeln!(out, "{line}").map_err(|e| e.to_string())?;
+        }
+    }
+    Ok((asked, taken))
+}
+
 /// The element's header-box centre in feet (the move's sanity check against expect.location_m).
 pub fn centre_ft(doc: &Doc, eid: u64) -> Option<[f64; 3]> {
     let run = doc.els.iter().find(|e| e.id == eid).and_then(|e| e.run.as_ref());
