@@ -15,6 +15,7 @@
   // the CREATING rows a copy carries (§9c, SPEC_DESIGNER_PARITY.md — Witness: W-WALL-COPY; SPEC_REVIT_LENS.md §11.1 — Witness: W-COPY-DRAWN): a placed component
   // (GEOM_INSERT, at its placement) and every drawn element, shifted rigidly (shiftDrawn). Everything else about it (type, height, joins) is the source's.
   var CREATING = { GEOM_INSERT: 1, GEOM_WALL: 1, GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_COLUMN: 1, GEOM_BEAM: 1, GEOM_STAIR: 1 };
+  var MIRRORED = { GEOM_SLAB: 1, GEOM_ROOF: 1, GEOM_STAIR: 1 };   // whose mirror a copy carries
   function r9(v) { return +(v.toFixed(9)); }
   /** A drawn element's own row, shifted: every plan point it holds (a wall's axis, an outline, a foot, a beam's ends) and its base. `up` = the part of the height shift that is the
    * copy's own (not a level edit's): a top that is up to a level keeps its rise by it. */
@@ -81,8 +82,11 @@
         return;
       }
       if (o.op_type === 'GEOM_ROOM_MOVE') { (p.members || []).forEach(function (m) { if (m && set[m.featureId]) plan.push({ src: o, kind: 'room', el: m.featureId }); }); return; }
-      // a mirror travels with what it mirrored (§11.1): the same line, shifted; its hosted parts' own motions are differences, so they stand as they are
-      if (o.op_type === 'GEOM_MIRROR') { var mm = (p.members || []).filter(function (f) { return set[f]; }), mr = (p.riders || []).filter(function (r) { return r && set[r.fid]; }); if (mm.length || mr.length) plan.push({ src: o, kind: 'mirror', members: mm, riders: mr }); return; }
+      // §11.1 a mirror travels with a drawn floor, roof or stair: the same line, shifted. A mirrored wall, column, beam or hosted part is refused, named (copy first, then mirror the copy)
+      if (o.op_type === 'GEOM_MIRROR') {
+        var mm = (p.members || []).filter(function (f) { return set[f]; }), stop = mm.filter(function (f) { return !MIRRORED[ins[f].op_type]; }).concat((p.riders || []).map(function (r) { return r && r.fid; }).filter(function (f) { return set[f]; }));
+        if (stop.length) refuse = 'element #' + stop[0] + ' was mirrored (op #' + o.id + '): the copy does not carry a mirror — copy first, then mirror the copy'; else if (mm.length) plan.push({ src: o, kind: 'mirror', members: mm }); return;
+      }
       // a floor copied without the stair that opened it (§11.1): the hole as it stands now, a plain one, after everything else done to the floor
       if (o.op_type === 'GEOM_CUT' && p.stair != null && set[p.parent] && !set[p.stair]) {
         if (!held) { held = {}; var BK = typeof window !== 'undefined' ? window.Bonsai : null; (BK && BK.stairHoles ? BK.stairHoles(BK._rideExpand(ops), ops) : ops).forEach(function (q) { if (q.op_type === 'GEOM_CUT') held[q.id] = P_(q).void; }); }
@@ -123,8 +127,7 @@
       } else if (x.kind === 'room') {
         out.ops.push({ op_type: 'GEOM_MOVE', params: { parent: copyOf[x.el], dx: p.dx || 0, dy: p.dy || 0, dz: p.dz || 0, induced: 'copy-of-room-move' } });
       } else if (x.kind === 'mirror') {
-        out.ops.push({ op_type: 'GEOM_MIRROR', params: Object.assign(p, { line: p.line.map(function (q) { return [r9(q[0] + shift[0]), r9(q[1] + shift[1])]; }), members: x.members.map(function (f) { return copyOf[f]; }),
-          riders: x.riders.map(function (r) { return Object.assign({}, r, { fid: copyOf[r.fid], host: copyOf[r.host] }); }) }) });
+        out.ops.push({ op_type: 'GEOM_MIRROR', params: Object.assign(p, { line: p.line.map(function (q) { return [r9(q[0] + shift[0]), r9(q[1] + shift[1])]; }), members: x.members.map(function (f) { return copyOf[f]; }), riders: [] }) });
       } else if (x.kind === 'grid') {   // the copy's own commands at the source op's place; gridId null: the grid fold (bonsai_grid.js foldFromOplog) moves no line for it
         out.ops.push({ op_type: 'GEOM_GRID_MOVE', params: { gridId: null, delta: 0, induced: 'copy-of-grid-move', commands: x.cmds.map(function (c) { return Object.assign(clone(c), { featureId: copyOf[c.featureId] }); }) } });
       } else {

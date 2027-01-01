@@ -17,15 +17,16 @@ gap('W-COPY-DRAWN', async (t, row) => {
       /** The farthest any corner of one lies from the nearest corner of the other, both ways. */
       far(A, B) { if (!A || !B || !A.length || !B.length) return null; const one = (P, Q) => P.reduce((w, p) => Math.max(w, Q.reduce((d, q) => Math.min(d, Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2])), 1e9)), 0); return Math.max(one(A, B), one(B, A)); },
       solid(f, x, y) { const m = Bonsai.meshFor(f); m.updateMatrixWorld(true); return new THREE.Raycaster(new THREE.Vector3(x, y, 50), new THREE.Vector3(0, 0, -1), 0, 100).intersectObject(m, false).length > 0; } }; });
+    await pg.evaluate(() => { const C = Bonsai.clipboard, p = C.paste; C.paste = function (s) { window.__asked = s.slice(); return p.call(this, s); }; });   // the shift the click asked for, unrounded
     if (process.env.COPY_DRAWN_BREAK) await pg.evaluate(() => { const b = Clipboard.build; if (!Clipboard._b) { Clipboard._b = 1; Clipboard.build = function (f, s, ...r) { const o = b.call(this, f, s, ...r), A = r[0]; o.ops.forEach(q => { if (q.params.copyOf == null) return; const S = JSON.parse(JSON.stringify(A.find(z => z.id === q.params.copyOf).parameters)); ['boundary', 'footprint', 'at'].forEach(k => { if (S[k]) q.params[k] = S[k]; }); }); return o; }; } }); };
   const stat = () => pg.evaluate(() => document.getElementById('stat').textContent), ctrl = async k => { await H.blur(); await pg.keyboard.down('Control'); await pg.keyboard.press(k); await pg.keyboard.up('Control'); await t.sleep(250); };
   const line = async (re, m, ms) => H.until(() => t.slog.slice(m).find(l => re.test(l)), ms || 60000), verts = f => pg.evaluate(f => __cd.verts(f), f), far = (A, B) => pg.evaluate((A, B) => __cd.far(A, B), A, B), solid = (f, L) => pg.evaluate((f, L) => L.map(q => __cd.solid(f, q[0], q[1])), f, L);
   const add = (V, s) => V.map(p => [p[0] + s[0], p[1] + s[1], p[2] + s[2]]), settle = async m => { await t.foldSettled(m, 90000); await H.still(); };
-  /** Select, Ctrl+C, Ctrl+V, a click with the middle of what is held at `to`. @returns {{r: object[], s: number[], n: number}} the new rows and the shift the paste said */
+  /** Select, Ctrl+C, Ctrl+V, a click with the middle of what is held at `to`. @returns {{r: object[], s: number[], n: number}} the new rows and the shift the click asked for */
   const paste = async (ids, to, h) => {
     await pg.evaluate(L => Bonsai.selectMany(L), ids); await t.sleep(500); await H.still(); await ctrl('c'); await ctrl('v'); const n = await H.count(), m = t.slog.length, z = await pg.evaluate(() => Bonsai.clipboard.placing);
     await H.plan(to[0], to[1], h || 30); const z0 = Math.min(...(await Promise.all(ids.map(verts))).flat().map(v => v[2])); await H.click([to[0], to[1], z0]); const l = await line(/^§CLIPBOARD paste (n=|refused)/, m); if (!l || /refused/.test(l)) { console.log('  ' + (l || '(no paste line) placing=' + z + ' stat=' + await stat())); return { r: [], s: [0, 0, 0], n, l }; }
-    await settle(m); return { r: await H.rows(n), s: /shift=([^ ]+)/.exec(l)[1].split(',').map(Number), n, l }; };
+    await settle(m); return { r: await H.rows(n), s: await pg.evaluate(() => window.__asked), n, l }; };
   const of = (r, f) => (r.find(q => q.p.copyOf === f) || {}).id, kinds = r => r.map(q => q.op).sort().join(' ');
   /** The world boxes of the exported parts, by name: a drawn part's name ends with its number. */
   const parts = async bytes => { const W = require(path.join(process.env.HOME, 'bim-compiler', 'node_modules', 'web-ifc')), api = new W.IfcAPI(); await api.Init(); const id = api.OpenModel(bytes), out = {}; let holes = 0;

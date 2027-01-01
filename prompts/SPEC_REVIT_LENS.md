@@ -346,7 +346,7 @@ Lack 7 of §9's list. One copy path: `modeller/clipboard.js build()`. Nothing ab
 ### §11.1 Copy and paste take a drawn floor, roof and stair
 **Issue:** Ctrl+C held a drawn floor, roof or stair, and Ctrl+V answered "nothing to copy".
 **A person** selects them (alone, or with walls, columns and placed parts), Ctrl+C, Ctrl+V, a click. The copy stands at the same height, moved by one and the same shift.
-**The rows:** the creating row (`GEOM_SLAB`, `GEOM_ROOF`, `GEOM_STAIR`) with its outline or its foot shifted, then its later edits in their order: sizes, type, moves, turns, cuts. A typed base height is shifted with a copy that goes up. A mirror travels too: its line is shifted as the element is (until now a mirrored element was refused).
+**The rows:** the creating row (`GEOM_SLAB`, `GEOM_ROOF`, `GEOM_STAIR`) with its outline or its foot shifted, then its later edits in their order: sizes, type, moves, turns, cuts. A typed base height is shifted with a copy that goes up. A mirrored floor, roof or stair is copied as it stands: the mirror's line is shifted as the element is. A mirrored wall, column or beam, and a door in a mirrored wall, is still refused by name.
 A copy that goes up keeps its level; a top that is up to a level keeps its rise (the height difference goes into `top.offset`), so the copy has the source's shape.
 **A stair and its hole.** The hole is the flight's plan, read from the stair (SPEC_STAIRS.md §3a), and its row belongs to the floor. So:
 | copied | what happens to the hole |
