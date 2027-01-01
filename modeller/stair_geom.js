@@ -59,7 +59,7 @@
   // ── hole(P, moves): the opening the flight needs in the floor above (SPEC_STAIRS.md §3a — Witness: W-STAIR-HOLE): its plan, run x width, carried through the
   //   stair's own motions in order → {c1: [x, y], c2: [x, y], yaw?} (a box, turned `yaw` about its own plan centre; no yaw on a quarter turn) | null: no longer a rectangle
   //   moves = {dx, dy} | {turn: radians, about the plan's own box centre, the worker's rule} | {mirror: {p, u}} | {stretch: {n, f, t}} (along n, from the low edge)
-  function hole(P0, moves) {
+  function plan(P0, moves) {
     var Q = stair(P0).footprint.map(function (p) { return [p[0], p[1]]; });
     var each = function (fn) { Q = Q.map(fn); }, span = function (k) { var a = Q.map(function (p) { return p[k]; }); return (Math.min.apply(null, a) + Math.max.apply(null, a)) / 2; };
     (moves || []).forEach(function (m) {
@@ -68,12 +68,20 @@
       else if (m.stretch) { var n = m.stretch.n, f = m.stretch.f, lo = Math.min.apply(null, Q.map(function (p) { return p[0] * n[0] + p[1] * n[1]; })); each(function (p) { var a = (f - 1) * (p[0] * n[0] + p[1] * n[1] - lo) + m.stretch.t; return [p[0] + a * n[0], p[1] + a * n[1]]; }); }
       else each(function (p) { return [p[0] + m.dx, p[1] + m.dy]; });
     });
-    var ex = Q[1][0] - Q[0][0], ey = Q[1][1] - Q[0][1], wx = Q[3][0] - Q[0][0], wy = Q[3][1] - Q[0][1], L = Math.hypot(ex, ey), W = Math.hypot(wx, wy);
+    return Q;
+  }
+  function hole(P0, moves) {
+    var Q = plan(P0, moves), ex = Q[1][0] - Q[0][0], ey = Q[1][1] - Q[0][1], wx = Q[3][0] - Q[0][0], wy = Q[3][1] - Q[0][1], L = Math.hypot(ex, ey), W = Math.hypot(wx, wy);
     if (!(L > 1e-9 && W > 1e-9) || Math.abs(ex * wx + ey * wy) > 1e-6 * L * W) return null;
     var yaw = Math.atan2(ey, ex), quarter = Math.round(yaw / (Math.PI / 2)), square = Math.abs(yaw - quarter * Math.PI / 2) < 1e-7, mx = (Q[0][0] + Q[2][0]) / 2, my = (Q[0][1] + Q[2][1]) / 2;
     var hx = (square && quarter % 2 ? W : L) / 2, hy = (square && quarter % 2 ? L : W) / 2, out = { c1: [mx - hx, my - hy], c2: [mx + hx, my + hy] };
     if (!square) out.yaw = yaw;
     return out;
+  }
+  /** The stair where it stands after its motions (their dz with them): stair(P) with its plan and heights moved, as fit() reads it (SPEC_REVIT_LENS.md §11.1). */
+  function stood(P0, moves) {
+    var S = stair(P0), Q = plan(P0, moves), dz = (moves || []).reduce(function (a, m) { return a + (m.dz || 0); }, 0), e = [Q[1][0] - Q[0][0], Q[1][1] - Q[0][1]], w = [Q[3][0] - Q[0][0], Q[3][1] - Q[0][1]], L = Math.hypot(e[0], e[1]), W = Math.hypot(w[0], w[1]);
+    return Object.assign(S, { footprint: Q, along: [e[0] / L, e[1] / L], across: [w[0] / W, w[1] / W], run: L, width: W, z0: S.z0 + dz, zTop: S.zTop + dz, top: S.top + dz });
   }
   // ── fit(S, parts): decision 6 of SPEC_STAIRS.md, "placed and flagged". A PURE check: it changes nothing and stops nothing. ──
   //   S = stair(P) · parts = [{fid, kind: 'wall' | 'floor' | 'ceiling', pos (flat world x, y, z), idx (triangle indices, or null: every three points)}]
@@ -136,5 +144,5 @@
     });
     return out;
   }
-  return { fit: fit, flags: flags, NOT_CHECKED: NOT_CHECKED, hole: hole, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
+  return { fit: fit, flags: flags, NOT_CHECKED: NOT_CHECKED, hole: hole, stood: stood, KEYS: KEYS, count: count, parse: parse, checkStair: checkStair, stair: stair, defaultsOf: defaultsOf, area: area };
 });

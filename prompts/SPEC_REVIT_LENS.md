@@ -261,7 +261,7 @@ W-SCHEDULE-EDIT 9/0, W-PROJECT-BROWSER 14/0, W-BEAM-PAGE 3/0, W-E2E-MOVE 7/0, th
 | 4 | A door cannot be turned to open the other way | Architecture ▸ Door | the commonest correction after placing one |
 | 5 | A wall opening is cut in the middle, not to a drawn size; no shaft | Architecture, Structure ▸ Opening | an archway or a hole through floors cannot be made where wanted |
 | 6 | A stair is one straight flight, with no landing, turn or railing | Architecture ▸ Stair, Railing | most houses have a turn, and a stair needs a rail |
-| 7 | Drawn floors, roofs and stairs are not copied; no array | Modify ▸ Copy, Paste, Array | repeating a floor or a bay means drawing it again |
+| 7 | Drawn floors, roofs and stairs are not copied; no array (built: §11) | Modify ▸ Copy, Paste, Array | repeating a floor or a bay means drawing it again |
 | 8 | No elevation view, and no section where you draw it | View ▸ Elevation, Section | heights of windows and doors are hard to check |
 | 9 | A duct or pipe cannot be drawn | Systems ▸ Duct, Pipe, Conduit, Cable Tray | moving a bathroom or kitchen leaves its pipes behind |
 | 10 | A face cannot be given another finish | Modify ▸ Paint, Split Face | a change of finish means changing the whole element's type |
@@ -360,3 +360,51 @@ A door turned over and then copied stands a little off (the same reader's sevent
 **The rule now:** the tray owns the place beside it. `ToolRail.keepFree(el)` is asked once by a panel: the tray puts it below its top row and to the left of its right edge, and again whenever the tray is laid out (a group opened or closed, the window resized, the ribbon switched). The place comes from the tray's own numbers, not from a reading of the screen. A panel that is gone is forgotten.
 **Who asks:** the Cabling panel. The Schedule panel keeps its own measure until §14 lands (the same file is being changed there: it takes the tray's rule with that change, and its measure and resize listener go). Prior art: our own `schedule_panel.js _place` (W-DESIGNER-CHAIN PART=4); none looked for outside.
 **Proof:** W-CABLE-WALKER W13: with the panel open and each group opened in turn, the middle of every tool and head in sight is that button itself, not the panel. Red without the rule: the panel at its old fixed place (`CW_BREAK=overtray`). W12's red of the ninth close was the test's own: on a 25 mm pipe its click, 4 pixels inside the corner, lay at the far corner; the click now stays within a quarter of the part's width.
+
+## §11 Copies of drawn floors, roofs and stairs; a row of copies
+Lack 7 of §9's list. One copy path: `modeller/clipboard.js build()`. Nothing about the source changes, a copy is made of ordinary rows of the log, and one Ctrl+Z takes the whole press back.
+
+### §11.1 Copy and paste take a drawn floor, roof and stair
+**Issue:** Ctrl+C held a drawn floor, roof or stair, and Ctrl+V answered "nothing to copy".
+**A person** selects them (alone, or with walls, columns and placed parts), Ctrl+C, Ctrl+V, a click. The copy stands at the same height, moved by one and the same shift.
+**The rows:** the creating row (`GEOM_SLAB`, `GEOM_ROOF`, `GEOM_STAIR`) with its outline or its foot shifted, then its later edits in their order: sizes, type, moves, turns, cuts. A typed base height is shifted with a copy that goes up. A mirrored floor, roof or stair is copied as it stands: the mirror's line is shifted as the element is. A mirrored wall, column or beam, and a door in a mirrored wall, is still refused by name.
+A copy that goes up keeps its level; a top that is up to a level keeps its rise (the height difference goes into `top.offset`), so the copy has the source's shape.
+**A stair and its hole.** The hole is the flight's plan, read from the stair (SPEC_STAIRS.md §3a), and its row belongs to the floor. So:
+| copied | what happens to the hole |
+|---|---|
+| the stair, not the floor | the floors and ceilings that lie over the COPY, judged as the Stair tool judges them (`designer_wall.js _stairFit`), get an opening tied to the copy, in the same press. One that cannot be cut is named in the status line, and the stair stands |
+| the stair and the floor | the copied floor's opening is tied to the copied stair |
+| the floor, not the stair | the copied floor has the hole where it was in the source, as a plain opening: no stair stands in it |
+**Witness W-COPY-DRAWN** (`modeller/tests/witness_copy_drawn.js`): a floor with a hole, a roof and a stair, each edited after it was drawn, on the empty page and beside the opened Duplex, by real keys and clicks: every corner of the copy's mesh against the source's own corner shifted; the hole by rays; the source's mesh and rows unchanged; undo; a reload; the exported IFC.
+Red control `COPY_DRAWN_BREAK=1`: the copy's outline is not shifted.
+
+### §11.2 Mirror takes the same three
+**Issue:** Shift+M took drawn floors and roofs and refused a stair.
+**A person** mirrors a stair as a wall is mirrored. Its hole follows by the rule of SPEC_STAIRS.md §3a (the plan is read through the mirror). As with a move, a floor it then lies under for the first time gets no hole by itself.
+**Witness:** W-COPY-DRAWN, the rows named M: every corner of the floor, the roof and the stair against its own mirror image; the hole; undo.
+
+### §11.3 A row of copies
+**Issue:** no way to repeat a bay but to paste it again and again.
+**A person** selects, presses Row (group Change, or Modify ▸ Array on the ribbon). Boxes stand beside the sizes: How many (the selected one counts), Along X, Along Y, Up. A tick "to the last one" says the distance is the whole way, not the step. Or point at the place of the second one (of the last one, with the tick): a click fills X and Y, snapped to the grid.
+Boxes of light show where the copies will stand. Enter makes them; Escape leaves.
+**The rows:** the same `build()`, once per copy, all in ONE gesture. So the copies are plain elements from then on: each can be changed alone, and there is no array object that remembers its number. A minus sign goes the other way.
+**One tool has the hand at a time (§10.7, 3):** Row puts away what is on, and Measure and Row put each other away (W-MEASURE M14, M15, Row among the tools).
+**Refused, in a sentence, nothing written:** fewer than 2; no distance; more than 2000 elements; what `build()` refuses. Not built: copies round a centre, and a row whose number can be changed afterwards.
+**Witness W-ROW-OF-COPIES** (`modeller/tests/witness_row_of_copies.js`): the number and place of the copies by their corners, by the step, to the last, up, and by a click; one gesture; one Ctrl+Z; the refusals; a stair in a row under one floor cuts one hole each; the IFC. Red control `ROW_OF_COPIES_BREAK=1`: every copy is put at the first step.
+
+### §11.4 State (2027-01-01, branch `modeller/copy-drawn`)
+`build_revit_lens.js`: Array `none` → `partly` (`have=17 partly=74 none=329 unjudged=7`).
+| item | state | proof |
+|---|---|---|
+| §11.1 copy and paste of a drawn floor, roof, stair | done | W-COPY-DRAWN PASS: 34 rows on the empty page, 8 beside the opened Duplex; red with its break (11 rows, before the join) |
+| §11.2 mirror of a stair | done (floors and roofs were there) | the same witness, rows M1 to M6 |
+| §11.3 a row of copies | done | W-ROW-OF-COPIES PASS: 17 rows on the empty page, 2 beside the Duplex; red with its break |
+
+**Joined with the Modeller batch** (`modeller/land-easy-gaps` at c222eaafb, since then main's #4493). Everything below was run on the joined code. Row is now one of the tools that have the hand one at a time (§11.3): W-MEASURE M14 and M15 press it with the other 13.
+**Green on the joined code:** W-COPY-DRAWN (46/0, 42 rows), W-ROW-OF-COPIES (23/0, 19 rows), `measure` (20/0), `edit_tools` (14/0), `revit_lens` (14/0), `tool_groups` (17/0), `beam_page`, `column_page`, `grid_export_page`, `route_ifc_export`, `clipboard`, `beam`, `column`, `stair`, `stair_hole`, `stair_report`, `stair_page`, `cable_walker` (14/0), `structural_mark` (22/0); `code-facts check --ci` (26 of 26 steps run).
+**`impact --changed --gate`:** the batch went to main as #4493, the same content to the byte as the branch joined here; main is merged, so the gate asks only for the witnesses of what this branch changed. Its records are kept by witness name for all folders of the machine: the same test run in another folder makes a PASS here STALE. Ask the gate last, on the code that goes up.
+**Red, one row: `clipboard_keys` K1, 7 rows judged, 6 green.** It stopped at "no empty ground point in view", and the reason was not the view: the drawings' metadata panel stood over every point it tried. The test closes the drawings' panels now, and K1 is judged again. What is left is the test's own rounding: it compares corners rounded to 1 mm, and the click gives a shift of 1.6585 m, half-way between two millimetres (8 of 24 corners "off"). Measured without rounding, the pasted wall's 72 corners lie at most 0.00000009 m from the source's corners shifted; the same test on `modeller/land-easy-gaps` is red in the same row with the same numbers. Next: K1 compares by distance, not by rounded text.
+**Run on the branch before the join only:** `wall_copy`, `mirror`, `offset_copy`, `split`, `bay_ride`; the two red controls.
+**Next:** K1's comparison; then the merge with `modeller/door-swing`, which also changes `clipboard.js`; after it W-COPY-DRAWN and W-ROW-OF-COPIES once more.
+
+**Not done:** a mirrored wall, column or beam still refuses a copy · copies up keep the level of the source, so they follow that level's height and stand in that storey in the file · a stair moved, mirrored or turned under another floor opens nothing there (only a copy does) · no copies round a centre.
