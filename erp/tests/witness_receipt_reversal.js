@@ -11,6 +11,8 @@
 //   I-<case>          a receipt whose invoice still stands: legacy's rows were not recorded, judged by the source's rule (cited per check)
 // RED CONTROLS (RCPT_BREAK, one child run each; the row named must turn FAIL): keepmatch · keepresv · noback · ownbooks.
 // A row with nothing to compare prints INCONCLUSIVE, never PASS. Run: node erp/tests/witness_receipt_reversal.js
+// NOT RECORDED by the judge, so rebuilt from legacy's own M_Cost at S0: the Fifo queue and the cost history from before the case (host().load says how).
+// PROVES: erp/model_match.js miReverse, erp/model_match.js mpoReverse, erp/model_order.js reverseMatching, erp/model_post.js backDateProcess, erp/model_post.js Doc_MatchPO, erp/model_post.js Doc_MatchInv, erp/model_post.js Doc_InvoiceAPI, erp/model_cost.js cdSave
 'use strict';
 const fs = require('fs'), path = require('path'), ERP = path.join(__dirname, '..'), BRK = process.env.RCPT_BREAK || '';
 let initSqlJs; try { initSqlJs = require('sql.js'); } catch (e) { initSqlJs = require(path.join(require('os').homedir(), 'bim-ootb/node_modules/sql.js')); }
