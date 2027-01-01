@@ -152,7 +152,7 @@ function _scalar(db, sql, params) {
     if (wh == null) wh = one("SELECT M_Warehouse_ID FROM M_Warehouse WHERE AD_Org_ID=? AND IsActive='Y' AND COALESCE(IsInTransit,'N')='N' ORDER BY Name", [OG]);   // Login.getWarehouses :382
     var pt = opts.paymentTermId != null ? opts.paymentTermId   // Login.loadDefault :701-734
       : one("SELECT C_PaymentTerm_ID FROM C_PaymentTerm WHERE IsDefault='Y' AND IsActive='Y' AND AD_Client_ID IN (0,?) ORDER BY AD_Client_ID DESC, AD_Org_ID DESC, C_PaymentTerm_ID", [CL]);
-    DictSave.update(db, 'C_Project', { SalesRep_ID: opts.salesRepId != null ? opts.salesRepId : U, M_Warehouse_ID: wh, C_PaymentTerm_ID: pt }, { C_Project_ID: projId });
+    DictSave.update(db, 'c_project', { salesrep_id: opts.salesRepId != null ? opts.salesRepId : U, m_warehouse_id: wh, c_paymentterm_id: pt }, { c_project_id: projId });
     if (wh == null || pt == null) notes.push('NO_HEADER_DEFAULT' + (wh == null ? ' warehouse of organisation ' + OG : '') + (pt == null ? ' default payment term' : '') + ': Generate PO will ask for it');
   }
   // the primary accounting-schema currency + the conversion (multiply) rate from curId to it.

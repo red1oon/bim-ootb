@@ -84,6 +84,7 @@ async function session(browser, name, serve, brk, fn) {
     h.judged++; if (v === false) failed.push(label);
     if (!quiet) { if (v === null) unsure++; else if (v) pass++; else fail++; say('  ' + (v === null ? 'INCONCLUSIVE' : v ? 'PASS' : 'FAIL') + ' ' + name + ' ' + label + (detail ? ' — ' + detail : '')); }
     return v; } };
+  if (process.env.CABLE_DB) page.setDefaultTimeout(240000);   // a large file in software graphics answers a click slowly
   page.on('console', (m) => cons.push(m.text())); page.on('pageerror', (e) => { if (!quiet) say('  [pageerror] ' + e.message); });
   try {
     if (brk) { const B = BREAKS[brk], src = fs.readFileSync(P.ootb('viewer', B[0]), 'utf8');
