@@ -24,6 +24,7 @@ select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:2px 0 6px}.bar i{display:block;height:100%;background:var(--acc)}
 .donut{display:flex;gap:14px;align-items:center}.donut svg{flex:none}
+.wstate{grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-bottom:14px;align-items:start}.wparts{flex:1;min-width:0}.wwhole{border-top:1px solid var(--line)}.wphase{margin-top:8px}.wphase .meter{margin-top:2px}.wissues{margin-top:12px}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
 th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--mut);font-weight:600;background:#fafbfe}td.n{text-align:right;font-variant-numeric:tabular-nums}
 a.bim{background:var(--acc);color:#fff;padding:2px 9px;border-radius:6px;text-decoration:none;font-size:12px}
