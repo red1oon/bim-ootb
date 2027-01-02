@@ -10,6 +10,7 @@
   {"question":"takes erp/ad_notnull_rows.js"},
   {"question":"takes erp/ad_seed.db"},
   {"question":"takes erp/ad_seed_equal_overlay.js"},
+  {"question":"takes erp/ad_tenant_company_overlay.js"},
   {"question":"takes erp/bigdecimal.js"},
   {"question":"takes erp/bim_orders_overlay.js"},
   {"question":"takes erp/boot_overlays.js"},

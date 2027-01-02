@@ -675,15 +675,15 @@
 <script src="ad_lens.js?v=c0361623"></script>
 <script src="ad_modelval.js?v=33a4f0d0"></script>
 <script src="ad_rule.js?v=23e6f71b"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §10.8 — stage 3 of the model-validation bus: AD_Table_ScriptValidator rows -> AD_Rule twin:<name> / twin:process:<ref>; attaches to AdModelVal (must load after it) -->
-<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_lookup_rows.js?v=1b5dbb60"></script><script src="ad_lookup_overlay.js?v=b06d7891"></script><script src="ad_printfont_overlay.js?v=884c1839"></script><script src="ad_views_overlay.js?v=7452aea2"></script><script src="ad_work_sheet_overlay.js?v=61fe20e9"></script><script src="ad_role_access_overlay.js?v=0ee77ac7"></script><script src="boot_overlays.js?v=96f22b25"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
+<script src="ad_official_indexes.js?v=7c4d4c74"></script><script src="ad_index_overlay.js?v=23838774"></script><script src="ad_docvalue_wf.js?v=466ea9c2"></script><script src="ad_ctxhelp_rows.js?v=f96844c7"></script><script src="ad_ctxhelp_app_rows.js?v=bf3cf7cd"></script><script src="ad_ctxhelp_overlay.js?v=d0da09de"></script><script src="ad_docvalue_overlay.js?v=bab49af2"></script><script src="ad_taxcat_overlay.js?v=30db8713"></script><script src="ad_fact_date_overlay.js?v=0a30418f"></script><script src="ad_notnull_rows.js?v=6851c217"></script><script src="ad_seed_equal_overlay.js?v=b4cc15ee"></script><script src="ad_tables_overlay.js?v=4f866645"></script><script src="ad_lookup_rows.js?v=1b5dbb60"></script><script src="ad_lookup_overlay.js?v=b06d7891"></script><script src="ad_printfont_overlay.js?v=884c1839"></script><script src="ad_views_overlay.js?v=7452aea2"></script><script src="ad_work_sheet_overlay.js?v=61fe20e9"></script><script src="ad_role_access_overlay.js?v=0ee77ac7"></script><script src="ad_tenant_company_overlay.js?v=0d407e6e"></script><script src="boot_overlays.js?v=941f23a2"></script><script src="ad_site_task_overlay.js?v=4460bbf6"></script><script src="ad_mfg_routing_overlay.js?v=0cd09ca8"></script><script src="ad_dashboard_overlay.js?v=52c62de2"></script><script src="ad_shell_rows.js?v=73da14e0"></script><script src="ad_shell_overlay.js?v=8ad5cdbf"></script><script src="ad_search_definitions.js?v=cde0a92a"></script><script src="ad_search_overlay.js?v=c51d56d0"></script><script src="ad_bim_link_rows.js?v=d3c8a2e6"></script><script src="ad_bim_link_overlay.js?v=7af8c0cb"></script><script src="ad_hba_seed_overlay.js?v=a9bef435"></script><script src="seed_patch.js?v=f4fc39bb"></script><script src="ad_import_tables.js?v=dc1f904c"></script><!-- TEAM_REPLICATION_PLUGIN_STUDY §13.2 B1 — the I_Order physical table as a boot overlay (window.AdImportTables), W-IMPORT-ORDER -->
 <!-- B-5/C-5 process dispatch (MULTI_LANE_LAUNCH Lane A) — AD_Process spine (W-PROC). Its report handlers
      resolve to report_overlay's PURE CORE folds, loaded below AFTER bigdecimal.js (the folds are BigDecimal-exact
      and BD must exist at parse time — glassbowl.html load-order parity). -->
 <!-- SQL_DOCTOR.md §D12.1 U0 - the twin logger (CLogger / CLogMgt / CLogErrorBuffer), W-LOG-LEVELS; before the processes that log through it. -->
-<script src="clog.js?v=4d2686d0"></script>
+<script src="clog.js?v=4e609af2"></script>
 <!-- SQL_DOCTOR.md §D12.2 U1a - the twin of AboutWindow (the header logo opens it; the Errors tab = the twin logger's buffer), W-ERRORS-TAB. -->
 <script src="ad_message_overlay.js?v=f0ebfcea"></script>
-<script src="about_window.js?v=f339d8a1"></script>
+<script src="about_window.js?v=69039af8"></script>
 <!-- G17 (5) (bim-compiler prompts/NLP_GUIDED_CATEGORIES.md): the NL tab's port (answers only, no UI); the ERP's own SELECT classifier is its gate. W-ERP-NL (nl/tests/witness_erp_tree.js). -->
 <script src="sql_lens.js?v=f4c2147b"></script>
 <script src="nl_port.js?v=0b82cc88"></script>
@@ -1223,7 +1223,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
         mTbl++;
       });
       sdb.close();
-      window.BootOverlays.arrived(db);   // the arrived roles' access, before the persist below (legacy PackInHandler.updateRoleAccess)
+      await window.BootOverlays.arrived(db);   // the arrived roles' access, before the persist below (legacy PackInHandler.updateRoleAccess)
       var clAfter = (SES && db) ? SES.listClients(db).length : -1;
       console.log('§IDEMPIERE shard-in ' + shardFile + ' tables=' + mTbl + ' rows=' + mRow + ' clients=' + clBefore + '→' + clAfter);
       // INSTALL = make it STICK: persist the merged tenant into the resident cache so the migrated client survives
@@ -1751,7 +1751,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     if (_aboutWired || !window.AboutWindow || !window.CLog) return; _aboutWired = true;
     var q = function (sql, params) { var i = 0; return _sqlRows(String(sql).replace(/\?/g, function () { return _lit(params[i++]); })); };
     window.AboutWindow.init({ CLog: window.CLog, Msg: window.AdCallout && window.AdCallout.Msg, query: q,
-      logo: function () { return document.querySelector('.idmp-login-mark img').getAttribute('src'); }, version: function () { return (_sysConfig('APPLICATION_MAIN_VERSION', 0) || {}).v || $('idmp-info-ver').textContent; },   // Adempiere.getVersion :156-177: the configured one, else the code's own (the sign-in page shows it)
+      logo: function () { return document.querySelector('.idmp-login-mark img').getAttribute('src'); }, version: function () { return (_sysConfig('APPLICATION_MAIN_VERSION', 0) || {}).v || $('idmp-info-ver').textContent; }, error: function (t) { _askDelete(null, t); },   // Adempiere.getVersion :156-177: the configured one, else the code's own (the sign-in page shows it)
       session: function () { return _session; }, seedName: function () { var sp = new URLSearchParams(location.search).get('seed'); return (sp && /^[\w.-]+\.db$/.test(sp)) ? sp : 'ad_seed.db'; },
       context: function () { var A = window.APP || {}; return { '#AD_Client_ID': A.clientId, '#AD_Org_ID': A.orgId, '#AD_User_ID': A.actor, '#AD_Role_ID': A.roleId, '#Date': String(_procNowTs()).slice(0, 10), '#AD_Language': 'en_US' }; } });
     window.CLog.setContextProvider(function () {
@@ -1775,7 +1775,7 @@ if (typeof qrcode !== "undefined") window.qrcode = qrcode;
     window.APP.clientId = _session.client.id;
     window.APP.orgId   = _session.org ? _session.org.id : 0;
     window.APP.roleId  = _session.role.id;
-    _aboutWire();   // §D12.2 U1a
+    if (_aboutWired) window.CLog.CLogFile.rotateLog(); _aboutWire();   // §D12.2 U1a; §D12.5: one log file per sign-in (the first one's holds the page's start)
     try { var _adv = db.exec('SELECT IsAccessAdvanced FROM AD_Role WHERE AD_Role_ID=?', [_session.role.id]); window.APP.showAdvanced = _adv.length && _adv[0].values.length && _adv[0].values[0][0] === 'Y' ? 'Y' : 'N'; } catch (eA) { window.APP.showAdvanced = 'N'; }   // #ShowAdvanced (Login.java:531)
     _sessionOpen();   // §UDP-8 AD_Session: the login is recorded (AdempiereWebUI :317 -> MSession :194-210)
     _changeAuditRefresh('login');   // §ADMIN-3 the derived AD_ChangeLog (Change Audit / Session Audit windows)

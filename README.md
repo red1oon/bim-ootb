@@ -28,7 +28,9 @@ The app decides by fixed rules, shows its working, and says what it did not chec
 
 **Digital sovereignty and cross-border resilience:** your data stays on your own machine, in open SQLite files, with no cloud account. Host the MIT-licensed code yourself, and no vendor, border or cut line elsewhere can switch you off.
 
-**The Trilogy (Viewer, Modeller, ERP) is the main line.** It is being checked for Beta on the [Beta check sheet](https://red1oon.github.io/BIMCompiler/BetaCheckSheet/); none is Beta yet. Everything else is Alpha.
+**The Trilogy (Viewer, Modeller, ERP) is the main line.** It is being checked for Beta on the [Beta check sheet](https://red1oon.github.io/BIMCompiler/BetaCheckSheet/); 18 of its 23 tasks passed their automatic check on the live site (31 December 2026). No tagged version has been checked, so none is Beta yet. Everything else is Alpha.
+
+**In use:** a signed customer is using [2D drawings (DXF) to BIM](https://red1oon.github.io/BIMCompiler/DXF2BIMGuide/), with the [CAPEX acceptance test (UAT) guide](https://red1oon.github.io/BIMCompiler/CapexUATGuide/).
 
 ## Start by what you want to do
 
