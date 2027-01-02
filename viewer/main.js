@@ -1141,7 +1141,13 @@ async function initViewer() {
     sc.onerror = function () { console.warn('§LOAD_FAIL file_store.js'); say('Could not open the attachment: the file store did not load'); };
     document.head.appendChild(sc);
   }
-  APP.init().then(async function() {
+  // a link that names the version of its model (bim-compiler prompts/datacentre_cabling.md §B10): nothing opens before this device is known to hold that very one. Any other address starts as ever, with nothing more loaded
+  function _linkBase() {
+    var get = function (src) { return new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = function () { no(new Error('§LOAD_FAIL ' + src)); }; document.head.appendChild(sc); }); };
+    return (window.FileStore ? Promise.resolve() : get('../common/file_store.js?v=0610e492')).then(function () { return get('link_base.js?v=a8426bea'); }).then(function () { return window.LinkBase.enter(APP); })
+      .catch(function (e) { console.warn('§LINK_BASE err=' + (e && e.message)); APP.DB_URL = ''; APP.BLANK_MODE = true; if (APP.status) APP.status.textContent = 'This link could not be checked. Try it again when the network is back.'; });   // not vouched for = not opened
+  }
+  (/[?&]dbhash=/.test(location.search) ? _linkBase().then(function() { return APP.init(); }) : APP.init()).then(async function() {
     _openFromStoreParam();
     // SPEC_COORDINATION.md §C2: a model with a stored clash run of ANOTHER version is re-run and classified on open; one IndexedDB count when it has none, nothing loads
     (function _clashVersionCheck() {

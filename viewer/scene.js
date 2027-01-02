@@ -676,20 +676,39 @@ async function setupScene(A) {
     } catch (e) {}
     return out;
   };
-  // The ONE writer of the mark (savers: erp/kernel_ops.js _idbPersist, schedule_author.js persistDb, nf_tree_lens). Merges — etag/contentLength untouched.
-  A.markEdited = async function(key) {
+  // The record kept beside a cached model ({etag, contentLength, edited, base}), read and merged in one place. base = the identity the file arrived with (viewer/link_base.js).
+  A._cacheRecord = async function(key) {
+    try {
+      var cacheDb = await A.openCacheDB(); if (!cacheDb || !cacheDb.objectStoreNames.contains('revalidation')) return null;
+      return await new Promise(function(r) { var q = cacheDb.transaction('revalidation', 'readonly').objectStore('revalidation').get(key); q.onsuccess = function() { r(q.result && typeof q.result === 'object' ? q.result : null); }; q.onerror = function() { r(null); }; });
+    } catch (e) { return null; }
+  };
+  A._cacheRecordPut = async function(key, patch) {
     try {
       if (!key) return false;
       var cacheDb = await A.openCacheDB();
       if (!cacheDb || !cacheDb.objectStoreNames.contains('revalidation')) return false;   // fail soft: behaviour as before
-      var rec = await new Promise(function(r) { try { var q = cacheDb.transaction('revalidation', 'readonly').objectStore('revalidation').get(key); q.onsuccess = function() { r(q.result); }; q.onerror = function() { r(null); }; } catch (e) { r(null); } });
-      var next = Object.assign({}, (rec && typeof rec === 'object') ? rec : {}, { edited: Date.now() });
-      return await new Promise(function(r) {
-        try { var tx = cacheDb.transaction('revalidation', 'readwrite'); tx.objectStore('revalidation').put(next, key);
-              tx.oncomplete = function() { console.log('[S203] §CACHE_MARK_EDITED key=' + key); r(true); }; tx.onerror = tx.onabort = function() { r(false); };
-        } catch (e) { r(false); }
-      });
+      var next = Object.assign({}, await A._cacheRecord(key), patch);
+      return await new Promise(function(r) { var tx = cacheDb.transaction('revalidation', 'readwrite'); tx.objectStore('revalidation').put(next, key); tx.oncomplete = function() { r(true); }; tx.onerror = tx.onabort = function() { r(false); }; });
     } catch (e) { return false; }
+  };
+  // The ONE writer of the mark (savers: erp/kernel_ops.js _idbPersist, schedule_author.js persistDb, nf_tree_lens). Merges — etag/contentLength untouched.
+  A.markEdited = async function(key) {
+    var ok = await A._cacheRecordPut(key, { edited: Date.now() });
+    if (ok) console.log('[S203] §CACHE_MARK_EDITED key=' + key);
+    return ok;
+  };
+  // Keep a whole model under its key, the one before it replaced, with its record (none = the record of the one before goes too). False = it could not be kept.
+  A.keepModel = async function(key, bytes, record) {
+    var cacheDb = await A.openCacheDB(); if (!cacheDb) return false;
+    return new Promise(function(r) {
+      try {
+        var reval = cacheDb.objectStoreNames.contains('revalidation'), tx = cacheDb.transaction(reval ? [A.CACHE_STORE, 'timestamps', 'revalidation'] : [A.CACHE_STORE, 'timestamps'], 'readwrite');
+        tx.objectStore(A.CACHE_STORE).put(bytes, key); tx.objectStore('timestamps').put(Date.now(), key);
+        if (reval) { if (record) tx.objectStore('revalidation').put(record, key); else tx.objectStore('revalidation').delete(key); }
+        tx.oncomplete = function() { r(true); }; tx.onerror = tx.onabort = function() { r(false); };
+      } catch (e) { r(false); }
+    });
   };
   A._evictOldest = async function(cacheDb, forceN) {
     try {
@@ -1577,6 +1596,7 @@ async function setupScene(A) {
   // §SCENE_MERGE: a building already open → ASK (merge into this scene / replace). Replace is
   // today's path, byte-for-byte: stash bytes in the cache store, navigate with ?db=import://…
   A._openDbBytes = async function(fileName, bytes) {
+    if (A._linkFile) return A._linkFile(fileName, bytes);   // a link waits for the one model it names (viewer/link_base.js)
     var _openT0 = Date.now();
     var open = Object.keys(A.buildingCentres || {});
     if (A.db && open.length) {
@@ -1601,11 +1621,7 @@ async function setupScene(A) {
     var dbUrl = window.ImportKey.importUrl(key, 'monolith');   // SEAM-W3A: ImportKey owns the shape (== import://key/v0)
     var cacheDb = await A.openCacheDB();
     if (!cacheDb) { if (A.status) A.status.textContent = 'Cache unavailable'; return; }
-    await new Promise(function(resolve){
-      var tx = cacheDb.transaction(A.CACHE_STORE, 'readwrite');
-      tx.objectStore(A.CACHE_STORE).put(bytes, dbUrl);
-      tx.oncomplete = resolve; tx.onerror = resolve;
-    });
+    await A.keepModel(dbUrl, bytes);
     try { sessionStorage.setItem('bim_open_db_t0', JSON.stringify({ t: _openT0, key: key })); } catch (e) {}   // read by streaming.js §DB_REOPEN
     console.log('§OPEN_DB cached key=' + key + ' bytes=' + bytes.byteLength + ' → navigate');
     location.assign('viewer.html?db=' + encodeURIComponent(dbUrl) + '&lib=' + encodeURIComponent(dbUrl) + '&ghost=1' + A._erpParams());
@@ -1618,6 +1634,7 @@ async function setupScene(A) {
   // uses successfully for split records — this extends it to the file-picker/Open door and to
   // _openIfcFiles' split branch below, neither of which had any split-aware path before).
   A._openSplitDbBytes = async function(fileName, metaBytes, geoBytes) {
+    if (A._linkFile) return A._linkFile(fileName, metaBytes);
     var open = Object.keys(A.buildingCentres || {});
     if (A.db && open.length) {
       var target = (A.activeBuilding && A.buildingCentres[A.activeBuilding]) ? A.activeBuilding : open[0];
@@ -1843,6 +1860,7 @@ async function setupScene(A) {
   // before this function existed, never a regression, only ever a stale-cache correction.
   A._revalidateCache = async function(url, key, cacheDb) {
     var fname = url.split('/').pop();
+    if (A._linkKept === key) { console.log(`[S203] §CACHE_REVALIDATE_SKIP url=${fname} reason=the-link-names-this-version`); return true; }
     var stored;
     try {
       stored = await new Promise(function(resolve) {
