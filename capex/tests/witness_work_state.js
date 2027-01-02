@@ -2,7 +2,7 @@
 // Copyright (c) 2025-2026 Redhuan D. Oon <red1org@gmail.com>
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE — W-WORK-STATE (spec prompts/CAPEX_DASHBOARD.md §WORK-STATE). READ THE LOG: every verdict is a §WORK_STATE line; the exit code is not evidence.
-// PROVES: capex/pa_tiles.js STATE, capex/tiles.js workState, capex/dash.js stateCards, the rows of 202701021000_CAPEX-WORK-STATE.sql
+// PROVES: capex/pa_tiles.js STATE, capex/tiles.js workState, capex/dash.js stateCards over the rows of 202701021000_CAPEX-WORK-STATE.sql
 // THE ISSUE it proves/disproves: "nobody can see at one glance how much of a project's work is done, in progress or still to be ordered, and which of its Requests are late".
 // HOW: our own ERP store in memory. The Viewer's fold makes two projects, Generate PO their orders, the document engine completes orders and receipts, the model layer saves the Requests and closes them. The planned price is not the contractor's.
 //   Every expected figure is added up here from the raw rows in whole numbers (BigInt), with none of the code under test; a step is known by its product.
