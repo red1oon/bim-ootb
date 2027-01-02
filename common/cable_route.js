@@ -143,7 +143,7 @@
     return { followed: n, of: runs.length, why: why, runs: out, verdict: runs.length ? 'FOLLOWED' : 'INCONCLUSIVE' };
   }
 
-  var API = { build: build, follow: follow, followAll: followAll, PANEL_REACH_M: PANEL_REACH_M };
+  var API = { build: build, follow: follow, followAll: followAll, throughTwo: throughTwo, PANEL_REACH_M: PANEL_REACH_M };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.CableRoute = API;
 })(typeof window !== 'undefined' ? window : this);

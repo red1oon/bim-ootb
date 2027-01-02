@@ -252,16 +252,16 @@ async function initViewer() {
         'nf_tree_lens.js?v=956df0c4',
         'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=619d2098',
-        'nf_room.js?v=3f602c75',
-        'nf_trees.js?v=05be43f6',
+        'nf_room.js?v=b3e1734a',
+        'nf_trees.js?v=4f87507e',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=d207a110',
-        'nf_panel_search.js?v=8a242e85',
+        'nf_panel_search.js?v=43401aaf',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=1d41ff5f',
         'navigate_grid.js?v=d1058f02',
         'navigate_path.js?v=de95e1ee',
-        'navigate_engine.js?v=ff097d48',
+        'navigate_engine.js?v=e6ec3c8f',
         'navigate_controls.js?v=c67ca909',
         'navigate.js?v=8c8aec40'
       ];
@@ -1586,6 +1586,9 @@ async function initViewer() {
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
     gothere: { src: ['go_there.js?v=b89d1155'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
+    // a cable's order line opened on a phone (bim-compiler prompts/datacentre_cabling.md §B9): its way lit, walked waypoint by waypoint; asked by A.applyFindScope, never at boot
+    cableway: { src: ['../common/cable_route.js?v=266e075c', '../common/cable_way.js?v=8ef7e459', 'cable_way_view.js?v=ca9d2b7e'],
+      init: function() { window.setupCableWay(APP); }, ready: function() { return !!(window.CableWay && APP.openCableWay); } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
     anchor: { src: ['anchor_read.js?v=f87029f9'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
     // item 3b (prompts/NLP_GUIDED_CATEGORIES.md): a tag element near the walker and in view lights up with the usual yellow box; loaded by walk.js when walk mode starts AND the model has tags

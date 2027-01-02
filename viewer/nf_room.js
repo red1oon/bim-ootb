@@ -702,7 +702,7 @@
       console.log('[RP-TB] §' + (tag || 'GROUP_ZOOM') + ' fill dist=' + dist.toFixed(1) + ' mult=' + (mult || 1) +
         ' size=' + size.x.toFixed(1) + 'x' + size.y.toFixed(1) + 'x' + size.z.toFixed(1) +
         (end ? ' cam from=' + f2(p0) + ' to=' + f2(end) + ' tgt=' + f2(center) + ' moved=' + p0.distanceTo(end).toFixed(2) : ' (no fly)'));
-      return !!end;
+      return end || false;      // where the camera goes (a caller that only asks whether it goes reads it as yes)
     }
     function _zoomToGroup(set) {
       var bb = NF._bboxOfGuids(set); if (!bb || !A.camera) return false;

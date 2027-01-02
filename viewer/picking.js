@@ -231,6 +231,7 @@ function setupPicking(A) {
     const hits = A.raycaster.intersectObjects(meshes, false);
 
     if (!hits.length) {
+      if (A._cableTap && A._cableTap(null)) return;   // a cable is shown on a phone: a tap beside everything leaves it lit
       document.getElementById('info-panel').style.display = 'none';
       A._lastPickGuid = null; A._lastPickCenter = null;
       // §S265: Clear highlight bbox on empty-spot tap (deselect)
@@ -259,6 +260,7 @@ function setupPicking(A) {
       validHits.push(h);
     }
     if (!validHits.length) {
+      if (A._cableTap && A._cableTap(null)) return;
       document.getElementById('info-panel').style.display = 'none';
       A._lastPickGuid = null; A._lastPickCenter = null;
       if (window._pickHighlight) {
@@ -414,6 +416,7 @@ function setupPicking(A) {
     }
     if (!guid) {
       console.log(`§PICK no guid for mesh.id=${hit.object.id}`);
+      if (A._cableTap && A._cableTap(null)) return;
       // §SHAKE-OUT (user, 2026-07-06): the Bbox/ghost view mode hides the real solids and replaces
       // them with one merged ghost-box mesh — clicking almost anywhere on the building while that
       // mode is active hits the ghost mesh, not a real element, and lands here with no resolvable
@@ -423,6 +426,8 @@ function setupPicking(A) {
       if (A.clearFocusElement) A.clearFocusElement();
       return;
     }
+
+    if (A._cableTap && A._cableTap(guid, hit.point)) return;   // a cable is shown on a phone (viewer/cable_way_view.js): the tap names the part there, and the cable stays lit
 
     // S275: Toggle — clicking same element again deselects (closes info panel + clears highlight)
     if (guid === A._lastPickGuid) {

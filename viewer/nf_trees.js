@@ -373,19 +373,27 @@
     }
     function _wrapNode(name, level, opts) { var f = NF._treeNode(name, '', level, opts); f.firstChild.style.whiteSpace = 'normal'; return f; }   // two names, or a reason, run over two lines: never cut off
     function _groupRows(rows, key) { var g = {}, order = []; rows.forEach(function(c) { var k = key(c); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(c); }); return order.map(function(k) { return { name: k, rows: g[k] }; }); }
-    function _cablePick(c, set, note) {
+    function _cablePick(c, set, note, mult) {
+      var eye = null, centre = null;
       A.clearRoutePoints('cable');
       var pts = c.followed ? _cablePoints(c.run) : [], told = _cableTold(c, set);
       if (pts.length > 1) {
         A.drawRoutePoints(pts, [pts[0], pts[pts.length - 1]], { owner: 'cable' });
         var box = new THREE.Box3().setFromPoints(pts.map(function(p) { var q = A.ifc2three(p.x, p.y, p.z); return new THREE.Vector3(q.x, q.y, q.z); }));
         var size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(1, 1, 1));   // a straight run is a box without width: give it a metre
-        NF._zoomToBoxFill(box.getCenter(new THREE.Vector3()), size, 'CABLE_ZOOM', 1.4);
+        centre = box.getCenter(new THREE.Vector3()); eye = NF._zoomToBoxFill(centre, size, 'CABLE_ZOOM', mult || 1.4);
       } else if (c.followed) told.push(NF._t('ui_cable_no_points', 'The file holds no line for this cable.'));
       _pickSay(note, [c.label].concat(told));
       if (A.markDirty) A.markDirty();
       console.log('§CABLE_PICK run=' + c.run + ' metres=' + c.walked + ' engineer=' + c.engineer + ' points=' + pts.length + ' shown=' + (c.followed ? c.metres.toFixed(1) : 'none') + ' why=' + (c.why || 'none'));
+      return { points: pts, eye: eye, centre: centre };
     }
+    // one cable by its element, for a screen without this panel (viewer/cable_way_view.js): the same line, the same words into the caller's own box. null = this file has no walked way for it
+    A.showCable = function(guid, note, mult) {
+      if (!A.dbQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cable_routes'").length) return null;
+      var run = decodeURIComponent(String(guid).replace(/^cable_/, '')), set = _cableSettings(), c = _cableList(set.end).filter(function(x) { return String(x.run) === run; })[0];      // the element of a run is 'cable_' + its id (modeller/cable_elements.js guidOf)
+      return c ? Object.assign(_cablePick(c, set, note, mult), { run: c.run, followed: c.followed, end: set.end }) : null;
+    };
     function _buildCableTree(hasRooms) {
       A.clearRoutePoints('cable');   // a rebuilt list has nothing picked
       if (NF.elIsoBar) NF.elIsoBar.style.display = 'none';   // a cable is lit, never a filter
