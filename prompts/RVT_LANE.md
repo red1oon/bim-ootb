@@ -16,11 +16,11 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
 ## 1. On "resume rvt", in this order
-0. **▶ NOW = THE ONE STAY IN REVIT** (owner, 2027-01-02: *"we need to switch to Revit machine due to looming trial period ending"*; the
-   trial ends about 2027-01-17). Everything else is paused. Steps there, in order: `RVT_LANE_LOG.md` §RVT-STAY-READY. The plan is
-   private: `~/rvt_luggage/next_revit_days/PLAN_ALL_GAPS.md` (§2 the gaps, §6 the nights, §7 the leaving list) and `STATE.md` beside it.
-   Nights: the pack, unattended. Days: one gap at a time, we write, Revit judges, we mend. Not done here and judged there as it is:
-   a wall's height and offsets on copies (§RVT-WALL-SIZE), the box wall (§RVT-BOX-WALL), W9 (branch `rvt/w9-wip`).
+0. **▶ NOW = THE ONE STAY IN REVIT** (the trial ends about 2027-01-17; every other lane is paused). **First read `~/rvt_luggage/next_revit_days/NEXT_SESSION.md`**
+   (private): what is left to do here, on Ubuntu, before the stick is filled, and what to do if you are on the Windows side already.
+   **Two aims.** (a) Our gaps closed: `PLAN_ALL_GAPS.md` beside it. (b) The harvest, owner 2027-01-02: *"harvest Revit's 'oplog' as completely
+   so we need not ever need Revit again to understand how it works"*: `HARVEST.md`, outline `RVT_LANE_LOG.md` §RVT-HARVEST.
+   What is packed, and the first hour there: §RVT-STAY-READY. Judged there as it stands: §RVT-WALL-SIZE, §RVT-BOX-WALL, W9 (branch `rvt/w9-wip`).
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).

@@ -2902,3 +2902,23 @@ reader tells a wall's sides from its ends). Its box's sides lie along the axes, 
 - After a door's change of type our reader shows the new type in one place and the old one in another; RvtIO shows the new one.
 - No move on a 2025 file: refused, not proven. That is gap 1 of the plan.
 **Upstream, in this order, one at a time, each read by the owner first (§2 rule 13 and QUALIFY):** 1 the beam fix 0022, on files they can fetch · 2 0026, 0027, 0021 · 3 to RvtIO only what Revit has said yes or no to during the stay. Before the first text: their newest commit, re-cut, measured again.
+
+## §RVT-HARVEST — 2027-01-02: Revit's own "oplog", taken as completely as the stay allows (public outline; no code yet)
+**Owner, verbatim:** *"we supposed to log Revit's fingerprints during edits, ops, etc"*, then *"Ie we want to harvest Revit's 'oplog' as completely so we need not ever need Revit again to understand how it works"*.
+**Issue:** the stays before brought files and figures, not what Revit WROTE for each kind of edit; and we chose the edits by what we worked on. Every list so far counted our 45 kinds, never Revit's own.
+| # | what | counted against |
+|---|---|---|
+| H0 | Revit's own lists: classes, every parameter of every class with its kind and whether it can be written, commands, warnings and refusals word for word | the lists are the N of all that follows |
+| H1 | every writable parameter on every class | H0; in batches of independent elements, 1 edit in 20 made alone too, as the control |
+| H2 | every operation on every class | H0 |
+| H3 | every class made from nothing: one, a second, one of another size | H0 |
+| H4 | the history: saves with no edit, undo, redo, A then B against B then A, saved up through the releases | its own list |
+| H5 | what is pulled along: rooms, joins, tags, hosts | H2 |
+| H6 | the calculation's answers, sampled densely: joins, roofs, stairs, fittings | a grid written first |
+| H7 | by hand against by program (they did not save the same bytes on 2026-12-17) | six acts |
+| H8 | refusals, by wrong inputs on purpose | the kinds of H2 |
+| H9 | the exam: 100 edits drawn by a program and sealed; our rules answer first, at home | 100: says whether Revit is still needed |
+**One edit = one line of a ledger:** the value before, asked and after, Revit's word, the ids it named, and the fingerprint (streams, records, places, with what an empty save changes taken away).
+**Limit, said beforehand:** it holds what Revit wrote and answered, not its sums. Where a result is computed we fit our own rule to samples, and H9 says how far it holds. A release after 2026 can write otherwise.
+**Order:** H0 in the first hour; H4, H3, H1, H2, H5, H6, H8, H7; H9 before the last night. Our own gaps go on by day beside it. Law: §2 rule 5 of the lane file, facts of the layout for interoperability only.
+**In `RVT-STAY-READY` above, the first hour's steps 1 and 3 (the clock, `PLACE.sh`) are Claude's work, not the owner's** (his words that evening): `kit_update/START_HERE.txt` on the stick.
