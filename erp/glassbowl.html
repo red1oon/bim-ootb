@@ -883,7 +883,7 @@ try{if(window.WholeHistory){WholeHistory.mount({page:"glassbowl",rootPrefix:"../
 <!-- §S60 physical split: the pure CORE (window.CrudCore) — MUST load before crud_overlay.js -->
 <script src="crud_core.js?v=1f037c8e"></script>
 <script src="ledger_core.js?v=46e1ca86"></script>
-<script src="crud_overlay.js?v=5b1264fc"></script>
+<script src="crud_overlay.js?v=10628535"></script>
 <!-- Period-close in-app (§INTEG-WIRE) — fold the live sidecar op-log → ONE signed checkpoint = balance b/f; bootstrap from it on load. -->
 <script src="erp_period_close.js?v=ddc91c3c"></script>
 <script src="erp_pq_seal.js?v=b8468a7b"></script>
@@ -892,7 +892,7 @@ try{if(window.WholeHistory){WholeHistory.mount({page:"glassbowl",rootPrefix:"../
 <script src="erp_replica_client.js?v=097cd582"></script>
 <script src="erp_persist_ui.js?v=0f34f40e"></script>
 <!-- Report (read face of the op-log) — peer overlay; the ring's ▤ verb folds a Receipt from the bundle. PURE READ. (CRUD_P_R_REPORT.md R1) -->
-<script src="report_overlay.js?v=0df171ee"></script>
+<script src="report_overlay.js?v=f8da6e13"></script>
 <!-- §INTEG-WIRE — mount the period-close control into the info panel (the op-log's natural home: compact → checkpoint). -->
 <script>(function(){function m(){if(!(window.PeriodClose&&window.__crud&&window.ErpPeriodClose)){return setTimeout(m,300);}var p=document.getElementById('panel');if(p&&!p.querySelector('.pclose-ctl')){try{window.PeriodClose.renderInto(p,{});console.log('§INTEG-WIRE control mounted in #panel');}catch(e){console.warn('§INTEG-WIRE mount',e&&e.message);}}}if(document.readyState!=='loading')m();else document.addEventListener('DOMContentLoaded',m);})();</script>
 <!-- §INTEG-WIRE-B — mount the backup/restore control into the info panel (beside period-close; both act on the op-log). -->

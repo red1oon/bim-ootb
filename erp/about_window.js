@@ -17,13 +17,16 @@
 //               Java info -> navigator.userAgent · OS info -> navigator.platform · Max / Allocated / Free Heap = performance.memory jsHeapSizeLimit / totalJSHeapSize /
 //               total - used, in formatMemoryInfo's K / M (:629-643), "n/a" when the browser has no performance.memory
 //               NOT printed (no twin fact): java.io.tmpdir, Active Threads, Key Store, Cluster Nodes; getInfoDetail's DB Connection Pool block.
-//   NOT done (U1b / U1c, SQL_DOCTOR.md §D12.2): the About and Credits tabs' content (they show their label over an empty panel); the buttons iDempiere Log,
+//   About     createAbout :429-500 (§D12.2 U1b): the large logo, the subtitle, the version, the four links; drawn when the tab is shown. Logo and version are the sign-in page's own.
+//   NOT done (SQL_DOCTOR.md §D12.2): the Credits tab's content (its label over an empty panel: html/Credits.html holds companies' logos, a licence question is open); U1c, the buttons iDempiere Log,
 //             Reload Log Props, Garbage Collect and Send EMail (not drawn until U1c's own spec).
 //   Messages  the 15 AD_Message rows the window reads are in erp/ad_message_overlay.js (a boot overlay, outside the Team base hash).
 //   § lines   §ABOUT-WINDOW open / tab / level / errors-only / view / save: the witness reads them; the user's log is the table, not these lines.
 (function (global) {
   'use strict';
   var TOOLTIP = 'Set trace level. Warning: this will effect all session not just the current session';   // AboutWindow.java:268-269, verbatim
+  var SUB_TITLE = 'Smart Suite ERP, CRM and SCM';                                                          // Adempiere.java:92
+  var LINKS = [['Project Site', 'http://www.idempiere.org'], ['Community Wiki', 'http://wiki.idempiere.org'], ['Functional Forums', 'http://groups.google.com/group/idempiere'], ['Online Support', 'https://mattermost.idempiere.org']];   // createAbout :462-495
   var MAXLEN = [0, 0, 0, 200, 0, 200];                                                                    // updateLogTable :315
   var env = null;                                                                                         // set once by the page: init(env)
 
@@ -113,6 +116,7 @@
     + '#idmp-about .aw-body{flex:1;overflow:auto;padding:10px;min-height:0;display:flex;flex-direction:column;gap:8px}'
     + '#idmp-about .aw-row{display:flex;align-items:center;gap:10px}'
     + '#idmp-about .aw-foot{padding:8px 12px;border-top:1px solid #d6dbe3;text-align:right}'
+    + '#idmp-about .aw-main{margin:auto;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}#idmp-about .aw-main img{max-width:100%;max-height:180px}'
     + '#idmp-about pre{margin:0;font-size:12px;white-space:pre-wrap}'
     + '#idmp-about-view{position:fixed;inset:0;z-index:97;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}'
     + '#idmp-about-view .aw{width:600px;height:500px;background:#fff;display:flex;flex-direction:column;box-shadow:0 8px 28px rgba(0,0,0,.4)}'
@@ -133,7 +137,8 @@
     function show(i) {
       ui.tab = i; [].forEach.call(tabs.children, function (b, k) { b.classList.toggle('active', k === i); });
       body.innerHTML = '';
-      if (i === 2) { var pre = el('pre'); pre.textContent = getInfo(); body.appendChild(pre); }
+      if (i === 0) about(body);
+      else if (i === 2) { var pre = el('pre'); pre.textContent = getInfo(); body.appendChild(pre); }
       else if (i === 3) trace(body, tabs.children[3]);
       console.log('§ABOUT-WINDOW tab=' + i + ' label="' + tabs.children[i].textContent + '"');
     }
@@ -141,6 +146,12 @@
     show(0);
     console.log('§ABOUT-WINDOW open=Y tabs=' + JSON.stringify([].map.call(tabs.children, function (b) { return b.textContent; })) + ' level=' + CL().CLogMgt.getLevel().getName() + ' levelEnabled=' + (levelEnabled() ? 'Y' : 'N'));
     return o;
+  }
+  function about(body) {
+    var v = el('div', 'aw-main'), img = el('img'); img.alt = ''; img.src = env.logo(); v.appendChild(img);
+    v.appendChild(el('div', null, SUB_TITLE)); var ver = el('div', null, env.version()); ver.setAttribute('data-about-version', '1'); v.appendChild(ver);
+    LINKS.forEach(function (l) { var a = el('a', null, l[0]); a.href = l[1]; a.target = '_blank'; a.rel = 'noopener'; v.appendChild(a); });
+    body.appendChild(v);
   }
   function trace(body, tabEl) {
     var C = CL(), r1 = el('div', 'aw-row'), lab = el('span', null, 'Trace Level:'), sel = el('select'); sel.setAttribute('data-about-level', '1');
@@ -176,7 +187,7 @@
     update();
   }
 
-  // env = { CLog, Msg, query(sql, params) -> rows, session() -> {user, role, client, org}, context() -> {#key: value}, seedName() }
+  // env = { CLog, Msg, query(sql, params) -> rows, session() -> {user, role, client, org}, context() -> {#key: value}, seedName(), logo() -> url, version() -> text }
   function init(e) { env = e; return API; }
   var API = { init: init, open: open, close: close, isAdministrator: isAdministrator, levelEnabled: levelEnabled, tableModel: tableModel, truncate: truncate, ts: ts,
     getInfo: getInfo, getInfoDetail: getInfoDetail, getErrorInfo: getErrorInfo, TOOLTIP: TOOLTIP, MAXLEN: MAXLEN };

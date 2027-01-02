@@ -1409,7 +1409,17 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       });
     });
   }
+  function _fieldLabel(f) { return String((_inlineOpts && typeof _inlineOpts.labelFor === 'function' && _inlineOpts.labelFor(f.col)) || f.label || f.col).replace(/&/g, ''); }   // component/Label :52; UI locale (ERP_UI_LOCALES.md)
+  // _fieldsRefuse — the field checks refuse the save: a note under each field at fault, and the empty mandatory ones named as GridTable.getMandatory :1973-2001 does (the headers, ", ", in field order)
+  function _fieldsRefuse(e, verb, errors) {
+    errors.forEach(function (er) { var s = fhost.querySelector('.cfe[data-col="' + er.col + '"]'); if (s) s.textContent = er.why; });
+    var empty = errors.filter(function (er) { return er.why === 'required'; }), cols = (empty.length ? empty : errors).map(function (er) { return er.col; }), at = (e.fields || []).filter(function (f) { return cols.indexOf(f.col) >= 0; }).sort(function (a, b) { return (a.seq || 9999) - (b.seq || 9999); });   // GridFieldVO.java:75 ORDER BY SeqNo; a curated entry lists its own fields first
+    console.log('§CRUD validate key=' + e.key + ' verb=' + verb + ' REJECT errors=' + JSON.stringify(errors));
+    _saveRefused(empty.length ? 'FillMandatory' : 'SaveError', at.map(_fieldLabel).join(', ') + (empty.length ? '\n' : ''), at[0] && at[0].col);   // GridTable.java:1650
+    _settleSave({ ok: false, reason: 'validate', error: errors.map(function (er) { return er.col + ':' + er.why; }).join(', ') });
+  }
   function saveForm(verb, e, orig, id) {
+    if (global.CLog && global.CLog.CLogger) global.CLog.CLogger.resetLast();   // PO.save :2423: an older save's error is not this one's
     var _ownHost = _inlineHost;   // the hooks below may answer later: the save ends on the editor it began on
     var vals = gatherVals(e);
     var _cx = _coExtras(e); Object.keys(_cx).forEach(function (c) { if (!Object.prototype.hasOwnProperty.call(vals, c)) vals[c] = _cx[c]; });   // §CP callout-set columns with no form field
@@ -1422,10 +1432,11 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     fireBeforeSaveHooks(e, vals, orig, function (mv) {
       if (_ownHost) _useHost(_ownHost);
       if (mv && !mv.ok) {
-        var rt = _refusalText(), s0 = fhost.querySelector('.cfe');                                   // §D12.3 P1: legacy's status line when the model saved its error (GridTable.dataSavePO)
-        if (rt) { if (s0) s0.textContent = ''; _statusLineError(rt); toast(rt); }
-        else { if (s0) s0.textContent = mv.blocked + ': ' + mv.error; toast('Save rejected — ' + mv.error); }   // a refusal whose port saves no error yet keeps today's text (stated)
         console.log('§AD-MODELVAL-LIVE table=' + e.key + ' verb=' + verb + ' hook=' + mv.blocked + ' verdict=REJECT error="' + mv.error + '"');
+        // §D12.6 (bim-compiler prompts/SQL_DOCTOR.md): legacy asks for the empty mandatory fields BEFORE the model runs (GridTable.java:1646-1651), so they are the answer, not the hook's text
+        var empty = CORE.validate(STORE, e, vals, orig).errors.filter(function (er) { return er.why === 'required'; });
+        if (empty.length) { _fieldsRefuse(e, verb, empty); return; }
+        _modelRefused(e.key, id || 0, mv.error);
         _settleSave({ ok: false, reason: 'modelval', error: mv.blocked + ': ' + mv.error });
         return;
       }
@@ -1475,10 +1486,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
       console.log('§PARITY-MANDATORY key=' + e.key + ' verb=' + verb + ' required=[' + reqCols.join(',') + '] typed=[' + reqCols.filter(function (c) { return typedCols.indexOf(c) >= 0; }).join(',') +
                   '] derived=[' + reqCols.filter(function (c) { return derivedCols.indexOf(c) >= 0; }).join(',') + '] missing=[' + missing.join(',') + ']');
       if (!res.ok) {
-        res.errors.forEach(function (er) { var s = fhost.querySelector('.cfe[data-col="' + er.col + '"]'); if (s) s.textContent = er.why; });
-        if (missing.length && global.AdCallout && AdCallout.Msg) _statusLineError(String(AdCallout.Msg.getMsg(null, 'FillMandatory')) + (e.fields || []).filter(function (f) { return missing.indexOf(f.col) >= 0; }).map(function (f) { return f.label || f.col; }).join(', '));   // GridTable.dataSave :1647, getMandatory :1973
-        console.log('§CRUD validate key=' + e.key + ' verb=' + verb + ' REJECT errors=' + JSON.stringify(res.errors));
-        _settleSave({ ok: false, reason: 'validate', error: res.errors.map(function (er) { return er.col + ':' + er.why; }).join(', ') });
+        _fieldsRefuse(e, verb, res.errors);
         return;
       }
       console.log('§CRUD validate key=' + e.key + ' verb=' + verb + ' ok');
@@ -1595,9 +1603,7 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
     var rowHtml = function (f) {
       // data-ad-table/data-ad-column keep the host contract (IdmpHost.locate / ShowMe / lens field-targeting,
       //   _adMatch is case-insensitive); data-col is the engine's own field handle.
-      var lbl = (_inlineOpts && typeof _inlineOpts.labelFor === 'function' && _inlineOpts.labelFor(f.col)) || f.label || f.col;   // UI locale (ERP_UI_LOCALES.md)
-      lbl = String(lbl).replace(/&/g, '');   // component/Label :52
-      return '<label class=cfrow data-row="' + f.col + '" data-ad-table="' + esc(e.key) + '" data-ad-column="' + esc(f.col) + '"><span class=cfl>' + esc(lbl) + _starHtml(f) + '</span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
+      return '<label class=cfrow data-row="' + f.col + '" data-ad-table="' + esc(e.key) + '" data-ad-column="' + esc(f.col) + '"><span class=cfl>' + esc(_fieldLabel(f)) + _starHtml(f) + '</span>' + fieldInput(f, vals[f.col]) + '<span class="cfe" data-col="' + f.col + '"></span></label>';
     };
     _inlineBtns = []; host.classList.add('idmp-inline-crud');
     // §LF-SHELL item 3: each field in its dictionary row and column (ad_form_layout.js); a cell the engine has no input for (a Button) is the host's. A field the tab does not display is kept off the screen, its value with it.
@@ -2869,9 +2875,12 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
   function _commitCrudSealedGo(op, K, db, done) {
     _modelAfterSave(op, db, function (modelOps, refusal) {
       if (refusal) { console.log('§MODEL-SAVE-ROLLBACK table=' + op.table + ' op=' + op.op_type + ' nothing sealed: ' + refusal);
-        var uq = /^SaveErrorNotUnique:([^]*)$/.exec(String(refusal)), CL = global.CLog && global.CLog.CLogger, said = null;
-        if (uq && CL) { CL.getCLogger('org.compiere.util.DB').saveErrorp('executeUpdate', 'SaveErrorNotUnique', uq[1]); said = _refusalText(); }   // DB.java:850-852 names a duplicate key by its own message (DBException.java:277-279); shown as GridTable.dataSavePO does
-        if (said) { _statusLineError(said); toast(said); } else toast((op.op_type === 'CRUD_DELETE' ? '' : 'Save refused: ') + String(refusal).slice(0, 140));
+        var uq = /^SaveErrorNotUnique:([^]*)$/.exec(String(refusal)), CL = global.CLog && global.CLog.CLogger;
+        if (op.op_type === 'CRUD_DELETE') toast(String(refusal).slice(0, 140));
+        else {
+          if (uq && CL) CL.getCLogger('org.compiere.util.DB').saveErrorp('executeUpdate', 'SaveErrorNotUnique', uq[1]);   // DB.java:850-852 names a duplicate key by its own message (DBException.java:277-279)
+          _modelRefused(op.table, null, refusal);
+        }
         _opDone(op, { ok: false, error: refusal }); done(); return; }
       try {
         var params = { table: op.table, id: op.id == null ? null : op.id };
@@ -3016,20 +3025,38 @@ function idSet(v) { return (Number(v) || 0) !== 0; }   // legacy `get<Col>_ID() 
 
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function fname(k) { return (typeof window.fname === 'function') ? window.fname(k) : k; }
-  // §D12.3 P1 (bim-compiler prompts/SQL_DOCTOR.md) - a model REJECT as legacy SHOWS it. GridTable.dataSavePO :1611-1625: ppE = CLogger.retrieveError(); AD_Message = its value, info = its name
-  //   ("DBExecuteError:" + info for that key) -> fireDataStatusEEvent :1684-1705 (log.saveWarning(AD_Message, info)) -> AbstractADWindowContent.dataStatusChanged: Msg.getMsg(AD_Message), ": " unless it
-  //   already ends with ":", then the info split on ";" as {0}, {1}... joined ", " (MessageFormat), a first newline -> " - "; StatusBar.setStatusLine(text, error) (+ the error popup, here toast()).
-  //   null when the model saved no error (the caller keeps its own text).
-  function _refusalText() {
-    var C = global.CLog, A = global.AdCallout; if (!C || !C.CLogger) return null;
-    var vp = C.CLogger.retrieveError(); if (!vp) return null;
-    var ad = String(vp.getValue() == null ? '' : vp.getValue()), info = vp.getName() == null ? '' : String(vp.getName());
+  // _modelRefused — the model refuses the save: PO.save's catch (PO.java:2503-2507 beforeSave, :2775-2779 afterSave), then the one answer. A refusal whose port saved no error of its own is the exception legacy
+  //   throws there: one WARNING on the model class's logger and saveError("Error", e, false); its text = AdempiereException.getLocalizedMessage (Msg.parseTranslation). id null = afterSave.
+  //   "FillMandatory X" = FillMandatoryException's "@FillMandatory@ @X@"; a leading "Error: " is the AD_Message itself, written into the port's text.
+  function _modelRefused(table, id, why) {
+    var C = global.CLog, A = global.AdCallout; if (!C || !C.CLogger || C.CLogger.peekError()) { _saveRefused(null, why); return; }
+    withBundle(function (db) {
+      var t = null, msg = String(why == null ? '' : why).replace(/^Error: /, '').replace(/^@?FillMandatory@?\s+@?([A-Za-z0-9_]+)@?$/, '@FillMandatory@ @$1@'); if (A && A.Msg) msg = A.Msg.parseTranslation(null, msg).replace(/  +/g, ' ');
+      try { t = _modelQuery(db)('SELECT tablename AS t FROM ad_table WHERE lower(tablename)=?', [String(table).toLowerCase()])[0]; } catch (e) { t = null; }
+      t = t && t.t || String(table);
+      var lg = C.CLogger.getCLogger('org.compiere.model.M' + t.replace(/^[^_]{1,2}_/, '').replace(/_/g, ''));   // DefaultModelFactory.getClass :145-176 (the same rule as model_layer.js modelClassOf, which it does not hand out)
+      lg.logp(C.Level.WARNING, null, 'save', id == null ? 'afterSave' : 'beforeSave - PO[' + t + '_ID=' + id + ']', new Error(msg)); lg.saveErrorp('save', 'Error', msg, false);
+      _saveRefused();
+    });
+  }
+  // _saveRefused — ONE answer to every refused save (§D12.3 P1, §D12.6, bim-compiler prompts/SQL_DOCTOR.md). GridTable.fireDataStatusEEvent :2937-2958: log.saveWarning(AD_Message, info);
+  //   AbstractADWindowContent.dataStatusChanged :2007-2097: Msg.getMsg(AD_Message), ": " unless it already ends with ":", the info split on ";" joined ", " (MessageFormat), a newline inside -> " - ";
+  //   StatusBar.setStatusLine(text, true) + its popup (here toast()); the focus to the first field in error. ad null = a model refusal: GridTable.dataSavePO :1791-1804 reads
+  //   CLogger.retrieveError(), else "SaveError" (a page without the logger, glassbowl.html: with the reason given).
+  function _saveRefused(ad, info, col) {
+    var text = _refusalText(ad, info); _statusLineError(text); toast(text);
+    var row = col && fhost.querySelector('.cfrow[data-row="' + col + '"]'), box = row && Array.prototype.filter.call(row.querySelectorAll('input,select,textarea'), function (x) { return !x.disabled && x.offsetParent !== null; })[0];
+    if (box) box.focus();   // ADTabpanel.setFocusToField
+  }
+  function _refusalText(ad, info) {
+    var C = global.CLog, A = global.AdCallout, vp = ad == null && C && C.CLogger ? C.CLogger.retrieveError() : null;
+    if (ad == null) { ad = vp && vp.getValue() != null ? String(vp.getValue()) : 'SaveError'; info = String(vp ? (vp.getName() == null ? '' : vp.getName()) : info == null ? '' : info); }
     if (ad === 'DBExecuteError') { var nl = info.indexOf('\n'), first = 'DBExecuteError:' + (nl > 0 ? info.slice(0, nl) : info), tr = A && A.Msg ? A.Msg.getMsg(null, first) : first; if (tr !== first) info = tr; }
-    try { C.CLogger.getCLogger('org.compiere.model.GridTable').logp(C.Level.WARNING, null, 'fireDataStatusEEvent', ad + ' - ' + info); } catch (e) { /* never breaks the save path */ }
-    var m = A && A.Msg ? String(A.Msg.getMsg(null, ad)) : ad, args = info.length ? info.split(';') : [];
+    try { C.CLogger.getCLogger('org.compiere.model.GridTable').logp(C.Level.WARNING, null, 'fireDataStatusEEvent', ad + ' - ' + info); } catch (e) { /* never breaks the save path; no logger on this page */ }
+    var m = A && A.Msg ? String(A.Msg.getMsg(null, ad)) : ad.replace(/([a-z])([A-Z])/g, '$1 $2'), args = info.length ? info.split(';') : [];
     if (args.length && !(args.length === 1 && m === args[0])) { if (m.length && !/:\s*$/.test(m)) m += ': '; m += args.join(', '); }
     var pos = m.indexOf('\n'); if (pos !== -1 && pos + 1 < m.length) m = m.slice(0, pos) + ' - ' + m.slice(pos + 1);
-    return m;
+    return m.replace(/\s+$/, '');
   }
   function _statusLineError(text) {   // StatusBar.setStatusLine(text, true): the page's status line, error style, until the next status
     var el = global.document && global.document.getElementById('idmp-status-main'); if (!el) return;

@@ -1126,7 +1126,7 @@
         'background:#120d16;border:1px solid #4a2f44;border-radius:12px;padding:14px 16px;color:#ecdcea;' +
         'font:13px/1.5 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.65);display:none}' +
       '#reportPanel.open{display:block}#reportPanel.wide{width:min(1200px,94vw)}' +
-      '#reportPanel .rpfn td{font-weight:600;border-top:1px solid currentColor}#reportPanel .rpparams{font-size:12px;opacity:.85;margin-bottom:8px}' +
+      '#reportPanel .rpfn td{font-weight:600;border-top:1px solid currentColor}#reportPanel .rpparams{font-size:12px;opacity:.85;margin-bottom:8px}#reportPanel .rpcount{font-size:12px;text-align:right;margin-top:8px}' +
       '#reportPanel .rpx{position:absolute;right:11px;top:9px;color:#a07f99;cursor:pointer}' +
       '#reportPanel .rph{font-weight:600;font-size:15.5px;margin:0 22px 10px 0;color:#fbeaf7}' +
       '#reportPanel .rpglyph{color:#9fdfe8}' +
@@ -1177,11 +1177,11 @@
     return out;
   }
   // Item 3c: the Report button's host — the panel shows the folded tab; the panel's own ⎙ prints it (window.print). READ THE LOG: §REPORT_TAB table= format= rows= qr= barcodes=
-  //   The title is legacy's ("Report: <format>", ReportCtl.preview -> the report's tab). opts: see foldTab. -> what was shown ({ format, manifest, html }) | null
+  //   The title is legacy's ("Report: <format>", ReportCtl.preview -> the report's tab). opts: see foldTab; opts.count(n) = the words of the row count under it (ZkReportViewer.java:711-715). -> what was shown ({ format, manifest, html }) | null
   function printTab(tableName, rows, q, opts) {
     var r = foldTab(tableName, rows, q, qrImg, opts);
     if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat)'); return null; }
-    panel.innerHTML = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + (opts && opts.said && opts.said.length ? '<div class=rpparams>' + opts.said.map(function (x) { return '<span data-para="' + esc(x.name) + '">' + esc(x.name) + ' = ' + esc(x.text) + '</span>'; }).join(' &middot; ') + '</div>' : '') + r.html;
+    panel.innerHTML = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + (opts && opts.said && opts.said.length ? '<div class=rpparams>' + opts.said.map(function (x) { return '<span data-para="' + esc(x.name) + '">' + esc(x.name) + ' = ' + esc(x.text) + '</span>'; }).join(' &middot; ') + '</div>' : '') + r.html + (opts && opts.count ? '<div class=rpcount>' + esc(opts.count(rows.length)) + '</div>' : '');
     panel.className = 'open wide'; wirePicker();
     var pb = panel.querySelector('#rp-tab-print'); if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) {} });
     if (r.barcodes) console.log('§REPORT_BARCODE table=' + tableName + ' n=' + r.barcodes + ' not drawn (a 1-D barcode type: no encoder in the twin, written as text)');
