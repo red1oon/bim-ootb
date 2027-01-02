@@ -2922,3 +2922,23 @@ reader tells a wall's sides from its ends). Its box's sides lie along the axes, 
 **Limit, said beforehand:** it holds what Revit wrote and answered, not its sums. Where a result is computed we fit our own rule to samples, and H9 says how far it holds. A release after 2026 can write otherwise.
 **Order:** H0 in the first hour; H4, H3, H1, H2, H5, H6, H8, H7; H9 before the last night. Our own gaps go on by day beside it. Law: §2 rule 5 of the lane file, facts of the layout for interoperability only.
 **In `RVT-STAY-READY` above, the first hour's steps 1 and 3 (the clock, `PLACE.sh`) are Claude's work, not the owner's** (his words that evening): `kit_update/START_HERE.txt` on the stick.
+
+## §RVT-FIRST-NIGHT — 2027-01-02, Windows: the pack runs in Revit, and the fingerprint is read (counts only)
+**The pack:** the full build compiled against Revit 2025.4 and 2026.1, both loaded it. Of 2,927 units the night began with the pictures; one fault of ours was met and mended in the first ten minutes:
+- **Revit gives a new perspective a far clip of 296 ft.** A sample 493 ft from the eye drew nothing in any of three styles; one at 299 ft was drawn cut and called OK. The far clip is now turned off, and a shaded picture of one colour only is refused.
+- After it: the first large model 38 of 38 units; its 18 views PASS the checker (elements outside their own box 0.2 %, with the camera moved 3 per cent 92 %). Red control: an angle 5 % off fails.
+- Revit draws the edges in a perspective black whatever colour is asked; the checker counts them apart. An angle fitted on too few elements (62: 1.7 % low) gives way to the one the window itself says.
+
+**The fingerprint** (`check/fingerprint.py`, private; RvtIO 0.11.0 reads, no network): two files, before and after one edit, in; what Revit wrote for it, element by element and field by field, out. Claims F1 to F7 PASS:
+| | claim | found |
+|---|---|---|
+| F1 | the whole model moved 6 ft: against §RVT-W6-WALL-WITH-OPENINGS | equal: 92 walls 2,469 numbers, 138 openings 828 |
+| F2 | the same pair asked for 5 ft | 0 (at 6 ft: 48,821) |
+| F3 | a file against itself | INCONCLUSIVE, as it must |
+| F4 | one column moved, one deleted | both named, no other element accepted |
+| F5 | our own writer's five wall Marks | five records changed, nothing else |
+| F6 | a truncated file | refused in words |
+| F7 | what a save alone changes, taken away | the edit's places stay |
+- **A warning is an element:** the 40 elements and 120 records more after the move are all `PostedWarningElem`.
+- **Corrected:** the program's move of one column was noted as changing the header's box only. All three of its records change, its transform's origin with them.
+- Open: fields of a record that changed its size (`rewritten`), comparison of two fingerprints, a whole night's folder, the recorder inside Revit.
