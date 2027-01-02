@@ -17,10 +17,11 @@
 //   E9 ROUTED      X of N: each routed site (file + its § tag) also calls the logger at the level of the legacy line cited beside it (read from the files)
 //   E10 § KEPT     the routed § tags are still emitted with their text (the test instrument did not move)
 //   E11 ABOUT      (§D12.2 U1b, the owner 2027-01-02: "opens up About but has no content") the About tab holds the large logo, loaded, then the subtitle, the version the sign-in page shows and the four links;
-//                  subtitle, labels and URLs are READ from Adempiere.java and AboutWindow.java createAbout. Credits is not built (a licence question is open): said in the log, not judged.
+//                  subtitle, labels and URLs are READ from Adempiere.java and AboutWindow.java createAbout. 
+//   E12 CREDITS    (owner 2027-01-02: "no logos that are registered outside") the Credits tab shows legacy's Credits.html: every name, heading and link READ from that file, in its order, each organization by its name; no picture, nothing fetched from another host
 //   MUTANTS (ERRTAB_MUTANTS=1, served/loaded with one edit; each must FAIL its claim, the unmutated run is the control): M1 the beacon's logger call removed (E5a),
 //          M2 Errors Only unchecked by default (E6), M3 the gate ignores the client (E3),
-//          M4 the old empty About panel (E11).
+//          M4 the old empty About panel (E11), M5 one organization left off the Credits page (E12).
 // Command: node erp/tests/witness_errors_tab.js 2>&1 | tee /tmp/doctor_logs/witness_errors_tab.log      (ERRTAB_MUTANTS=1 adds the three mutants)
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process');
@@ -106,6 +107,14 @@ function e11Judge(p) {
   const src = { sub, links: labels.map((l, i) => [l, hrefs[i], '_blank']) };
   return { src, ok: src.links.length === 4 && !!p.logo && p.logo[1] > 0 && !!p.ver && JSON.stringify(p.links) === JSON.stringify(src.links) && JSON.stringify(p.text) === JSON.stringify([sub, p.ver].concat(labels)) };
 }
+// ── E12: legacy's page, read as text (an organization's name = its picture's alt text)
+function e12Judge(p) {
+  let h; try { h = fs.readFileSync(path.join(LEG, 'org.adempiere.ui.zk/html/Credits.html'), 'utf8'); } catch (e) { return { src: null, ok: false }; }
+  const text = (x) => x.replace(/<img[^>]*alt="([^"]*)"[^>]*>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(), all = (re) => Array.from(h.matchAll(re));
+  const src = { heads: all(/<h5[^>]*>([\s\S]*?)<\/h5>/g).map((m) => text(m[1])), links: all(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g).map((m) => [text(m[2]), m[1], '_blank']), people: all(/<td>([\s\S]*?)<\/td>/g).map((m) => text(m[1])), last: text(/<strong>([\s\S]*?)<\/strong>/.exec(h)[1]) };
+  const same = (k) => JSON.stringify(p && p[k]) === JSON.stringify(src[k]);
+  return { src, ok: !!p && src.links.length === 15 && src.people.length > 30 && same('heads') && same('links') && same('people') && same('last') && p.pictures === 0 && p.outside === 0 && p.high > 200 };
+}
 // ── the page
 const serve = (mut) => new Promise((r) => { const s = http.createServer((req, res) => { const p = decodeURIComponent(req.url.split('?')[0]); fs.readFile(path.join(ROOT, p), (e, b) => { if (e) { res.writeHead(404); res.end(); return; }
   if (mut && mut[p]) b = Buffer.from(mut[p](b.toString('utf8')));
@@ -135,7 +144,8 @@ async function probe(PW, mut, tag) {
     const n0 = logs.length; await pg.click('#idmp-logo'); out.e1 = await aboutState(pg); out.e1log = logs.slice(n0).filter((l) => /§ABOUT-WINDOW open=/.test(l));
     await pg.waitForFunction(() => { const i = document.querySelector('#idmp-about .aw-body img'); return i && i.complete; }, null, { timeout: 8000 }).catch(() => {});
     const panel = () => pg.evaluate(() => { const b = document.querySelector('#idmp-about .aw-body'), i = b.querySelector('img'); return { text: b.innerText.split('\n').map((x) => x.trim()).filter(Boolean), logo: i ? [i.getAttribute('src'), i.naturalWidth] : null, links: [].map.call(b.querySelectorAll('a'), (a) => [a.textContent, a.getAttribute('href'), a.target]), ver: document.getElementById('idmp-info-ver').textContent.trim() }; });
-    out.e11 = await panel(); await pg.click('#idmp-about [data-about-tab="1"]'); out.credits = await panel();
+    out.e11 = await panel(); await pg.click('#idmp-about [data-about-tab="1"]'); await pg.waitForFunction(() => { const f = document.getElementById('creditsFrame'); return f && f.contentDocument && f.contentDocument.readyState === 'complete' && /credits/.test(f.contentWindow.location.pathname); }, null, { timeout: 15000 }).catch(() => {});
+    out.credits = await pg.evaluate(() => { const f = document.getElementById('creditsFrame'), d = f && f.contentDocument; if (!d || !d.body) return null; const t = (e) => e.textContent.replace(/\s+/g, ' ').trim(); return { heads: Array.from(d.querySelectorAll('h5')).map(t), links: Array.from(d.querySelectorAll('a')).map((a) => [t(a), a.getAttribute('href'), a.target]), people: Array.from(d.querySelectorAll('td')).map(t), last: t(d.querySelector('strong')), pictures: d.querySelectorAll('img,svg,picture,object').length + d.documentElement.outerHTML.split('url(').length - 1, outside: f.contentWindow.performance.getEntriesByType('resource').length, high: f.getBoundingClientRect().height }; });
     await pg.click('#idmp-about [data-about-tab="3"]'); out.e3su = await aboutState(pg);
     // E4: at the default WARNING a thrown page error
     const n4 = logs.length; await pg.evaluate(() => { setTimeout(() => { throw new Error('w-errtab-a at WARNING'); }, 0); }); await W(400);
@@ -236,9 +246,11 @@ async function probe(PW, mut, tag) {
   check('E9-routed', r9 + ' of ' + SITES.length + ' routed sites call the logger at the cited legacy level beside their § line', r9 === SITES.length, R.filter((x) => !(x.found && x.call && x.cite)));
   const e10 = sectionCalls();
   check('E10-section-lines', e10.same + ' of ' + e10.n + ': each routed § emission (RUNTIME.log / trx.say / record call) is byte-identical to origin/main (the test instrument did not move)', e10.n > 0 && e10.same === e10.n, e10.diff);
-  const e11 = e11Judge(o.e11); say('§ERRTAB-CREDITS built=N why="a licence question is open (SQL_DOCTOR.md §D12.2 U1b)" panel=' + JSON.stringify(o.credits.text));
+  const e11 = e11Judge(o.e11), e12 = e12Judge(o.credits);
   if (!e11.src) say('  §ERRTAB-CHECK key=E11-about INCONCLUSIVE why=the legacy source is not on this machine');
   else check('E11-about', 'the About panel = logo (loaded), "' + e11.src.sub + '", the sign-in page\'s version, ' + e11.src.links.map((l) => l[0]).join(' / ') + ' with the source\'s URLs, each in a new tab', e11.ok, o.e11);
+  if (!e12.src) say('  §ERRTAB-CHECK key=E12-credits INCONCLUSIVE why=the legacy source is not on this machine');
+  else check('E12-credits', 'the Credits page = legacy\'s ' + e12.src.heads.length + ' headings, ' + e12.src.links.length + ' links and ' + e12.src.people.length + ' people, in its order, without a picture', e12.ok, o.credits && { heads: o.credits.heads, links: o.credits.links.length, people: o.credits.people.length, pictures: o.credits.pictures, outside: o.credits.outside, high: o.credits.high });
   check('E-no-page-errors', 'no page error other than the planted ones', o.errsSU.length === 0 && o.errsGA.length === 0, { su: o.errsSU.slice(0, 3), ga: o.errsGA.slice(0, 3) });
 
   let mut = '';
@@ -254,8 +266,9 @@ async function probe(PW, mut, tag) {
     // M3: the gate ignores the client -> E3 (node gate over the real seed)
     const g3 = await gateNode(true); const m3c = g3.su11 === true; caught.push('M3=' + (m3c ? 'caught' : 'MISSED')); say('§ERRTAB-MUTANT M3 gate-ignores-client caught=' + (m3c ? 'Y' : 'N') + ' ' + JSON.stringify(g3));
     const m4 = await probe(PW, { '/erp/about_window.js': (s) => s.replace('if (i === 0) about(body);\n      else if', 'if') }, 'M4'), m4c = !e11Judge(m4.e11).ok; caught.push('M4=' + (m4c ? 'caught' : 'MISSED')); say('§ERRTAB-MUTANT M4 empty-about-panel caught=' + (m4c ? 'Y' : 'N') + ' ' + JSON.stringify(m4.e11));
+    const m5 = await probe(PW, { '/erp/credits.html': (t) => t.replace(/<a [^>]*>Logilite Technologies<\/a>/, '') }, 'M5'), m5c = !!m5.credits && !e12Judge(m5.credits).ok; caught.push('M5=' + (m5c ? 'caught' : 'MISSED')); say('§ERRTAB-MUTANT M5 one-organization-left-off caught=' + (m5c ? 'Y' : 'N') + ' links=' + (m5.credits && m5.credits.links.length));
     T.judged = base.j; T.failed = base.f;
-    mut = ' mutants=' + caught.filter((x) => /caught/.test(x)).length + '/4';
+    mut = ' mutants=' + caught.filter((x) => /caught/.test(x)).length + '/5';
     if (caught.some((x) => /MISSED/.test(x))) T.failed++;
   }
   const V = !T.judged ? 'INCONCLUSIVE' : T.failed ? 'FAIL' : 'PASS';
