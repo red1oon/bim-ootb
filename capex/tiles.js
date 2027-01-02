@@ -117,6 +117,9 @@
     // by phase needs four more columns of the project line (the road from an order line to its phase); a source read without them says so
     var ROAD = ['C_ProjectPhase_ID', 'M_Product_ID', 'Description', 'C_OrderPO_ID'], LN = data.lines || [], lk2 = (data.meta && data.meta.lacks_lines) || [];
     flags.work_phase = un.lines ? 'no read type for lines' : ROAD.some(function (c) { return lk2.indexOf(c) >= 0 || (LN.length && LN.every(function (l) { return l[c] === undefined; })); }) ? 'the project lines are read without their phase, product, description or order' : null;
+    // §WORK-STATE: pending reads the amount and the order of the project lines; the Requests are two entities of their own
+    flags.work_pending = un.lines || ['PlannedAmt', 'C_OrderPO_ID'].some(function (c) { return lk2.indexOf(c) >= 0 || (LN.length && LN.every(function (l) { return l[c] === undefined; })); }) ? 'the project lines are not readable with their amount and order' : null;
+    flags.requests = !!(un.requests || un.reqstatus || data.requests == null || data.reqstatus == null);
     return { tiles: T, flags: flags, view: view, stageDrill: stageDrill, pop: { P: P.length, S: S.length, A: A.length }, formula: FORMULA, caveat: CAVEAT };
   }
   // compute(data, f) — a source WITHOUT the CAPEX PA rows. The three not-moved tiles are real; every moved tile is in its empty state and carries noPa (flatten prints "no data (CAPEX PA rows not installed)").
@@ -196,6 +199,21 @@
     return { verdict: verdict, match: match, diff: diff, inconclusive: inc, per_source: per };
   }
 
+  // §WORK-STATE: what pa_tiles worked out for one chosen project (R.state), as the page draws it: the canonical strings, and the three parts of each currency with their sum, which only sets the length of an arc.
+  // -> { why, pendingWhy, phaseWhy, text: {done, progress, pending}, curs: [{cur, parts:[cents x 3], whole}], phases: [{name, text, curs}], requests: null | {open, closed, late, rows:[{id, no, summary, day, days}]}, reqWhy }
+  function workState(data, st, projId, today) {
+    if (!st) return null;
+    var K = ['done', 'progress', 'pending'], cut = function (x, lack) { var text = {}, all = {}; K.forEach(function (k) { text[k] = lack && k === 'pending' ? NOTAV : m2s(x[k]); Object.keys(x[k]).forEach(function (c) { all[c] = 1; }); });
+      return { text: text, curs: Object.keys(all).sort().map(function (c) { var p = K.map(function (k) { return x[k][c] || 0; }); return { cur: c, parts: p, whole: p[0] + p[1] + p[2] }; }) }; };
+    var out = { why: st.noPa ? 'no data (' + NOPA + ')' : st.noOrders ? NOTAV : null, pendingWhy: st.noPending || null, phaseWhy: st.noPhase || null, text: null, curs: [], phases: [], requests: null, reqWhy: st.noPa ? 'no data (' + NOPA + ')' : st.requests ? null : NOTAV };
+    if (!out.why) { var w = cut(st.whole, !!st.noPending); out.text = w.text; out.curs = w.curs; if (!w.curs.length && !st.noPending) out.why = 'no data'; }
+    if (!out.why && st.byPhase) (data.phases || []).filter(function (x) { return String(x.C_Project_ID) === String(projId); }).sort(function (a, b) { return (a.SeqNo || 0) - (b.SeqNo || 0) || String(a.C_ProjectPhase_ID) - String(b.C_ProjectPhase_ID); }).concat([{ C_ProjectPhase_ID: 0, Name: 'no phase' }])
+      .forEach(function (x) { var p = cut(st.byPhase[String(x.C_ProjectPhase_ID)]); if (x.C_ProjectPhase_ID !== 0 || p.curs.length) out.phases.push({ id: x.C_ProjectPhase_ID, name: x.Name, text: p.text, curs: p.curs }); });
+    if (st.requests) { var R = st.requests, by = {}; (data.requests || []).forEach(function (r) { by[String(r.R_Request_ID)] = r; });
+      out.requests = { open: R.open, closed: R.closed, late: R.late, rows: R.lateIds.map(function (i) { var r = by[String(i)] || {}, d = day(r.DateCompletePlan || r.DateStartPlan); return { id: i, no: r.DocumentNo, summary: r.Summary, day: d, days: Math.round(dnum(today) - dnum(d)) }; }).sort(function (a, b) { return b.days - a.days || Number(a.id) - Number(b.id); }) }; }
+    return out;
+  }
+
   // §5.54 the project page: everything one project's tabs draw, from the same rows and buckets as compute(). Pure: no DOM, no fetch, no clock (today comes in f.today).
   function projectDetail(data, f, id, comp) {   // comp (§5.75 step 3): the compute to take the project's health / schedule / budget from - the page and the node harness pass the PA one; absent = compute() here
     var p = (data.projects || []).filter(function (x) { return String(x.C_Project_ID) === String(id); })[0]; if (!p) return null;
@@ -216,6 +234,7 @@
     var wt = R.tiles.work_received, wr = R.work, ws = function (x) { return { received: wk(x, 'cur', m2s), ordered: wk(x, 'ordered', m2s), share: wk(x, 'share', r2s), cur: x.cur || {}, orderedCur: x.ordered || {}, shareCur: x.share || {} }; };
     out.work = Object.assign(ws(wt), { state: wt.notavailable || wt.noPa ? wk(wt) : wt.vacuous ? 'no data' : null, doubtful: wr ? wr.doubtful : null, noPhaseWhy: wr ? wr.noPhaseWhy : null, byPhase: !!(wr && wr.byPhase), none: null });
     if (out.work.byPhase) { out.phases.forEach(function (x) { x.work = ws(wr.byPhase[String(x.id)]); }); if (Object.keys(wr.byPhase['0'].ordered).length) out.work.none = ws(wr.byPhase['0']); }
+    out.state = workState(data, R.state, id, today);
     var ln = (data.lines || []).filter(function (l) { return String(l.C_Project_ID) === String(id); });
     var sumL = function (k) { return ln.reduce(function (a, l) { return a + (Number(l[k]) || 0); }, 0); };
     out.money = { planned: p.PlannedAmt == null ? null : Number(p.PlannedAmt), spent: p.ProjectBalanceAmt == null ? null : Number(p.ProjectBalanceAmt), due: due, done: done, committed: p.CommittedAmt == null ? null : Number(p.CommittedAmt), invoiced: p.InvoicedAmt == null ? null : Number(p.InvoicedAmt), lineCommitted: sumL('CommittedAmt'), lineInvoiced: sumL('InvoicedAmt'), lines: ln.length };
@@ -307,6 +326,6 @@
     return out;
   }
 
-  var API = { fx: fx, FX_NEEDS: FX_NEEDS, projectDetail: projectDetail, _sumBy: sumBy, frame: frame, NOPA: NOPA, compute: compute, flatten: flatten, twin: twin, PER_SOURCE: PER_SOURCE, FORMULA: FORMULA, CAVEAT: CAVEAT };
+  var API = { fx: fx, FX_NEEDS: FX_NEEDS, projectDetail: projectDetail, workState: workState, _sumBy: sumBy, frame: frame, NOPA: NOPA, compute: compute, flatten: flatten, twin: twin, PER_SOURCE: PER_SOURCE, FORMULA: FORMULA, CAVEAT: CAVEAT };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CapexTiles = API;
 })(typeof window !== 'undefined' ? window : this);

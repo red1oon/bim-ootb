@@ -75,6 +75,27 @@
   // §WORK-RECEIVED: a source that does not serve the order lines says so, one without the rows says that; never 0
   function workWhy(t) { return t.notavailable ? '<span class="nodata" title="The order lines are not readable on this server">not available</span>' : t.noPa ? '<span class="nodata" title="The Work Received definitions (PA rows) are not installed on this source">no data</span>' : t.vacuous ? '<span class="nodata">no data</span>' : null; }
   function workSub(t) { return fl('work_received_share', pctMap(t.share)) + ' of ordered ' + fl('work_ordered', moneyTxt(t.ordered)); }
+  // one ring for parts of a whole: segs = [[label, value, colour, key], ...], n = the whole, big and small = what stands in the middle
+  function donut(segs, n, big, small, attr) {
+    var R = 42, C = 2 * Math.PI * R, off = 0, svg = '';
+    segs.forEach(function (s) { if (!(s[1] > 0)) return; var len = C * s[1] / n; svg += '<circle data-seg="' + s[3] + '" r="' + R + '" cx="55" cy="55" fill="none" stroke="' + s[2] + '" stroke-width="14" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 55 55)"/>'; off += len; });
+    return '<svg width="110" height="110"' + (attr || '') + '>' + svg + '<text x="55" y="55" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor">' + big + '</text><text x="55" y="70" text-anchor="middle" font-size="9" fill="var(--mut)">' + small + '</text></svg>';
+  }
+  // §WORK-STATE: the work of ONE project in three parts, and its Requests (tiles.js workState). Shown on the project page, and on the front page when the Project filter holds one project
+  var WPART = [['Done', 'received', 'var(--ok)', 'done'], ['In progress', 'ordered, not yet received', 'var(--warn)', 'progress'], ['Pending', 'not yet on a completed order', 'var(--none)', 'pending']];
+  function stateCards(w) {
+    var g = h('div', 'grid wstate'), say = function (t) { return '<span class="nodata" data-why="1">' + esc(t) + '</span>'; }, amt = function (c, v) { return esc(curInfo(c).ISO_Code) + ' ' + (v / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }, pct = function (v, n) { return Math.round(100 * v / n) + '%'; };
+    var val = function (k, x) { return ' data-part="' + k + '" data-value="' + esc(x.text[k]) + '"'; }, body = w.why ? say(w.why) : '';
+    if (!w.why && w.pendingWhy) body = WPART.slice(0, 2).map(function (p) { return '<div class="row"><span>' + p[0] + ' <small>' + p[1] + '</small></span><b' + val(p[3], w) + '>' + w.curs.map(function (c) { return amt(c.cur, c.parts[WPART.indexOf(p)]); }).join(' · ') + '</b></div>'; }).join('') + '<div class="row"><span>Pending</span>' + say('not available: ' + w.pendingWhy) + '</div>';
+    else if (!w.why) body = w.curs.map(function (c) { return '<div class="donut" data-cur="' + esc(c.cur) + '">' + donut(WPART.map(function (p, i) { return [p[0], c.parts[i], p[2], p[3]]; }), c.whole, pct(c.parts[0], c.whole), 'DONE', ' role="img" aria-label="Work done, in progress and pending"') + '<div class="wparts">' +
+        WPART.map(function (p, i) { return '<div class="row" title="' + p[1] + '"><span><i class="dot" style="background:' + p[2] + '"></i>' + p[0] + '</span><b' + val(p[3], w) + '>' + amt(c.cur, c.parts[i]) + ' (' + pct(c.parts[i], c.whole) + ')</b></div>'; }).join('') + '<div class="row wwhole"><span>All the work</span><b data-whole="' + c.whole + '">' + amt(c.cur, c.whole) + '</b></div></div></div>'; }).join('') +
+      (w.phaseWhy ? '<div class="subv">not available by phase: ' + esc(w.phaseWhy) + '</div>' : w.phases.map(function (x) { return '<div class="wphase" data-phase="' + esc(x.name) + '"' + WPART.map(function (p) { return ' data-' + p[3] + '="' + esc(x.text[p[3]]) + '"'; }).join('') + '>' + (x.curs.length ? x.curs.map(function (c) { return '<div class="row"><span>' + esc(x.name) + '</span><b title="' + WPART.map(function (p, i) { return p[0] + ' ' + amt(c.cur, c.parts[i]); }).join(', ') + '">' + pct(c.parts[0], c.whole) + ' of ' + amt(c.cur, c.whole) + '</b></div>' + meter(WPART.map(function (p, i) { return [100 * c.parts[i] / c.whole, p[2]]; })); }).join('') : '<div class="row"><span>' + esc(x.name) + '</span><span class="nodata">no work</span></div>') + '</div>'; }).join('')) + '<div class="subv">Pending is at the planned price, the rest at the contractor\'s.</div>';
+    var a = card('State of the work', body, null); a.setAttribute('data-tile', 'work_state'); g.appendChild(a);
+    var q = w.requests, n = q ? q.open + q.closed : 0, rb = !q ? say(w.reqWhy) : !n ? say('no Requests on this project') : '<div class="donut">' + donut([['Closed', q.closed, 'var(--ok)', 'closed'], ['Open', q.open - q.late, 'var(--warn)', 'open'], ['Past their planned day', q.late, 'var(--bad)', 'late']], n, q.open, 'OPEN', ' role="img" aria-label="Requests closed, open and past their planned day"') + '<div class="wparts">' +
+      [['Closed', q.closed, 'var(--ok)', 'closed'], ['Open', q.open, 'var(--warn)', 'open'], ['of them past their planned day', q.late, 'var(--bad)', 'late']].map(function (s) { return '<div class="row"><span><i class="dot" style="background:' + s[2] + '"></i>' + s[0] + '</span><b data-req="' + s[3] + '" data-value="' + s[1] + '">' + s[1] + '</b></div>'; }).join('') + '</div></div>' +
+      (q.rows.length ? '<h3 class="wissues">Issues</h3>' + q.rows.map(function (r) { return '<div class="row" data-issue="' + esc(r.id) + '"><span><a class="erp-link" target="_blank" rel="noopener" href="' + esc(S.cur === 'legacy' ? legacyUi() + '?Action=Zoom&TableName=R_Request&Record_ID=' + r.id : CFG.erpUrl + '?window=232&record=' + r.id) + '">' + esc(r.no || r.id) + '</a> ' + esc(r.summary || '') + '</span><b>planned ' + esc(r.day) + ', ' + r.days + (r.days === 1 ? ' day' : ' days') + ' late</b></div>'; }).join('') : '');
+    var b = card('Requests', rb, null); b.setAttribute('data-tile', 'work_requests'); g.appendChild(b); return g;
+  }
   function dashboardClassic() {
     var t = S.res.tiles, v = $('view'); v.innerHTML = '';
     var k = h('div', 'grid kpis');
@@ -93,9 +114,8 @@
     // Project Health donut
     var x = t.health, hb = state(x);
     if (!hb) {
-      var segs = [['Green', x.green, 'var(--ok)', 'green'], ['Amber', x.amber, 'var(--warn)', 'amber'], ['Red', x.red, 'var(--bad)', 'red'], ['No EVM data', x.none, 'var(--none)', 'none']], R = 42, C = 2 * Math.PI * R, off = 0, svg = '';
-      segs.forEach(function (s) { if (!s[1]) return; var len = C * s[1] / x.n; svg += '<circle r="' + R + '" cx="55" cy="55" fill="none" stroke="' + s[2] + '" stroke-width="14" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 55 55)"/>'; off += len; });
-      hb = '<div class="donut"><svg width="110" height="110">' + svg + '<text x="55" y="55" text-anchor="middle" font-size="20" font-weight="700" fill="currentColor">' + x.n + '</text><text x="55" y="70" text-anchor="middle" font-size="9" fill="var(--mut)">ACTIVE</text></svg><div>' +
+      var segs = [['Green', x.green, 'var(--ok)', 'green'], ['Amber', x.amber, 'var(--warn)', 'amber'], ['Red', x.red, 'var(--bad)', 'red'], ['No EVM data', x.none, 'var(--none)', 'none']];
+      hb = '<div class="donut">' + donut(segs, x.n, x.n, 'ACTIVE') + '<div>' +
         segs.map(function (s) { return '<div class="row" data-drill="health:' + s[3] + '"><span><i class="dot" style="background:' + s[2] + '"></i>' + s[0] + '</span><b data-flat-part="health_' + s[3] + '">' + s[1] + ' (' + Math.round(100 * s[1] / x.n) + '%)</b></div>'; }).join('') + '</div></div>' + fl('health', '', 'span');
     }
     g.appendChild(card('Project Health (Active)', hb, 'health'));
@@ -208,7 +228,8 @@
     });
     var tb = $('mapTableBtn'); if (tb) tb.onclick = function () { var T2 = $('mapTable'), on = T2.style.display === 'none'; T2.style.display = on ? '' : 'none'; document.querySelector('#mapWrap svg').style.display = on ? 'none' : ''; tb.textContent = on ? 'Chart view' : 'Table view'; };
   }
-  function dashboard() { var v = $('view'); v.setAttribute('data-theme', S.theme); ({ classic: dashboardClassic, executive: dashboardExecutive })[S.theme](); }
+  function dashboard() { var v = $('view'), f = filters(), p = f.project && (data().projects || []).filter(function (x) { return x.Value === f.project; })[0], w = p && T.workState(data(), S.res.state, p.C_Project_ID, TODAY);
+    v.setAttribute('data-theme', S.theme); ({ classic: dashboardClassic, executive: dashboardExecutive })[S.theme](); if (w) v.insertBefore(stateCards(w), v.firstChild); }
   document.addEventListener('click', function (ev) {   // a bubble, an attention row or a table row opens ONE project in the drill panel
     var el = ev.target.closest && ev.target.closest('#view [data-open-project]'); if (!el) return;
     var rs = ((S.res.drill || {}).active_projects || []).filter(function (r) { return String(r.id) === el.getAttribute('data-open-project'); }); if (rs.length) openDrillRows(rs, rs[0].Value, 'project:' + rs[0].id);
@@ -235,7 +256,7 @@
     var panel = function (k, html) { var p = h('div', 'ppanel', html); p.setAttribute('role', 'tabpanel'); p.setAttribute('data-panel', k); p.hidden = k !== S.tab; root.appendChild(p); };
     var m = d.money, pp = function (k, label, val, sub) { return '<div class="card"><h3>' + label + '</h3><div class="big" data-pp="' + k + '" data-value="' + (val == null ? '' : val) + '"><span class="cur">' + iso + '</span>' + fmt(val) + '</div>' + (sub || '') + '</div>'; };
     var spentPct = m.planned > 0 ? 100 * (m.spent || 0) / m.planned : null, donePct = m.planned > 0 ? 100 * m.done / m.planned : null, duePct = m.planned > 0 ? 100 * m.due / m.planned : null;
-    panel('overview', '<div class="pgrid">' + pp('planned', 'Approved', m.planned, '<div class="subv">' + d.phases.length + ' phases</div>') +
+    panel('overview', (d.state ? stateCards(d.state).outerHTML : '') + '<div class="pgrid">' + pp('planned', 'Approved', m.planned, '<div class="subv">' + d.phases.length + ' phases</div>') +
       pp('spent', 'Spent', m.spent, spentPct != null ? meter([[spentPct, 'var(--acc)']]) + '<div class="subv">' + spentPct.toFixed(2) + '% of plan</div>' : '') +
       '<div class="card"><h3>Due vs done</h3><div class="big"><span class="cur">' + iso + '</span><span data-pp="due" data-value="' + m.due + '">' + fmt(m.due) + '</span></div><div class="subv">due · done <span data-pp="done" data-value="' + m.done + '">' + fmt(m.done) + '</span></div>' + (donePct != null ? meter([[Math.min(100, donePct), 'var(--acc)']]) + '<div class="subv">done is ' + donePct.toFixed(1) + '% of plan, due ' + duePct.toFixed(1) + '%</div>' : '') + '</div>' +
       '<div class="card"><h3>Forecast · proposed</h3><div class="subv">the figure is on the dashboard tile</div>' + (d.forecast.basisDiffers ? '<div class="subv warn" data-basis="differs">⚠ basis differs</div>' : '<div class="subv">basis consistent</div>') + '</div></div>' +
@@ -430,8 +451,8 @@
 
   // the ERP's modules for this browser's own data (§B7.11), loaded only when they are needed, in this order; the ?v= codes are kept by scripts/gen_manifest.js
   var OWN = { key: ['../erp/seed_key.js?v=cad9fe70'],
-    start: ['../erp/seed_patch.js?v=f4fc39bb', '../erp/tip_fold.js?v=f020abc1', '../erp/crud_core.js?v=1f037c8e', '../erp/kernel_ops.js?v=6b55d63b', '../erp/ledger_core.js?v=46e1ca86', '../erp/ad_bim_link_rows.js?v=d3c8a2e6', '../erp/ad_bim_link_overlay.js?v=7af8c0cb',
-      '../erp/bim_orders_overlay.js?v=320422ef', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/ad_notnull_rows.js?v=6851c217', '../erp/ad_seed_equal_overlay.js?v=b4cc15ee', '../erp/ad_tenant_company_overlay.js?v=0d407e6e', '../erp/boot_overlays.js?v=941f23a2', '../erp/pipo_packin.js?v=1c155a53'] };
+    start: ['../erp/seed_patch.js?v=f4fc39bb', '../erp/tip_fold.js?v=f020abc1', '../erp/crud_core.js?v=1f037c8e', '../erp/kernel_ops.js?v=6b55d63b', '../erp/ledger_core.js?v=46e1ca86', '../erp/ad_bim_link_rows.js?v=d3c8a2e6', '../erp/ad_bim_link_overlay.js?v=fafaaeea',
+      '../erp/bim_orders_overlay.js?v=320422ef', '../erp/ad_site_task_overlay.js?v=4460bbf6', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/ad_notnull_rows.js?v=6851c217', '../erp/ad_seed_equal_overlay.js?v=b4cc15ee', '../erp/ad_tenant_company_overlay.js?v=0d407e6e', '../erp/boot_overlays.js?v=941f23a2', '../erp/pipo_packin.js?v=1c155a53'] };
   async function ownModules(k) { for (var i = 0; i < OWN[k].length; i++) await loadScript(OWN[k][i]); }
   // the one line that says whose data is on the page
   function sayWhose() {

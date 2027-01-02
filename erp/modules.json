@@ -409,6 +409,7 @@
    {"kind":"lazy","as":"../erp/ad_bim_link_rows.js"},
    {"kind":"lazy","as":"../erp/ad_bim_link_overlay.js"},
    {"kind":"lazy","as":"../erp/bim_orders_overlay.js"},
+   {"kind":"lazy","as":"../erp/ad_site_task_overlay.js"},
    {"kind":"lazy","as":"../erp/ad_ddl_notnull.js"},
    {"kind":"lazy","as":"../erp/ad_notnull_rows.js"},
    {"kind":"lazy","as":"../erp/ad_seed_equal_overlay.js"},

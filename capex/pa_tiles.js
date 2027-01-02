@@ -25,6 +25,9 @@
   var WORK = { work_received: U('00010090'), work_ordered: U('00010091'), work_share: U('00010092'),      // CAPEX Work Received / Work Ordered / Work Received share of Ordered
     phase_received: U('00010093'), phase_ordered: U('00010094'), phase_share: U('00010095'),              // the same three for the phase in the context (0 = no phase)
     work_doubtful: U('00010096') };                                                                       // CAPEX Work lines with a doubtful Phase
+  // §WORK-STATE (202701021000_CAPEX-WORK-STATE.sql, pack 1.1.1): bound apart again; done is WORK's own row
+  var STATE = { work_progress: U('00010097'), work_pending: U('00010098'), phase_progress: U('00010099'), phase_pending: U('00010100'),   // CAPEX Work In Progress / Pending, whole and by phase
+    req_open: U('00010101'), req_closed: U('00010102'), req_late: U('00010103') };                                                        // CAPEX Requests Open / Closed / past their planned day
   var SCOPE = { completed_year: '1' };
   // which population a slot reads (data, like the binding): 'P' = the Org / Category / Project filters only; every other slot = 'S', those plus the Status filter. Today's page meaning, kept (§5.66 D2 revised):
   //   the Total / Closed / Active / Closing / Completed-this-year rows state their own status, and Forecast / Over-committed / No-PO read the active projects of P.
@@ -71,7 +74,7 @@
       var st = db.prepare('INSERT INTO "' + spec.table + '" VALUES (' + spec.cols.map(function () { return '?'; }).join(',') + ')');
       rows.forEach(function (r) { st.run(spec.cols.map(function (c) { var v = r[c]; return v === undefined ? null : v; })); }); st.free();
     });
-    db.run("CREATE INDEX c_projectline_order ON C_ProjectLine (C_OrderPO_ID, M_Product_ID, COALESCE(Description,''))");   // the rows by phase look a project line up by these three, once an order line
+    db.run("CREATE INDEX c_projectline_order ON C_ProjectLine (C_OrderPO_ID, M_Product_ID, COALESCE(Description,''))"); db.run('CREATE INDEX c_orderline_key ON C_OrderLine (C_OrderLine_ID)');   // the rows by phase look a project line up by these three, once an order line
     deps.GE.install(db);
     deps.AC.RUNTIME.registerSqlFunctions(function (n, fn) { db.create_function(n, fn); });
     var now = today + ' 00:00:00'; db.create_function('statement_timestamp', function () { return now; }); db.create_function('getdate', function () { return now; });   // the page DB's session clock = the page's day
@@ -89,7 +92,7 @@
     var missing = Object.keys(BIND).filter(function (k) { return byUu[BIND[k]] == null; });
     if (missing.length) { pa.errors.push('CAPEX PA rows not installed on this source: ' + missing.join(',')); log('§PA_TILES_PAGE none (CAPEX PA rows not installed on this source: missing=' + missing.length + ' of ' + Object.keys(BIND).length + '): every moved tile reads "no data (' + deps.T.NOPA + ')"'); db.close(); dbP.close(); return noRows(); }
     function ev(slot, env) {
-      var id = byUu[WORK[slot] || BIND[slot === 'active_p' ? 'active' : slot]]; if (id == null) { pa.errors.push(slot + ': no active PA_MeasureCalc ' + BIND[slot]); return null; }
+      var id = byUu[WORK[slot] || STATE[slot] || BIND[slot === 'active_p' ? 'active' : slot]]; if (id == null) { pa.errors.push(slot + ': no active PA_MeasureCalc ' + BIND[slot]); return null; }
       var r = deps.GE.evaluateCalc(POP[slot] === 'P' ? qP : q, id, env ? Object.assign({ env: env }, ctx0) : ctx0, SCOPE[slot] || null); pa.judged++;
       pa.slots[slot + (env ? '@' + env.$C_Currency_ID : '') + (env && env['#C_ProjectPhase_ID'] != null ? '/' + env['#C_ProjectPhase_ID'] : '')] = r.ok ? r.actual + (r.state === 'EMPTY' ? ' (EMPTY)' : '') : 'ERROR ' + r.reason;
       if (!r.ok) { pa.errors.push(slot + ': ' + r.reason); return null; }
@@ -126,6 +129,20 @@
         work = { byPhase: null, doubtful: FL.work_phase ? null : count('work_doubtful'), noPhaseWhy: FL.work_phase };
         if (!FL.work_phase) { work.byPhase = {}; q('SELECT C_ProjectPhase_ID AS i FROM C_ProjectPhase').map(function (r) { return r.i; }).concat([0]).forEach(function (ph) {
           work.byPhase[String(ph)] = { cur: perCur('phase_received', 'C_Order', true, ph), ordered: perCur('phase_ordered', 'C_Order', true, ph), share: perCur('phase_share', 'C_Order', false, ph) }; }); }
+      }
+    }
+    // §WORK-STATE: done / in progress / pending, whole and by phase, and the Requests: only for one chosen project. tiles.js workState() makes the page's strings of it
+    var wstate = null;
+    if (f.project) {
+      var noState = Object.keys(STATE).filter(function (k) { return byUu[STATE[k]] == null; }), three = function (a, b, c, ph) { return { done: perCur(a, 'C_Order', true, ph), progress: perCur(b, 'C_Order', true, ph), pending: perCur(c, 'C_Project', true, ph) }; };
+      if (noState.length || noWork.length) { wstate = { noPa: true }; log('§PA_TILES_STATE rows not installed on this source: ' + noState.concat(noWork).join(',')); }
+      else {
+        wstate = { noOrders: FL.work_received, noPending: FL.work_pending, noPhase: FL.work_phase };
+        if (!FL.work_received && !FL.work_pending) { wstate.whole = three('work_received', 'work_progress', 'work_pending');
+          if (!FL.work_phase) { wstate.byPhase = {}; q('SELECT C_ProjectPhase_ID AS i FROM C_ProjectPhase').map(function (r) { return r.i; }).concat([0]).forEach(function (ph) { wstate.byPhase[String(ph)] = three('phase_received', 'phase_progress', 'phase_pending', ph); }); } }
+        else if (!FL.work_received) wstate.whole = { done: perCur('work_received', 'C_Order', true), progress: perCur('work_progress', 'C_Order', true), pending: {} };
+        if (!FL.requests) { var late = deps.GE.queryKeys(q, byUu[STATE.req_late], ctx0, null, null); if (!late.ok) pa.errors.push('req_late: ' + late.reason);
+          wstate.requests = { open: count('req_open'), closed: count('req_closed'), late: count('req_late'), lateIds: late.ok ? late.ids : [] }; }
       }
     }
     T.procurement = { overcommitted: { n: count('overcommitted') } };
@@ -165,8 +182,8 @@
     pa.drill = { keys: Object.keys(DRILL).length, errors: dErr }; dErr.forEach(function (e) { pa.errors.push('drill ' + e); });
     db.close(); dbP.close();
     log('§PA_TILES_PAGE source=' + (data.source || '?') + ' P=' + Pp.length + ' S=' + P.length + ' active=' + nA + ' judged=' + pa.judged + ' errors=' + pa.errors.length + (pa.errors.length ? ' first=' + JSON.stringify(pa.errors[0]) : ''));
-    return { tiles: T, drill: D, pop: { P: Pp.length, S: P.length, A: nA }, formula: fr.formula, caveat: fr.caveat, pa: pa, members: members, work: work };
+    return { tiles: T, drill: D, pop: { P: Pp.length, S: P.length, A: nA }, formula: fr.formula, caveat: fr.caveat, pa: pa, members: members, work: work, state: wstate };
   }
-  var API = { compute: compute, population: population, BIND: BIND, WORK: WORK, SCOPE: SCOPE, DRILL: DRILL };
+  var API = { compute: compute, population: population, BIND: BIND, WORK: WORK, STATE: STATE, SCOPE: SCOPE, DRILL: DRILL };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.CapexPaTiles = API;
 })(typeof window !== 'undefined' ? window : this);
