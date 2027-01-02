@@ -7,6 +7,7 @@
   'use strict';
   // phase 1 — publish this part's names that other parts use (same function objects; vars as live accessors)
   NF._buildRoomTree = _buildRoomTree;
+  NF._buildJointTree = _buildJointTree;
   NF._buildMaterialTree = _buildMaterialTree;
   NF._buildPhaseTree = _buildPhaseTree;
   NF._bboxOfGuids = _bboxOfGuids;
@@ -353,6 +354,25 @@
         return (q.length && q[0][0] ? JSON.parse(q[0][0]) : []).map(function(p) { return { x: p[0], y: p[1], z: p[2] }; });
       } catch (e) { console.warn('§CABLE_POINTS_ERR run=' + run + ' ' + e.message); return []; }
     }
+    // What Cable and Joints found share: the note on top that says what was picked, a row whose long name runs over two lines, and rows put together by a key in their own order.
+    function _pickNote(id, text) {
+      var note = document.createElement('div');
+      note.id = id;
+      note.style.cssText = 'position:sticky;top:0;z-index:1;background:#1a1a1a;padding:7px 10px;font-size:11px;line-height:1.5;color:#888;border-bottom:1px solid rgba(255,255,255,0.06)';
+      note.textContent = text;
+      NF.elTree.appendChild(note);
+      return note;
+    }
+    function _pickSay(note, lines) {
+      note.innerHTML = '';
+      lines.forEach(function(t, i) {
+        var d = document.createElement('div');
+        d.style.cssText = i === 0 ? 'color:#4fc3f7;font-weight:700' : (i === 1 ? 'color:#ddd' : 'color:#999;font-size:10px');
+        d.textContent = t; note.appendChild(d);
+      });
+    }
+    function _wrapNode(name, level, opts) { var f = NF._treeNode(name, '', level, opts); f.firstChild.style.whiteSpace = 'normal'; return f; }   // two names, or a reason, run over two lines: never cut off
+    function _groupRows(rows, key) { var g = {}, order = []; rows.forEach(function(c) { var k = key(c); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(c); }); return order.map(function(k) { return { name: k, rows: g[k] }; }); }
     function _cablePick(c, set, note) {
       A.clearRoutePoints('cable');
       var pts = c.followed ? _cablePoints(c.run) : [], told = _cableTold(c, set);
@@ -362,12 +382,7 @@
         var size = box.getSize(new THREE.Vector3()).max(new THREE.Vector3(1, 1, 1));   // a straight run is a box without width: give it a metre
         NF._zoomToBoxFill(box.getCenter(new THREE.Vector3()), size, 'CABLE_ZOOM', 1.4);
       } else if (c.followed) told.push(NF._t('ui_cable_no_points', 'The file holds no line for this cable.'));
-      note.innerHTML = '';
-      [c.label].concat(told).forEach(function(t, i) {
-        var d = document.createElement('div');
-        d.style.cssText = i === 0 ? 'color:#4fc3f7;font-weight:700' : (i === 1 ? 'color:#ddd' : 'color:#999;font-size:10px');
-        d.textContent = t; note.appendChild(d);
-      });
+      _pickSay(note, [c.label].concat(told));
       if (A.markDirty) A.markDirty();
       console.log('§CABLE_PICK run=' + c.run + ' metres=' + c.walked + ' engineer=' + c.engineer + ' points=' + pts.length + ' shown=' + (c.followed ? c.metres.toFixed(1) : 'none') + ' why=' + (c.why || 'none'));
     }
@@ -376,15 +391,10 @@
       if (NF.elIsoBar) NF.elIsoBar.style.display = 'none';   // a cable is lit, never a filter
       if (hasRooms) _roomSubToggle();
       var set = _cableSettings(), list = _cableList(set.end), ok = list.filter(function(c) { return c.followed; }), not = list.filter(function(c) { return !c.followed; });
-      var note = document.createElement('div');
-      note.id = 'find-cable-note';
-      note.style.cssText = 'position:sticky;top:0;z-index:1;background:#1a1a1a;padding:7px 10px;font-size:11px;line-height:1.5;color:#888;border-bottom:1px solid rgba(255,255,255,0.06)';
-      note.textContent = NF._t('ui_cable_pick', 'Pick a cable to see its way.');
-      NF.elTree.appendChild(note);
+      var note = _pickNote('find-cable-note', NF._t('ui_cable_pick', 'Pick a cable to see its way.'));
       var count = function(n) { return '· ' + (n === 1 ? NF._t('ui_cable_count_one', '1 cable') : NF._t('ui_cable_count', '{n} cables').replace('{n}', n)); };
-      var node = function(name, level, opts) { var f = NF._treeNode(name, '', level, opts); f.firstChild.style.whiteSpace = 'normal'; return f; };   // two panel names, or a reason, run over two lines: never cut off
+      var node = _wrapNode, groupBy = _groupRows;
       var leaf = function(level) { return function(c) { return node(c.label, level, { badge: c.followed ? '· ' + _cableM(c.metres) : '', onTap: function() { _cablePick(c, set, note); } }); }; };
-      var groupBy = function(rows, key) { var g = {}, order = []; rows.forEach(function(c) { var k = key(c); if (!g[k]) { g[k] = []; order.push(k); } g[k].push(c); }); return order.map(function(k) { return { name: k, rows: g[k] }; }); };
       var panels = groupBy(ok, function(c) { return c.from; });
       panels.forEach(function(g) { NF.elTree.appendChild(node(g.name, 0, { badge: count(g.rows.length), children: g.rows.map(leaf(1)) })); });
       if (not.length) {
@@ -393,6 +403,48 @@
         }) }));
       }
       console.log('§CABLE_READ routes=' + list.length + ' followed=' + ok.length + ' not=' + not.length + ' panels=' + panels.length + ' end_m=' + set.end + ' slack_pct=' + set.slack);
+    }
+
+    // ── §JOINT_READ (bim-compiler prompts/datacentre_cabling.md §B8) ─────────────────────────────
+    // READ ONLY: the joints the Modeller's walk found (joints_found). A joint is a connection between two parts, no element: nothing here is counted, priced or ordered.
+    // The joints the model states itself (port_connections) are not in this list, and the note says so. Witness: W-JOINT-FIND (viewer/tests/witness_joint_find.js).
+    function _jointRules() {      // in the order, and nearly in the words, of the Modeller's legend (modeller/cable_walker.js RULE)
+      return { touch: NF._t('ui_joint_touch', 'The ends stand at one point'), straight: NF._t('ui_joint_straight', 'The ends face each other'), bend: NF._t('ui_joint_bend', 'The ends meet at a corner'),
+        overlap: NF._t('ui_joint_overlap', 'The ends are pushed into each other'), side: NF._t('ui_joint_side', 'An end branches into a side'), confirmed: NF._t('ui_joint_confirmed', 'Confirmed by a person') };
+    }
+    function _jointView(list) {      // the box round the places of these joints, a metre at least, for the camera: its middle is the place itself when there is one
+      var box = new THREE.Box3().setFromPoints(list.map(function(j) { var q = A.ifc2three(j.x, j.y, j.z); return new THREE.Vector3(q.x, q.y, q.z); }));
+      return { center: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()).max(new THREE.Vector3(1, 1, 1)) };
+    }
+    function _jointLight(list, label, isItem) {      // the two parts of each joint lit, by the one way every group and item of Find is lit
+      var parts = new Set(); list.forEach(function(j) { parts.add(j.a); parts.add(j.b); });
+      _drillSelect(parts, label, 'JOINT_SELECT', { isItem: isItem, zoomBox: _jointView(list), zoomMult: 1.4 });
+      return parts.size;
+    }
+    function _buildJointTree() {
+      if (!(NF._lastPresent || {}).joint) { NF._setTreeMode('storey'); return; }   // another file, without such rows
+      if (NF.elIsoBar) NF.elIsoBar.style.display = 'none';
+      var rule = _jointRules(), order = Object.keys(rule), rank = function(k) { var i = order.indexOf(k); return i < 0 ? order.length : i; };
+      var list = A.dbQuery("SELECT seq, part_a, part_b, rule, distance_m, x, y, z FROM joints_found ORDER BY seq").map(function(r) {
+        return { seq: r[0], a: r[1], b: r[2], rule: r[3], m: r[4], x: r[5], y: r[6], z: r[7], label: _elLabel(r[1]) + ' ↔ ' + _elLabel(r[2]), far: Math.round(r[4] * 1000) + ' mm' }; });
+      var said = list.filter(function(j) { return j.rule === 'confirmed'; }).length, count = function(n) { return '· ' + (n === 1 ? NF._t('ui_joint_count_one', '1 joint') : NF._t('ui_joint_count', '{n} joints').replace('{n}', n)); };
+      var note = _pickNote('find-joint-note', NF._t('ui_joint_pick', 'A joint is where two tray parts connect. It is not a cable and not a part of its own. The walk found {n} that the model does not state.').replace('{n}', list.length - said) +
+        (said ? ' ' + NF._t('ui_joint_said', 'Confirmed by a person: {n}.').replace('{n}', said) : '') + ' ' + NF._t('ui_joint_pick_one', 'Pick one to go to it.'));
+      var pick = function(j) {
+        _jointLight([j], j.label, true);
+        _pickSay(note, [j.label, (rule[j.rule] || j.rule) + '. ' + NF._t('ui_joint_distance', 'Distance: {m}.').replace('{m}', j.far), NF._t('ui_joint_not_stated', 'The model does not state this joint.')]);
+        console.log('§JOINT_PICK seq=' + j.seq + ' rule=' + j.rule + ' distance_m=' + j.m + ' at=' + [j.x, j.y, j.z].join(','));
+      };
+      var groups = _groupRows(list, function(j) { return j.rule; }).sort(function(p, q) { return rank(p.name) - rank(q.name); });
+      groups.forEach(function(g) {
+        var name = rule[g.name] || g.name;
+        NF.elTree.appendChild(_wrapNode(name, 0, { badge: count(g.rows.length), children: g.rows.map(function(j) { return _wrapNode(j.label, 1, { badge: '· ' + j.far, onTap: function() { pick(j); } }); }), onTap: function() {
+          var n = _jointLight(g.rows, name, false);
+          _pickSay(note, [name, count(g.rows.length).slice(2)]);
+          console.log('§JOINT_GROUP rule=' + g.name + ' joints=' + g.rows.length + ' parts=' + n);
+        } }));
+      });
+      console.log('§JOINT_READ joints=' + list.length + ' by=' + groups.map(function(g) { return g.name + ':' + g.rows.length; }).join(','));
     }
 
     // §7 Path sub-mode UI: a From/To room picker + Find button, results rendered as tappable

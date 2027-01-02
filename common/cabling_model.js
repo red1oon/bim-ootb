@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 //
 // cabling_model.js: the cabling walker without its screen. Reads a building file that states its trays' ends, walks the joints, follows the cables of its list, and writes the result back.
-// Spec: bim-compiler prompts/datacentre_cabling.md §B3, §B5. Witness: common/tests/witness_cabling_model.js. Screen: modeller/cable_walker.js. The walking: common/joint_walk.js, common/cable_route.js.
+// Spec: bim-compiler prompts/datacentre_cabling.md §B3, §B5, §B8. Witness: common/tests/witness_cabling_model.js, viewer/tests/witness_joint_find.js (the joints kept). Screen: modeller/cable_walker.js. The walking: common/joint_walk.js, common/cable_route.js.
 //
 // The engineer's list is the truth; a route is the check beside it. What he leaves at a panel, and a crossing no tray shows, are never added by rule: usual() and crossing() only say what to ASK.
 // Pure: a database handle comes in, no page, no clock.
@@ -99,12 +99,19 @@
     return mid(run.from_guid).concat(route.points, mid(run.to_guid)).map(function (p) { return p.map(function (x) { return Math.round(x * 1e4) / 1e4; }); });
   }
 
-  // the result into a building file (a copy: the caller's). Every run of the list has a row: followed, or why not
-  function write(db, model, routes, settings) {
+  // the result into a building file (a copy: the caller's). Every run of the list has a row: followed, or why not.
+  // walked: the walk the routes were made over. Every joint it found, and every crossing a person said yes to, is a row of joints_found (§B8): a connection between two parts, never an element.
+  // The joints the model states stay in port_connections alone. end_b is empty where an end runs into the side of a part (side) or a person joined it to one (confirmed)
+  function write(db, model, routes, settings, walked) {
     db.run('CREATE TABLE IF NOT EXISTS cable_routes (run_id TEXT PRIMARY KEY, metres REAL, tray_m REAL, drops_m REAL, joints_m REAL, inferred INTEGER, confirmed INTEGER, why TEXT, gap_m REAL, points TEXT)');
     db.run('CREATE TABLE IF NOT EXISTS cable_settings (key TEXT PRIMARY KEY, value TEXT)');
     DictSave.clear(db, 'cable_routes');
     DictSave.clear(db, 'cable_settings');
+    db.run('CREATE TABLE IF NOT EXISTS joints_found (seq INTEGER PRIMARY KEY, end_a TEXT, part_a TEXT, end_b TEXT, part_b TEXT, rule TEXT, distance_m REAL, x REAL, y REAL, z REAL)');
+    DictSave.clear(db, 'joints_found');
+    var E = new Map(); model.ends.forEach(function (e) { E.set(e.id, e); });
+    walked.joined.concat(walked.confirmed).forEach(function (s, i) { var e = E.get(s.end), p = s.at || e.p;      // a confirmed crossing has no point of its own: it is where the end stops
+      DictSave.insert(db, 'joints_found', { seq: i + 1, end_a: s.end, part_a: e.part, end_b: s.to, part_b: s.part, rule: s.rule, distance_m: s.distance_m, x: p[0], y: p[1], z: p[2] }); });
     var st = DictSave.prepare(db, 'insert', 'cable_routes', ['run_id', 'metres', 'tray_m', 'drops_m', 'joints_m', 'inferred', 'confirmed', 'why', 'gap_m', 'points']);
     routes.forEach(function (r, i) { var v = function (x) { return x === undefined || x === Infinity ? null : x; };
       st.run([r.id, v(r.metres), v(r.tray_m), v(r.drops_m), v(r.joints_m), r.why ? null : r.inferred, r.why ? null : r.confirmed, r.why || null, v(r.gap_m), r.points ? JSON.stringify(wayOf(model, model.runs[i], r)) : null]); });

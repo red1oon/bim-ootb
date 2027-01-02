@@ -159,7 +159,7 @@
   });
   // the opened file with the result in it, for the Viewer
   async function save() {
-    var db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), bytes; try { var n = M.write(db, S.model, S.routes, S.settings); window.CableElements.write(db, S.model, S.routes, S.settings); bytes = db.export(); console.log(TAG + ' saved rows=' + n + ' bytes=' + bytes.length); } finally { db.close(); }
+    var db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), bytes; try { var n = M.write(db, S.model, S.routes, S.settings, S.walked); window.CableElements.write(db, S.model, S.routes, S.settings); bytes = db.export(); console.log(TAG + ' saved rows=' + n + ' joints=' + (S.walked.joined.length + S.walked.confirmed.length) + ' bytes=' + bytes.length); } finally { db.close(); }
     var f = String(window.__dwName || 'building').replace(/\.(db|sqlite)$/i, '').replace(/_cabled$/, '') + '_cabled.db', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })); a.download = f; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     if (window.setStat) window.setStat('Saved ' + f + ': open it in the Viewer, Find, Cable'); window.__cableSaved = bytes; return bytes;
   }
