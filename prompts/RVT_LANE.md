@@ -16,8 +16,11 @@ team's files, names, paths, ElementIds and outputs stay on this machine (~/.cach
   (the "full archive" below). A `RVT_LANE.md §NAME` cited in code or another prompt is found there by its name.
 
 ## 1. On "resume rvt", in this order
-0. **▶ NEXT = SOLVE WRITE-BACK INTO THE `.rvt`** (owner, 2027-01-01: *"Close for new session to solve write back for rvt"*): `RVT_LANE_LOG.md` §RVT-WRITE-BACK-FIRST, its table from the top, here, without Revit. One piece at a time, to its end.
-   **Then** the gaps of §RVT-GAP-VIEWS, **then the ONE stay in Revit** (2026-12-31: *"as long as it takes … Avoid returning again"*, *"reduce trip, resolve as much here then"*): `~/rvt_luggage/next_revit_days/PLAN_ALL_GAPS.md` (private; §0a, §4 A), outline §RVT-LAST-STAY.
+0. **▶ NOW = THE ONE STAY IN REVIT** (owner, 2027-01-02: *"we need to switch to Revit machine due to looming trial period ending"*; the
+   trial ends about 2027-01-17). Everything else is paused. Steps there, in order: `RVT_LANE_LOG.md` §RVT-STAY-READY. The plan is
+   private: `~/rvt_luggage/next_revit_days/PLAN_ALL_GAPS.md` (§2 the gaps, §6 the nights, §7 the leaving list) and `STATE.md` beside it.
+   Nights: the pack, unattended. Days: one gap at a time, we write, Revit judges, we mend. Not done here and judged there as it is:
+   a wall's height and offsets on copies (§RVT-WALL-SIZE), the box wall (§RVT-BOX-WALL), W9 (branch `rvt/w9-wip`).
 1. This file, whole. Then `~/.cache/rvt_bridge/UPSTREAM_NEWS.md`: report anything new to the owner word for word.
 2. The last section of `prompts/RVT_LANE_LOG.md`, if it has one.
 3. The private run folder named in §6 for the job you take (`NOTE.txt` inside it lists its scripts).
@@ -122,7 +125,7 @@ as shown in early rvt film"*.
   Views and sheets are listed by upstream's `rvt-views`; the annotation records are measured readable, no row built.
 - **The instrument** (`rvt-vault`, for files over 100 MB and for saving back): 0.5.4, 2026-12-31, the live reader, many moves in one write; its release: the last CLOSE of the log.
   A live reader change gets a release the same day. The moves of one save go in ONE write on `main` (§RVT-ONE-WRITE); no release carries it yet.
-- **Upstream:** rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). **Nothing new is sent for now: ours matures first
+- **Upstream:** RvtIO #571 (our #568, finished by its maintainer) is MERGED, 2027-01-01. rvt-rs #2547 open; he takes 0009 and 0006 in (0006 with two more checks). **Nothing new is sent for now: ours matures first
   (owner 2026-12-30: "We delay to let mature").** Candidates when he says so: 0033, 0027, 0028, 0031; the older held texts after them.
 - **Watch:** crontab 09:23 daily, `~/.local/bin/rvt_upstream_watch.sh`, read only, writes `UPSTREAM_NEWS.md`.
 ## 6. Roadmap: take over a Revit file and continue working (owner 2026-12-30; the judge is Revit itself)

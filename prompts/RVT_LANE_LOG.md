@@ -2717,3 +2717,188 @@ Tool (private, it goes on the trip): `~/rvt_luggage/next_revit_days/check/gap_vi
 **Jebel** needs no new writer but a standalone copy saved by Revit: that is for the stay (plan §2 row 14). What can be done here: try the whole path on a public file saved standalone from a workshared one, if one is in hand.
 **Done means:** the School's table above, said as X of N by class and kind, from a test on the school file itself, never "write-back works".
 **Beside it, not part of it:** RvtIO #571 (their finish of our #568) is open, its review goes on; watch only. Our pin stays 0.11.0.
+
+## §RVT-WALL-SIZE — SPEC 2027-01-01, step 0, written before any script's result is quoted (§RVT-WRITE-BACK-FIRST item 5: a wall's height, base and top offset, length). A STUDY: no product code
+**Issue:** a wall made taller, lower, lifted or longer in the Modeller is not written into the `.rvt`. RvtIO 0.11.0 writes a height or an offset for few walls (0 of 110 asked on our samples, §RVT-RVTIO-0110); for length no writer exists.
+No one here has measured where a saved file states a wall's size, so nothing says which records must agree after a change, nor what RvtIO's refusals protect.
+**Question:** can (a) the height, (b) the base and top offset, (c) the length of a wall be changed in a copy so that every record that states it agrees, first for a wall with no room, no join, no opening? If yes, the rule. If no, the record that stops it, by name.
+**No Revit pair exists** for a stretch or a height: the only before / after Revit made for us is a MOVE (public 2024 file, §RVT-W6). So the measure is SIZE TWINS, as §RVT-W8-STRETCH did for pipes.
+**The instrument (private `runs/wall_size/`, a measuring probe, nothing written):** RvtIO's own schema reader walks each wall's three records (header 101, element 102, geometry 103) and names every field by class, field and byte offset.
+A wall counts only when all three walk exactly to their last byte. Credit: RvtIO (MIT), whose `WallHeightWriter` names the places it holds true: the typed height and its computed mirror, the base offset and its mirror, the header box,
+the four reference planes, the geometry's two boxes, each face's plane and outline, each edge's points on its two faces, a packed "control" number a solid, the fill pattern's origin, the two face tables. That list is the HYPOTHESIS; the twins judge it.
+**Step 1, census (counts only):** a sample, of its walls: basic and straight; of those, how the top is set (height typed, or up to a level); which elements name the wall as a parent in their own header, by class (an opening, a door or window, another wall,
+a room, a dimension, a tag); joins stated in its own record (end joins, side joins); openings cut in it; room-bounding or not, and whether a room's record names it. "Plain" = none of these. The School by the same rule, X of N.
+**Step 2, size twins.** Two walls of one type, one base level and one direction, whose records have the same objects in the same order, differing in ONE size. Laid on the first twin (its line's start), every number that differs must be one of:
+the place (differs by the vector between the two starts); the top (differs by the vector, and in z by the difference of height); the size itself (equals the height, the length, a half, either sign); made from it (in proportion: an area, a volume);
+a parameter along an edge (an end parameter equal to the size); unchanged. What is none of these is counted and named by record, class, field and offset, never rounded away. Bytes no field covers are compared raw and counted too.
+Height first (free top, then top at a level), then the two offsets, then length. Read on the pairs whose lower ElementId is EVEN; judged on the ODD ones and on the other releases.
+**Controls that can FAIL:** (1) the same count with the difference + 1 ft: must find about none of each kind; (2) Revit's own answer: the 2024 pair, every wall moved 6 ft in X by Revit: the same classifier must call "place" what Revit shifted and call nothing "size";
+(3) a class of pair with no pairs prints INCONCLUSIVE; (4) in step 3, one record left out must fail the reopen.
+**Step 3, a prototype in the run folder** (not `geom.rs`): ONE plain wall's new height written into a copy of a public file through the pinned writer's record door (`rvtmove`, RvtIO's public `RvtWriter.Rewrite`). PASS only if: both readers reopen it (rvt-rs, RvtIO);
+the wall reads the new size in every place the twins named; its solid follows (the mesh RvtIO builds from the saved faces has the new top); every other element reads as before; 0 bytes differ outside the records named; changed back, the numbers are the source's.
+RED: the geometry record left out: the two readers must disagree. Then the offsets, then the length.
+**What it decides:** writable only for the walls where no place is left unexplained that a writer would have to change, on held-out pairs. A value made from the size that cannot be computed exactly is listed with what leaving it shows.
+Every other wall is refused by a name. What only Revit can say (does it open the file, does it regenerate the neighbours, a room's area) is a row for the last stay, written here.
+**Corrected the same hour, before any result (the coordinator, from the files' own headers):** the pair of Revit's own move was saved by Revit 2026.1, not 2024: control (2) judges a save of 2026. The only save of 2024 in hand is the untouched sample.
+**The current copy only** (§RVT-W9-2025-2026): a file saved many times keeps older copies of an element in older partitions. The probe reads the copy in the HIGHEST partition, RvtIO's own rule for a write
+(it asks that the increment table routes the element's last change to that partition); a wall whose current copy the table does not confirm is counted apart and not read. Every place is named with the copy it was found in.
+**Limits:** public Autodesk samples, saves of 2023, 2024, 2025, 2026; counts only for the School. `revit=not_opened` on every line. Nothing under `modeller/`, `viewer/`, `common/`, `tools/rvt-vault` is changed by this study.
+
+### §RVT-WALL-SIZE — RESULT of step 1, the census, 2027-01-01 (counts only; private `runs/wall_size/census_*.log`; second agent, each log read again)
+**The brief's first case (no room, no join, no opening) is nearly empty:** 0 walls in every public sample, **14 of 667 in the School**, all 14 with the top at a level. So the order of the work follows what the walls are: top at a level first, joined walls first.
+| sample (saved by) | walls | basic, straight | top typed / at a level | joined | with an opening | named by a room | plain |
+|---|---|---|---|---|---|---|---|
+| core (2024; 2026) | 1,209 | 505 | 206 / 299 | 489 | 274 | 449 | 0 |
+| Snowdon (2025) | 1,248 | 1,150 | 510 / 640 | 1,142 | 595 | 670 | 0 |
+| Japanese (2025) | 1,316 | 1,260 | 303 / 957 | 1,258 | 423 | 397 | 0 |
+| basic (2023; 2026) | 60 | 51 | 9 / 42 | 51 | 27 | 35 | 0 |
+| advanced (2023; 2026) | 180 | 146 | 0 / 146 | 146 | 61 | 126 | 0 |
+| the School | 667 (691 in its dump) | 667 | **152 / 515** | 640 | 201 | 220 | 14 |
+- **A typed height serves 152 of the School's 667 walls; a top offset serves the other 515.** The records are the same but for one number (below), so both are one piece of work, the top offset first.
+- The School keeps older copies of 632 walls; 4 have a current copy the increment table does not confirm (not read, not written).
+
+### §RVT-WALL-SIZE — RESULT of step 2 for the height, 2027-01-01 (`tw_*.log`, `judge2.log`, `judge_h_red.log`, `ctl.log`, `tree.log`)
+**The places** (all found by the twins; each is in RvtIO's own list): header 101 the box's top · element 102 the computed height (parameter -1001101), the typed height (-1001105, top free) or the top offset (-1001109, top at a level), the top corner of the reference planes ·
+geometry 103 both boxes' tops, each upright face's and loop's top corner, the edge points on upright faces (read along the face's OWN axis), the height of a level face at the top, a fill pattern's origin, and one packed number a solid (`m_controlCommand`, made from its box).
+- **Twins, then a stricter judge.** The twins alone are few: 11 pairs in the core sample, 7 in the School, none in Snowdon, the Japanese, basic; advanced had one pair and it was skipped, so its log is INCONCLUSIVE though it does not print so.
+  So the PLANNER is judged: wall A planned to its twin B's height, then every upright number must be the one Revit stored in B. Core sample: 122 ordered pairs of 72 walls, **9,734 written numbers right, 0 wrong, 0 upright number left that differs**.
+- **Controls:** B's height + 1 ft: all written numbers wrong (9,598 of 9,598; run before the top offset was written too). Nothing planned: 10,036 followers missed. In the twin runs the + 1 ft control leaves no height kind in any log.
+- **The School's HL run rests nothing on length:** its control found 35 fields still because that mode shifts the height's difference alone; the 35 are all length and place kinds. Length had no control there.
+- **The 87 unexplained of the core sample's HL run** are 24 + 40 + 4 edge points, 6 loop and 6 plane corners, 4 plane origins, 3 fill origins. In the judge every such number lies along a LEVEL axis (852 of them, 0 upright): an opening standing elsewhere along the wall, not a height.
+- **The packed number, borrowed from RvtIO, holds on Revit's own bytes:** the School 3,351 solids of 3,351, advanced 730, basic 287. Inside a `GFilter` whose one face is upright the flag is off and the number 0 (855, 122, 38): left so.
+  A `GFilter` is the same one-face group shown only from some directions; it holds no size. The Japanese file: 42 solids and 328 reference groups carry another number; those walls are refused.
+- Revit's own move (497 walls): 8,641 numbers "place", **0 of a size**, 65 not explained by the move (on joins and edges; not looked into, a move is not this study's question).
+
+### §RVT-WALL-SIZE — RESULT of step 2 on the School, and step 3 for height, top offset and base offset, 2027-01-01 (private `runs/wall_size/`: `jh_school_*.log`, `jbo_school_*.log`, `s3/*/judge.log`, `s3/*/back/back.log`, `order_*.log`)
+**The School's "wrong" edge points are an order, not a height.** Number against number, 65 of 2,466 (height) and 88 of 2,567 (base) written edge points differ from the twin. Taken as a set, every edge the plan gives stands in the twin:
+1,316 of 1,316 edges in 32 pairs (height), 1,088 of 1,088 in 26 pairs (base). Revit lists the edges of two like walls in another order. Control, asked 1 ft wrong: 946 and 1,088 edges the twin does not have.
+The set holds an edge's heights on its two sides, not which face it lies on. The base offset has its proof on real pairs in the School alone: the public core sample has no such pair (INCONCLUSIVE there).
+**Step 3, written into copies of a public file (saved by 2026.1) through RvtIO's record door, `revit=not_opened`:**
+| case | what | records, other elements, bytes | solid, both readers | written back |
+|---|---|---|---|---|
+| A | one top offset + 1.25 ft | PASS; 0 of 26,536 other elements differ, 0 bytes outside | PASS: 857 other meshes equal | 9 of 9 streams equal the source |
+| N | twelve walls in one write: height up and down, top offset down, base up and down, two runs of joined walls (3 and 4) | PASS | PASS: every top and base moved as asked, 846 other meshes equal | 9 of 9 |
+| M | six walls, every kind | PASS | INCONCLUSIVE for three: no mesh in either reader, in the source neither | 9 of 9 |
+| RED | A without the geometry record | | FAIL in both readers, as it must | |
+- **The judge was wrong once, and mended:** it read heights from the wall's own placement, so a base moved up read as a top moved down. N failed on it; RvtIO's mesh, read in the building's heights, had passed. With the placement counted N and A pass and RED still fails (`judge3.v1.py` is the old one).
+- RvtIO's full output of case A, 14.7 million lines: 24 differ, all of the one wall.
+**How many walls (top + 1.25 ft), X of N.** A joined wall holds its neighbour's top and base as steps, so a write is exact only if no joined pair changes its order. "With its run" = every joined wall that ends level gets the same new top in the same write.
+| sample | walls | alone | with its run |
+|---|---|---|---|
+| **the School** | 667 | **57** | **229** |
+| Japanese (2025) | 1,260 | 168 | 327 |
+| Snowdon (2025) | 1,150 | 47 | 109 |
+| core (2024; 2026 the same) | 505 | 32 | 151 |
+| advanced, basic (2026) | 146, 51 | 0, 0 | 0, 0 |
+The School's refusals: joined walls whose order would change 106 · a wall of the run refused 99 · geometry not reached 78 · edges on a face not known 55 · slanted faces 37 · top not at level plus offset 31 · the top cut 19 · others 13.
+**Not proven:** a write on a file of 2023, 2024 or 2025 · on the School · that the counts of the base offset equal those of the top · the length, not begun · what Revit does on opening: does it accept the file, does it keep the neighbours and the room's area.
+
+### §RVT-WALL-SIZE — RESULT of step 3 on a file of 2024 and on the School, and of step 2 for the LENGTH, 2027-01-01 (`s3/S_*/judge.log`, `s3/S_*/glbj.log`, `backdiff.py`, `ends_*.log`, `len_*.log`, `jl_*.log`)
+**Height and offsets, written into copies, `revit=not_opened`:** core sample saved by 2024: eight walls (typed height, top offset, a run of three, a base) PASS in both readers, way back 16 of 16 streams equal.
+**The School (saved by 2025): eight walls PASS in both readers**, 8,729 other meshes equal, 0 bytes outside the records. Way back: 277 numbers differ from the source by at most 3.1e-12 ft (a decimal plus and minus 1.25): equal as sizes, not as bytes. RED fails on both.
+**The judge was wrong a second time:** it read the outline of an extruded wall for its whole body, so the School's walls read as flat and R4 failed while RvtIO's mesh passed. Outline plus height is read now, a body it cannot read is named, all cases judged again (`judge3.v2.py` is the old one).
+**Not run:** the Snowdon sample of 2025 (RvtIO's mesh needs over 6 GB there; `glb3.sh` has 11 now).
+**Length. A free end** = no join of the wall's own record names it. **A face stands exactly on every free end:** 611 of 611, 501 of 501, 195 of 195, 215 of 215 (the School, on 175 of 667 walls). So a free end can be moved along the line; a joined end is refused.
+**The places:** the line's end parameter · the corners of every plane, loop and reference plane that lie on that end, and the plane's own origin where it stands there (Revit counts a plane along the wall from the line's start: when the start moves, the origin goes with it) ·
+edge points on that end · the sides of the header's and the geometry's boxes that the end makes · fill pattern origins · the control number. Nothing else: no record states the length as a number of its own.
+| twins (one shape, type, height, side; a neighbour at the same places) | pairs | edges in space as Revit's | boxes of faces as Revit's | asked 1 ft too long |
+|---|---|---|---|---|
+| core (2026) | 48 | 2,496 of 2,496 | 1,200 of 1,200 | fails on 48 |
+| Japanese (2025) | 24 | 960 of 960 | 576 of 576 | fails on 24 |
+| the School (2025) | 12 | 784 of 792 | 372 of 372 | fails on 12 |
+The School's 8 edges are two pairs whose neighbour at the STANDING end is on the other side of the wall: not twins; the filter asks for the place along the line, not the side. So its log still says FAIL: mend the filter, run again.
+**Free ends the planner takes (1 ft longer):** core 191 of 195 · Japanese 452 of 611 · **the School 144 of 215** · Snowdon 182 of 501 (43 stand at an angle with faces counted along other axes, 126 sweeps or edited profiles). Only 2 walls at an angle are among the taken.
+**Not done for the length:** nothing written into a file yet; the judge of step 3 looks at heights only.
+
+### §RVT-WALL-SIZE — SPEC of step 3 for the LENGTH, 2027-01-01, written before the first write (private `runs/wall_size/`, files with `len` in their name)
+**Issue:** the length is proven on twins only; nothing was written into a file.
+**The write:** `mk.py` takes `{"edit":"length","end":0|1,"add":ft}` through `plan_l.plan`; RvtIO's record door writes the three records into a COPY. One write holds several walls: start and far end, longer and shorter, with an opening and without, at an angle, bounding a room and not.
+**Picked only if** the planner takes the end, the wall has a mesh in the source, no picked wall is near another, and no other straight wall stands within 1.5 ft of the piece added or taken away.
+**PASS only if:** records as planned · every other element the same bytes · both readers' solids, read along the wall's OWN line: the free end moved as asked, the other end, both sides, base and top where they were · every other mesh equal · written back, every number equals the source's within 1e-9 ft and every other byte is the same.
+**RED:** the geometry record left out must fail. A wall without a mesh makes the run INCONCLUSIVE.
+**Then** the same once on the file saved by 2024 and once on the School. Ends of walls that bound a room are counted apart: a room's stored area does not follow.
+
+### §RVT-WALL-SIZE — BUILD SPEC for the instrument, for the next session (not built)
+**Where:** `tools/rvt-vault/src/geom.rs`, the prototypes `plan_h.py` and `plan_l.py` ported field by name; written through RvtIO's record door as the pipe's length is. Then a row in `rvt_write_capability.json` and the kind in `modeller/rvt_delta.js`.
+**Taken:** a basic straight wall whose three records walk to their last byte, in the copy the increment table confirms; one solid; every face upright or level; the control number reproduced from the source; for a height or an offset: the order of every joined pair's tops and bases
+(below, level, above) is the same after it, or every wall of the run that ends level gets the same new top in the same write; for a length: a free end, and nothing of the wall between the old end and the new.
+**Refused by these names:** `joined_wall_order` · `run_wall_refused` · `end_is_joined` · `geometry_not_reached` · `slanted_face` · `curved_or_shared_face` · `top_is_cut` · `top_is_not_level_plus_offset` · `box_is_not_the_wall` · `other_planes_in_the_record` · `control_number_not_reproduced` · `would_pass_an_opening`.
+**Witness W-RVT-WALL-SIZE:** records as planned · every other element the same bytes · both readers' solids moved as asked, every other mesh equal · way back equal as sizes · RED: the geometry record left out must fail. Cases A, N, the 2024 file, the School (counts).
+**First before any code:** the length written once into a copy; the School's filter; walls through which a room is bounded counted apart (a room's stored area does not follow).
+**Only Revit can say (a row for the last stay):** open A, N and the 2024 copy: accepted, with which warnings · which neighbours it cuts again · whether a room beside a changed wall gets a new area · then save, and compare what it wrote with what we wrote.
+**For RvtIO, held** (QUALIFY list first): its height writer refuses all 110 of our samples' walls that were asked; these twins say which refusals Revit's own bytes do not need. It gains their users nothing certain until Revit has opened one.
+
+## §RVT-BOX-WALL — SPEC 2027-01-01, written before any code (row 1 of §RVT-GAP-VIEWS: a wall drawn as the box around it)
+**Issue:** a straight wall that stands at an angle is drawn as the box of its record, many times too big, through the roof, and its `Thickness` is stated as the box's: 3.50 m on a wall of 0.62 m (public Snowdon sample saved by 2026, S11).
+**Measured before the spec** (S11, 82 walls drawn from the trimmed box; Revit's own volume): 8 of the 9 whose box is thicker than their type are wrong, 2 of the 73 others. S12: 2 walls of 50 mm drawn 2.6 m thick.
+Each of the S11 eight states its own straight line in its record (RvtIO's schema reader walks it: direction -0.91, 0.41), so the data is in the file.
+**Question 1:** which condition keeps such a wall from being drawn along its own line? Named per wall by a log line of our reader, not guessed.
+**Question 2:** where the line or the layers cannot be had, is the saved shape whole?
+**What is built, in this order:** (a) the condition found in question 1 mended, if what it guards against can be told apart; (b) a wall whose trimmed box is thicker than its type is never called its body: it takes its saved shape where that is whole, else it stays a box and SAYS so (`partition_element_record_bbox`, the mark rvt-rs already gives such boxes, #2369), and its box's depth is not stated as its thickness.
+**Done =** on the 27 models: lost 0 against rows `k4` by the board and by Revit's own volumes (`wallvol.py`); the ten walls of S11 and the two of S12 right or marked; every other wall's body the same bytes or nearer to Revit's own figure; the walls through the roofs of S11 and S12 gone from `gap_views`.
+**RED:** the condition of (b) turned round must break right walls; a wall made thicker than its type in a unit test must be caught.
+**Credit:** rvt-rs (Apache-2.0, DrunkOnJava) reads the file; the mark of (b) is its own.
+
+### §RVT-BOX-WALL — MEASURED 2027-01-01, a first form of the patch tried, NOT shipped (private `runs/box_wall/`: `S1*_dbg.log`, `perwall.py`, `wallcmp.py`, `0034_wip_first_form.patch`; rows `k5` of S11 and S12)
+**Question 1, per wall, from a log line of our reader:** the line and the layers ARE read for the ten of S11. Five are refused because their sides lean (cross-section word 2) in a way the type's exterior angle alone does not say; the others fall back to the box later, when their layers' ends are not decided.
+On S12's two the reader has another type than the wall's own record names, so no layers.
+**Question 2: the saved shape is whole on all twelve** (6 to 21 pieces). Patch 0033 takes it only for a wall of ONE layer; these have six or seven, or none read.
+**First form** (every wall drawn from the trimmed box takes its saved shape, whatever its layers), Revit's own volume beside it:
+| | before | after | Revit |
+|---|---|---|---|
+| S12 1167880 | 242.96 m3 | 5.003 | 5.003 |
+| S12 1214351 | 57.58 | 0.862 | 0.862 |
+| S11 1054698 | 95.69 | 23.74 | 24.57 |
+| S11 1055711 | 73.24 | 19.55 | 19.55 |
+| S11 1055521 | 15.73 | 3.29 | 3.29 |
+| S11 1055871, 1055597, 1054760, 1054761, 1054762 | 6.38, 1.36, 1.30, 1.30, 1.30 | 1.492, 0.553, 0.544, 0.544, 0.425 | the same |
+**Why it is not shipped: it LOSES two walls that were right** (S11 2309434, S12 1281160: same volume, but the saved shape holds an inner face), and 1524790 goes from 0.9 % to 2 % off.
+**The condition that parts them, measured on all 91:** the wall's own line stands AT AN ANGLE to the model's axes: 10 walls, all 10 nearer to Revit, none lost. Every loss stands along an axis, where the box is the wall. So the patch = first form AND the line at an angle (the reader has it: `wall_courses`, or the native direction fields).
+**Then, still open:** 1054698 is 3.4 % small: three openings cut it again though the saved shape has them (`leave_openings_to_mesh` is the door for it) · 1054629 and 2086075 stand along an axis and are off for a cut the box does not have (0.986 and 0.647, Revit the same) · the stated `Thickness` of such a wall is still the box's ·
+the 12 boxes of S11 (2220544 to 2220556) are 5 to 7 m3 for 0.04: in-place parts, another cause.
+**Next, in order:** the condition, a unit test, S11 and S12, then all 27 models by the gate (`runs/slate/gate27.sh` with `X=k5`, base rows `k4`), `gap_views`, then the release. `build.sh` makes the reader in about 3 minutes.
+**For rvt-rs, a real candidate** (QUALIFY: what its user gains, on a public file: Autodesk's Snowdon Towers, eight walls drawn two to five times too big through the roof, and a thickness of 3.50 m stated for 0.62 m). To be done first: the same on its newest commit without our patches. HOLD: the owner reads the full text.
+### §RVT-WALL-SIZE — SPEC of the instrument for HEIGHT, TOP OFFSET and BASE OFFSET, 2027-01-01, written before the code (the length is not in it)
+**Issue:** a wall's height and offsets go into a copy of a `.rvt` by study scripts only; the instrument people download cannot do it.
+**The reading.** The plan needs each number by its schema name. The schema reader is RvtIO's (MIT), reached by `rvtclone`, which already ships beside the instrument. New verb: `rvtclone --walls ID,ID OUT.jsonl SOURCE.rvt`.
+It writes, in the study probe's own line format: every level's height; the three records of each asked wall; the element record of each wall joined to one of them. It writes no `.rvt`.
+**The planner** `plan_wall` in `tools/rvt-vault/src/geom.rs` is `plan_h.py` ported name by name, with the BUILD SPEC's refusals. It makes three record bodies; they go through `rvtmove` as every other kind does, channels 101, 102 and 103 known, none guessed.
+**The change kind `wall_size`:** `value {kind:'top_base_m', top, base}` = metres by which the wall's top and its base move; `expect {height_m, tolerance_m}`. The Modeller scales an opened wall about its low side, so a scale in Z by f = top + (f - 1) x height, base 0;
+a move in Z of a wall that is also scaled in Z is taken into this op, so a scale and a move that leave the top still = base only. A move in plan stays a `move`. A scale on X or Y, or of a turned wall, is listed, not written.
+| the wall's top | asked | written |
+|---|---|---|
+| typed height | top only | height |
+| typed height | top and base by the same | base offset |
+| at a level | top only | top offset |
+| at a level | base only | base offset |
+| either | anything else | refused `top_and_base_together_not_judged` |
+**All walls of a change file are planned together, one write.** The order of every joined pair's tops and bases (below, level, above) must be the same after as before. If not: `joined_wall_order`, with the other wall's number. If that other wall was asked too and was refused: `run_wall_refused`.
+Refusing one wall can break its neighbour's order, so the test is repeated until nothing more is refused. The instrument never changes a wall that was not asked.
+**The capability row** is addressed by `param: WALL_TOP_BASE` under `GEOM_SCALE`, so a pipe's proof says nothing of a wall, nor the other way.
+**Judged by:** (1) a unit test a refusal, on rows taken from the public samples; (2) W-RVT-WALL-PLAN: every wall `plan_h.py` takes in the public 2026 sample and the one saved by 2024, the three bodies and every written number against the Rust planner's, N of N, a planted wrong offset caught;
+(3) W-RVT-WALL-SIZE as the BUILD SPEC states it, the change file made by `modeller/rvt_delta.js`. No version is raised, nothing is released, `revit=not_opened`.
+
+
+### §RVT-BOX-WALL — SPEC of the second form 2027-01-01 (written before its code)
+**Rule:** a wall drawn from the trimmed box of its record takes the shape Revit saved for it when its own straight line runs along neither axis of the model (`wall_courses`; the same 1e-4 by which the
+reader tells a wall's sides from its ends). Its box's sides lie along the axes, so only there the box is not the wall. No line read = it keeps its body. Patch 0033 (one layer) is as before.
+**Log:** the reader prints one line for each such wall: taken or left, and why (`box wall <id> drawn from its saved shape: its_line_stands_at_an_angle`).
+**Unit test, its red:** the condition turned round takes walls along an axis and leaves those at an angle: it must fail. **Done =** the gate on 27 models, rows `k5` against `k4`, lost 0.
+
+## §RVT-STAY-READY — 2027-01-02: what is packed for the stay, and the first hour there (counts only)
+**Owner, verbatim:** *"we need to switch to Revit machine due to looming trial period ending, thus plan to pause after ongoing non related work task wrapped cleanly … advice for earnest switch to proceed hunting for gaps and upstream patching."*
+**Packed and rehearsed here on a stand-in for Revit** (`rehearsal/logs/run_all.log`: `§ALL verdict=PASS`, checkers 110 cases, none blind). **Nothing of it has run in Revit**; the untried calls are listed in `addin/UNTRIED_API.md`.
+| part | what |
+|---|---|
+| acts | 444 edits made by Revit itself on public and private files, two to learn from and a third kept for the proof, for 13 of the 13 rows that an act can answer |
+| written files | 29: 24 made on 2027-01-02 by instrument 0.5.5 with its release gate shut, 5 older (one, walls with openings on a 2026 file, with the gate opened for the proof): every one of the 19 rows of the control table that two readers have proven has a file for Revit to open |
+| our own IFC | a house from the empty page, a file of features, a changed Duplex: 250 parts, page and IfcOpenShell agree; Revit's Open IFC and Link IFC |
+| pictures | every file from eight angles, the same cameras as `gap_views.py` |
+| the small-job door | one short list at a time, for the days |
+| the kit | what changed since the last move; `PLACE.sh` puts it in place inside WSL |
+**The first hour there:** 1 the clock · 2 stick in, `RUN_TRIP.cmd`, Revit's sign-in and "Always Load" · 3 in WSL: `bash <stick>/kit_update/PLACE.sh` (`verdict=PASS`), then `bash ~/rvt_luggage/windows_move/CHECK_ENV.sh --hash` · 4 the Linux disk, read only, ten minutes, by its MODEL name · 5 `resume rvt`.
+**Found while the files were made** (instrument 0.5.5, by value):
+- On a file really saved by Revit 2024 the writer moved 1 of 9 walls with openings, 3 of 8 plain walls, 3 of 4 columns; it refused the rest by name (`records_in_different_partitions`). The table's 2024 rows for walls were proven on a file Revit 2026 had saved. Revit's word on the pair settles which row is right; then the table is mended, both ways.
+- After a door's change of type our reader shows the new type in one place and the old one in another; RvtIO shows the new one.
+- No move on a 2025 file: refused, not proven. That is gap 1 of the plan.
+**Upstream, in this order, one at a time, each read by the owner first (§2 rule 13 and QUALIFY):** 1 the beam fix 0022, on files they can fetch · 2 0026, 0027, 0021 · 3 to RvtIO only what Revit has said yes or no to during the stay. Before the first text: their newest commit, re-cut, measured again.
