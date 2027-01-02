@@ -18,8 +18,9 @@
 //               total - used, in formatMemoryInfo's K / M (:629-643), "n/a" when the browser has no performance.memory
 //               NOT printed (no twin fact): java.io.tmpdir, Active Threads, Key Store, Cluster Nodes; getInfoDetail's DB Connection Pool block.
 //   About     createAbout :429-500 (§D12.2 U1b): the large logo, the subtitle, the version, the four links; drawn when the tab is shown. Logo and version are the sign-in page's own.
-//   NOT done (SQL_DOCTOR.md §D12.2): the Credits tab's content (its label over an empty panel: html/Credits.html holds companies' logos, a licence question is open); U1c, the buttons iDempiere Log,
-//             Reload Log Props, Garbage Collect and Send EMail (not drawn until U1c's own spec).
+//   NOT done (SQL_DOCTOR.md §D12.2): the Credits tab's content (its label over an empty panel: html/Credits.html holds companies' logos, a licence question is open); the buttons Reload Log Props,
+//             Garbage Collect and Send EMail (U1c, each its own spec).
+//   Log file  createTrace :262-277, downloadAdempiereLogFile :601-622 (§D12.5): "iDempiere Log", under the level box's own gate, opens FolderBrowser.java's "File Browser" on this browser's kept logs (clog.js CLogFile).
 //   Messages  the 15 AD_Message rows the window reads are in erp/ad_message_overlay.js (a boot overlay, outside the Team base hash).
 //   § lines   §ABOUT-WINDOW open / tab / level / errors-only / view / save: the witness reads them; the user's log is the table, not these lines.
 (function (global) {
@@ -120,7 +121,7 @@
     + '#idmp-about pre{margin:0;font-size:12px;white-space:pre-wrap}'
     + '#idmp-about-view{position:fixed;inset:0;z-index:97;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}'
     + '#idmp-about-view .aw{width:600px;height:500px;background:#fff;display:flex;flex-direction:column;box-shadow:0 8px 28px rgba(0,0,0,.4)}'
-    + '#idmp-about-view textarea{flex:1;margin:6px;font:12px monospace}';
+    + '#idmp-about-view textarea{flex:1;margin:6px;font:12px monospace}#idmp-about-view .aw-files{width:500px}#idmp-about-view .aw-files>input{margin:6px}#idmp-about-view .aw-files .aw-body{flex:1;overflow:auto;padding:6px;min-height:0}#idmp-about-view tr{cursor:pointer}#idmp-about-view tr.sel{background:#d9e8fb}#idmp-about-view .aw-foot{padding:8px 12px;text-align:right}';
   var ui = { tab: 0, errorsOnly: true };
   function el(tag, cls, text) { var e = global.document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function css() { if (global.document.getElementById('idmp-about-css')) return; var s = el('style'); s.id = 'idmp-about-css'; s.textContent = CSS; global.document.head.appendChild(s); }
@@ -147,6 +148,20 @@
     console.log('§ABOUT-WINDOW open=Y tabs=' + JSON.stringify([].map.call(tabs.children, function (b) { return b.textContent; })) + ' level=' + CL().CLogMgt.getLevel().getName() + ' levelEnabled=' + (levelEnabled() ? 'Y' : 'N'));
     return o;
   }
+  function download(name, txt) { var a = el('a'); a.download = name; a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); global.document.body.appendChild(a); a.click(); a.remove(); }   // AMedia text/plain, Filedownload.save
+  // FolderBrowser.java :90-130, :232-277: the path box (read only), the list by name, OK / Cancel; a row chosen stands in the path box, OK without a file says "Invalid file". One folder, so no Undo or folder rows. Size and last written: the twin's.
+  function fileBrowser(F) {
+    F.listFiles().then(function (files) {
+      var v = el('div'), w = el('div', 'aw aw-files'), t = el('div', 'aw-title'), p = el('input'), b = el('div', 'aw-body'), tb = el('table', 'idmp-grid'), foot = el('div', 'aw-foot'), picked = null, shut = function () { v.remove(); };
+      v.id = 'idmp-about-view'; t.appendChild(el('span', null, 'File Browser')); var x = el('button', 'aw-x', '×'); x.onclick = shut; t.appendChild(x); p.readOnly = true; p.value = F.getLogDirectory();
+      files.forEach(function (f) { var tr = el('tr'); tr.setAttribute('data-log-name', f.name); [f.name, f.size + ' bytes', ts(f.last)].forEach(function (c) { tr.appendChild(el('td', null, c)); });
+        tr.onclick = function () { picked = f.name; p.value = F.getLogDirectory() + '/' + f.name; [].forEach.call(tb.rows, function (r) { r.classList.toggle('sel', r === tr); }); }; tb.appendChild(tr); });
+      var ok = el('button', 'run', 'OK'), no = el('button', null, 'Cancel'); ok.setAttribute('data-log-ok', '1'); no.onclick = shut;
+      ok.onclick = function () { if (!picked) { env.error('Invalid file'); return; } shut(); F.read(picked).then(function (txt) { download(picked, txt); console.log('§ABOUT-WINDOW logfile name=' + picked + ' chars=' + txt.length); }); };
+      b.appendChild(tb); foot.appendChild(ok); foot.appendChild(no); [t, p, b, foot].forEach(function (e) { w.appendChild(e); }); v.appendChild(w); global.document.body.appendChild(v);
+      console.log('§ABOUT-WINDOW logfiles=' + files.length);
+    });
+  }
   function about(body) {
     var v = el('div', 'aw-main'), img = el('img'); img.alt = ''; img.src = env.logo(); v.appendChild(img);
     v.appendChild(el('div', null, SUB_TITLE)); var ver = el('div', null, env.version()); ver.setAttribute('data-about-version', '1'); v.appendChild(ver);
@@ -160,6 +175,7 @@
     var en = levelEnabled(); sel.disabled = !en; if (en) { sel.title = TOOLTIP; lab.title = TOOLTIP; }
     sel.onchange = function () { var l = C.CLogMgt.saveLevel(sel.value); console.log('§ABOUT-WINDOW level=' + l.getName() + ' stored=' + C.CLogMgt.getStoredLevel()); };   // setTraceLevel :585-597
     r1.appendChild(lab); r1.appendChild(sel); body.appendChild(r1);
+    if (en) { var lg = el('button', null, 'iDempiere Log'); lg.title = 'Download iDempiere log file from server'; lg.setAttribute('data-about-logfile', '1'); lg.onclick = function () { fileBrowser(C.CLogFile); }; r1.appendChild(lg); }   // :271-276
     var r3 = el('div', 'aw-row'), cbl = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.checked = ui.errorsOnly; cb.setAttribute('data-about-errorsonly', '1');
     cbl.appendChild(cb); cbl.appendChild(global.document.createTextNode(' ' + M('ErrorsOnly'))); r3.appendChild(cbl);
     var save = el('button', null, M('SaveFile')); save.title = 'Download session log'; save.setAttribute('data-about-save', '1');
@@ -174,8 +190,8 @@
       console.log('§ABOUT-WINDOW errors-only=' + (ui.errorsOnly ? 'Y' : 'N') + ' rows=' + m.rows.length + ' label="' + m.label + '"');
     }
     cb.onchange = function () { ui.errorsOnly = cb.checked; update(); };
-    save.onclick = function () {                                                                             // downloadLog: trace.log, text/plain
-      var txt = getErrorInfo(ui.errorsOnly), a = el('a'); a.download = 'trace.log'; a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' })); global.document.body.appendChild(a); a.click(); a.remove();
+    save.onclick = function () {                                                                             // downloadLog: trace.log
+      var txt = getErrorInfo(ui.errorsOnly); download('trace.log', txt);
       console.log('§ABOUT-WINDOW save file=trace.log bytes=' + txt.length);
     };
     view.onclick = function () {                                                                             // viewLog: "View Log", 600 x 500, read-only
@@ -187,7 +203,7 @@
     update();
   }
 
-  // env = { CLog, Msg, query(sql, params) -> rows, session() -> {user, role, client, org}, context() -> {#key: value}, seedName(), logo() -> url, version() -> text }
+  // env = { CLog, Msg, query(sql, params) -> rows, session() -> {user, role, client, org}, context() -> {#key: value}, seedName(), logo() -> url, version() -> text, error(text) }
   function init(e) { env = e; return API; }
   var API = { init: init, open: open, close: close, isAdministrator: isAdministrator, levelEnabled: levelEnabled, tableModel: tableModel, truncate: truncate, ts: ts,
     getInfo: getInfo, getInfoDetail: getInfoDetail, getErrorInfo: getErrorInfo, TOOLTIP: TOOLTIP, MAXLEN: MAXLEN };
