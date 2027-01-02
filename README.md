@@ -4,7 +4,7 @@
 [![CI](https://github.com/red1oon/bim-ootb/actions/workflows/ci.yml/badge.svg)](https://github.com/red1oon/bim-ootb/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status: Alpha](https://img.shields.io/badge/Status-Alpha-red.svg)]()
-### One building, one database, one signed log: from drawings to accounts, in a browser tab.
+### One element key from model to books: drawings to accounts, in a browser tab.
 
 ## ▶ [Watch: Revit reverse-engineered, clean-room. No Revit, no Autodesk code.](https://youtu.be/TNi3ZzSen3Q)
 
@@ -14,17 +14,22 @@ BIM OOTB is a suite of browser apps that share one kernel. A building is opened 
 held once as a SQLite database, planned, costed, and turned into ERP documents and books.
 No server, no installer.
 
+## A Transactional Digital Twin
+
+Not just a model to look at, but one you can transact on. Elements go from the model into a project order,
+your ERP rules take it to the books, and a project line takes you back to the elements behind it.
+
+```
+ drawings / IFC / .rvt  →  model (SQLite)  →  4D time · 5D cost  →  ERP orders  →  accounts
+                              └─────────── changes kept in hash-chained logs ──────────┘
+```
+
 **What it is for: BIM assurance.** Many tools help you make a model; few help you trust one. This suite is an open,
 independent check on the building's data and on every change to it, whoever made the change: a person, a script or an AI.
 The app decides by fixed rules, shows its working, and says what it did not check.
 [Seven questions, and where each is answered](https://red1oon.github.io/BIMCompiler/MCPUserGuide/#bim-assurance-seven-questions-and-where-each-is-answered) · [Film: your AI on the building and the books (1:27)](https://youtu.be/CsBhdMtfaPw)
 
 **[Open the app](https://red1oon.github.io/bim-ootb/)** · [Film: a Revit file in the browser, to 4D and ERP (2 min)](https://youtu.be/F9U6qZWBWVE) · [Docs](https://red1oon.github.io/BIMCompiler/)
-
-```
- drawings / IFC / .rvt  →  model (SQLite)  →  4D time · 5D cost  →  ERP orders  →  accounts
-                              └──────────── one signed operation log ────────────┘
-```
 
 **Digital sovereignty and cross-border resilience:** your data stays on your own machine, in open SQLite files, with no cloud account. Host the MIT-licensed code yourself, and no vendor, border or cut line elsewhere can switch you off.
 
@@ -101,7 +106,7 @@ A proven kernel and architecture, not a finished ERP. The constituent techniques
 
 ## The higher picture — a BIM data-first value model
 
-Building data lives in many tools — the authoring tool, the IFC export, the checker, the 4D planner, the estimator, the ERP — and every hand-off copies facts, drops some, and leaves nobody able to say which copy is right. BIM OOTB's role is the **data layer across those tools**: a building held **once**, **owned once**, and **proven equal to its source**. One SQLite kernel per building, one signed operation log, the same discipline that pairs our ERP kernel to a live iDempiere.
+Building data lives in many tools — the authoring tool, the IFC export, the checker, the 4D planner, the estimator, the ERP — and every hand-off copies facts, drops some, and leaves nobody able to say which copy is right. BIM OOTB's role is the **data layer across those tools**: a building held **once**, **owned once**, and **proven equal to its source**. One SQLite kernel per building, one hash-chained operation log, the same discipline that pairs our ERP kernel to a live iDempiere.
 
 **In one minute:**
 1. **One parent per building** — the authoring file the user holds (a `.rvt` for a Revit building, the IFC for an IFC-only one). Our model is its **twin**, judged by parity against the source. A difference is fixed on our side, never excused.
@@ -123,7 +128,12 @@ Measured on the public MIT sample `2024_Core_Interior`, with Revit 2026.1 as the
 | **Validation** | none after export | independent readers, a six-layer format gate, "nothing else changed", then Revit itself opens the copy |
 | **Light work away from a seat** | needs a Revit seat | designed: capture on a phone or another device, relay a small signed change file, the licensed desktop applies it to a local copy, nothing uploaded (the change-file and relay pieces exist; the `.rvt` device path is not wired yet) |
 
-**Stated plainly:** this is an **alpha proof of concept** on one public sample. Creating elements is out of scope (that is Revit's role). Rooms and some door data go through our overlay because the write engine does not support those classes. The `.rvt` held no construction schedule or cost in the files we checked, so 4D and 5D data come from our overlay, not from Revit. Writing a Revit file needs the user's own licence; the legal basis for the interoperability work (US) and its limits are in the [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/). Revit and Autodesk are trademarks of Autodesk; this project is independent and not affiliated. As far as we know, we are the first open-source (FOSS) project to write back to a Revit file this way, standing on RvtIO (MIT), rvt-rs (Apache-2.0) and reviter.
+**Stated plainly:** this is an **alpha proof of concept** on one public sample.
+- **What goes back.** As far as we know, BIM-OOTB is the first open-source project where you edit a Revit model on a 3D canvas (move, delete, change type) and save it back into a copy of the `.rvt`, without Revit. The list of edits is still short, and it stands on the work of RvtIO (MIT), rvt-rs (Apache-2.0) and reviter.
+- **What does not.** Creating elements is Revit's role. The one exception is a sanitary fixture placed by the walk, written into a Revit 2025 file: independent readers have checked it, Revit has not opened one yet. Rooms and some door data go through our overlay, because the write engine does not support those classes.
+- **Time and cost** come from our overlay, not from Revit: the files we checked held no construction schedule or cost.
+- **Licence and law.** Writing a Revit file needs the user's own licence; the legal basis for the interoperability work (US) and its limits are in the [Modeller guide](https://red1oon.github.io/BIMCompiler/ModellerGuide/). Revit and Autodesk are trademarks of Autodesk; this project is independent and not affiliated.
+
 **Full design** (fields, owners, validation ladder, the other tools as parents or consumers): [`prompts/RVT_FIELDSET.md`](https://github.com/red1oon/BIMCompiler/blob/master/prompts/RVT_FIELDSET.md).
 
 ---
