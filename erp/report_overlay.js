@@ -411,7 +411,7 @@
       .map(function (i) { return { name: i.name, printName: (i.printname != null && i.printname !== '') ? i.printname : i.name,
                                    column: col(i), type: i.printformattype, align: i.fieldalignmenttype || null,
                                    pageBreak: i.ispagebreak === 'Y', once: i.issuppressrepeats === 'Y',
-                                   barcode: i.barcodetype ? String(i.barcodetype) : null, barcodeText: i.isprintbarcodetext === 'Y' }; });   // Item 3c: LayoutEngine.createBarcodeElement / BarcodeElement
+                                   barcode: i.barcodetype ? String(i.barcodetype) : null, barcodeText: i.isprintbarcodetext === 'Y', maxWidth: Number(i.maxwidth) || 0, url: Number(i.ref) === 40 }; });   // Item 3c: LayoutEngine.createBarcodeElement / BarcodeElement
     var pItems = items.filter(function (i) { return i.printformattype === 'P' && i.isprinted === 'Y'; });
 
     var outRows = rows.map(function (r) {
@@ -615,11 +615,12 @@
     var al = function (f, head) { return !show ? '' : ' style="text-align:' + (f.align === 'T' ? 'right' : head ? 'center' : 'left') + '"'; };   // the item's own alignment (a format's report on a tab)
     function cell(f, v) {
       if (v == null || v === '') return '';
-      var sv = String(show && !f.barcode ? show(f, v) : v);
-      if (f.barcode === 'QRC') { var img = qrImg ? qrImg(sv) : null; if (!img) return e(sv); qr++;
-        return '<img alt="QR" data-qr="' + e(sv) + '" data-item="' + e(f.name) + '" src="' + e(img) + '" style="width:120px;height:120px;image-rendering:pixelated">' + (f.barcodeText ? '<div>' + e(sv) + '</div>' : ''); }
+      var sv = String(show && !f.barcode ? show(f, v) : v), px = f.maxWidth ? Math.round(f.maxWidth * 4 / 3) : 120;   // Max Width in points (BarcodeElement.calculateSize)
+      var link = function (h) { return f.url && /^https?:\/\//i.test(sv) ? '<a href="' + e(sv) + '" target="_blank" rel="noopener" style="display:inline-block">' + h + '</a>' : h; };   // display type URL: what legacy prints, and it can be pressed, on the screen and in the browser's PDF (W-SHEET-LINK)
+      if (f.barcode === 'QRC') { var img = qrImg ? qrImg(sv) : null; if (!img) return link(e(sv)); qr++;
+        return link('<img alt="QR" data-qr="' + e(sv) + '" data-item="' + e(f.name) + '" src="' + e(img) + '" style="width:' + px + 'px;height:' + px + 'px;image-rendering:pixelated">') + (f.barcodeText ? '<div>' + e(sv) + '</div>' : ''); }
       if (f.barcode) { bars++; return '<span data-barcode="' + e(f.barcode) + '" data-item="' + e(f.name) + '">' + e(sv) + '</span>'; }
-      return e(sv);
+      return link(e(sv));
     }
     var h = '', again = repeats(show);
     if (form) h = m.rows.map(function (r) {
@@ -646,7 +647,7 @@
     var html = printFormatHtml(m, qrImg, f.isform === 'Y', opts.show && function (x, v) { return opts.show(refs[x.column] || { columnName: x.column }, v); });
     return { format: f, formats: fmts.length, manifest: m, html: html, qr: m.qr, barcodes: m.barcodes };
   }
-  var CORE = { REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, functionLines: functionLines, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldPnL: foldPnL,
+  var CORE = { lowRows: _lcRows, REPORT_MAP: REPORT_MAP, contribHtml: contribHtml, tabFormats: tabFormats, foldTab: foldTab, functionLines: functionLines, printFormatHtml: printFormatHtml, scopeClient: scopeClient, foldReceipt: foldReceipt, foldVoucher: foldVoucher, foldPnL: foldPnL,
                foldStatement: foldStatement, foldPrint: foldPrint, resolveScope: resolveScope,
                amtExpr: amtExpr, signedBalance: signedBalance, round2: round2 };
   if (typeof module !== 'undefined' && module.exports) { module.exports = CORE; return; }
@@ -1157,7 +1158,11 @@
       '#reportPanel .rpmi{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:7px;font-size:12.5px}' +
       '#reportPanel .rpmi.on{color:#fbeaf7;font-weight:600}' +
       '#reportPanel .rpmi.off{color:#7a6076}' +
-      '#reportPanel .rpmact{font:10px/1 ui-monospace,monospace;color:#8a6f86;border:1px solid #3a2b38;border-radius:4px;padding:2px 4px;min-width:13px;text-align:center}';
+      '#reportPanel .rpmact{font:10px/1 ui-monospace,monospace;color:#8a6f86;border:1px solid #3a2b38;border-radius:4px;padding:2px 4px;min-width:13px;text-align:center}' +
+      // on paper: the report alone, whole, black on white (the window it stands in stays on the screen)
+      '@media print{html,body{height:auto!important;overflow:visible!important;background:#fff!important}body:has(>#reportPanel.open)>:not(#reportPanel){display:none!important}' +
+        '#reportPanel.open{position:static;width:auto;max-height:none;overflow:visible;border:0;box-shadow:none;padding:0;background:#fff}#reportPanel.open *{color:#000!important}' +
+        '#reportPanel .rpx,#reportPanel .rptab,#reportPanel .rppick{display:none}#reportPanel tr{break-inside:avoid}}';
     document.head.appendChild(css);
   }
 
@@ -1178,10 +1183,16 @@
   }
   // Item 3c: the Report button's host — the panel shows the folded tab; the panel's own ⎙ prints it (window.print). READ THE LOG: §REPORT_TAB table= format= rows= qr= barcodes=
   //   The title is legacy's ("Report: <format>", ReportCtl.preview -> the report's tab). opts: see foldTab; opts.count(n) = the words of the row count under it (ZkReportViewer.java:711-715). -> what was shown ({ format, manifest, html }) | null
+  // the paper of the format (AD_PrintPaper: its size, its way up, its margins in points; MPrintPaper.getMediaSize :190, getCPaper :267), for the browser's print
+  function pageOf(f, q) {
+    var p = CORE.lowRows(q('SELECT p.code, p.islandscape, p.margintop, p.marginright, p.marginbottom, p.marginleft FROM ad_printpaper p JOIN ad_printformat f ON f.ad_printpaper_id = p.ad_printpaper_id WHERE f.ad_printformat_id = ?', [f.ad_printformat_id]))[0]; if (!p) return '';
+    var size = ((/^(?:iso|na)-(a3|a4|a5|letter|legal)$/.exec(p.code) || [])[1] || '') + (p.islandscape === 'Y' ? ' landscape' : ' portrait');
+    return '<style>@page{size:' + size + ';margin:' + [p.margintop, p.marginright, p.marginbottom, p.marginleft].map(function (m) { return (Number(m) || 0) + 'pt'; }).join(' ') + '}</style>';
+  }
   function printTab(tableName, rows, q, opts) {
     var r = foldTab(tableName, rows, q, qrImg, opts);
     if (!r) { console.log('§REPORT_TAB none table=' + tableName + ' (no active AD_PrintFormat)'); return null; }
-    panel.innerHTML = '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + (opts && opts.said && opts.said.length ? '<div class=rpparams>' + opts.said.map(function (x) { return '<span data-para="' + esc(x.name) + '">' + esc(x.name) + ' = ' + esc(x.text) + '</span>'; }).join(' &middot; ') + '</div>' : '') + r.html + (opts && opts.count ? '<div class=rpcount>' + esc(opts.count(rows.length)) + '</div>' : '');
+    panel.innerHTML = pageOf(r.format, q) + '<span class=rpx title=close>✕</span><div class=rph><span class=rpglyph>⎙</span> Report: ' + esc(r.format.name) + ' <button class=rptab id=rp-tab-print style="margin-left:8px">⎙</button></div>' + (opts && opts.said && opts.said.length ? '<div class=rpparams>' + opts.said.map(function (x) { return '<span data-para="' + esc(x.name) + '">' + esc(x.name) + ' = ' + esc(x.text) + '</span>'; }).join(' &middot; ') + '</div>' : '') + r.html + (opts && opts.count ? '<div class=rpcount>' + esc(opts.count(rows.length)) + '</div>' : '');
     panel.className = 'open wide'; wirePicker();
     var pb = panel.querySelector('#rp-tab-print'); if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) {} });
     if (r.barcodes) console.log('§REPORT_BARCODE table=' + tableName + ' n=' + r.barcodes + ' not drawn (a 1-D barcode type: no encoder in the twin, written as text)');

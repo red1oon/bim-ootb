@@ -9,7 +9,7 @@ nothing. This index is the missing "go to definition".
 
 | | |
 |---|---:|
-| files scanned | 4627 |
+| files scanned | 4628 |
 | distinct fields | 2108 |
 | written only as `A.x`/`app.x` (invisible to an `APP.` grep) | 1853 |
 | read but never written (phantom) | 132 |
@@ -1770,7 +1770,7 @@ Each is a guard that can never be true, or a writer that was removed. Check befo
 | `APP.flythruSetScale` | `viewer/cpe_flythru_dims.js:48` *(as `A.`)* | 1 | 4 |
 | `APP.flythruShouldShow` | `viewer/cpe_flythru_dims.js:877` *(as `A.`)* | 1 | 1 |
 | `APP.focusElement` | `viewer/nf_panel_search.js:895` *(as `A.`)* | 1 | 52 |
-| `APP.focusedGuids` | `viewer/nf_panel_search.js:956` *(as `A.`)* | 4 | 13 |
+| `APP.focusedGuids` | `viewer/nf_panel_search.js:956` *(as `A.`)* | 4 | 14 |
 | `APP.foldRail` | `viewer/panels.js:2588` *(as `A.`)* | 1 | 3 |
 | `APP.freezePerfBuild` | `viewer/cpe_freeze_perf.js:71` *(as `A.`)* | 1 | 4 |
 | `APP.freezePerfCompositeOntoCanvas` | `viewer/cpe_freeze_perf.js:136` *(as `A.`)* | 1 | 3 |

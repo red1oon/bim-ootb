@@ -61,7 +61,22 @@
       ' (C_Project.BIM_ViewerURL "BIM Model", URL, read-only; rows from the legacy 2Pack ' + (D.packVersion || '?') + '; boot overlay, outside the team base hash)');
     return out;
   }
-  var API = { ensure: ensure, data: data, COLUMN: COL };
+  // THE ADDRESS of a line in its model (bim-compiler prompts/datacentre_cabling.md §B7.13; Witness: W-SHEET-LINK): one text for PostgreSQL and SQLite, as the day sheet's view prints it (ad_work_sheet_overlay.js). pj = c_project, p = m_product, ol = the order line. No '@' in it: Pack In reads one as a context variable (Env.parseContext).
+  // LINE_KEY(value, tag) -> SQL: what an order or project line stands for in the model, as ProjFold.elementsOf reads it: the product's Value (an IFC class), else a JSON list of one key that names ONE element by the line's text. The ERP's Zoom Across asks this too;
+  //   the address asks it with coded = true: the same rule, written as it stands in an address. One pass a text and no call around a call's result: the apps' SQLite takes 30 nested calls at the most ("parser stack overflow"; Node's takes hundreds), the deepest here is 18.
+  function swap(x, pairs) { return pairs.reduce(function (s, p) { return "replace(" + s + ", '" + p[0] + "', '" + p[1] + "')"; }, x); }
+  function hex(c) { return [c, '%' + c.charCodeAt(0).toString(16).toUpperCase()]; }
+  var ODD = ' #&+<>[]^{|}`'.split('').map(hex);   // what may not stand in an address as it is; the rest (and a letter outside ASCII, which the browser codes itself) may
+  function code(x) { return swap(x, [hex('%')].concat(ODD, [',', '$', '"', '\\'].map(hex))); }
+  function LINE_KEY(value, tag, coded) {
+    var j = function (x) { return swap(x, coded ? [hex('%'), ['\\', '%5C%5C'], ['"', '%5C%22'], ['\n', '%5Cn'], ['\t', '%5Ct']].concat(ODD) : [['\\', '\\\\'], ['"', '\\"'], ['\n', '\\n'], ['\t', '\\t']]); };
+    var t = coded ? ['%5B%22', '%5Cu001f', '%5Cu001f%22%5D'] : ['["', '\\u001f', '\\u001f"]'];
+    return "CASE WHEN lower(" + value + ") LIKE 'ifc%' OR COALESCE(" + tag + ", '') = '' THEN " + (coded ? code(value) : value) + " ELSE '" + t[0] + "' || " + j(value) + " || '" + t[1] + "' || " + j(tag) + " || '" + t[2] + "' END";
+  }
+  // an address holds 1,500 characters of element list at the most (_viewerUrl in idempiere.html); with more a class line has no address, for without the list the whole class would be lit
+  var LINE_URL = "CASE WHEN pj.bim_viewerurl LIKE '%db=%' AND COALESCE(pj.value, '') <> '' AND COALESCE(p.value, '') <> '' THEN pj.bim_viewerurl || '&bld=' || " + code('pj.value') + " || '&find=' || " + LINE_KEY('p.value', 'ol.description', true) +
+    " || CASE WHEN lower(p.value) NOT LIKE 'ifc%' AND COALESCE(ol.description, '') <> '' THEN '' WHEN COALESCE(pj.note, '') = '' OR pj.note LIKE '% %' THEN '' WHEN length(" + code('pj.note') + ") <= 1500 THEN '&within=' || " + code('pj.note') + " END END";
+  var API = { ensure: ensure, data: data, COLUMN: COL, LINE_KEY: LINE_KEY, LINE_URL: LINE_URL };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   global.AdBimLinkOverlay = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -52,7 +52,7 @@ const BREAKS = {   // a file of the page, its text, the replacement, the check t
   box: ['common/stated_length.js', 'root.__statedLengthOff !== true && _state(db).n > 0', 'false', 'metres on its lines'],
   price: ['viewer/rates.js', "IfcCableSegment:{rate:null,unit:'M'", "IfcCableSegment:{rate:78,unit:'M'", 'no price made up'],
   silent: ['viewer/proj_fold.js', "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit + (unpriced ? ' · rate not set' : '')", "(own ? pName : cls) + ' · ' + cnt + ' ea · per ' + unit", 'the line says it'],
-  lost: ['erp/idempiere.html', "k += '\\u001f' + d + '\\u001f'; named++;", '', 'C7 the project line', 1],
+  lost: ['erp/idempiere.html', "k = JSON.parse(k.replace(/\\r/g, '\\\\r'))[0]; named++;", "k = JSON.parse(k.replace(/\\r/g, '\\\\r'))[0].split('\\u001f')[0];", 'C7 the project line', 1],
   noorder: ['erp/idempiere.html', 'if (p || !oid) return p;', 'return p;', 'C7 the order line', 1] };
 
 // ── the person's hands and eyes ──

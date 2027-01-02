@@ -430,7 +430,7 @@
 
   // the ERP's modules for this browser's own data (§B7.11), loaded only when they are needed, in this order; the ?v= codes are kept by scripts/gen_manifest.js
   var OWN = { key: ['../erp/seed_key.js?v=cad9fe70'],
-    start: ['../erp/seed_patch.js?v=f4fc39bb', '../erp/tip_fold.js?v=f020abc1', '../erp/crud_core.js?v=1f037c8e', '../erp/kernel_ops.js?v=6b55d63b', '../erp/ledger_core.js?v=46e1ca86', '../erp/ad_bim_link_rows.js?v=d3c8a2e6', '../erp/ad_bim_link_overlay.js?v=7af8c0cb',
+    start: ['../erp/seed_patch.js?v=f4fc39bb', '../erp/tip_fold.js?v=f020abc1', '../erp/crud_core.js?v=1f037c8e', '../erp/kernel_ops.js?v=6b55d63b', '../erp/ledger_core.js?v=46e1ca86', '../erp/ad_bim_link_rows.js?v=d3c8a2e6', '../erp/ad_bim_link_overlay.js?v=fafaaeea',
       '../erp/bim_orders_overlay.js?v=320422ef', '../erp/ad_ddl_notnull.js?v=1ac81663', '../erp/ad_notnull_rows.js?v=6851c217', '../erp/ad_seed_equal_overlay.js?v=b4cc15ee', '../erp/ad_tenant_company_overlay.js?v=0d407e6e', '../erp/boot_overlays.js?v=941f23a2', '../erp/pipo_packin.js?v=1c155a53'] };
   async function ownModules(k) { for (var i = 0; i < OWN[k].length; i++) await loadScript(OWN[k][i]); }
   // the one line that says whose data is on the page
