@@ -136,5 +136,11 @@
     });
   }
 
-  global.PluginRelease = { open: open, close: close };
+  // the same console inside a pane of the page (the menu's Plugin Manager)
+  function mount(host) {
+    ensureCss(); close(); var el = document.createElement('div'); el.id = 'pr-osgi'; host.appendChild(el);
+    return workerVersion(navigator.serviceWorker && navigator.serviceWorker.controller).then(function (cur) { renderConsole(host, cur); console.log('§PLUGIN-RELEASE mounted'); });
+  }
+
+  global.PluginRelease = { open: open, close: close, mount: mount };
 })(typeof window !== 'undefined' ? window : this);

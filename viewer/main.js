@@ -240,7 +240,7 @@ async function initViewer() {
         // no-op if missing, but then every › ERP surface is inert).
         '../common/work_steps.js?v=130c4fb3',
         'erp_rest_push.js?v=601164eb',
-        'find_erp_push.js?v=1d331469',
+        'find_erp_push.js?v=624bb638',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)

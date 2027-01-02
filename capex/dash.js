@@ -296,6 +296,7 @@
     if (S.refocusTab) { S.refocusTab = false; var sel = root.querySelector('[role=tab][aria-selected=true]'); if (sel) sel.focus(); }
   }
 
+  function projLink(id, value) { return '<a class="open" href="#project/' + esc(id) + '" title="Open the project page">' + esc(value) + '</a>'; }   // a project's name, wherever the page lists projects
   function projectsTable(cols, rowFn, head) {
     var P = data().projects.filter(function (p) { return passes(p); });
     var v = $('view'); v.innerHTML = '';
@@ -311,12 +312,12 @@
   function projects() {
     projectsTable(['Value', 'Name', 'Org', 'Currency', 'Planned', 'Actual', 'Committed', 'Phase', 'BIM'], function (p) {
       var ph = (data().phaseRef || []).filter(function (r) { return r.C_Phase_ID == p.C_Phase_ID; })[0];
-      return '<tr data-project="' + p.C_Project_ID + '"><td>' + esc(p.Value) + '</td><td>' + esc(p.Name) + '</td><td>' + esc(orgName(p.AD_Org_ID)) + '</td><td data-cur="' + p.C_Currency_ID + '">' + esc(curInfo(p.C_Currency_ID).ISO_Code) + '</td><td class="n" data-col="PlannedAmt">' + amt(p, 'PlannedAmt') + '</td><td class="n">' + amt(p, 'ProjectBalanceAmt') + '</td><td class="n">' + amt(p, 'CommittedAmt') + '</td><td>' + (p.C_Phase_ID == null ? '' : esc(ph ? ph.Name : 'C_Phase#' + p.C_Phase_ID)) + '</td><td>' + bimLink(p) + '</td></tr>';
+      return '<tr data-project="' + p.C_Project_ID + '"><td>' + projLink(p.C_Project_ID, p.Value) + '</td><td>' + esc(p.Name) + '</td><td>' + esc(orgName(p.AD_Org_ID)) + '</td><td data-cur="' + p.C_Currency_ID + '">' + esc(curInfo(p.C_Currency_ID).ISO_Code) + '</td><td class="n" data-col="PlannedAmt">' + amt(p, 'PlannedAmt') + '</td><td class="n">' + amt(p, 'ProjectBalanceAmt') + '</td><td class="n">' + amt(p, 'CommittedAmt') + '</td><td>' + (p.C_Phase_ID == null ? '' : esc(ph ? ph.Name : 'C_Phase#' + p.C_Phase_ID)) + '</td><td>' + bimLink(p) + '</td></tr>';
     }, 'projects');
   }
   function budget() {
     projectsTable(['Value', 'Currency', 'Planned', 'Committed', 'Invoiced', 'Actual (ProjectBalanceAmt)'], function (p) {
-      return '<tr data-project="' + p.C_Project_ID + '"><td>' + esc(p.Value) + '</td><td>' + esc(curInfo(p.C_Currency_ID).ISO_Code) + '</td><td class="n">' + amt(p, 'PlannedAmt') + '</td><td class="n">' + amt(p, 'CommittedAmt') + '</td><td class="n">' + amt(p, 'InvoicedAmt') + '</td><td class="n">' + amt(p, 'ProjectBalanceAmt') + '</td></tr>';
+      return '<tr data-project="' + p.C_Project_ID + '"><td>' + projLink(p.C_Project_ID, p.Value) + '</td><td>' + esc(curInfo(p.C_Currency_ID).ISO_Code) + '</td><td class="n">' + amt(p, 'PlannedAmt') + '</td><td class="n">' + amt(p, 'CommittedAmt') + '</td><td class="n">' + amt(p, 'InvoicedAmt') + '</td><td class="n">' + amt(p, 'ProjectBalanceAmt') + '</td></tr>';
     }, 'budget');
   }
   // §5.51 (PROPOSED defaults, labelled): Procurement Risks and Handover. Every count opens the projects behind it (§5.49 keys).
@@ -362,10 +363,10 @@
   function openDrillRows(rows, label, key) {
     var d = $('drill'), f = function (v) { return v == null || v === '' ? '<span class="nodata">—</span>' : (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     // the row opens the record in the system the numbers came from: legacy -> its WebUI zoom (AdempiereWebUI.processParameters: Action=Zoom&TableName&Record_ID); twin -> the ERP Project window (130)
-    var link = function (r) { return esc(S.cur === 'legacy' ? legacyUi() + '?Action=Zoom&TableName=C_Project&Record_ID=' + r.id : CFG.erpUrl + '?window=130&record=' + r.id); }, page = function (r) { return esc('#project/' + r.id); };
+    var link = function (r) { return esc(S.cur === 'legacy' ? legacyUi() + '?Action=Zoom&TableName=C_Project&Record_ID=' + r.id : CFG.erpUrl + '?window=130&record=' + r.id); };
     d.innerHTML = '<div class="dhead"><b>' + esc(label) + '</b> <span class="dn" data-drill-n="' + rows.length + '">' + rows.length + ' project' + (rows.length === 1 ? '' : 's') + '</span><button type="button" id="drillClose" aria-label="Close">×</button></div>' +
       (rows.length ? '<table><thead><tr><th>Project</th><th>Cur</th><th>Approved</th><th>Spent</th><th>Due</th><th>Done</th><th>Health</th><th>Schedule</th><th>Budget</th></tr></thead><tbody>' +
-        rows.map(function (r) { return '<tr data-project="' + esc(r.id) + '"><td><a class="open" href="' + page(r) + '" title="Open the project page">' + esc(r.Value) + '</a> <a class="erp" href="' + link(r) + '" title="Open in the ERP (' + esc(S.cur) + ')" target="_blank" rel="noopener">ERP ↗</a><small>' + esc(r.Name || '') + '</small></td><td>' + esc(curInfo(r.cur).ISO_Code || r.cur) + '</td><td>' + f(r.planned) + '</td><td>' + f(r.spent) + '</td><td>' + f(r.due) + '</td><td>' + f(r.done) + '</td><td>' + esc(r.health || '') + '</td><td>' + esc(r.schedule || '') + '</td><td>' + esc(r.budget || '') + '</td></tr>'; }).join('') + '</tbody></table>'
+        rows.map(function (r) { return '<tr data-project="' + esc(r.id) + '"><td>' + projLink(r.id, r.Value) + ' <a class="erp" href="' + link(r) + '" title="Open in the ERP (' + esc(S.cur) + ')" target="_blank" rel="noopener">ERP ↗</a><small>' + esc(r.Name || '') + '</small></td><td>' + esc(curInfo(r.cur).ISO_Code || r.cur) + '</td><td>' + f(r.planned) + '</td><td>' + f(r.spent) + '</td><td>' + f(r.due) + '</td><td>' + f(r.done) + '</td><td>' + esc(r.health || '') + '</td><td>' + esc(r.schedule || '') + '</td><td>' + esc(r.budget || '') + '</td></tr>'; }).join('') + '</tbody></table>'
         : '<div class="nodata">no project in this bucket</div>');
     d.hidden = false; d.setAttribute('data-key', key);
     $('drillClose').onclick = function () { d.hidden = true; };

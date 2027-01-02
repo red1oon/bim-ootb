@@ -531,7 +531,9 @@
         try {
           if (r.projectId != null) {
             var _cur = db.exec("SELECT Note FROM C_Project WHERE C_Project_ID=?", [r.projectId]);
-            var _lb = _linkBackStore((_cur.length && _cur[0].values[0][0]) ? String(_cur[0].values[0][0]) : '', set);
+            var _was = (_cur.length && _cur[0].values[0][0]) ? String(_cur[0].values[0][0]) : '';
+            // a project of elements that state their steps: every line names its own element (proj_fold.js lineKey), so the Note is left to a person; the ids an earlier push put there go (W-WORK-STEPS S18)
+            var _lb = !basis.own ? _linkBackStore(_was, set) : { note: linkBackSet(_was).some(function (g) { return set.has(g); }) ? null : _was || null, count: 0 };
             DictSave.update(db, 'C_Project', { Note: _lb.note }, { C_Project_ID: r.projectId });
             console.log('[RP-C] §ZOOM_LINKBACK_STORE project=' + r.projectId + ' guids=' + _lb.count);
             var _link = _viewerLink(D.viewerLocation || global.location, A.DB_URL), _had = null;
