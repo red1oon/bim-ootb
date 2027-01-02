@@ -111,6 +111,9 @@ const ok = (c, m) => { if (!c) { fails++; console.log('  ✗ FAIL: ' + m); } els
   ok(pC.idmpTax === pB.idmpTax, 'c_invoicetax count unchanged — no tax doubling (PK dedup + guard)');
 
   // ── Phase D: the accounting view lights up — frozen fold derives the banded invoice to the cent ──
+  // signed in to the tenant: the poster books in the schemas of the signed-in client (model_post.js schemas), and with nobody signed in it books nothing, GardenWorld's invoice 100 included
+  await page.goto(base + '?login=1300101', { waitUntil: 'networkidle' });   // by id: GardenWorld has a GardenAdmin too
+  await page.waitForFunction(() => window.APP && Number(window.APP.clientId) === 13, null, { timeout: 15000 });
   const cov = await page.evaluate(([t, i]) => {
     if (!window.ModelPost || !window.ModelLayer || !(window.__crud && window.__crud.withModelTrx)) return { err: 'model-layer-not-loaded' };
     try {   // §POSTING-PARITY 5d: the REAL poster's preview (ModelPost.previewFacts on a never-committed Trx) - the doc_poster fold is retired
