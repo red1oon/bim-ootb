@@ -7,6 +7,7 @@
   {"file": "common/help/tests/witness_help_book.js", "cwd": "common/help/tests", "seconds": 188},
   {"file": "erp/tests/witness_ledger_memory.js", "cwd": "erp/tests", "seconds": 208},
   {"file": "erp/tests/witness_lf_toolbarfeat.js", "cwd": "erp/tests", "seconds": 1412},
+  {"file": "erp/tests/witness_log_file.js", "cwd": "erp/tests", "seconds": 383},
   {"file": "erp/tests/witness_ordertype_ctx.js", "cwd": "erp/tests", "seconds": 151},
   {"file": "erp/tests/witness_period_status.js", "cwd": "erp", "seconds": 152},
   {"file": "erp/tests/witness_save_refused_says_so.js", "cwd": "erp/tests", "seconds": 432},

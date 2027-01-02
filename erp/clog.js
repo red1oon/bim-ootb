@@ -10,6 +10,9 @@
 //                (isAddLogRecordToContext), the last LOG_SIZE=100 records and ERROR_SIZE=20 SEVERE, a history of each SEVERE; getColumnNames / getLogData / getRecords / resetBuffer.
 //                NOT done: the System Issue row a SEVERE becomes when issue reporting is on (MIssue.create, CLogErrorBuffer.java:213) - SQL_DOCTOR.md D12-Q2, open.
 //   Console      CLogConsole + CLogFormatter.format: "hh:mm:ss.SSS===========> Class.method: message" for SEVERE, "----------->" for WARNING, spaces for the rest; never a § line.
+//   File         CLogFile (CLogFile.java; §D12.5, Witness W-LOG-FILE, erp/tests/witness_log_file.js): the log of ONE sign-in, kernel_erp_<yyyy-MM-dd>_<i>.log, in this browser's own storage (IndexedDB
+//                'kernel_erp_log'; never the ERP's op-log, never synced). Every record that passes the root level; opened at the first record. Help > About > Errors > iDempiere Log lists and downloads them.
+//                The twin's own addition: at Trace Level FINE or finer the § lines go to the FILE too, each a FINE record of the module that printed it; the console keeps them byte for byte.
 //   Context      (§D12.2 U1) setContextProvider(fn): each record keeps rec.ctx = fn() ({AD_Window_ID, tableName, Record_ID, opTip}); not a column (L&F unchanged), read by U2 / U3.
 //   Source       record.sourceMethodName from logp(level, cls, method, msg) (java.util.logging.Logger.logp), else the JS caller's frame name.
 (function (global) {
@@ -39,8 +42,10 @@
   function memStore() { var m = {}; return { getItem: function (k) { return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null; }, setItem: function (k, v) { m[k] = String(v); } }; }
   function pageStore() { try { if (global.localStorage && typeof global.localStorage.getItem === 'function') return global.localStorage; } catch (e) { /* storage blocked */ } return null; }
   function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+  // java.sql.Timestamp's digits, local time, always three of a second: yyyy-MM-dd hh:mm:ss.SSS
+  function stamp(ms) { var d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2) + ' ' + pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2) + '.' + pad(d.getMilliseconds(), 3); }
   function callerName(depth) {                                                                                     // the JS frame that called the logger (java.util.logging infers the source the same way)
-    var st = String((new Error()).stack || '').split('\n'), line = st[depth] || '', m = /at (?:new )?([^\s(]+) \(/.exec(line) || /^([^@\s]+)@/.exec(line);
+    var st = String((new Error()).stack || '').split('\n'), line = st[/@/.test(st[0]) ? depth - 1 : depth] || '', m = /at (?:new )?([^\s(]+) \(/.exec(line) || /^([^@\s]+)@/.exec(line);
     if (!m) return null;
     var n = m[1].split('.'); n = n[n.length - 1];
     return n && n !== '<anonymous>' && n !== 'Object' ? n : null;
@@ -48,6 +53,7 @@
 
   // create(opts) - one logging system (legacy has ONE per JVM; the witness makes fresh ones over the same storage to prove the level is read back, L8).
   //   opts.storage (getItem/setItem; default localStorage, else memory) · opts.now() epoch ms for the record time (default the host clock: a log stamp is not book data) · opts.out(line) console writer
+  //   opts.indexedDB where the log files are kept (default the page's; none in node: no file) · opts.tap the § lines at FINE (the page's one logger)
   //   opts.mutant 'nogate' | 'invert' | 'noclamp' (witness only, CLOG_MUTANTS)
   function create(opts) {
     opts = opts || {};
@@ -73,7 +79,7 @@
       getParameters: function (record) { return (record.parameters || []).map(String).join(', '); },              // :234-248
       getExceptionTrace: function (record) { var t = record.thrown; if (t == null) return null; return String((t && t.stack) || t); },
       format: function (record) {                                                                                  // :95-144 (the short time, the level marker, Class.method: message (params))
-        var d = new Date(record.millis), ts = pad(d.getHours(), 2) + ':' + pad(d.getMinutes(), 2) + ':' + pad(d.getSeconds(), 2) + '.' + pad(d.getMilliseconds(), 3), lv = record.level, sp;
+        var ts = stamp(record.millis).slice(11), lv = record.level, sp;
         if (lv === LV.SEVERE) sp = '===========> '; else if (lv === LV.WARNING) sp = '-----------> ';
         else sp = '                          '.substring(0, lv === LV.INFO ? 1 : lv === LV.CONFIG ? 3 : lv === LV.FINE ? 5 : lv === LV.FINER ? 7 : lv === LV.FINEST ? 9 : 11);
         var p = CLogFormatter.getParameters(record), t = CLogFormatter.getExceptionTrace(record);
@@ -143,14 +149,75 @@
     function stackOf(thrown) {
       var st = String((thrown && thrown.stack) || (new Error()).stack || ''), out = [];
       st.split('\n').forEach(function (ln) {
-        var m = /at\s+(?:async\s+)?(?:(.+?)\s+\()?((?:https?:\/\/[^\s)]+?|\/[^\s):]+)):(\d+):\d+\)?\s*$/.exec(ln); if (!m) return;
+        var m = /at\s+(?:async\s+)?(?:(.+?)\s+\()?((?:https?:\/\/[^\s)]+?|\/[^\s):]+)):(\d+):\d+\)?\s*$/.exec(ln) || /^([^@]*)@((?:https?:\/\/|\/).+?):(\d+):\d+$/.exec(ln); if (!m) return;   // the second: Firefox
         var file = m[2].replace(/^https?:\/\/[^/]+\//, '').replace(/[?#].*$/, ''); if (/clog\.js$/.test(file)) return;
         out.push({ fn: m[1] || '', file: file, line: +m[3] });
       });
       return out.slice(0, 16);
     }
     var CLogConsole = { level: LV.ALL, publish: function (record) { if (passes(record.level, CLogConsole.level)) out(CLogFormatter.format(record).replace(/\n$/, '')); } };   // console.log adds its own line end
-    var HANDLERS = [CLogConsole, CLogErrorBuffer, RuntimeCollector];
+
+    // ── CLogFile ── (CLogFile.java) the third of legacy's handlers, its own level ALL (:95): what passes the root level is in the file. §D12.5 (bim-compiler prompts/SQL_DOCTOR.md)
+    //   Kept: KEEP_DAYS = legacy's own Delete Trace Logs process (DeleteTraceLogs.java; AD_Process 200156, KeepLogDays default 7); the two sizes are the twin's (a browser's storage is not
+    //   a server's disk). Measured: the trade cycle of the ERP course's lessons 2 to 6 writes 0 bytes at WARNING (nothing refused) and 7.6 MB at FINE; so a file holds one whole cycle and the folder about six.
+    var idb = opts.indexedDB !== undefined ? opts.indexedDB : (typeof window !== 'undefined' ? window.indexedDB : null), LOG_DB = 'kernel_erp_log', KEEP_DAYS = 7, KEEP_BYTES = 50 << 20, FILE_BYTES = 10 << 20;
+    var cur = fresh(), chain = Promise.resolve(), dbp = null, told = false;
+    function fresh() { return { name: null, date: null, text: '', records: 0, head: false }; }
+    function openLog() {   // at the first record, never before
+      return dbp || (dbp = new Promise(function (ok, no) {
+        var rq = idb.open(LOG_DB, 1); rq.onupgradeneeded = function () { rq.result.createObjectStore('file', { keyPath: 'name' }); rq.result.createObjectStore('part'); }; rq.onsuccess = function () { ok(rq.result); }; rq.onerror = function () { no(rq.error); };
+        if (global.addEventListener) global.addEventListener('pagehide', function () { CLogFile.flush(); });
+      }));
+    }
+    function createFile(taken, millis) {   // :139-168 the date, then the first free number of 0 to 99; else the date and the time
+      for (var i = 0, d = stamp(millis).slice(0, 10), n; i < 100; i++) if (taken.indexOf(n = 'kernel_erp_' + d + '_' + i + '.log') < 0) return n;
+      return 'kernel_erp_' + stamp(millis).slice(0, 19).replace(/[ :]/g, '-') + '.log';
+    }
+    function partsOf(name) { return global.IDBKeyRange.bound([name], [name, []]); }
+    function append(f) {
+      var t = f.text; if (!t) return null; f.text = '';
+      return openLog().then(function (db) { return new Promise(function (ok, no) {
+        var tx = db.transaction(['file', 'part'], 'readwrite'), F = tx.objectStore('file'), P = tx.objectStore('part'), me = null;
+        tx.oncomplete = function () { f.name = me.name; if (me.size > FILE_BYTES && cur === f) CLogFile.rotateLog(); ok(); }; tx.onabort = function () { no(tx.error); };
+        F.getAll().onsuccess = function (e) {
+          var all = e.target.result, ms = now(), total = 0; me = all.filter(function (x) { return x.name === f.name; })[0];
+          if (!me) me = { name: f.name || createFile(all.map(function (x) { return x.name; }), ms), size: 0, parts: 0 };
+          me.size += new Blob([t]).size; me.parts++; me.last = ms; F.put(me); P.put(t, [me.name, me.parts]); total = me.size;
+          all.filter(function (x) { return x.name !== me.name; }).sort(function (a, b) { return b.last - a.last; }).forEach(function (x) { total += x.size; if (total > KEEP_BYTES || ms - x.last > KEEP_DAYS * 864e5) { F.delete(x.name); P.delete(partsOf(x.name)); } });
+        };
+      }); });
+    }
+    function readLog(store, how) { return CLogFile.flush().then(openLog).then(function (db) { return new Promise(function (ok, no) { var rq = how(db.transaction(store).objectStore(store)); rq.onsuccess = function () { ok(rq.result); }; rq.onerror = function () { no(rq.error); }; }); }); }
+    var CLogFile = {
+      KEEP_DAYS: KEEP_DAYS, KEEP_BYTES: KEEP_BYTES, FILE_BYTES: FILE_BYTES,
+      publish: function (record) {                                                                                 // :297-330
+        if (!idb) return;
+        var day = stamp(record.millis).slice(0, 10); if (cur.date && cur.date !== day) CLogFile.rotateLog(); cur.date = day;   // rotateLog(time) :214-220
+        if (!cur.head) { cur.head = true; cur.text += '*** ' + stamp(now()).replace(/0{1,2}$/, '') + ' idempiere Log (CLogFile) ***\n'; }   // CLogFormatter.getHead
+        cur.text += CLogFormatter.format(record); cur.records++;
+        if (record.level === LV.SEVERE || record.level === LV.WARNING || record.level === LV.OFF || cur.records % 10 === 0) CLogFile.flush();   // :325-330
+      },
+      flush: function () { var f = cur; chain = chain.then(function () { return append(f); }).catch(function (e) { if (!told) { told = true; console.warn('CLogFile: ' + ((e && e.message) || e)); } }); return chain; },   // Handler.reportError
+      rotateLog: function () { if (cur.text) CLogFile.flush(); cur = fresh(); },                                    // :226-229; the page calls it at each sign-in
+      getFileName: function () { return cur.name || ''; },
+      getLogDirectory: function () { return 'IndexedDB ' + LOG_DB; },
+      listFiles: function () { return readLog('file', function (s) { return s.getAll(); }); },                      // by name, as Arrays.sort(files) (FolderBrowser.java:163)
+      read: function (name) { return readLog('part', function (s) { return s.getAll(partsOf(name)); }).then(function (p) { return p.join(''); }); }
+    };
+    // the § lines at FINE or finer: the console method is wrapped only while the level asks for it, and prints first, untouched
+    var tapped = null;
+    function tapLines() {
+      var on = !!(opts.tap && idb) && root.value <= LV.FINE.value; if (on === !!tapped) return; var was = tapped; tapped = on ? {} : null;
+      ['log', 'warn', 'error'].forEach(function (k) {
+        if (!on) { if (console[k] === was[k].mine) console[k] = was[k].plain; return; }
+        var plain = console[k], mine = function () { plain.apply(console, arguments); if (tapped && typeof arguments[0] === 'string' && arguments[0].charAt(0) === '§') lineToFile(arguments); }; tapped[k] = { plain: plain, mine: mine }; console[k] = mine;
+      });
+    }
+    function lineToFile(args) {
+      var at = stackOf()[0] || { file: 'console', fn: '' }, mod = at.file.replace(/^.*\//, '').replace(/\.\w+$/, ''), fn = at.fn.replace(/[/<]+$/, '').split(/[./]/).pop();
+      CLogFile.publish({ level: LV.FINE, loggerName: mod, sourceClassName: mod, sourceMethodName: fn && fn !== '<anonymous>' ? fn : null, message: Array.prototype.map.call(args, String).join(' '), millis: now(), parameters: null, thrown: Array.prototype.filter.call(args, function (a) { return a instanceof Error; })[0] || null });
+    }
+    var HANDLERS = [CLogConsole, CLogErrorBuffer, RuntimeCollector, CLogFile];
 
     // ── CLogMgt ──
     var CLogMgt = {
@@ -167,7 +234,7 @@
       setLevel: function (a, b) {
         if (arguments.length >= 2 && a) { var l1 = toLevel(b); if (l1 == null) return; CLogger.getCLogger(String(a)).setLevel(l1); return; }
         var l = toLevel(arguments.length >= 2 ? b : a); if (l == null) return;
-        root = l; Object.keys(loggers).forEach(function (k) { loggers[k].level = null; });
+        root = l; Object.keys(loggers).forEach(function (k) { loggers[k].level = null; }); tapLines();
       },
       // saveLevel - AboutWindow.setTraceLevel :590-597: CLogMgt.setLevel + Ini.setProperty(P_TRACELEVEL) + Ini.saveProperties
       saveLevel: function (level) { CLogMgt.setLevel(level); try { store.setItem(KEY, root.getName()); } catch (e) { /* storage blocked: the level holds for this page */ } return root; },
@@ -246,10 +313,11 @@
     CLogger.getRootCause = function (t) { var c = t; while (c && c.cause && c.cause !== c) c = c.cause; return c; };
 
     function setContextProvider(fn) { ctxProvider = typeof fn === 'function' ? fn : null; }
-    return { setContextProvider: setContextProvider, RuntimeCollector: RuntimeCollector, stackOf: stackOf, Level: LV, LEVELS: LEVELS, CLogMgt: CLogMgt, CLogger: CLogger, CLogErrorBuffer: CLogErrorBuffer, CLogFormatter: CLogFormatter, ValueNamePair: ValueNamePair, toLevel: toLevel, create: create };
+    tapLines();
+    return { CLogFile: CLogFile, setContextProvider: setContextProvider, RuntimeCollector: RuntimeCollector, stackOf: stackOf, Level: LV, LEVELS: LEVELS, CLogMgt: CLogMgt, CLogger: CLogger, CLogErrorBuffer: CLogErrorBuffer, CLogFormatter: CLogFormatter, ValueNamePair: ValueNamePair, toLevel: toLevel, create: create };
   }
 
-  var CLog = create();
+  var CLog = create({ tap: true });
   if (typeof module !== 'undefined' && module.exports) module.exports = CLog;
   else global.CLog = CLog;
 })(typeof window !== 'undefined' ? window : globalThis);
