@@ -4,6 +4,13 @@ All notable, user-facing changes are batched here by [release-please](https://gi
 from our conventional-commit prefixes (`feat` → minor, `fix`/`docs` → patch, `feat!`/`BREAKING CHANGE` → major).
 The per-deploy build id (`erp/sw.js` `CACHE_VERSION` = `vNNN`) is separate — a cache-bust id, not a release.
 
+## [1.99.6](https://github.com/red1oon/bim-ootb/compare/v1.99.5...v1.99.6) (2027-01-02)
+
+
+### 📝 Documentation
+
+* README: Beta progress (18 of 23) and a signed customer using 2D/DXF-to-BIM with the CAPEX UAT guide ([#4521](https://github.com/red1oon/bim-ootb/issues/4521)) ([41a602b](https://github.com/red1oon/bim-ootb/commit/41a602b9563fcfeed99de4b181ec211c3004fc39))
+
 ## [1.99.5](https://github.com/red1oon/bim-ootb/compare/v1.99.4...v1.99.5) (2026-12-27)
 
 
