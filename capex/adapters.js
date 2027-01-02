@@ -14,6 +14,8 @@
     wf:         { table: 'AD_WF_Activity', cols: ['AD_WF_Activity_ID', 'WFState', 'Processed'] },
     orders:     { table: 'C_Order',        cols: ['C_Order_ID', 'C_Project_ID', 'GrandTotal', 'C_Currency_ID', 'IsSOTrx', 'DocStatus'] },   // §5.38 Q4 (optional entity)
     orderlines: { table: 'C_OrderLine',    cols: ['C_OrderLine_ID', 'C_Order_ID', 'M_Product_ID', 'Description', 'QtyDelivered', 'PriceActual', 'LineNetAmt'] },   // §WORK-RECEIVED (optional entity)
+    requests:   { table: 'R_Request',      cols: ['R_Request_ID', 'DocumentNo', 'Summary', 'C_Project_ID', 'C_Order_ID', 'AD_Table_ID', 'Record_ID', 'R_Status_ID', 'DateStartPlan', 'DateCompletePlan', 'Processed'] },   // §WORK-STATE (optional entities)
+    reqstatus:  { table: 'R_Status',       cols: ['R_Status_ID', 'Name', 'IsClosed'] },
     issues:     { table: 'C_ProjectIssue', cols: ['C_ProjectIssue_ID', 'C_Project_ID', 'Processed'] },
     receipts:   { table: 'M_InOut',        cols: ['M_InOut_ID', 'C_Project_ID', 'C_Order_ID', 'IsSOTrx', 'DocStatus', 'MovementDate'] },   // §5.59 supply-chain drill (optional entities)
     vinvoices:  { table: 'C_Invoice',      cols: ['C_Invoice_ID', 'C_Project_ID', 'C_Order_ID', 'GrandTotal', 'C_Currency_ID', 'IsSOTrx', 'DocStatus'] },
@@ -25,7 +27,7 @@
     clientinfo:  { table: 'AD_ClientInfo',    cols: ['AD_Client_ID', 'C_AcctSchema1_ID'] },
     bimdocs:    { table: 'BIM_Document',   cols: ['BIM_Document_ID', 'C_Project_ID', 'C_ProjectPhase_ID', 'C_ProjectTask_ID', 'DeliverableNo', 'Revision', 'DocStatus', 'IsActive', 'Name', 'Discipline', 'HoursBudget'] }   // §5.36B: the BIM Document plugin's table; absent = unavailable = "not installed"
   };
-  var ENTITIES = Object.keys(COLS), OPTIONAL = ['rates', 'convtypes', 'acctschemas', 'clientinfo', 'bimdocs', 'orders', 'orderlines', 'issues', 'receipts', 'vinvoices', 'payments', 'pacalc'];   // OPTIONAL: an entity a server may legitimately lack (a plugin's table): unavailable there is the honest state, not a defect
+  var ENTITIES = Object.keys(COLS), OPTIONAL = ['rates', 'convtypes', 'acctschemas', 'clientinfo', 'bimdocs', 'orders', 'orderlines', 'requests', 'reqstatus', 'issues', 'receipts', 'vinvoices', 'payments', 'pacalc'];   // OPTIONAL: an entity a server may legitimately lack (a plugin's table): unavailable there is the honest state, not a defect
 
   // ── Source A ──
   // §LOGIN-CLIENT (prompts/CAPEX_DASHBOARD.md): meta.client = the login's client -> every table with AD_Client_ID is read for (0, client), as legacy's WS reads
@@ -109,7 +111,7 @@
 
   // ── Source B ──
   var PATH = '/ADInterface/services/rest/model_adservice/query_data';
-  var LEGACY_TYPES = { projects: 'QueryCProject', orgs: 'QueryADOrg', phases: 'QueryCProjectPhase', tasks: 'QueryCProjectTask', lines: 'QueryCProjectLine', phaseRef: 'QueryCPhase', currencies: 'QueryCCurrency', wf: 'QueryADWFActivity', bimdocs: 'QueryBIMDocument', orders: 'QueryCOrder', orderlines: 'QueryCOrderLine', issues: 'QueryCProjectIssue', receipts: 'QueryMInOut', vinvoices: 'QueryCInvoice', payments: 'QueryCPayment', pacalc: 'QueryPAMeasureCalc', rates: 'QueryCConversionRate', convtypes: 'QueryCConversionType', acctschemas: 'QueryCAcctSchema', clientinfo: 'QueryADClientInfo' };
+  var LEGACY_TYPES = { projects: 'QueryCProject', orgs: 'QueryADOrg', phases: 'QueryCProjectPhase', tasks: 'QueryCProjectTask', lines: 'QueryCProjectLine', phaseRef: 'QueryCPhase', currencies: 'QueryCCurrency', wf: 'QueryADWFActivity', bimdocs: 'QueryBIMDocument', orders: 'QueryCOrder', orderlines: 'QueryCOrderLine', requests: 'QueryRRequest', reqstatus: 'QueryRStatus', issues: 'QueryCProjectIssue', receipts: 'QueryMInOut', vinvoices: 'QueryCInvoice', payments: 'QueryCPayment', pacalc: 'QueryPAMeasureCalc', rates: 'QueryCConversionRate', convtypes: 'QueryCConversionType', acctschemas: 'QueryCAcctSchema', clientinfo: 'QueryADClientInfo' };
   function parseRows(j) {                    // identical wire handling to scripts/bridge/ad_client.js rows()/query()
     var w = j.WindowTabData; if (!w) return [];
     if (w.Error) throw new Error('§AD_ERROR ' + w.Error);

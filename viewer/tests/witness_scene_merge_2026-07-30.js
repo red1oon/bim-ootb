@@ -104,6 +104,7 @@ async function openFile(page, filePath) {
   const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=4096'] });
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await ctx.newPage();
+  await require('../../witness_kit/no_drawing.js').noDrawing(page);   // it judges what stands in the page, not the picture; drawing the Clinic in software took longer than any limit
   const cons = [];
   page.on('console', m => cons.push(m.text()));
   page.on('pageerror', e => cons.push('PAGEERROR ' + e.message));

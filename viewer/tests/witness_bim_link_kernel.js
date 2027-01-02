@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 // ⚠ DO NOT REMOVE — W-BIM-LINK-KERNEL. Spec: bim-compiler prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md §8.10 items 2, 4, 5 (owner 2026-11-26: "no red pill, just link back").
 // THE ISSUE it proves or disproves: "a project pushed from the Viewer into the Kernel ERP links back to its model the same way legacy does" — the push stores C_Project.BIM_ViewerURL =
-//   <this Viewer's origin+path>?db=<A.DB_URL>; the Project window shows it as legacy's URL field (text read-only + an <a target=_blank> whose href is the value), right after Description;
+//   <this Viewer's origin+path>?dbhash=<the SHA-256 of the file that was opened, worked out here>&dbname=<its plain name> (a model of a file has no web address; W-MODEL-IDENTITY); the Project window shows it as legacy's URL field (text read-only + an <a target=_blank> whose href is the value), right after Description;
 //   the red pill no longer offers the BIM Viewer for a project; the link opens the Viewer on that db.
 // Real paths only: the blank Viewer, Ctrl+O on the Shed's db (a file chooser stands in for the OS dialog), Find > Level 1, > ERP (no legacy target: Kernel only), then erp/idempiere.html in the
 //   SAME browser (its BIM overlay reads the Viewer's OPFS store), the link clicked. Falsifier in the same run: ERP_BREAK=nourl (display type 40 not mapped) -> the URL-editor check must FAIL.
@@ -66,7 +66,7 @@ const FIELD = () => {
     S('§BIM_LINK_K2 ' + (pushed || 'no §BIM_LINK_STORE line'));
     const legacyLine = lines.find(l => /§PROJ_PUSH_LEGACY skip=/.test(l)) || '';
     const dbUrl = await pg.evaluate(() => window.APP.DB_URL), origin = await pg.evaluate(() => location.origin + location.pathname);
-    const expect = origin + '?db=' + encodeURIComponent(dbUrl), m = /§BIM_LINK_STORE project=(\d+) written url=(\S+)/.exec(pushed || ''), pid = m ? Number(m[1]) : null, stored = m ? m[2] : null;
+    const expect = origin + '?dbhash=' + require('crypto').createHash('sha256').update(fs.readFileSync(SHED)).digest('hex') + '&dbname=' + encodeURIComponent(path.basename(SHED)), m = /§BIM_LINK_STORE project=(\d+) written url=(\S+)/.exec(pushed || ''), pid = m ? Number(m[1]) : null, stored = m ? m[2] : null;
     check('K2.store', stored === expect, 'stored=' + stored + ' expected=' + expect + ' (A.DB_URL=' + dbUrl + ')');
     check('K2.kernel-only', /skip=no-target/.test(legacyLine), 'the push stayed in the Kernel: ' + (legacyLine || 'no §PROJ_PUSH_LEGACY line'));
     const plan = await pg.evaluate(async (v) => { const st = await window.ProjOrderState.shared(window.APP._SQL || window.SQL || window._SQL_CACHED, () => window.APP.cachedFetch('../erp/ad_seed.db'), 'witness'); const p = window.ErpPushPlan.planFromDb(st.db, v); return p.plan ? (p.plan.fields.find(f => f.column === 'BIM_ViewerURL') || {}).val || null : null; }, await pg.evaluate(() => window.APP.activeBuilding)).catch(e => 'ERR ' + e.message);
@@ -91,10 +91,10 @@ const FIELD = () => {
     // K5 the link opens the Viewer on that db, in a new tab
     const before = new Set(br.targets()); await ep.click('#idmp-inline-mount a[data-url-open="bim_viewerurl"]');
     let np = null; for (let i = 0; i < 60 && !np; i++) { const t = br.targets().find(x => !before.has(x) && x.type() === 'page'); if (t) np = await t.page(); else await sleep(500); }
-    if (np) { np.on('console', m => lines.push(m.text().slice(0, 800))); await np.waitForFunction('window.APP && typeof window.APP.DB_URL === "string"', { timeout: 180000 }).catch(() => {}); }
+    if (np) { np.on('console', m => lines.push(m.text().slice(0, 800))); await np.waitForFunction(u => window.APP && window.APP.DB_URL === u, { timeout: 180000 }, dbUrl).catch(() => {}); }
     const opened = np ? { url: np.url(), db: await np.evaluate(() => window.APP && window.APP.DB_URL).catch(() => null) } : null;
     const reopened = np ? await until(np, () => { const t = window.APP && window.APP.status ? window.APP.status.textContent : ''; return /DONE/.test(t) ? t : null; }, 240000) : null;
-    check('K5.opens', !!opened && opened.url === stored && opened.db === dbUrl, 'a click on the button opened a NEW tab at the link, its Viewer db == the pushed db: ' + JSON.stringify(opened));
+    check('K5.opens', !!opened && (opened.url + '&').startsWith(stored + '&') && opened.db === dbUrl, 'a click on the button opened a NEW tab at the link, its Viewer db == the pushed db: ' + JSON.stringify(opened));
     S('§BIM_LINK_K5 reopened status="' + String(reopened || 'not DONE').slice(0, 80) + '" (same browser: the Ctrl+O copy is in this browser\'s storage)');
     // K6 falsifier: display type 40 not mapped -> the same window shows a plain text box, no button -> the K3.button rule must fail
     const fp = await page(); await fp.evaluateOnNewDocument(() => { window.ERP_BREAK = 'nourl'; });
@@ -108,7 +108,7 @@ const FIELD = () => {
       const fl = q("SELECT f.isreadonly, f.seqno, f.ad_field_uu, f.ad_tab_id, (SELECT c2.columnname FROM ad_field f2 JOIN ad_column c2 ON c2.ad_column_id=f2.ad_column_id WHERE f2.ad_tab_id=f.ad_tab_id AND f2.isdisplayed='Y' AND f2.seqno<f.seqno ORDER BY f2.seqno DESC LIMIT 1) FROM ad_field f JOIN ad_column c ON c.ad_column_id=f.ad_column_id WHERE lower(c.columnname)='bim_viewerurl'");
       const tb = q("SELECT isactive FROM ad_tab WHERE ad_tab_uu='b1a00100-0001-4000-8000-000000000001'");
       return { column: c && c[0], reference: c && c[1], length: c && c[2], columnUU: c && c[3], element: c && c[4], elementUU: c && c[5], readonly: fl && fl[0], seqno: fl && fl[1], fieldUU: fl && fl[2], tab: fl && fl[3], after: fl && fl[4], bimTabActive: tb && tb[0] }; });
-    const twin = Object.assign({ side: 'kernel', value: stored, valueShape: /^https?:\/\/[^?]+\/viewer\/viewer\.html\?db=[^&]+$/.test(stored || '') ? '<origin>/<path>/viewer.html?db=<enc db>' : 'OTHER', db: dbUrl, renderer: f && { readonly: f.disabled, button: f.hasButton, target: f.target, hrefIsValue: f.href === stored } }, dict);
+    const twin = Object.assign({ side: 'kernel', value: stored, valueShape: /^https?:\/\/[^?]+\/viewer\/viewer\.html\?dbhash=[0-9a-f]{64}&dbname=[^&]+$/.test(stored || '') ? '<origin>/<path>/viewer.html?dbhash=<identity>&dbname=<file>' : 'OTHER', db: dbUrl, renderer: f && { readonly: f.disabled, button: f.hasButton, target: f.target, hrefIsValue: f.href === stored } }, dict);
     fs.writeFileSync(TWIN_OUT, JSON.stringify(twin, null, 1)); S('§BIM_LINK_TWIN_KERNEL ' + JSON.stringify(twin));
   } catch (e) { fails++; S('§W_BIM_LINK_KERNEL ERROR ' + (e && e.stack || e)); }
   finally {

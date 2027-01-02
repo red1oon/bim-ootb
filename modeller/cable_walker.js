@@ -123,6 +123,7 @@
     var a = S.ask; S.ask = null; console.log(TAG + ' answer=' + (yes ? 'yes' : 'no') + ' to=' + a.kind);
     if (a.kind === 'ends') { S.saidEnds = true; if (yes) S.settings.end_m = Math.round((S.settings.end_m + a.u.each_end_m) * 10) / 10; next(); return; }
     wipe('cross'); if (!yes) { a.c.crossings.forEach(function (x) { S.refused.push(x.end + '>' + x.part); }); next(); return; }
+    S.ways = S.ways || S.routes.map(function (r) { return r.why ? null : r.metres; });   // as they were before the first yes to a crossing
     S.confirmed = S.confirmed.concat(a.c.crossings); await walkJoints(false); await all(false);
   }
 
@@ -159,7 +160,7 @@
   });
   // the opened file with the result in it, for the Viewer
   async function save() {
-    var db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), bytes; try { var n = M.write(db, S.model, S.routes, S.settings); window.CableElements.write(db, S.model, S.routes, S.settings); bytes = db.export(); console.log(TAG + ' saved rows=' + n + ' bytes=' + bytes.length); } finally { db.close(); }
+    var db = new window.SQL.Database(new Uint8Array(window.__dwBuf)), bytes; try { var n = M.write(db, S.model, S.routes, S.settings, S.walked); window.CableElements.write(db, S.model, S.routes, S.settings); bytes = db.export(); console.log(TAG + ' saved rows=' + n + ' joints=' + (S.walked.joined.length + S.walked.confirmed.length) + ' bytes=' + bytes.length); } finally { db.close(); }
     var f = String(window.__dwName || 'building').replace(/\.(db|sqlite)$/i, '').replace(/_cabled$/, '') + '_cabled.db', a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })); a.download = f; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
     if (window.setStat) window.setStat('Saved ' + f + ': open it in the Viewer, Find, Cable'); window.__cableSaved = bytes; return bytes;
   }
@@ -180,6 +181,13 @@
     return '<div class="cw-two"><div><b id="cw-metres">' + m1(t.metres) + '</b><span>along the trays</span></div><div><b id="cw-engineer">' + (run.length_m == null ? 'none' : m1(run.length_m)) + '</b><span>the engineer</span></div></div>' +
       '<div class="cw-note">' + (d == null ? '' : Math.abs(d) < 0.05 ? 'The same. ' : m1(Math.abs(d)) + (d < 0 ? ' shorter than his. ' : ' longer than his. ')) + (r.inferred ? r.inferred + (r.inferred > 1 ? ' joints' : ' joint') + ' on this way found by the walker. ' : 'Every joint on this way is stated by the model. ') + 'Slack for cutting, apart: ' + m1(t.slack_m) + '.</div>';
   }
+  // a yes to a crossing opens a shorter way: how many cables took it, and the one the person had called right, by its two lengths
+  function other(i) { var r = S.routes[i]; return S.ways[i] !== null && !r.why && Math.abs(r.metres - S.ways[i]) >= 0.05; }
+  function changed() {
+    if (!S.ways || S.routes.length < S.model.runs.length) return ''; var n = S.routes.filter(function (r, i) { return other(i); }).length, R = S.right, moved = !!R && other(R.i), now = moved ? M.told(S.routes[R.i], S.settings).metres : 0;
+    console.log(TAG + ' changed=' + n + (moved ? ' right=' + S.model.runs[R.i].id + ' was=' + R.metres.toFixed(2) + ' now=' + now.toFixed(2) : ''));
+    return !n ? '' : '<p class="cw-note" id="cw-changed">Over the crossings, ' + n + (n === 1 ? ' cable goes' : ' cables go') + ' another way.' + (moved ? ' <b>' + esc(name(S.model.runs[R.i])) + '</b>, which you said was right at ' + m1(R.metres) + ', is now ' + m1(now) + '.' : '') + '</p>';
+  }
   function body() {
     var p = S.phase, run = S.model.runs[S.run];
     if (p === 'ready') return '<p>Shall I walk the joints?</p>' + btn('cw-yes', 'Yes, walk', 1);
@@ -192,7 +200,7 @@
     if (p === 'others') return '<p>Walk all the others with the same settings?</p>' + btn('cw-yes', 'Yes, all ' + n0(S.model.runs.length), 1) + btn('cw-other', 'Not yet, another');
     if (p === 'ask' && S.ask.kind === 'ends') return '<p>The engineer\'s lengths are usually <b>' + m1(S.ask.u.middle_m) + '</b> longer than the way along the trays. Shall I add <b>' + m1(S.ask.u.each_end_m) + '</b> at each panel?</p>' + btn('cw-yes', 'Yes', 1) + btn('cw-no', 'No');
     if (p === 'ask') return '<p><b>' + S.ask.c.runs.length + '</b> cables go a long way round. A tray stops here, <b>' + S.ask.c.widest_m.toFixed(2) + ' m</b> from the next. Do the cables cross here?</p>' + btn('cw-yes', 'Yes', 1) + btn('cw-no', 'No');
-    var sum = '<p><b>' + S.followed + '</b> of ' + S.model.runs.length + ' cables followed.' + (S.confirmed.length ? ' ' + S.confirmed.length + ' crossings confirmed by you.' : '') + '</p>' + reasons();
+    var sum = '<p><b>' + S.followed + '</b> of ' + S.model.runs.length + ' cables followed.' + (S.confirmed.length ? ' ' + S.confirmed.length + ' crossings confirmed by you.' : '') + '</p>' + changed() + reasons();
     if (p === 'done') return sum + '<p>Keep these routes in the model?</p>' + btn('cw-yes', 'Yes, keep', 1) + btn('cw-no', 'No, start again');
     if (p === 'kept') return sum + '<p>Kept. Undo takes it back.</p>' + btn('cw-save', 'Save for the Viewer', 1) + btn('cw-no', 'Walk again');
     return '';
@@ -209,8 +217,8 @@
       '<div id="cw-set"><div class="cw-note">Settings of this layout</div>' + M.SETTINGS.map(function (s) { return '<label>' + s.label + '<span><input id="cw-s-' + s.key + '" type="number" step="0.1" min="' + s.min + '" max="' + s.max + '" value="' + S.settings[s.key] + '"' + (busy || S.phase === 'kept' ? ' disabled' : '') + '> ' + s.unit + '</span></label>'; }).join('') + '</div>';
     var on = function (id, f) { var b = document.getElementById(id); if (b) b.onclick = function () { Promise.resolve(f()).catch(function (e) { console.error(TAG + ' FAIL ' + id + ': ' + (e && e.message)); }); }; };
     on('cw-close', close); on('cw-skip', function () { S.skip = true; }); on('cw-other', function () { offer(S.at + 1); }); on('cw-again', trial); on('cw-save', save);
-    on('cw-yes', function () { return { ready: function () { return walkJoints(true); }, offer: trial, shown: function () { S.phase = 'others'; draw(); }, others: function () { return all(false); }, ask: function () { return answer(true); }, done: keep }[S.phase](); });
-    on('cw-no', function () { if (S.phase === 'shown') { S.phase = 'fix'; draw(); } else if (S.phase === 'ask') return answer(false); else { S.routes = []; S.confirmed = []; S.refused = []; S.saidEnds = false; S.trials = null; S.seen = null; S.settings = M.defaults(); S.phase = 'ready'; wipe(); paint(null); draw(); } });
+    on('cw-yes', function () { return { ready: function () { return walkJoints(true); }, offer: trial, shown: function () { S.right = S.route.why ? null : { i: S.run, metres: M.told(S.route, S.settings).metres }; S.phase = 'others'; draw(); }, others: function () { return all(false); }, ask: function () { return answer(true); }, done: keep }[S.phase](); });
+    on('cw-no', function () { if (S.phase === 'shown') { S.phase = 'fix'; draw(); } else if (S.phase === 'ask') return answer(false); else { S.routes = []; S.confirmed = []; S.refused = []; S.ways = S.right = null; S.saidEnds = false; S.trials = null; S.seen = null; S.settings = M.defaults(); S.phase = 'ready'; wipe(); paint(null); draw(); } });
     M.SETTINGS.forEach(function (s) { var i = document.getElementById('cw-s-' + s.key); i.onchange = function () { return set(s, +i.value); }; });
   }
   async function set(s, v) {

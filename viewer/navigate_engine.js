@@ -13,7 +13,7 @@
 //   A.walkStoreyLevels, A.cacheStoreyLevels, A.startDriveThru, A.status,
 //   A._walkUnlocked, A.db, A.buildingCentres, A.results
 // Acquires DOM: nav-hud, nav-direction-cue, nav-bottom-bar, find-panel
-// Exposes on A: startNavigation, stopNavigation, advanceNavStep, navJumpToEnd,
+// Exposes on A: startNavigation, walkAlong, stopNavigation, advanceNavStep, navJumpToEnd,
 //   goBackStep, resetToStart, _nav, _driveBtn
 // Witness: W-NAV
 
@@ -177,6 +177,7 @@
     // via = a USER exit ('stop-button' | 'find-open' | 'find-close'): the route always stops at once, and a walk THIS route raised is left through A.leaveWalkMode (walk.js: the one gate that asks
     // "Leave walk mode?"; "no" keeps the walk, the state an arrival leaves). No via = programmatic (witnesses, callers): the raw end, no question. prompts/NLP_GUIDED_CATEGORIES.md "Owner decisions 2026-12-07" #1.
     function stopNavigation(via) {
+      var along = nav.along; nav.along = null; if (along && along.onStop) along.onStop();
       nav.active = false;
       nav.waypoints = [];
       nav.stepIdx = 0;
@@ -191,7 +192,7 @@
       if (cue) { cue.className = ''; cue.style.opacity = '0'; cue.style.display = 'none'; }
       if (bar) bar.style.display = 'none';
 
-      restoreDriveButton();
+      if (!along) restoreDriveButton();
 
       document.removeEventListener('keydown', navKeyHandler);
 
@@ -221,6 +222,7 @@
     function moveCameraToWaypoint(idx, instant) {
       var wp = nav.waypoints[idx];
       if (!wp) { console.warn('[S233] §NAV_WP_MISSING idx=' + idx); return; }
+      if (nav.along) { lookAtWaypoint(wp, idx); return; }
 
       var floorZ = wp.z || 0;
       var pos = A.ifc2three(wp.x, wp.y, floorZ + EYE_HEIGHT);
@@ -251,6 +253,30 @@
       }
     }
 
+    // A way that is given and hangs above the floor (a cable through its trays: viewer/cable_way_view.js, W-CABLE-PHONE): the same walk, the same steps and keys, only the look differs. The camera goes along beside the way
+    // and looks at the waypoint itself, from the side and as near as the person has turned and zoomed it. A touch takes the camera over.  way = {waypoints: [{x,y,z}], near_m: how near at the start, onStep(idx), onStop()}
+    A.walkAlong = function(way) {
+      if (nav.active) stopNavigation();
+      nav.waypoints = way.waypoints; nav.stepIdx = 0; nav.along = way; nav.active = true; nav.walkOwned = false; A.navActive = true; A.navCurrentStep = 0; way.beside = null;
+      document.addEventListener('keydown', navKeyHandler);
+      if (!nav._alongHooked) { nav._alongHooked = true; A.controls.addEventListener('start', function() { if (nav.along) nav.along.beside = null; }); }
+      console.log('§NAV_ALONG start waypoints=' + nav.waypoints.length + ' near_m=' + way.near_m);
+      moveCameraToWaypoint(0, false); updateNavHud();
+    };
+    function lookAtWaypoint(wp, idx) {
+      var way = nav.along, p = A.ifc2three(wp.x, wp.y, wp.z), to = new THREE.Vector3(p.x, p.y, p.z), from = A.controls.target.clone();
+      var beside = way.beside || A.camera.position.clone().sub(from), start = beside.clone(); if (way.near_m) { beside = beside.clone().setLength(way.near_m); way.near_m = 0; }
+      way.beside = beside; console.log('§NAV_ALONG step=' + (idx + 1) + '/' + nav.waypoints.length + ' look=' + [to.x, to.y, to.z].map(function(v) { return v.toFixed(3); }).join(',') + ' away_m=' + beside.length().toFixed(2));
+      if (A.walkModeActive) return;   // the walker's camera is the walker's
+      var t0 = performance.now();
+      (function tick() {
+        if (nav.along !== way || way.beside !== beside || nav.stepIdx !== idx) return;   // a newer step, a touch, or the end
+        var t = Math.min(1, (performance.now() - t0) / 500), e = t * t * (3 - 2 * t);
+        A.controls.target.lerpVectors(from, to, e); A.camera.position.copy(A.controls.target).add(start.clone().lerp(beside, e)); A.controls.update(); if (A.markDirty) A.markDirty();
+        if (t < 1) requestAnimationFrame(tick);
+      })();
+    }
+
     function lerpCamera(target, durationMs) {
       var start = A.camera.position.clone();
       var startTime = performance.now();
@@ -267,7 +293,8 @@
       if (!nav.active) return;
 
       var wp = nav.waypoints[nav.stepIdx];
-      if (wp && A.camera) {
+      if (nav.along && nav.stepIdx >= nav.waypoints.length - 1) return;   // the end of a given way: the person stays there
+      if (!nav.along && wp && A.camera) {
         var camIfc = { x: A.camera.position.x + (A.modelOffset ? A.modelOffset.x : 0),
                        y: -(A.camera.position.z) + (A.modelOffset ? A.modelOffset.y : 0) };
         var dx = camIfc.x - wp.x, dy = camIfc.y - wp.y;
@@ -407,6 +434,7 @@
     }
 
     function updateNavHud() {
+      if (nav.along) { nav.along.onStep(nav.stepIdx); return; }   // who gave the way says what the place is
       if (!elBar) return;
       var remaining = computeRemainingDistance();
       var direct = computeDirectDistance();

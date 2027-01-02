@@ -1029,6 +1029,7 @@
         var guidSet = new Set(guids);
         var lit = A.focusElement(guidSet, { item: guids.length === 1 });
         _revealSelectedBar(guidSet, guids.length === 1 ? _oneName(guids[0], lit) : ('Zoom Across · ' + guids.length + ' items'));
+        if (window._isMobile && guids.length === 1 && guids[0].indexOf('cable_') === 0) A.lazy('cableway').then(function () { A.openCableWay(guids[0]); }).catch(function (e) { console.warn('§CABLE_WAY load err=' + (e && e.message)); });   // §B9: a phone has no room for this panel's bar
         if (tmOpen && guids.length) {
           try { window.tmJumpToElement(guids[0]); } catch (e) {}   // TM consumes: jump to its construction moment
           console.log('§ZOOM-SCOPE route=tm kind=guids n=' + guids.length + ' moment=' + guids[0]);

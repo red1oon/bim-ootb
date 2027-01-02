@@ -95,7 +95,7 @@
       // §RP Task A: leaving the Room axis tears down room boxes + shape overlays + restores opacity.
       if (NF._treeMode === 'room') { NF._roomLensReset(); NF._highlightLensReset(); NF._clearPathHighlight(); }
       // §PHASE_LENS/§MAT_SELECT: leaving Phase/Material tears down element highlight.
-      if (NF._treeMode === 'phase' || NF._treeMode === 'material') NF._highlightLensReset();
+      if (NF._treeMode === 'phase' || NF._treeMode === 'material' || NF._treeMode === 'joint') NF._highlightLensReset();
       // Parts axis uses plain filterByGuids isolate (Room's FALLBACK contents-isolate path, not
       // the box/highlight lens) — no overlay to tear down; the unconditional filterByGuids(null)
       // a few lines below already resets it on every axis change.
@@ -148,6 +148,7 @@
         if (NF._treeMode === 'storey') { NF._buildStoreyTree(bld, filter); _applyParentHighlight(); }
         else if (NF._treeMode === 'disc') { NF._buildDiscTree(bld, filter); _applyParentHighlight(); }
         else if (NF._treeMode === 'room') NF._buildRoomTree();
+        else if (NF._treeMode === 'joint') NF._buildJointTree();
         else if (NF._treeMode === 'material') NF._buildMaterialTree();
         else if (NF._treeMode === 'phase') NF._buildPhaseTree();
       } catch(e) { console.warn('§FIND_TREE error', e); }
@@ -265,7 +266,7 @@
         return _probeCacheResult;
       }
       var bld = _scopeBld();
-      var room = false, material = false, phase = false, cable = false;
+      var room = false, material = false, phase = false, cable = false, joint = 0;
       _roomHasVol = false;
       try {
         var hasSS = A.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='spatial_structure'");
@@ -329,10 +330,14 @@
         cable = A.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cable_routes'").length > 0 &&
           A.db.exec("SELECT 1 FROM cable_routes LIMIT 1").length > 0;
       } catch(e) { /* cable stays false */ }
+      // §JOINT_READ (prompts/datacentre_cabling.md §B8): how many joints the Modeller's walk found and saved. Most files have no such table.
+      try {
+        if (A.db.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name='joints_found'").length) joint = A.db.exec("SELECT COUNT(*) FROM joints_found")[0].values[0][0];
+      } catch(e) { /* joint stays 0 */ }
       if (!room) console.log('§FEATURE_INPUT feature=find_room_axis_and_path missing=rooms(spatial_structure IfcSpace or rel_contained_in_space) effect=no Room axis and no room path in Find');
       console.log('[RP-T3] §LENS_PROBE room=' + room + ' roomVol=' + _roomHasVol + ' material=' + material + ' phase=' + phase + ' spaceCount=' + _needleSpaceCount + ' needleState=' + _needleState);
       console.log('[RP-T3] §PERF_PROBE _probeLenses ms=' + ((performance && performance.now) ? (performance.now() - _plT0).toFixed(1) : '?')); // §13
-      _probeCacheResult = { room: room, material: material, phase: phase, cable: cable, spaceCount: _needleSpaceCount, needleState: _needleState };
+      _probeCacheResult = { room: room, material: material, phase: phase, cable: cable, joint: joint, spaceCount: _needleSpaceCount, needleState: _needleState };
       _probeCacheT = _now;
       return _probeCacheResult;
     }
@@ -349,6 +354,7 @@
       _lastPresent = present; // §NEEDLE: cache for _renderNeedle()
       if (present.room) ax.push({ key: 'room', label: NF._t('ui_lens_room', 'Room') });
       else if (present.cable) ax.push({ key: 'room', label: NF._t('ui_room_cable', 'Cable') });   // no rooms (a tray model): the same axis holds the cables alone, under their own name
+      if (present.joint) ax.push({ key: 'joint', label: NF._t('ui_lens_joint', 'Joints found ({n})').replace('{n}', present.joint) });   // §JOINT_READ: a layer of its own, only where the file has such rows
       if (present.material) ax.push({ key: 'material', label: NF._t('ui_lens_material', 'Material') });
       if (present.phase) ax.push({ key: 'phase', label: NF._t('ui_lens_phase', 'Phase') });
       return ax;

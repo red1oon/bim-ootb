@@ -516,3 +516,30 @@ The contract figure is `GrandTotal`, with tax; the share is of the lines, withou
 **Legacy:** read types `capex/legacy/ws/work/` (`QueryCOrderLine` + four outputs on `QueryCProjectLine`), not yet run on a server.
 **Stored expectations changed, and why:** `pa_flat_golden.json`: three new keys in each of the 11 cases, all "no data (not available)" (the sample snapshot holds no order lines); no recorded value touched · `witness_capex_system_defs.js`: 49 rows
 at System → 56, the 7 new ones are born there · `witness_pa_render.js` B1, B2: the packs 1.0.0 to 1.1.0.
+
+## §WORK-STATE (2027-01-02, cabling lane) — the work ordered from contractors at one glance: done, in progress, pending; and the project's Requests with the late ones named; spec, then `capex/tests/witness_work_state.js`
+**Issue (owner, 2027-01-02):** *"During dashboard, show similar to CapexUI where high level graphs clearly showing status of different conditions ie work done, vs IP, and pending, and Request issues."* ("IP" = in progress.) §WORK-RECEIVED gives one figure and its share; what is still to be ordered is shown nowhere, and the Requests (rule JOB = REQUEST) not at all.
+**Claim.** On a project's page, and on the front page when the Project filter holds one project, one graph shows the work in three parts that add up to the whole, by amount and by phase, and one graph shows the project's Requests. Every figure equals a sum the witness makes from the tables itself.
+| Part | What | Row |
+|---|---|---|
+| Done | received on completed purchase orders | 1000090 CAPEX Work Received (there) |
+| In progress | ordered on completed purchase orders, not yet received: SUM(`LineNetAmt`) less the done amount as it is shown (two places), so that done + in progress = ordered to the cent | 1000097, by phase 1000099 |
+| Pending | `PlannedAmt` of the project lines whose order is not there, or neither Completed nor Closed | 1000098, by phase 1000100 |
+| Requests open / closed | `R_Request` of the project; closed = its status is a closed one (`R_Status.IsClosed`) or it is processed (`MRequest.java:765-771`) | 1000101, 1000102 |
+| Past their planned day | open, and the planned day (`DateCompletePlan`, else `DateStartPlan`) is before today: named on the card as issues | 1000103 |
+A Request is the project's when it names the project, or its order, or stands on the project, one of its phases, lines, orders or order lines (`AD_Table_ID` + `Record_ID`, as the Requests button fills it in).
+**Shape.** Seven `PA_MeasureCalc` rows at System (`202701021000_CAPEX-WORK-STATE.sql`, pack 1.1.1), no formula in code; the page adds the three parts for the length of an arc, as it does for Project Health. Bound apart (`pa_tiles.js STATE`): a source without these rows keeps every other tile, Work Received too. Asked only when one project is chosen. The donut of Project Health is one function now, used three times; the phases use the page's own `meter`. Two entities more are read, both optional: `R_Request`, `R_Status`. The late Requests are listed from the row itself (`GoalEngine.queryKeys`, as every drill).
+**States:** order lines not served = "not available" · project lines read without order or amount = pending "not available", and no graph (the parts would not make the whole) · Requests not served = "not available" · rows not installed = "no data (CAPEX PA rows not installed)" · nothing ordered and nothing planned = "no data". Never 0 for what cannot be read.
+**To know:** pending is at the PLANNED price, done and in progress at the contractor's · an order on the project that no project line leads to is counted in done / in progress, under "no phase" · a CLOSED order leaves done (known limit of §WORK-RECEIVED) and is not pending either · amounts of two currencies are two graphs, never added · `DateNextAction` is not a planned day: the ERP fills it in by itself.
+**Source B:** read types `QueryRRequest`, `QueryRStatus` (`capex/legacy/ws/work/…/202701021010_CAPEX-WS-REQUESTS.sql`), not yet run on a server.
+| Claim (W-WORK-STATE) | Red control |
+|---|---|
+| S0 the seven rows stand at System, no script failed | |
+| S1 each part = its own sum from the raw rows, whole and by phase | pending taken without asking for the order |
+| S2 the three parts = ordered + pending, whole and by phase, to the cent; the phases add up to the whole | in progress = all that is ordered |
+| S3 a receipt moves its amount from in progress to done; completing an order moves its lines from pending to in progress | |
+| S4 Requests open, closed, past their day = a count by hand; one closed moves; the late ones are named; another project's are not counted | the day not asked; the status not asked |
+| S5 each state says what is missing, and no other tile moves | |
+| S6 the page, both themes, the project page and the front page with the filter: the strings are the computation's, each arc and bar as long as its share; without the filter the cards are not there | |
+
+**RESULT 2027-01-02 (bim-ootb `cabling/sheet-link-dash-status`, a32b6c661):** W-WORK-STATE 12 of 12, 4 of 4 controls. W-DASH-OWN O4 found that the Dashboard read 4 of the ERP's 9 Request statuses: it lays the ERP's Site Task overlay too now, or a Verified Request would stand as open. The seven statements run on PostgreSQL (read only, `pg_read_state.js`).

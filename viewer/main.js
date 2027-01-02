@@ -240,7 +240,7 @@ async function initViewer() {
         // no-op if missing, but then every › ERP surface is inert).
         '../common/work_steps.js?v=130c4fb3',
         'erp_rest_push.js?v=601164eb',
-        'find_erp_push.js?v=624bb638',
+        'find_erp_push.js?v=c5b761e0',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
@@ -248,20 +248,20 @@ async function initViewer() {
         'find_ask.js?v=22988f97',
         '../common/talk/talk_core.js?v=8abce25e',
         'find_talk.js?v=dc5fffa4',
-        'nf_ui_history.js?v=95c4a87e',
-        'nf_tree_lens.js?v=55f386b1',
+        'nf_ui_history.js?v=0b163d35',
+        'nf_tree_lens.js?v=956df0c4',
         'route_line.js?v=451335d6',
         'nf_highlight_cost.js?v=619d2098',
-        'nf_room.js?v=3f602c75',
-        'nf_trees.js?v=2b47ec78',
+        'nf_room.js?v=b3e1734a',
+        'nf_trees.js?v=4f87507e',
         'find_kind_property.js?v=763775cc',   // §KIND_PROPERTY: the kind rows' ONE owner, before nf_isolate_drill.js reads it
         'nf_isolate_drill.js?v=d207a110',
-        'nf_panel_search.js?v=8a242e85',
+        'nf_panel_search.js?v=43401aaf',
         // navigate_find.js is now the setup shell for the nf_*.js parts above (move-only split, scripts/split_closure.js)
         'navigate_find.js?v=1d41ff5f',
         'navigate_grid.js?v=d1058f02',
         'navigate_path.js?v=de95e1ee',
-        'navigate_engine.js?v=ff097d48',
+        'navigate_engine.js?v=e6ec3c8f',
         'navigate_controls.js?v=c67ca909',
         'navigate.js?v=8c8aec40'
       ];
@@ -1141,7 +1141,12 @@ async function initViewer() {
     sc.onerror = function () { console.warn('§LOAD_FAIL file_store.js'); say('Could not open the attachment: the file store did not load'); };
     document.head.appendChild(sc);
   }
-  APP.init().then(async function() {
+  // a link that names the version of its model (bim-compiler prompts/datacentre_cabling.md §B10): nothing opens before this device is known to hold that very one. Any other address starts as ever, with nothing more loaded
+  function _linkBase() {
+    return Promise.resolve().then(function () { return APP.lazy('linkbase'); }).then(function () { return window.LinkBase.enter(APP); })   // a turn later: APP.lazy is set further down in this same run
+      .catch(function (e) { console.warn('§LINK_BASE err=' + (e && e.message)); APP.DB_URL = ''; APP.BLANK_MODE = true; if (APP.status) APP.status.textContent = 'This link could not be checked. Try it again when the network is back.'; });   // not vouched for = not opened
+  }
+  (/[?&]dbhash=/.test(location.search) ? _linkBase().then(function() { return APP.init(); }) : APP.init()).then(async function() {
     _openFromStoreParam();
     // SPEC_COORDINATION.md §C2: a model with a stored clash run of ANOTHER version is re-run and classified on open; one IndexedDB count when it has none, nothing loads
     (function _clashVersionCheck() {
@@ -1586,6 +1591,12 @@ async function initViewer() {
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
     gothere: { src: ['go_there.js?v=b89d1155'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
+    // the identity of a model file (bim-compiler prompts/datacentre_cabling.md §B10): a link that names one, a push that writes one, a file opened; never at boot
+    linkbase: { src: ['../common/file_store.js?v=0610e492', 'link_base.js?v=4cee33e4'],
+      init: function() {}, ready: function() { return !!(window.FileStore && window.LinkBase); } },
+    // a cable's order line opened on a phone (bim-compiler prompts/datacentre_cabling.md §B9): its way lit, walked waypoint by waypoint; asked by A.applyFindScope, never at boot
+    cableway: { src: ['../common/cable_route.js?v=266e075c', '../common/cable_way.js?v=8ef7e459', 'cable_way_view.js?v=ca9d2b7e'],
+      init: function() { window.setupCableWay(APP); }, ready: function() { return !!(window.CableWay && APP.openCableWay); } },
     // the ONE reader (camera QR / Web NFC / an external reader) + the ONE entry APP.anchorInput (prompts/NLP_GUIDED_CATEGORIES.md "SITE STREAM build" item 2): core, loaded by whichever walk opens a scan
     anchor: { src: ['anchor_read.js?v=f87029f9'], init: function() { window.setupAnchorRead(APP); }, ready: function() { return !!(window.AnchorRead && APP.anchorInput); } },
     // item 3b (prompts/NLP_GUIDED_CATEGORIES.md): a tag element near the walker and in view lights up with the usual yellow box; loaded by walk.js when walk mode starts AND the model has tags

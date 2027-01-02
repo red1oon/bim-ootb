@@ -18,7 +18,8 @@
 //               total - used, in formatMemoryInfo's K / M (:629-643), "n/a" when the browser has no performance.memory
 //               NOT printed (no twin fact): java.io.tmpdir, Active Threads, Key Store, Cluster Nodes; getInfoDetail's DB Connection Pool block.
 //   About     createAbout :429-500 (§D12.2 U1b): the large logo, the subtitle, the version, the four links; drawn when the tab is shown. Logo and version are the sign-in page's own.
-//   NOT done (SQL_DOCTOR.md §D12.2): the Credits tab's content (its label over an empty panel: html/Credits.html holds companies' logos, a licence question is open); the buttons Reload Log Props,
+//   Credits   createCredit :413-427: a frame of credits.html, legacy's page with each organization by name, no logo; fetched when the tab is opened.
+//   NOT done (SQL_DOCTOR.md §D12.2): the buttons Reload Log Props,
 //             Garbage Collect and Send EMail (U1c, each its own spec).
 //   Log file  createTrace :262-277, downloadAdempiereLogFile :601-622 (§D12.5): "iDempiere Log", under the level box's own gate, opens FolderBrowser.java's "File Browser" on this browser's kept logs (clog.js CLogFile).
 //   Messages  the 15 AD_Message rows the window reads are in erp/ad_message_overlay.js (a boot overlay, outside the Team base hash).
@@ -126,6 +127,7 @@
   function el(tag, cls, text) { var e = global.document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function css() { if (global.document.getElementById('idmp-about-css')) return; var s = el('style'); s.id = 'idmp-about-css'; s.textContent = CSS; global.document.head.appendChild(s); }
   function close() { var o = global.document.getElementById('idmp-about'); if (o) { o.remove(); console.log('§ABOUT-WINDOW close'); } }
+  function credits(body) { var f = el('iframe'); f.id = 'creditsFrame'; f.title = M('Credits'); f.style.cssText = 'flex:1;width:100%;border:0;overflow:auto'; f.src = 'credits.html'; body.appendChild(f); }
   function open() {
     if (!env) { console.log('§ABOUT-WINDOW open=N why=not initialised'); return null; }
     css(); close(); ui.errorsOnly = true;                                                                // a new AboutWindow each click (HeaderPanel :148); Errors Only checked (:313)
@@ -139,6 +141,7 @@
       ui.tab = i; [].forEach.call(tabs.children, function (b, k) { b.classList.toggle('active', k === i); });
       body.innerHTML = '';
       if (i === 0) about(body);
+      else if (i === 1) credits(body);
       else if (i === 2) { var pre = el('pre'); pre.textContent = getInfo(); body.appendChild(pre); }
       else if (i === 3) trace(body, tabs.children[3]);
       console.log('§ABOUT-WINDOW tab=' + i + ' label="' + tabs.children[i].textContent + '"');
