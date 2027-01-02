@@ -73,8 +73,9 @@
     var t = coded ? ['%5B%22', '%5Cu001f', '%5Cu001f%22%5D'] : ['["', '\\u001f', '\\u001f"]'];
     return "CASE WHEN lower(" + value + ") LIKE 'ifc%' OR COALESCE(" + tag + ", '') = '' THEN " + (coded ? code(value) : value) + " ELSE '" + t[0] + "' || " + j(value) + " || '" + t[1] + "' || " + j(tag) + " || '" + t[2] + "' END";
   }
+  // a link into one browser's own store (db=import...) opens nothing on another device: such a line has no address until the project is pushed again and its link names the model (viewer/link_base.js)
   // an address holds 1,500 characters of element list at the most (_viewerUrl in idempiere.html); with more a class line has no address, for without the list the whole class would be lit
-  var LINE_URL = "CASE WHEN pj.bim_viewerurl LIKE '%db=%' AND COALESCE(pj.value, '') <> '' AND COALESCE(p.value, '') <> '' THEN pj.bim_viewerurl || '&bld=' || " + code('pj.value') + " || '&find=' || " + LINE_KEY('p.value', 'ol.description', true) +
+  var LINE_URL = "CASE WHEN (pj.bim_viewerurl LIKE '%db=%' OR pj.bim_viewerurl LIKE '%dbhash=%') AND pj.bim_viewerurl NOT LIKE '%db=import%' AND COALESCE(pj.value, '') <> '' AND COALESCE(p.value, '') <> '' THEN pj.bim_viewerurl || '&bld=' || " + code('pj.value') + " || '&find=' || " + LINE_KEY('p.value', 'ol.description', true) +
     " || CASE WHEN lower(p.value) NOT LIKE 'ifc%' AND COALESCE(ol.description, '') <> '' THEN '' WHEN COALESCE(pj.note, '') = '' OR pj.note LIKE '% %' THEN '' WHEN length(" + code('pj.note') + ") <= 1500 THEN '&within=' || " + code('pj.note') + " END END";
   var API = { ensure: ensure, data: data, COLUMN: COL, LINE_KEY: LINE_KEY, LINE_URL: LINE_URL };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

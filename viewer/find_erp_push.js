@@ -325,12 +325,18 @@
       return { note: keys.join(','), count: keys.length };
     }
     // §8.10 (bim-compiler prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md — W-BIM-LINK-KERNEL / W-BIM-LINK-LEGACY): the "BIM Model" link (C_Project.BIM_ViewerURL, display type URL) = THIS Viewer's
-    // own address (origin + path of the viewer.html it runs) + ?db=<the model db>. Absolute (legacy's Urlbox prepends http:// to a value without '://', Urlbox.java:106); no record id (not known
+    // own address (origin + path of the viewer.html it runs) + ?db=<the model db's web address> + the model's identity (viewer/link_base.js; W-MODEL-IDENTITY). Absolute (legacy's Urlbox prepends http:// to a value without '://', Urlbox.java:106); no record id (not known
     // before the create). Pure: loc = a Location-like {origin, pathname}. null when there is no model db or no http(s) origin (nothing to link back to).
-    function _viewerLink(loc, dbUrl) {
+    //   id = {hash, name} or null. A model of this browser's own store has no web address: with an identity the link carries that alone, without one the store's address, which opens in this browser only.
+    function _viewerLink(loc, dbUrl, id) {
       if (!loc || !dbUrl || !/^https?:/.test(String(loc.origin || ''))) return null;
-      return String(loc.origin) + String(loc.pathname || '') + '?db=' + encodeURIComponent(dbUrl);
+      var q = []; if (!id || !/^import:/.test(dbUrl)) q.push('db=' + encodeURIComponent(dbUrl));
+      if (id) q.push('dbhash=' + id.hash, 'dbname=' + encodeURIComponent(id.name));
+      return String(loc.origin) + String(loc.pathname || '') + '?' + q.join('&');
     }
+    // whose link stands on the project: one a push of ours wrote (it names an identity, this browser's store, or this very model) follows the newest push; any other is somebody's own and stays
+    function _ourLink(had, dbUrl) { var q; try { q = new URL(had).searchParams; } catch (e) { return false; } return q.has('dbhash') || /^import:/.test(q.get('db') || '') || q.get('db') === dbUrl; }
+    function _modelId() { return typeof A.lazy !== 'function' ? Promise.resolve(null) : A.lazy('linkbase').then(function () { return global.LinkBase.of(A); }).catch(function (e) { console.log('[RP-C] §BIM_LINK_ID_ERR ' + (e && e.message)); return null; }); }
     // ── §PROJ_PUSH_LEGACY (bim-compiler prompts/BIM_OOTB_LEGACY_IDEMPIERE_INTEGRATION.md §8.6 SPEC P5) ──────────────────────────────────────────────────────────────────
     // After the LOCAL fold succeeds, push the SAME Project Order (planFromDb over the same store) to the real iDempiere the viewer came from (A.LEGACY_ERP — config.js) through the
     // plugin's BIMOOTB_* service types, with erp_rest_push.js pushProjectOrder (the proven node path). Stock web services take user + password on EVERY call (no token:
@@ -503,7 +509,8 @@
       // carry no bbox sizes). Say so + a low cue, instead of looking like the push silently did nothing.
       if (!priced || !priced.rows.length) { _pushReject('Nothing costable in selection — pick a type/storey group (this model may lack element sizes)'); console.log('[RP-C] §PROJ_PUSH_DEFER no priced rows (elements=' + (priced ? priced.elements : 0) + ')'); return; }
       if (A.status) A.status.textContent = 'Folding Project Order…';
-      return _ensureErpDb(true).then(function (db) {
+      return Promise.all([_ensureErpDb(true), _modelId()]).then(function (got) {
+        var db = got[0], modelId = got[1];
         if (!db) {
           if (_erpDbWhy === 'missing-offline') { _pushReject(ERP_OFFLINE_LINE); if (A.talkSay) A.talkSay(ERP_OFFLINE_LINE); console.log('[RP-C] §PROJ_PUSH_DEFER no ERP db (offline, not on this device)'); return; }
           _pushReject('ERP db unavailable for push'); console.log('[RP-C] §PROJ_PUSH_DEFER no ERP db'); return;
@@ -526,7 +533,7 @@
           console.log('[RP-C] §PROJ_PUSH_REFUSED project=' + r.projectId + ' ordered=' + no.ordered + ' issued=' + no.issued);
           _pushReject('Project Order not changed: ' + why.join(' and ') + '.'); return;
         }
-        // The order links back to its source. §8.10: BIM_ViewerURL = the "BIM Model" link field (filled only when empty: an existing link stays); the legacy push carries the SAME stored
+        // The order links back to its source. §8.10: BIM_ViewerURL = the "BIM Model" link field (ours follows the newest push, somebody else's stays: _ourLink); the legacy push carries the SAME stored
         // value (erp_push_plan.planFromDb). §ZOOM-LINKBACK: Note = the pushed GUID set (union with earlier pushes), read by Zoom Across on Project lines (§ZOOM-SAME-ITEM).
         try {
           if (r.projectId != null) {
@@ -536,12 +543,12 @@
             var _lb = !basis.own ? _linkBackStore(_was, set) : { note: linkBackSet(_was).some(function (g) { return set.has(g); }) ? null : _was || null, count: 0 };
             DictSave.update(db, 'C_Project', { Note: _lb.note }, { C_Project_ID: r.projectId });
             console.log('[RP-C] §ZOOM_LINKBACK_STORE project=' + r.projectId + ' guids=' + _lb.count);
-            var _link = _viewerLink(D.viewerLocation || global.location, A.DB_URL), _had = null;
+            var _link = _viewerLink(D.viewerLocation || global.location, A.DB_URL, modelId), _had = null;
             try { var _h = db.exec("SELECT BIM_ViewerURL FROM C_Project WHERE C_Project_ID=?", [r.projectId]); _had = (_h.length && _h[0].values[0][0]) ? String(_h[0].values[0][0]) : null; } catch (eh) { _had = undefined; }
             if (_had === undefined) console.log('[RP-C] §BIM_LINK_STORE_ERR project=' + r.projectId + ' reason=no-column (ad_bim_link_overlay.js not applied to the store)');
-            else if (_had) console.log('[RP-C] §BIM_LINK_STORE project=' + r.projectId + ' kept=existing url=' + _had);
+            else if (_had && (_had === _link || !_link || !_ourLink(_had, A.DB_URL))) console.log('[RP-C] §BIM_LINK_STORE project=' + r.projectId + ' kept=existing url=' + _had);
             else if (!_link) console.log('[RP-C] §BIM_LINK_STORE project=' + r.projectId + ' skip=no-link db=' + (A.DB_URL || '-'));
-            else { db.run("UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?", [_link, r.projectId]); console.log('[RP-C] §BIM_LINK_STORE project=' + r.projectId + ' written url=' + _link); }
+            else { db.run("UPDATE C_Project SET BIM_ViewerURL=? WHERE C_Project_ID=?", [_link, r.projectId]); console.log('[RP-C] §BIM_LINK_STORE project=' + r.projectId + (_had ? ' replaced' : ' written') + ' url=' + _link); }
           }
         } catch (e) { console.log('[RP-C] §ZOOM_LINKBACK_ERR ' + e.message); }
         // §F9 — when BlueFuture is engaged, route the pushed Project Order onto the active blue branch

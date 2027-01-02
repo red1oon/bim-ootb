@@ -240,7 +240,7 @@ async function initViewer() {
         // no-op if missing, but then every › ERP surface is inert).
         '../common/work_steps.js?v=130c4fb3',
         'erp_rest_push.js?v=601164eb',
-        'find_erp_push.js?v=624bb638',
+        'find_erp_push.js?v=c5b761e0',
         // v58 (§S59, 2026-08-23): ERP-push block extracted to find_erp_push.js above — a stale v57
         // would still carry its own copy AND the new wiring would never run.
         // FIND_ASK_ANSWERS.md: Ask mode — must load before navigate_find.js (its init() mounts it)
@@ -1143,8 +1143,7 @@ async function initViewer() {
   }
   // a link that names the version of its model (bim-compiler prompts/datacentre_cabling.md §B10): nothing opens before this device is known to hold that very one. Any other address starts as ever, with nothing more loaded
   function _linkBase() {
-    var get = function (src) { return new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = function () { no(new Error('§LOAD_FAIL ' + src)); }; document.head.appendChild(sc); }); };
-    return (window.FileStore ? Promise.resolve() : get('../common/file_store.js?v=0610e492')).then(function () { return get('link_base.js?v=a8426bea'); }).then(function () { return window.LinkBase.enter(APP); })
+    return Promise.resolve().then(function () { return APP.lazy('linkbase'); }).then(function () { return window.LinkBase.enter(APP); })   // a turn later: APP.lazy is set further down in this same run
       .catch(function (e) { console.warn('§LINK_BASE err=' + (e && e.message)); APP.DB_URL = ''; APP.BLANK_MODE = true; if (APP.status) APP.status.textContent = 'This link could not be checked. Try it again when the network is back.'; });   // not vouched for = not opened
   }
   (/[?&]dbhash=/.test(location.search) ? _linkBase().then(function() { return APP.init(); }) : APP.init()).then(async function() {
@@ -1592,6 +1591,9 @@ async function initViewer() {
     // WO-41: "Go there" on the clash view (viewer/measure.js A._goThereButton) - the place of a clash in words; loaded when the button is pressed, never at boot
     gothere: { src: ['go_there.js?v=b89d1155'],
       init: function() { window.setupGoThere(APP); }, ready: function() { return !!APP.openGoThere; } },
+    // the identity of a model file (bim-compiler prompts/datacentre_cabling.md §B10): a link that names one, a push that writes one, a file opened; never at boot
+    linkbase: { src: ['../common/file_store.js?v=0610e492', 'link_base.js?v=4cee33e4'],
+      init: function() {}, ready: function() { return !!(window.FileStore && window.LinkBase); } },
     // a cable's order line opened on a phone (bim-compiler prompts/datacentre_cabling.md §B9): its way lit, walked waypoint by waypoint; asked by A.applyFindScope, never at boot
     cableway: { src: ['../common/cable_route.js?v=266e075c', '../common/cable_way.js?v=8ef7e459', 'cable_way_view.js?v=ca9d2b7e'],
       init: function() { window.setupCableWay(APP); }, ready: function() { return !!(window.CableWay && APP.openCableWay); } },

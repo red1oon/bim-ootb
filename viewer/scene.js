@@ -1621,7 +1621,9 @@ async function setupScene(A) {
     var dbUrl = window.ImportKey.importUrl(key, 'monolith');   // SEAM-W3A: ImportKey owns the shape (== import://key/v0)
     var cacheDb = await A.openCacheDB();
     if (!cacheDb) { if (A.status) A.status.textContent = 'Cache unavailable'; return; }
-    await A.keepModel(dbUrl, bytes);
+    // the identity the file arrived with is kept beside it: a link names it, and the Viewer saves into the kept file itself (viewer/link_base.js)
+    var base = await A.lazy('linkbase').then(function() { return window.FileStore.sha256Hex(bytes); }).catch(function(e) { console.warn('§OPEN_DB identity err=' + (e && e.message)); return null; });
+    await A.keepModel(dbUrl, bytes, base ? { base: base } : null);
     try { sessionStorage.setItem('bim_open_db_t0', JSON.stringify({ t: _openT0, key: key })); } catch (e) {}   // read by streaming.js §DB_REOPEN
     console.log('§OPEN_DB cached key=' + key + ' bytes=' + bytes.byteLength + ' → navigate');
     location.assign('viewer.html?db=' + encodeURIComponent(dbUrl) + '&lib=' + encodeURIComponent(dbUrl) + '&ghost=1' + A._erpParams());

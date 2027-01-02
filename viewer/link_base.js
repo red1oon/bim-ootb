@@ -5,16 +5,37 @@
 // Spec: bim-compiler prompts/datacentre_cabling.md §B10 (P3, P4) and §B9 (K6, K7). Witness: viewer/tests/witness_link_base.js (W-LINK-BASE). READ THE LOG: §LINK_BASE held= / ask= / answer= / kept= / refused=
 // THE ADDRESS  viewer.html?find=<the line's key>&dbhash=<SHA-256 of the model file, hex>&dbname=<the model's plain name>[&db=<its web address, when it has one>]
 //   the identity of a model file = the SHA-256 of its bytes, by the one maker of it (common/file_store.js sha256Hex)
-// LOADED by viewer/main.js before the model is, and only for such a link. Before the person's yes not one byte of a model is fetched. The app asks, the person answers; nobody types a code or an address.
+// WHO WRITES IT: the push to the ERP (viewer/find_erp_push.js), with LinkBase.of. Witness: viewer/tests/witness_model_identity.js (W-MODEL-IDENTITY). READ: §LINK_BASE of=
+// THIS BROWSER'S OWN NOTE: localStorage bim_model_at = {identity: where this browser keeps that model}; the ERP page reads it too (erp/idempiere.html _linkBack).
+// LOADED by APP.lazy('linkbase'): by viewer/main.js before the model is, and only for such a link; by a push; by the opening of a file. Before the person's yes not one byte of a model is fetched. The app asks, the person answers; nobody types a code or an address.
 (function () {
   'use strict';
   function t(k, d) { return (typeof _TRL !== 'undefined' && _TRL[k]) || d; }
 
+  var AT = 'bim_model_at';
+  function places() { try { return JSON.parse(localStorage.getItem(AT) || '{}') || {}; } catch (e) { return {}; } }
+  function isOwn(url) { return !url || url.indexOf('import://') === 0; }
+  /** The plain file name of a model kept at `url`: no path, no address of this browser's store. */
+  function plainName(url) { var m = /^import:\/\/(.+)\/v\d+$/.exec(url), n = m ? m[1] : decodeURIComponent(String(url).split('#')[0].split('?')[0].split('/').pop()); return n.replace(/\.(db|sqlite|ifc)$/i, '') + '.db'; }
+
+  /** The identity of the open model, for a link: {hash, name}; null = nobody can vouch for one (said in the log). Worked out once, then kept beside the model. */
+  async function of(A) {
+    var at = window.DbResolve.persistTarget(A), why = !at ? 'no-model' : A._dbPersistUrl && A._dbPersistUrl !== A.DB_URL ? 'two-files' : null, held = why ? null : await A._checkCache(at.url);
+    if (!why && !held) why = 'not-kept-here';
+    var rec = why ? null : await A._cacheRecord(at.key), hash = rec && rec.base;
+    if (!why && !hash && !isOwn(at.url) && rec && rec.edited) why = 'saved-into';      // what its address serves is not what stands here
+    if (why) { console.log('§LINK_BASE of=none reason=' + why); return null; }
+    if (!hash) { hash = await window.FileStore.sha256Hex(held); await A._cacheRecordPut(at.key, { base: hash }); }
+    var p = places(); p[hash] = at.url; try { localStorage.setItem(AT, JSON.stringify(p)); } catch (e) { console.warn('§LINK_BASE note err=' + e.message); }
+    console.log('§LINK_BASE of=' + hash.slice(0, 12) + ' worked_out=' + (rec && rec.base ? 0 : 1) + ' name=' + plainName(at.url));
+    return { hash: hash, name: plainName(at.url) };
+  }
+
   /** @returns {Promise<boolean>} true = the model this device holds is the one the link names, and A.DB_URL is set to it; false = it is not, the page stays empty and asks. */
-  window.LinkBase = { enter: async function (A) {
-    var q = new URLSearchParams(location.search), want = String(q.get('dbhash') || '').toLowerCase(), web = q.get('db') || '', own = !web || web.indexOf('import://') === 0;
+  window.LinkBase = { of: of, enter: async function (A) {
+    var q = new URLSearchParams(location.search), want = String(q.get('dbhash') || '').toLowerCase(), web = q.get('db') || '', own = isOwn(web);
     var name = q.get('dbname') || decodeURIComponent(web.split('?')[0].split('/').pop() || '') || t('ui_link_model', 'the model'), stem = name.replace(/\.(db|sqlite)$/i, '');
-    var url = own ? (web || window.ImportKey.importUrl(stem + '.db', 'monolith')) : web, key = own ? url : window.DbResolve.cacheKey(url, A.PROD_BASE);
+    var url = own ? (web || places()[want] || window.ImportKey.importUrl(stem + '.db', 'monolith')) : web, key = own ? url : window.DbResolve.cacheKey(url, A.PROD_BASE);
 
     // what this device holds under that name: its identity is the one it ARRIVED with (kept beside it), for the Viewer's own saves into the file make it no other model. Saved into, and never seen arriving = nobody can vouch for it
     var held = await A._checkCache(url), rec = held ? await A._cacheRecord(key) : null, id = !held ? null : rec && rec.base ? rec.base : rec && rec.edited ? 'unknown' : await window.FileStore.sha256Hex(held);
