@@ -27,7 +27,13 @@ const http = require('http'), fs = require('fs'), path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..');
 const DATA_ROOT = '/home/red1/bim-ootb';
-const SCRATCH = '/tmp/claude-1000/-home-red1-bim-compiler/f18d6fef-97cb-4266-802e-ce981b8dd210/scratchpad/split_test';
+const SCRATCH = fs.mkdtempSync(path.join(require('os').tmpdir(), 'split-pair-')); process.on('exit', () => fs.rmSync(SCRATCH, { recursive: true, force: true }));
+/** The pair, made here from the public Duplex: geo = the shapes alone, meta = all the rest (it stood in a folder of a session long gone). */
+async function makePair() {
+  const P = require('../../witness_kit/paths.js'), SQL = await require(P.nodeModule('sql.js'))(), src = Uint8Array.from(fs.readFileSync(P.input('buildings', 'Duplex_extracted.db')));
+  const cut = (file, drop) => { const db = new SQL.Database(Uint8Array.from(src)); db.exec("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")[0].values.filter((r) => drop(r[0])).forEach((r) => db.run('DROP TABLE "' + r[0] + '"')); db.run('VACUUM'); fs.writeFileSync(file, Buffer.from(db.export())); db.close(); };
+  cut(META, (t) => t === 'component_geometries'); cut(GEO, (t) => t !== 'component_geometries');
+}
 const CLINIC = path.join(DATA_ROOT, 'buildings', 'Clinic_extracted.db');
 const META = path.join(SCRATCH, 'Duplex_meta.db');
 const GEO = path.join(SCRATCH, 'Duplex_geo.db');
@@ -90,11 +96,13 @@ async function openFiles(page, filePaths) {
 }
 
 (async () => {
+  await makePair();
   await new Promise(r => server.listen(0, r));
   const PORT = server.address().port;
   const browser = await chromium.launch({ args: ['--js-flags=--max-old-space-size=4096'] });
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await ctx.newPage();
+  await require('../../witness_kit/no_drawing.js').noDrawing(page);   // it judges what stands in the page, not the picture; drawing the Clinic in software took longer than any limit
   const cons = [];
   page.on('console', m => cons.push(m.text()));
   page.on('pageerror', e => cons.push('PAGEERROR ' + e.message));
@@ -116,6 +124,7 @@ async function openFiles(page, filePaths) {
     S('     [note] a building was already open (auto-loaded default) — clicking New to force replace');
     await page.click('#merge-new-btn');
   } catch (e) { /* no modal — nothing was open, straight replace, as originally expected */ }
+  await page.waitForURL(/db=import/, { timeout: 60000 });   // the page that opens the pair, not the one the default model stands on
   const readyA = await waitReady(page, 90);
   verdict(readyA, 'split pair loaded + streaming complete (not stuck/blank)');
   if (!readyA) {

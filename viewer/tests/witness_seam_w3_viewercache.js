@@ -51,7 +51,7 @@ function fnBlock(src, head) {   // `A.x = async function(...) {` .. first `\n  }
 function mkScene(block, IK, stores, opts) {
   opts = opts || {};
   var f = makeIdb(stores), logs = [], nav = [];
-  var A = { CACHE_STORE: 'dbs', DB_URL: opts.open || '', PROD_BASE: 'https://x/', openCacheDB: function () { return Promise.resolve(f); }, status: {},
+  var A = { lazy: function () { return Promise.resolve(true); }, CACHE_STORE: 'dbs', DB_URL: opts.open || '', PROD_BASE: 'https://x/', openCacheDB: function () { return Promise.resolve(f); }, status: {},
     _erpParams: function () { return ''; } };   // scene.js adds the sign-in context to the address it reloads at (#3386); this page was opened without one, so nothing is added
   var ctx = vm.createContext({ A: A, window: { ImportKey: IK }, location: { assign: function (u) { nav.push(u); } },
     console: { log: function () { logs.push([].join.call(arguments, ' ')); }, warn: function () { logs.push('WARN ' + [].join.call(arguments, ' ')); } },
@@ -176,7 +176,7 @@ function report(label, res) {
   var beforeFails = before.filter(function (r) { return !r.ok; }).length;
   var muts = [
     ['M1 evictor ignores the edited mark', function () { return claims(SCA, IKA, { scene: function (c) { var d = c.replace("if (edited[k]) {", "if (false) {").replace("if (edited && edited[key]) return false;", ""); if (d === c) throw new Error('M1 no-op'); return d; } }); }],
-    ['M2 marker overwrites etag/contentLength', function () { return claims(SCA, IKA, { scene: function (c) { var d = c.replace("Object.assign({}, (rec && typeof rec === 'object') ? rec : {}, { edited: Date.now() })", "{ edited: Date.now() }"); if (d === c) throw new Error('M2 no-op'); return d; } }); }],
+    ['M2 marker overwrites etag/contentLength', function () { return claims(SCA, IKA, { scene: function (c) { var d = c.replace("Object.assign({}, await A._cacheRecord(key), patch)", "patch"); if (d === c) throw new Error('M2 no-op'); return d; } }); }],
     ['M3 alias for the old Open-DB shape missing', function () { return claims(SCA, IKA, { ik: function (c) { var d = c.replace("return s ? importUrl(s[1], s[2]) : null;", "return null;"); if (d === c) throw new Error('M3 no-op'); return d; } }); }]
   ];
   var mutOk = true;
